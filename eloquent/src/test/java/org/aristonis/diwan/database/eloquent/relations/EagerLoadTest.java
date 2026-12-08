@@ -145,6 +145,20 @@ class EagerLoadTest {
     }
 
     @Test
+    void eagerHasManyValueRefusesChanges() {
+        ModelCollection<User> users = User.QUERY.on(db.db).with("posts").orderBy("id").get();
+        ModelCollection<Post> posts = users.get(0).relatedMany("posts");
+        ModelCollection<Post> noPosts = users.get(1).relatedMany("posts");
+        Post first = posts.get(0);
+
+        assertThrows(UnsupportedOperationException.class, () -> posts.add(first));
+        assertThrows(UnsupportedOperationException.class, () -> posts.remove(0));
+        assertThrows(UnsupportedOperationException.class, posts::clear);
+        assertTrue(noPosts.isEmpty());
+        assertThrows(UnsupportedOperationException.class, () -> noPosts.add(first));
+    }
+
+    @Test
     void constrainedLimitRefused() {
         Map<String, Consumer<EloquentBuilder<?>>> eager = Collections.singletonMap("posts", q -> q.limit(3));
 
@@ -233,6 +247,53 @@ class EagerLoadTest {
     }
 
     @Test
+    void parentsWithTheSameKeyBothGetTheWholeGroup() {
+        TextUser first = TextUser.QUERY.on(db.db).newModel();
+        first.setAttribute("id", 1);
+        TextUser second = TextUser.QUERY.on(db.db).newModel();
+        second.setAttribute("id", 1);
+        List<TextUser> users = Arrays.asList(first, second);
+
+        access.load(users, paths("posts"));
+
+        assertEquals(Arrays.asList(1L, 2L), postIds(users.get(0).<Post>relatedMany("posts")));
+        assertEquals(Arrays.asList(1L, 2L), postIds(users.get(1).<Post>relatedMany("posts")));
+        ModelCollection<Post> posts = users.get(1).relatedMany("posts");
+        Post post = posts.get(0);
+        assertThrows(UnsupportedOperationException.class, () -> posts.add(post));
+    }
+
+    @Test
+    void oneChunkAndManyChunksMatchTheSameRows() {
+        List<TextUser> few = manyTextUsers().subList(0, 2);
+        db.clearLog();
+
+        access.load(few, paths("posts"));
+
+        assertEquals(1, db.sql().size());
+        List<List<Long>> fewIds = postIdsOfEach(few);
+
+        db.clearLog();
+        List<TextUser> many = manyTextUsers();
+
+        access.load(many, paths("posts"));
+
+        assertEquals(2, db.sql().size());
+        assertEquals(Arrays.asList(Arrays.asList(1L, 2L), Collections.emptyList()), fewIds);
+        for (int i = 0; i < few.size(); i++) {
+            assertEquals(fewIds.get(i), postIds(many.get(i).<Post>relatedMany("posts")));
+        }
+    }
+
+    private static List<List<Long>> postIdsOfEach(List<TextUser> users) {
+        List<List<Long>> ids = new ArrayList<>();
+        for (TextUser user : users) {
+            ids.add(postIds(user.<Post>relatedMany("posts")));
+        }
+        return ids;
+    }
+
+    @Test
     void withInsideConstraintRunsOnce() {
         List<TextUser> users = manyTextUsers();
         Map<String, Consumer<EloquentBuilder<?>>> eager = Collections.singletonMap("posts", q -> q.with("comments"));
@@ -294,6 +355,14 @@ class EagerLoadTest {
             }
         }
         return count;
+    }
+
+    private static List<Long> postIds(List<Post> posts) {
+        List<Long> ids = new ArrayList<>();
+        for (Post post : posts) {
+            ids.add(((Number) post.getKey()).longValue());
+        }
+        return ids;
     }
 
     @Test

@@ -151,6 +151,19 @@ class ModelResultContractTest {
     }
 
     @Test
+    void findManyAndFreshResultsRefuseChanges() {
+        ModelCollection<Thing> found = things.findMany(List.of(1, 2));
+        ModelCollection<Thing> fresh = all().fresh();
+
+        assertEquals(2, found.size());
+        assertEquals(3, fresh.size());
+        assertThrows(UnsupportedOperationException.class, () -> found.add(things.newModel()));
+        assertThrows(UnsupportedOperationException.class, found::clear);
+        assertThrows(UnsupportedOperationException.class, () -> fresh.add(things.newModel()));
+        assertThrows(UnsupportedOperationException.class, fresh::clear);
+    }
+
+    @Test
     void containsStillMatchesByPrimaryKey() {
         ModelCollection<Thing> models = all();
 

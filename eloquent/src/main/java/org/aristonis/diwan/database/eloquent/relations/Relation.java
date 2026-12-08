@@ -577,7 +577,8 @@ public abstract class Relation<R extends Model, S extends Relation<R, S>> extend
      * captured from it into {@code context}. Then each chunk gets a fresh copy, the key
      * filter before the constraint (the SQL order), the eager loads the constraint set
      * cleared, a refusal of limit and offset, and the match column added to a narrow
-     * select. The constraint therefore runs once per chunk plus once for the probe.
+     * select. The constraint therefore runs once per chunk plus once for the probe. With one
+     * chunk, that chunk's collection is the result, without a copy.
      *
      * @param keys the eager keys, never {@code null}
      * @param constraint the user constraint, never {@code null}
@@ -604,8 +605,9 @@ public abstract class Relation<R extends Model, S extends Relation<R, S>> extend
             size = Math.max(1, (size - probeBase.getBindings().size()) / eagerBindingsPerKey());
             size = usesKeyTuples() ? Math.min(size, KeyTuples.MAX_GROUPS_PER_STATEMENT) : size;
         }
+        List<List<Object>> chunks = EagerKeys.chunks(keys, size);
         List<R> results = new ArrayList<>();
-        for (List<Object> chunk : EagerKeys.chunks(keys, size)) {
+        for (List<Object> chunk : chunks) {
             EloquentBuilder<R> eager = access.withoutEagerLoads(rawQuery());
             prepareEagerQuery(eager, chunk);
             constraint.accept(eager);
@@ -614,6 +616,9 @@ public abstract class Relation<R extends Model, S extends Relation<R, S>> extend
             afterEagerConstraint(eager, chunk);
             refuseLimit(eager);
             completeEagerQuery(eager);
+            if (chunks.size() == 1) {
+                return eager.get();
+            }
             results.addAll(eager.get());
         }
         return results;
@@ -721,11 +726,11 @@ public abstract class Relation<R extends Model, S extends Relation<R, S>> extend
     /**
      * Returns a collection of the related class holding the given models.
      *
-     * @param models the models, never {@code null}, copied
+     * @param models the models, never {@code null}, not copied and never changed afterwards
      * @return the collection, never {@code null}
      */
     final ModelCollection<R> collectionOf(List<R> models) {
-        return Access.eloquent().newCollection(query, new ArrayList<>(models));
+        return Access.eloquent().newCollection(query, models);
     }
 
     /**

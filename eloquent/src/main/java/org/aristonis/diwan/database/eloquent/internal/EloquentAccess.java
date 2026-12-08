@@ -34,7 +34,7 @@ public interface EloquentAccess {
      *
      * @param <T> the model type
      * @param source the builder whose model type the collection takes, never {@code null}
-     * @param models the models, never {@code null}, copied
+     * @param models the models, never {@code null}, not copied and never changed afterwards
      * @return a new collection, never {@code null}
      * @throws NullPointerException if an argument is {@code null}
      */

@@ -50,6 +50,16 @@ class HasManyThroughEagerTest {
     }
 
     @Test
+    void eagerValueRefusesChanges() {
+        ModelCollection<ThroughModels.Country> countries = ThroughModels.Country.QUERY.on(db.db)
+                .with("posts").orderBy("id").get();
+        ModelCollection<ThroughModels.Post> posts = posts(countries.get(0));
+        ThroughModels.Post post = posts.get(0);
+
+        assertThrows(UnsupportedOperationException.class, () -> posts.add(post));
+    }
+
+    @Test
     void eagerLoadRunsOneQueryForTheFarParentsAndOneForThePosts() {
         ThroughModels.Country.QUERY.on(db.db).with("posts").get();
 

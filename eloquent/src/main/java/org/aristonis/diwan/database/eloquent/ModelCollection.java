@@ -37,8 +37,18 @@ public final class ModelCollection<T extends Model> extends AbstractEnumerableLi
     private final List<T> models;
     private final ModelQuery<T> source;
 
+    /**
+     * Creates a collection over a list the caller hands over.
+     *
+     * <p>The list is wrapped, not copied, so each model is held once. The caller must
+     * own it alone (not a view of another list) and never change it again: a later change would
+     * show through this read-only collection. Parents that share a matched group share its list.
+     *
+     * @param models the models, never {@code null}, owned by the caller alone
+     * @param source the query the collection reloads and loads relations through
+     */
     ModelCollection(List<T> models, ModelQuery<T> source) {
-        this.models = Collections.unmodifiableList(new ArrayList<>(models));
+        this.models = Collections.unmodifiableList(models);
         this.source = source;
     }
 

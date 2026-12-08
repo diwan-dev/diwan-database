@@ -92,6 +92,41 @@ class HasManyThroughEagerKeysTest {
     }
 
     @Test
+    void multiChunkLoadMatchesLikeOneChunk() {
+        List<Map<String, ?>> rows = new ArrayList<>();
+        for (int i = 0; i < FAR_PARENT_COUNT; i++) {
+            rows.add(row("id", "key-" + i));
+        }
+        rows.add(row("id", "1"));
+        rows.add(row("id", "2"));
+        ModelCollection<TextCountry> many = TextCountry.QUERY.on(db.db).hydrate(rows);
+        db.log.clear();
+
+        many.load("posts");
+
+        assertEquals(Arrays.asList(SQLITE_BOUND_KEYS, FAR_PARENT_COUNT + 2 - SQLITE_BOUND_KEYS), db.log.bindingCounts());
+        List<Map<String, ?>> farPair = Arrays.asList(row("id", "1"), row("id", "2"));
+        ModelCollection<TextCountry> few = TextCountry.QUERY.on(db.db).hydrate(farPair);
+        db.log.clear();
+
+        few.load("posts");
+
+        assertEquals(Collections.singletonList(2), db.log.bindingCounts());
+        assertEquals(Arrays.asList(1L, 2L, 3L), postIdsOf(few.get(0)));
+        assertEquals(Collections.singletonList(4L), postIdsOf(few.get(1)));
+        assertEquals(postIdsOf(few.get(0)), postIdsOf(many.get(FAR_PARENT_COUNT)));
+        assertEquals(postIdsOf(few.get(1)), postIdsOf(many.get(FAR_PARENT_COUNT + 1)));
+    }
+
+    private static List<Long> postIdsOf(Model country) {
+        List<Long> ids = new ArrayList<>();
+        for (Object post : (ModelCollection<?>) country.getRelation("posts")) {
+            ids.add(((Number) ((Model) post).getKey()).longValue());
+        }
+        return ids;
+    }
+
+    @Test
     void integerKeysAreInlined() {
         ModelCollection<ThroughModels.Country> countries = integerCountries(FAR_PARENT_COUNT);
         db.log.clear();

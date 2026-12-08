@@ -75,6 +75,15 @@ class BelongsToManyEagerTest {
     }
 
     @Test
+    void eagerValueRefusesChanges() {
+        ModelCollection<ScopedUser> users = ScopedUser.QUERY.on(db.db).with("roles").where("id", "<=", 3).get();
+        ModelCollection<BtmModels.Role> roles = loaded(byId(users, 1), "roles");
+        BtmModels.Role role = roles.get(0);
+
+        assertThrows(UnsupportedOperationException.class, () -> roles.add(role));
+    }
+
+    @Test
     void sharedRoleGivesTwoInstancesWithOwnPivots() {
         ModelCollection<ScopedUser> users = ScopedUser.QUERY.on(db.db).with("roles").where("id", "<=", 2).get();
         ModelCollection<BtmModels.Role> rolesOfUser1 = loaded(byId(users, 1), "roles");
