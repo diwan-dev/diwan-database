@@ -5,6 +5,9 @@ import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
 import java.util.concurrent.atomic.AtomicReference;
+import org.aristonis.diwan.database.eloquent.exception.internal.ModelErrors;
+import org.aristonis.diwan.database.exception.internal.ConnectionErrors;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.aristonis.diwan.database.manager.DatabaseManager;
 import org.aristonis.diwan.database.query.QueryFactory;
 
@@ -42,8 +45,8 @@ public final class ConnectionResolver {
      * <p>A name is resolved with {@link DatabaseManager#query(String)}, so a connection is built
      * the first time a model uses it; {@code null} takes the manager's default connection. The
      * resolver owns no state: {@link #register(String, QueryFactory)} and
-     * {@link #setDefaultConnection(String)} throw {@link UnsupportedOperationException}; change
-     * the manager instead.
+     * {@link #setDefaultConnection(String)} throw {@link DiwanDatabaseException} with code
+     * {@code RESOLVER_READ_ONLY}; change the manager instead.
      *
      * @param manager the database manager, never {@code null}
      * @return the manager-backed resolver, never {@code null}
@@ -53,8 +56,8 @@ public final class ConnectionResolver {
         return new ConnectionResolver(Objects.requireNonNull(manager, "manager"));
     }
 
-    private UnsupportedOperationException managed(String operation) {
-        return new UnsupportedOperationException(
+    private DiwanDatabaseException managed(String operation) {
+        return ModelErrors.resolverReadOnly(
                 operation + " is not supported: this resolver reads from " + manager + "; change the manager instead");
     }
 
@@ -65,7 +68,8 @@ public final class ConnectionResolver {
      * @param factory the query factory, never {@code null}
      * @return this resolver
      * @throws NullPointerException if an argument is {@code null}
-     * @throws UnsupportedOperationException if this resolver is backed by a database manager
+     * @throws DiwanDatabaseException with code {@code RESOLVER_READ_ONLY} if this resolver is backed by
+     *     a database manager
      */
     public ConnectionResolver register(String name, QueryFactory factory) {
         if (manager != null) {
@@ -94,7 +98,8 @@ public final class ConnectionResolver {
      *
      * @param name the connection name, or {@code null} for the default connection
      * @return the query factory, never {@code null}
-     * @throws IllegalStateException if no factory is registered under the name:
+     * @throws DiwanDatabaseException with code {@code UNKNOWN_CONNECTION} if no factory is registered
+     *     under the name:
      *     {@code "No connection is registered as [name]"}
      */
     public QueryFactory resolve(String name) {
@@ -104,7 +109,7 @@ public final class ConnectionResolver {
         String key = name != null ? name : defaultConnection;
         QueryFactory factory = factories.get(key);
         if (factory == null) {
-            throw new IllegalStateException("No connection is registered as [" + key + "]");
+            throw ConnectionErrors.unknownConnection("No connection is registered as [" + key + "]", key);
         }
         return factory;
     }
@@ -126,7 +131,8 @@ public final class ConnectionResolver {
      *
      * @param name the default connection name, never {@code null}
      * @throws NullPointerException if {@code name} is {@code null}
-     * @throws UnsupportedOperationException if this resolver is backed by a database manager
+     * @throws DiwanDatabaseException with code {@code RESOLVER_READ_ONLY} if this resolver is backed by
+     *     a database manager
      */
     public void setDefaultConnection(String name) {
         if (manager != null) {

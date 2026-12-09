@@ -164,7 +164,8 @@ class TemplateModeFakeTest {
         EngineExecutionResults results = KitRun.run(Sequential.class, OtherOptions.class);
 
         List<String> messages = failureMessages(results);
-        assertTrue(messages.stream().anyMatch(m -> m.contains("with other options")), messages.toString());
+        assertTrue(messages.stream().anyMatch(m -> m.startsWith("diwan.database.TEMPLATE_OPTIONS_CONFLICT: ")
+                && m.contains("with other options")), messages.toString());
     }
 
     @Test

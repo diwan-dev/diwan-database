@@ -21,6 +21,8 @@ import org.aristonis.diwan.database.eloquent.relations.MorphToMany;
 import org.aristonis.diwan.database.eloquent.json.JsonCodec;
 import org.aristonis.diwan.database.eloquent.relations.Pivot;
 import org.aristonis.diwan.database.eloquent.relations.RelationMap;
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -243,10 +245,11 @@ class FactoryHasAttachedTest {
     }
 
     @Test
-    void anEmptyPivotListThrowsIllegalArgument() {
+    void anEmptyPivotListThrowsEmptyFactoryInput() {
         List<Map<String, Object>> none = new ArrayList<>();
 
-        assertThrows(IllegalArgumentException.class, () -> posts().hasAttached(tags(), none, "tags"));
+        assertEquals(DiwanDatabaseErrorCode.EMPTY_FACTORY_INPUT,
+                assertThrows(DiwanDatabaseException.class, () -> posts().hasAttached(tags(), none, "tags")).errorCode());
     }
 
     @Test
@@ -265,7 +268,9 @@ class FactoryHasAttachedTest {
         List<Tag> unsaved = Collections.singletonList(tags().make());
         Factory<Post> factory = posts().hasAttached(unsaved, map("weight", 3), "tags");
 
-        assertThrows(IllegalArgumentException.class, factory::create);
+        DiwanDatabaseException failure = assertThrows(DiwanDatabaseException.class, factory::create);
+
+        assertEquals(DiwanDatabaseErrorCode.MODEL_KEY_MISSING, failure.errorCode());
     }
 
     @Test

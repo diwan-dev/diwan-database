@@ -1,6 +1,7 @@
 package org.aristonis.diwan.database.eloquent.casts;
 
 import org.aristonis.diwan.database.eloquent.exception.InvalidCastException;
+import static org.aristonis.diwan.database.eloquent.ErrorAsserts.assertCode;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -13,6 +14,7 @@ import java.math.BigInteger;
 import java.time.Duration;
 import java.util.Collections;
 import java.util.Map;
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
 import org.junit.jupiter.api.Test;
 
 class DecimalCastTest {
@@ -56,8 +58,8 @@ class DecimalCastTest {
         assertEquals(30, DecimalCast.MAX_SCALE);
         assertEquals(30, new DecimalCast(30).scale());
         assertEquals(0, new DecimalCast(0).scale());
-        assertThrows(IllegalArgumentException.class, () -> new DecimalCast(31));
-        assertThrows(IllegalArgumentException.class, () -> new DecimalCast(-1));
+        assertCode(DiwanDatabaseErrorCode.INVALID_CAST_DEFINITION, () -> new DecimalCast(31));
+        assertCode(DiwanDatabaseErrorCode.INVALID_CAST_DEFINITION, () -> new DecimalCast(-1));
     }
 
     @Test

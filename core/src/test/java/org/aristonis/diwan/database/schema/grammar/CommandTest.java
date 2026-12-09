@@ -12,7 +12,10 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.function.Executable;
 
 class CommandTest {
 
@@ -35,17 +38,23 @@ class CommandTest {
         assertEquals("Command[unique, [columns, index]]", command.toString());
     }
 
+    private static void assertInternalCommandError(Executable call) {
+        DiwanDatabaseException failure = assertThrows(DiwanDatabaseException.class, call);
+
+        assertEquals(DiwanDatabaseErrorCode.INTERNAL_SCHEMA_COMMAND, failure.errorCode());
+    }
+
     @Test
     void wrongOrMissingAttributesFailClearly() {
         Command command = new Command("x", Collections.singletonMap("n", 1));
 
-        assertThrows(IllegalStateException.class, () -> command.string("n"));
-        assertThrows(IllegalStateException.class, () -> command.strings("n"));
-        assertThrows(IllegalStateException.class, () -> command.string("missing"));
-        assertThrows(IllegalStateException.class, command::column);
-        assertThrows(IllegalStateException.class,
+        assertInternalCommandError(() -> command.string("n"));
+        assertInternalCommandError(() -> command.strings("n"));
+        assertInternalCommandError(() -> command.string("missing"));
+        assertInternalCommandError(command::column);
+        assertInternalCommandError(
                 () -> new Command("y", Collections.singletonMap("l", Arrays.asList(1))).strings("l"));
-        assertThrows(IllegalStateException.class,
+        assertInternalCommandError(
                 () -> new Command("z", Collections.singletonMap(Command.COLUMN, "text")).column());
         assertThrows(NullPointerException.class, () -> new Command(null, Collections.<String, Object>emptyMap()));
         assertThrows(NullPointerException.class, () -> new Command("n", Collections.singletonMap("k", null)));
@@ -57,7 +66,8 @@ class CommandTest {
         assertEquals(Expression.raw("now()").hashCode(), Expression.raw("now()").hashCode());
         assertEquals("now()", Expression.raw("now()").toString());
         assertFalse(Expression.raw("a").equals("a"));
-        assertThrows(IllegalArgumentException.class, () -> Expression.raw(" "));
+        DiwanDatabaseException blank = assertThrows(DiwanDatabaseException.class, () -> Expression.raw(" "));
+        assertEquals(DiwanDatabaseErrorCode.EMPTY_RAW_SQL, blank.errorCode());
         assertThrows(NullPointerException.class, () -> Expression.raw(null));
     }
 }

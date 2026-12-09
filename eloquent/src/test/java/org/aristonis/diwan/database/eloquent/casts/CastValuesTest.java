@@ -1,5 +1,6 @@
 package org.aristonis.diwan.database.eloquent.casts;
 
+import static org.aristonis.diwan.database.eloquent.ErrorAsserts.assertCode;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -12,6 +13,8 @@ import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.junit.jupiter.api.Test;
 
 class CastValuesTest {
@@ -47,28 +50,29 @@ class CastValuesTest {
 
     @Test
     void toLongRejectsFractionsOverflowAndOtherTypes() {
-        assertThrows(IllegalArgumentException.class, () -> CastValues.toLong(1.5d));
-        assertThrows(IllegalArgumentException.class, () -> CastValues.toLong("x"));
-        assertThrows(IllegalArgumentException.class, () -> CastValues.toLong("99999999999999999999"));
-        assertThrows(IllegalArgumentException.class,
+        assertCode(DiwanDatabaseErrorCode.VALUE_NOT_CONVERTIBLE, () -> CastValues.toLong(1.5d));
+        assertCode(DiwanDatabaseErrorCode.VALUE_NOT_CONVERTIBLE, () -> CastValues.toLong("x"));
+        assertCode(DiwanDatabaseErrorCode.VALUE_NOT_CONVERTIBLE, () -> CastValues.toLong("99999999999999999999"));
+        assertCode(DiwanDatabaseErrorCode.VALUE_NOT_CONVERTIBLE,
                 () -> CastValues.toLong(BigInteger.valueOf(Long.MAX_VALUE).add(BigInteger.ONE)));
-        assertThrows(IllegalArgumentException.class, () -> CastValues.toLong(Boolean.TRUE));
+        assertCode(DiwanDatabaseErrorCode.VALUE_NOT_CONVERTIBLE, () -> CastValues.toLong(Boolean.TRUE));
     }
 
     @Test
     void toLongMessageNamesOnlyTheType() {
-        IllegalArgumentException e = assertThrows(IllegalArgumentException.class, () -> CastValues.toLong("secret"));
+        DiwanDatabaseException e = assertThrows(DiwanDatabaseException.class, () -> CastValues.toLong("secret"));
 
-        assertEquals("Not a whole number: a String", e.getMessage());
+        assertEquals(DiwanDatabaseErrorCode.VALUE_NOT_CONVERTIBLE, e.errorCode());
+        assertEquals("diwan.database.VALUE_NOT_CONVERTIBLE: Not a whole number: a String", e.getMessage());
     }
 
     @Test
     void toBigDecimalReadsNumbersAndRejectsTheRest() {
         assertEquals(new BigDecimal("2.5"), CastValues.toBigDecimal("2.5"));
         assertEquals(new BigDecimal("3"), CastValues.toBigDecimal(3L));
-        assertThrows(IllegalArgumentException.class, () -> CastValues.toBigDecimal(Double.NaN));
-        assertThrows(IllegalArgumentException.class, () -> CastValues.toBigDecimal("x"));
-        assertThrows(IllegalArgumentException.class, () -> CastValues.toBigDecimal(Boolean.TRUE));
+        assertCode(DiwanDatabaseErrorCode.VALUE_NOT_CONVERTIBLE, () -> CastValues.toBigDecimal(Double.NaN));
+        assertCode(DiwanDatabaseErrorCode.VALUE_NOT_CONVERTIBLE, () -> CastValues.toBigDecimal("x"));
+        assertCode(DiwanDatabaseErrorCode.VALUE_NOT_CONVERTIBLE, () -> CastValues.toBigDecimal(Boolean.TRUE));
     }
 
     @Test
@@ -85,7 +89,7 @@ class CastValuesTest {
 
     @Test
     void toBooleanRejectsOtherText() {
-        assertThrows(IllegalArgumentException.class, () -> CastValues.toBoolean("yes"));
+        assertCode(DiwanDatabaseErrorCode.VALUE_NOT_CONVERTIBLE, () -> CastValues.toBoolean("yes"));
     }
 
     @Test
@@ -100,7 +104,7 @@ class CastValuesTest {
 
     @Test
     void toInstantRejectsOtherTypes() {
-        assertThrows(IllegalArgumentException.class, () -> CastValues.toInstant(1.5d, FORMAT));
+        assertCode(DiwanDatabaseErrorCode.VALUE_NOT_CONVERTIBLE, () -> CastValues.toInstant(1.5d, FORMAT));
     }
 
     @Test
@@ -112,6 +116,6 @@ class CastValuesTest {
 
     @Test
     void parseInstantRejectsText() {
-        assertThrows(IllegalArgumentException.class, () -> CastValues.parseInstant("tomorrow", FORMAT));
+        assertCode(DiwanDatabaseErrorCode.VALUE_NOT_CONVERTIBLE, () -> CastValues.parseInstant("tomorrow", FORMAT));
     }
 }

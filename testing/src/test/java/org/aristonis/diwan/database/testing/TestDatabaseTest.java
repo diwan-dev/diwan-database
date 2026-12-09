@@ -11,6 +11,8 @@ import java.util.logging.Handler;
 import java.util.logging.Level;
 import java.util.logging.LogRecord;
 import java.util.logging.Logger;
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.aristonis.diwan.database.manager.DatabaseManager;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -27,7 +29,8 @@ class TestDatabaseTest {
         List<String> dropped = new ArrayList<>();
         TestDatabase database = new TestDatabase("one", manager, name -> {
             // The manager is closed already when the copy is dropped.
-            assertThrows(IllegalStateException.class, manager::query);
+            DiwanDatabaseException closed = assertThrows(DiwanDatabaseException.class, manager::query);
+            assertEquals(DiwanDatabaseErrorCode.MANAGER_CLOSED, closed.errorCode());
             dropped.add(name);
         });
 
@@ -65,7 +68,8 @@ class TestDatabaseTest {
     void parametersOfACopyWithoutAManagerAreRefused() {
         TestDatabase database = new TestDatabase("lonely", null, name -> { });
 
-        IllegalStateException error = assertThrows(IllegalStateException.class, database::query);
+        DiwanDatabaseException error = assertThrows(DiwanDatabaseException.class, database::query);
+        assertEquals(DiwanDatabaseErrorCode.TEST_MANAGER_NOT_OPENED, error.errorCode());
 
         assertTrue(error.getMessage().contains("lonely"), error.getMessage());
     }

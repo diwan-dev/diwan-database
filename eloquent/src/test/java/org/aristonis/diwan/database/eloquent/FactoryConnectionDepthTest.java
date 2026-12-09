@@ -13,6 +13,8 @@ import org.aristonis.diwan.database.eloquent.relations.BelongsTo;
 import org.aristonis.diwan.database.eloquent.relations.BelongsToMany;
 import org.aristonis.diwan.database.eloquent.relations.HasMany;
 import org.aristonis.diwan.database.eloquent.relations.RelationMap;
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -241,8 +243,9 @@ class FactoryConnectionDepthTest {
 
     @Test
     void twoFactoriesWhoseValuesCreateEachOtherThrowAtTheDepthLimit() {
-        IllegalStateException thrown = assertThrows(IllegalStateException.class,
+        DiwanDatabaseException thrown = assertThrows(DiwanDatabaseException.class,
                 () -> pingsThroughValues(outer).create());
+        assertEquals(DiwanDatabaseErrorCode.FACTORY_RECURSION_LIMIT, thrown.errorCode());
 
         String message = thrown.getMessage();
         assertTrue(message.contains(Ping.class.getName()) || message.contains(Pong.class.getName()), message);
@@ -253,8 +256,9 @@ class FactoryConnectionDepthTest {
 
     @Test
     void aCycleThroughHasWritesOneRowPerSavedLevelBeforeTheException() {
-        IllegalStateException thrown = assertThrows(IllegalStateException.class,
+        DiwanDatabaseException thrown = assertThrows(DiwanDatabaseException.class,
                 () -> pingsThroughHas(outer).create());
+        assertEquals(DiwanDatabaseErrorCode.FACTORY_RECURSION_LIMIT, thrown.errorCode());
 
         String message = thrown.getMessage();
         assertTrue(message.contains(Ping.class.getName()) || message.contains(Pong.class.getName()), message);
@@ -265,7 +269,8 @@ class FactoryConnectionDepthTest {
 
     @Test
     void rowsAlreadyWrittenStay() {
-        assertThrows(IllegalStateException.class, () -> pingsThroughHas(outer).create());
+        assertEquals(DiwanDatabaseErrorCode.FACTORY_RECURSION_LIMIT,
+                assertThrows(DiwanDatabaseException.class, () -> pingsThroughHas(outer).create()).errorCode());
 
         assertEquals(PINGS_BEFORE_THE_LIMIT, inserts(outer));
         assertTrue(outer.sql().stream().noneMatch(sql -> sql.startsWith("delete") || sql.contains("rollback")),

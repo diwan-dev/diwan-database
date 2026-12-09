@@ -1,5 +1,6 @@
 package org.aristonis.diwan.database.eloquent.relations;
 
+import static org.aristonis.diwan.database.eloquent.ErrorAsserts.assertCode;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
@@ -13,10 +14,12 @@ import java.util.Collections;
 import java.util.Map;
 import java.util.Optional;
 import org.aristonis.diwan.database.eloquent.Model;
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
 import org.aristonis.diwan.database.sqlite.SQLiteSchema;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 
 /**
  * Pivot rows: how they are built, what they report, and the guards that refuse writes while a
@@ -305,7 +308,7 @@ class PivotModelTest {
         pivot.setConnection(db.db);
 
         // Act
-        IllegalStateException thrown = assertThrows(IllegalStateException.class, () -> pivot.fresh());
+        DiwanDatabaseException thrown = assertCode(DiwanDatabaseErrorCode.MODEL_NOT_REGISTERED, () -> pivot.fresh());
 
         // Assert
         assertTrue(thrown.getMessage().contains(NoEntryPivot.class.getName()));
@@ -318,7 +321,7 @@ class PivotModelTest {
         pivot.setAttribute("status", "inactive");
 
         // Act
-        IllegalStateException thrown = assertThrows(IllegalStateException.class, () -> pivot.save());
+        DiwanDatabaseException thrown = assertCode(DiwanDatabaseErrorCode.MODEL_KEY_MISSING, () -> pivot.save());
 
         // Assert
         assertTrue(thrown.getMessage().contains(ROLE_USER));
@@ -344,7 +347,7 @@ class PivotModelTest {
         Pivot pivot = keyless(user());
 
         // Act
-        IllegalStateException thrown = assertThrows(IllegalStateException.class, () -> pivot.delete());
+        DiwanDatabaseException thrown = assertCode(DiwanDatabaseErrorCode.MODEL_KEY_MISSING, () -> pivot.delete());
 
         // Assert
         assertTrue(thrown.getMessage().contains(ROLE_USER));
@@ -390,7 +393,7 @@ class PivotModelTest {
         Pivot pivot = keyless(user());
 
         // Act
-        IllegalStateException thrown = assertThrows(IllegalStateException.class,
+        DiwanDatabaseException thrown = assertCode(DiwanDatabaseErrorCode.MODEL_KEY_MISSING,
                 () -> pivot.increment("weight", 1, Collections.<String, Object>emptyMap()));
 
         // Assert
@@ -404,7 +407,7 @@ class PivotModelTest {
         Pivot pivot = keyless(user());
 
         // Act
-        IllegalStateException thrown = assertThrows(IllegalStateException.class, () -> pivot.increment("weight"));
+        DiwanDatabaseException thrown = assertCode(DiwanDatabaseErrorCode.MODEL_KEY_MISSING, () -> pivot.increment("weight"));
 
         // Assert
         assertTrue(thrown.getMessage().contains(ROLE_USER));
@@ -417,7 +420,7 @@ class PivotModelTest {
         Pivot pivot = keyless(user());
 
         // Act
-        IllegalStateException thrown = assertThrows(IllegalStateException.class,
+        DiwanDatabaseException thrown = assertCode(DiwanDatabaseErrorCode.MODEL_KEY_MISSING,
                 () -> pivot.decrement("weight", 1, Collections.<String, Object>emptyMap()));
 
         // Assert
@@ -431,7 +434,7 @@ class PivotModelTest {
         Pivot pivot = keyless(user());
 
         // Act
-        IllegalStateException thrown = assertThrows(IllegalStateException.class, () -> pivot.refresh());
+        DiwanDatabaseException thrown = assertCode(DiwanDatabaseErrorCode.MODEL_KEY_MISSING, () -> pivot.refresh());
 
         // Assert
         assertTrue(thrown.getMessage().contains(ROLE_USER));
@@ -443,7 +446,7 @@ class PivotModelTest {
         Pivot pivot = keyless(user());
 
         // Act
-        IllegalStateException thrown = assertThrows(IllegalStateException.class, () -> pivot.fresh());
+        DiwanDatabaseException thrown = assertCode(DiwanDatabaseErrorCode.MODEL_KEY_MISSING, () -> pivot.fresh());
 
         // Assert
         assertTrue(thrown.getMessage().contains(ROLE_USER));
@@ -462,7 +465,7 @@ class PivotModelTest {
         user.setRelation("roles", role);
 
         // Act
-        assertThrows(IllegalStateException.class, () -> user.push());
+        assertCode(DiwanDatabaseErrorCode.MODEL_KEY_MISSING, () -> user.push());
 
         // Assert
         assertEquals("Owner", user().getAttribute("name"));

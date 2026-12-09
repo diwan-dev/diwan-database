@@ -9,6 +9,8 @@ import java.util.Collections;
 import java.util.List;
 import org.aristonis.diwan.database.eloquent.CompositeRelationModels.ProductLevel;
 import org.aristonis.diwan.database.eloquent.TestModels.User;
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.junit.jupiter.api.Test;
 
 /** The row comparison forwarders of the model query builder, on the SQLite grammar. */
@@ -54,9 +56,12 @@ class WhereRowValuesTest {
     void rowValuesWithMismatchedCountsThrowsIllegalArgumentException() {
         EloquentBuilder<User> query = users.query();
 
-        assertThrows(IllegalArgumentException.class,
+        DiwanDatabaseException and = assertThrows(DiwanDatabaseException.class,
                 () -> query.whereRowValues(YEAR_AND_SEQ, ">", Collections.singletonList(2026)));
-        assertThrows(IllegalArgumentException.class,
+        DiwanDatabaseException or = assertThrows(DiwanDatabaseException.class,
                 () -> query.orWhereRowValues(YEAR_AND_SEQ, ">", Collections.singletonList(2026)));
+
+        assertEquals(DiwanDatabaseErrorCode.ROW_VALUE_COUNT_MISMATCH, and.errorCode());
+        assertEquals(DiwanDatabaseErrorCode.ROW_VALUE_COUNT_MISMATCH, or.errorCode());
     }
 }

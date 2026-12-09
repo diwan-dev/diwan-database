@@ -2,6 +2,8 @@ package org.aristonis.diwan.database.eloquent.relations;
 
 import java.util.function.Consumer;
 import org.aristonis.diwan.database.eloquent.EloquentBuilder;
+import org.aristonis.diwan.database.eloquent.exception.internal.RelationErrors;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.aristonis.diwan.database.query.Builder;
 
 /**
@@ -39,7 +41,7 @@ final class ExistenceConstraint {
      * @param sub the existence query after the constraint ran, never {@code null}
      * @param relation the relation name, used in the message, never {@code null}
      * @param kind what the subquery is for, used in the message, such as {@code "count existence"}
-     * @throws IllegalArgumentException if the constraint added a group by, a having, distinct or a union
+     * @throws DiwanDatabaseException if the constraint added a group by, a having, distinct or a union
      */
     static void prepareValue(EloquentBuilder<?> sub, String relation, String kind) {
         // An order, limit or offset means nothing in a one-row subquery and PostgreSQL rejects an
@@ -54,7 +56,7 @@ final class ExistenceConstraint {
     private static void refuseMany(Builder base, String relation, String kind) {
         if (!base.getGroups().isEmpty() || !base.getHavings().isEmpty() || base.isDistinct()
                 || !base.getUnions().isEmpty()) {
-            throw new IllegalArgumentException("The constraint of relation [" + relation
+            throw RelationErrors.unsupportedRelationConstraint("The constraint of relation [" + relation
                     + "]: groupBy/having/distinct/union in a " + kind + " constraint is not supported");
         }
     }

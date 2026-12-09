@@ -1,8 +1,8 @@
 package org.aristonis.diwan.database.eloquent.relations;
 
+import static org.aristonis.diwan.database.eloquent.ErrorAsserts.assertCode;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.sql.SQLException;
@@ -12,9 +12,11 @@ import org.aristonis.diwan.database.eloquent.ModelCollection;
 import org.aristonis.diwan.database.eloquent.page.ModelPage;
 import org.aristonis.diwan.database.eloquent.relations.ThroughModels.Country;
 import org.aristonis.diwan.database.eloquent.relations.ThroughModels.Post;
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 
 /**
  * The offset pages and cursor pages of a hasManyThrough relation. The total counts the joined rows, a
@@ -73,7 +75,7 @@ class ThroughPageTest {
     void cursorPaginateRefusesThroughTableOrder() {
         HasManyThrough<Post> posts = postsOf(1).orderBy("users.name");
 
-        IllegalStateException failure = assertThrows(IllegalStateException.class, () -> posts.cursorPaginate());
+        DiwanDatabaseException failure = assertCode(DiwanDatabaseErrorCode.UNSUPPORTED_CURSOR_ORDER, () -> posts.cursorPaginate());
 
         assertTrue(failure.getMessage().contains("[users.name]"), failure.getMessage());
         assertEquals(Collections.emptyList(), db.log.sql());
@@ -83,7 +85,7 @@ class ThroughPageTest {
     void cursorPaginateRefusesUnqualifiedOrder() {
         HasManyThrough<Post> posts = postsOf(1).orderBy("title");
 
-        IllegalStateException failure = assertThrows(IllegalStateException.class, () -> posts.cursorPaginate(2));
+        DiwanDatabaseException failure = assertCode(DiwanDatabaseErrorCode.UNSUPPORTED_CURSOR_ORDER, () -> posts.cursorPaginate(2));
 
         assertTrue(failure.getMessage().contains("[title]"), failure.getMessage());
         assertEquals(Collections.emptyList(), db.log.sql());

@@ -7,6 +7,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.util.Collections;
 import java.util.Optional;
 import org.aristonis.diwan.database.Connection;
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.aristonis.diwan.database.migrations.Migration;
 import org.aristonis.diwan.database.migrations.MigrationChecksum;
 import org.aristonis.diwan.database.exception.MigrationChecksumException;
@@ -93,7 +95,8 @@ class PostgresMigrationChecksumTest {
         db.insert("insert into migrations (migration, batch) values ('2026_01_a', 1)");
         Migrator migrator = migrator(db, database, migration("2026_01_a", "a", "v1"));
 
-        IllegalStateException failure = assertThrows(IllegalStateException.class, migrator::run);
+        DiwanDatabaseException failure = assertThrows(DiwanDatabaseException.class, migrator::run);
+        assertEquals(DiwanDatabaseErrorCode.MIGRATIONS_TABLE_OUTDATED, failure.errorCode());
 
         assertTrue(failure.getMessage().contains("alter table migrations add column checksum varchar(64)"),
                 failure.getMessage());

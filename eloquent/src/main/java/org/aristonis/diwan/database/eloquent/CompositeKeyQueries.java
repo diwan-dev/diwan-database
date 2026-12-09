@@ -5,6 +5,8 @@ import java.util.Collection;
 import java.util.List;
 import org.aristonis.diwan.database.eloquent.internal.KeyChunks;
 import org.aristonis.diwan.database.eloquent.internal.KeyTuples;
+import org.aristonis.diwan.database.eloquent.exception.internal.ModelErrors;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.aristonis.diwan.database.query.Builder;
 
 /**
@@ -26,8 +28,9 @@ final class CompositeKeyQueries {
      * @param isNot {@code true} to exclude the keys instead of selecting them
      * @param <T> the model class
      * @return {@code builder}
-     * @throws IllegalArgumentException if a key is not a composite key of the right size, or the
-     *         keys need more bindings than one query allows
+     * @throws DiwanDatabaseException with code {@code KEY_SHAPE_MISMATCH} if a key is not a composite
+     *         key of the right size, or with code {@code QUERY_BINDING_LIMIT_EXCEEDED} if the keys
+     *         need more bindings than one query allows
      */
     static <T extends Model> EloquentBuilder<T> whereKey(EloquentBuilder<T> builder, Builder query, Object id,
             boolean isNot) {
@@ -53,21 +56,22 @@ final class CompositeKeyQueries {
      * @param keys the keys to split, never {@code null}
      * @param <T> the model class
      * @return the key lists in order, never {@code null}
-     * @throws IllegalArgumentException if the query leaves no room for one key, or has a limit or
-     *         offset and the keys need more than one query
+     * @throws DiwanDatabaseException with code {@code QUERY_BINDING_LIMIT_EXCEEDED} if the query
+     *         leaves no room for one key, or with code {@code LIMIT_SPANS_QUERIES} if it has a limit
+     *         or offset and the keys need more than one query
      */
     static <T extends Model> List<List<CompositeKey>> chunks(EloquentBuilder<T> builder, List<CompositeKey> keys) {
         int columnCount = builder.getModel().keyColumns().size();
         int used = builder.getBindings().size();
         int limit = limit(builder);
         if (limit - used < columnCount) {
-            throw new IllegalArgumentException("The query already holds " + used + " bindings of the limit of "
+            throw ModelErrors.queryBindingLimitExceeded("The query already holds " + used + " bindings of the limit of "
                     + limit + " per query; no room for a key of " + columnCount + " columns");
         }
         List<List<CompositeKey>> chunks = KeyChunks.chunks(keys, (limit - used) / columnCount);
         if (chunks.size() > 1 && hasLimitOrOffset(builder)) {
-            throw new IllegalArgumentException("A limit or offset cannot span " + chunks.size()
-                    + " queries; the keys need more than one query");
+            throw ModelErrors.limitSpansQueries("A limit or offset cannot span " + chunks.size()
+                    + " queries; the keys need more than one query", chunks.size());
         }
         return chunks;
     }
@@ -94,7 +98,7 @@ final class CompositeKeyQueries {
         int used = keyBindings + builder.getBindings().size();
         int limit = limit(builder);
         if (used > limit) {
-            throw new IllegalArgumentException("whereKey needs " + used + " bindings, over the limit of " + limit
+            throw ModelErrors.queryBindingLimitExceeded("whereKey needs " + used + " bindings, over the limit of " + limit
                     + " per query; use findMany or destroy, which split the keys");
         }
     }

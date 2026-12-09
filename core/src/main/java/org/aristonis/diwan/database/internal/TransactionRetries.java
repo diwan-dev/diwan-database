@@ -4,6 +4,8 @@ import java.util.function.Supplier;
 import org.aristonis.diwan.database.RetryAttempt;
 import org.aristonis.diwan.database.RetryKind;
 import org.aristonis.diwan.database.RetryPolicy;
+import org.aristonis.diwan.database.exception.internal.ConnectionErrors;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.aristonis.diwan.database.exception.DriverException;
 
 /**
@@ -72,7 +74,7 @@ final class TransactionRetries {
             concurrency = Sessions.findDriverFailure(recorded, driverFailure -> true);
         }
         if (concurrency == null) {
-            IllegalStateException broken = new IllegalStateException(MISSING_CAUSE);
+            DiwanDatabaseException broken = ConnectionErrors.concurrencyCauseMissing(MISSING_CAUSE);
             broken.addSuppressed(failure);
             throw broken;
         }

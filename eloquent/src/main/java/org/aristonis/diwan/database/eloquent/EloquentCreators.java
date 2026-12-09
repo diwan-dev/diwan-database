@@ -352,7 +352,7 @@ abstract class EloquentCreators<T extends Model> extends EloquentClauses<T> {
      * Deletes every matching row for good, skipping the soft-deleting scope. No model hooks run.
      *
      * @return the affected rows
-     * @throws IllegalStateException if the model does not soft delete
+     * @throws org.aristonis.diwan.database.exception.DiwanDatabaseException with code {@code SOFT_DELETES_NOT_ENABLED} if the model does not soft delete
      */
     public final int forceDelete() {
         requireSoftDeletes("forceDelete()");
@@ -364,7 +364,7 @@ abstract class EloquentCreators<T extends Model> extends EloquentClauses<T> {
      * soft-deleting scope would hide it. No model hooks run.
      *
      * @return the affected rows
-     * @throws IllegalStateException if the model does not soft delete
+     * @throws org.aristonis.diwan.database.exception.DiwanDatabaseException with code {@code SOFT_DELETES_NOT_ENABLED} if the model does not soft delete
      */
     public final int restore() {
         requireSoftDeletes("restore()");
@@ -379,7 +379,7 @@ abstract class EloquentCreators<T extends Model> extends EloquentClauses<T> {
      *
      * @param attributes the columns to match, never {@code null}
      * @return the model, never {@code null}
-     * @throws IllegalStateException if the model does not soft delete
+     * @throws org.aristonis.diwan.database.exception.DiwanDatabaseException with code {@code SOFT_DELETES_NOT_ENABLED} if the model does not soft delete
      */
     public final T restoreOrCreate(Map<String, ?> attributes) {
         return restoreOrCreate(attributes, new LinkedHashMap<String, Object>());
@@ -392,7 +392,7 @@ abstract class EloquentCreators<T extends Model> extends EloquentClauses<T> {
      * @param attributes the columns to match, never {@code null}
      * @param values more attributes for a new model, never {@code null}
      * @return the model, never {@code null}
-     * @throws IllegalStateException if the model does not soft delete
+     * @throws org.aristonis.diwan.database.exception.DiwanDatabaseException with code {@code SOFT_DELETES_NOT_ENABLED} if the model does not soft delete
      * @throws MassAssignmentException as {@link Model#fill(Map)}, for a new model
      */
     public final T restoreOrCreate(Map<String, ?> attributes, Map<String, ?> values) {
@@ -406,7 +406,7 @@ abstract class EloquentCreators<T extends Model> extends EloquentClauses<T> {
      *
      * @param attributes the columns to match, never {@code null}
      * @return the model, never {@code null}
-     * @throws IllegalStateException if the model does not soft delete
+     * @throws org.aristonis.diwan.database.exception.DiwanDatabaseException with code {@code SOFT_DELETES_NOT_ENABLED} if the model does not soft delete
      */
     public final T createOrRestore(Map<String, ?> attributes) {
         return createOrRestore(attributes, new LinkedHashMap<String, Object>());
@@ -419,7 +419,7 @@ abstract class EloquentCreators<T extends Model> extends EloquentClauses<T> {
      * @param attributes the columns to match, never {@code null}
      * @param values more attributes for the new model, never {@code null}
      * @return the model, never {@code null}
-     * @throws IllegalStateException if the model does not soft delete
+     * @throws org.aristonis.diwan.database.exception.DiwanDatabaseException with code {@code SOFT_DELETES_NOT_ENABLED} if the model does not soft delete
      * @throws UniqueConstraintViolationException if the insert is refused and no match is found
      */
     public final T createOrRestore(Map<String, ?> attributes, Map<String, ?> values) {
@@ -482,8 +482,8 @@ abstract class EloquentCreators<T extends Model> extends EloquentClauses<T> {
      *     or empty
      * @return the number of rows written, as the database reports it; 0 for no rows
      * @throws NullPointerException if an argument or a row is {@code null}
-     * @throws IllegalArgumentException if {@code uniqueBy} is empty or the rows are not alike
-     * @throws UnsupportedOperationException if the database cannot upsert, as SQLite before 3.24
+     * @throws org.aristonis.diwan.database.exception.DiwanDatabaseException if {@code uniqueBy} is empty or the rows are not alike
+     * @throws org.aristonis.diwan.database.exception.DiwanDatabaseException if the database cannot upsert, as SQLite before 3.24
      * @throws org.aristonis.diwan.database.exception.QueryException if the database refuses the statement
      */
     public final int upsert(List<? extends Map<String, ?>> rows, List<String> uniqueBy) {
@@ -503,8 +503,8 @@ abstract class EloquentCreators<T extends Model> extends EloquentClauses<T> {
      *     {@code updated_at} either
      * @return the number of rows written, as the database reports it; 0 for no rows
      * @throws NullPointerException if {@code rows}, {@code uniqueBy} or a row is {@code null}
-     * @throws IllegalArgumentException if {@code uniqueBy} is empty or the rows are not alike
-     * @throws UnsupportedOperationException if the database cannot upsert, as SQLite before 3.24
+     * @throws org.aristonis.diwan.database.exception.DiwanDatabaseException if {@code uniqueBy} is empty or the rows are not alike
+     * @throws org.aristonis.diwan.database.exception.DiwanDatabaseException if the database cannot upsert, as SQLite before 3.24
      * @throws org.aristonis.diwan.database.exception.QueryException if the database refuses the statement
      */
     public final int upsert(List<? extends Map<String, ?>> rows, List<String> uniqueBy, List<String> update) {
@@ -540,7 +540,7 @@ abstract class EloquentCreators<T extends Model> extends EloquentClauses<T> {
      * @param rows the rows, never {@code null}, all with the same columns
      * @return the number of rows inserted, as the database reports it; 0 for no rows
      * @throws NullPointerException if {@code rows} or a row is {@code null}
-     * @throws IllegalArgumentException if the rows are not alike
+     * @throws org.aristonis.diwan.database.exception.DiwanDatabaseException if the rows are not alike
      * @throws org.aristonis.diwan.database.exception.QueryException if the database refuses the insert
      */
     public final int insertOrIgnore(List<? extends Map<String, ?>> rows) {
@@ -560,7 +560,7 @@ abstract class EloquentCreators<T extends Model> extends EloquentClauses<T> {
      * @param rows the rows, never {@code null}, all with the same columns
      * @return {@code true} when the insert ran, also for no rows, which run no query
      * @throws NullPointerException if {@code rows} or a row is {@code null}
-     * @throws IllegalArgumentException if the filled rows are not alike
+     * @throws org.aristonis.diwan.database.exception.DiwanDatabaseException if the filled rows are not alike
      * @throws org.aristonis.diwan.database.exception.QueryException if the database refuses the insert
      */
     public final boolean fillAndInsert(List<? extends Map<String, ?>> rows) {
@@ -581,7 +581,7 @@ abstract class EloquentCreators<T extends Model> extends EloquentClauses<T> {
      * @return the number of rows inserted, as the database reports it; 0 for no rows, which run no
      *     query
      * @throws NullPointerException if {@code rows} or a row is {@code null}
-     * @throws IllegalArgumentException if the filled rows are not alike
+     * @throws org.aristonis.diwan.database.exception.DiwanDatabaseException if the filled rows are not alike
      * @throws org.aristonis.diwan.database.exception.QueryException if the database refuses the insert
      */
     public final int fillAndInsertOrIgnore(List<? extends Map<String, ?>> rows) {

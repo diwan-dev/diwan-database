@@ -1,5 +1,7 @@
 package org.aristonis.diwan.database.migrations.internal;
 
+import org.aristonis.diwan.database.exception.internal.MigrationErrors;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.aristonis.diwan.database.Internal;
 import org.aristonis.diwan.database.migrations.Migration;
 import java.util.Objects;
@@ -28,21 +30,22 @@ public final class MigrationNames {
      * @param name the name, may be {@code null}
      * @return the same name
      * @throws NullPointerException if {@code name} is {@code null}
-     * @throws IllegalArgumentException if the name is blank, too long or has a control character
+     * @throws DiwanDatabaseException with code {@code INVALID_MIGRATION_NAME} if the name is blank, too long
+     *     or has a control character
      */
     @Internal
     public static String checkName(String name) {
         Objects.requireNonNull(name, "name");
         if (name.trim().isEmpty()) {
-            throw new IllegalArgumentException("Migration name is blank");
+            throw MigrationErrors.invalidMigrationName("Migration name is blank");
         }
         if (name.length() > MAX_NAME_LENGTH) {
-            throw new IllegalArgumentException(
+            throw MigrationErrors.invalidMigrationName(
                     "Migration name is longer than " + MAX_NAME_LENGTH + " characters");
         }
         for (int i = 0; i < name.length(); i++) {
             if (Character.isISOControl(name.charAt(i))) {
-                throw new IllegalArgumentException("Migration name contains a control character");
+                throw MigrationErrors.invalidMigrationName("Migration name contains a control character");
             }
         }
         return name;
@@ -58,15 +61,16 @@ public final class MigrationNames {
      * @param table the table name, may be {@code null}
      * @return the same name
      * @throws NullPointerException if {@code table} is {@code null}
-     * @throws IllegalArgumentException if the name breaks the rule above or is longer than
-     *     {@value #MAX_TABLE_LENGTH} characters
+     * @throws DiwanDatabaseException with code {@code INVALID_MIGRATIONS_TABLE_NAME} if the name breaks the
+     *     rule above or is longer than {@value #MAX_TABLE_LENGTH} characters
      */
     @Internal
     public static String checkTable(String table) {
         Objects.requireNonNull(table, "table");
         if (table.isEmpty() || table.length() > MAX_TABLE_LENGTH || !isPlainIdentifier(table)) {
             // The name is not echoed: it may come from configuration a caller does not control.
-            throw new IllegalArgumentException("Migrations table name must match [a-z_][a-z0-9_]* and be at most "
+            throw MigrationErrors.invalidMigrationsTableName(
+                    "Migrations table name must match [a-z_][a-z0-9_]* and be at most "
                     + MAX_TABLE_LENGTH + " characters, prefix included");
         }
         return table;
@@ -82,7 +86,8 @@ public final class MigrationNames {
      * @param group the group name, never {@code null}
      * @return the same name, never {@code null}
      * @throws NullPointerException if {@code group} is {@code null}
-     * @throws IllegalArgumentException if the name breaks the rule above
+     * @throws DiwanDatabaseException with code {@code INVALID_MIGRATION_GROUP_NAME} if the name breaks the
+     *     rule above
      */
     @Internal
     public static String checkGroup(String group) {
@@ -93,7 +98,8 @@ public final class MigrationNames {
             isValid = (c >= 'a' && c <= 'z') || c == '_' || (c >= '0' && c <= '9');
         }
         if (!isValid) {
-            throw new IllegalArgumentException("Migration group name must match [a-z0-9_]+ and be at most "
+            throw MigrationErrors.invalidMigrationGroupName(
+                    "Migration group name must match [a-z0-9_]+ and be at most "
                     + MAX_GROUP_LENGTH + " characters");
         }
         return group;

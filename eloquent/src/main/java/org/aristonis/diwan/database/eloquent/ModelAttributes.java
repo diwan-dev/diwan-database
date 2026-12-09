@@ -8,6 +8,8 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
 import org.aristonis.diwan.database.eloquent.casts.CastValues;
+import org.aristonis.diwan.database.eloquent.exception.internal.ModelErrors;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 
 /**
  * The attribute layer of {@link Model}: current values, the originals last read or saved, the
@@ -127,7 +129,7 @@ abstract class ModelAttributes extends ModelConfig {
      *
      * @param key the attribute
      * @return the value, or {@code null} when absent or {@code null}
-     * @throws IllegalArgumentException if the value is not a whole number in the {@code long} range
+     * @throws DiwanDatabaseException with code {@code VALUE_NOT_CONVERTIBLE} if the value is not a whole number in the {@code long} range
      */
     public Long getLong(String key) {
         Object value = getAttribute(key);
@@ -139,7 +141,8 @@ abstract class ModelAttributes extends ModelConfig {
      *
      * @param key the attribute
      * @return the value, or {@code null} when absent or {@code null}
-     * @throws IllegalArgumentException if the value is not a whole number in the {@code int} range
+     * @throws DiwanDatabaseException with code {@code ATTRIBUTE_OUT_OF_RANGE} if the value is outside
+     *     the {@code int} range
      */
     public Integer getInteger(String key) {
         Long value = getLong(key);
@@ -147,7 +150,7 @@ abstract class ModelAttributes extends ModelConfig {
             return null;
         }
         if (value < Integer.MIN_VALUE || value > Integer.MAX_VALUE) {
-            throw new IllegalArgumentException("The value of " + key + " is outside the int range");
+            throw ModelErrors.attributeOutOfRange("The value of " + key + " is outside the int range");
         }
         return value.intValue();
     }
@@ -157,7 +160,7 @@ abstract class ModelAttributes extends ModelConfig {
      *
      * @param key the attribute
      * @return the value, or {@code null} when absent or {@code null}
-     * @throws IllegalArgumentException if the value is not a number
+     * @throws DiwanDatabaseException with code {@code VALUE_NOT_CONVERTIBLE} if the value is not a number
      */
     public Double getDouble(String key) {
         Object value = getAttribute(key);
@@ -176,7 +179,7 @@ abstract class ModelAttributes extends ModelConfig {
      *
      * @param key the attribute
      * @return the value, or {@code null} when absent or {@code null}
-     * @throws IllegalArgumentException if the value is not a finite number
+     * @throws DiwanDatabaseException with code {@code VALUE_NOT_CONVERTIBLE} if the value is not a finite number
      */
     public BigDecimal getBigDecimal(String key) {
         Object value = getAttribute(key);
@@ -189,7 +192,7 @@ abstract class ModelAttributes extends ModelConfig {
      *
      * @param key the attribute
      * @return the value, or {@code null} when absent or {@code null}
-     * @throws IllegalArgumentException if the value is other text or another type
+     * @throws DiwanDatabaseException with code {@code VALUE_NOT_CONVERTIBLE} if the value is other text or another type
      */
     public Boolean getBoolean(String key) {
         Object value = getAttribute(key);
@@ -203,7 +206,7 @@ abstract class ModelAttributes extends ModelConfig {
      *
      * @param key the attribute
      * @return the moment, or {@code null} when absent or {@code null}
-     * @throws IllegalArgumentException if the value is not a moment in any of those forms
+     * @throws DiwanDatabaseException with code {@code VALUE_NOT_CONVERTIBLE} if the value is not a moment in any of those forms
      */
     public Instant getInstant(String key) {
         Object value = getAttribute(key);

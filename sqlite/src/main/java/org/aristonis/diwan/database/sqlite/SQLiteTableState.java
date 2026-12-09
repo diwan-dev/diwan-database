@@ -4,6 +4,7 @@ import org.aristonis.diwan.database.sqlite.SQLiteSchemaGrammar;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import org.aristonis.diwan.database.exception.internal.SchemaErrors;
 import org.aristonis.diwan.database.Connection;
 
 /**
@@ -120,7 +121,7 @@ final class SQLiteTableState {
     void addColumn(String name, String type, List<String> allowed, String rest, SQLiteChecks.Kind typeCheck,
             boolean hasRun) {
         if (find(name) != null) {
-            throw new IllegalArgumentException("Column " + name + " already exists in table " + table);
+            throw SqliteErrors.columnAlreadyExists("Column " + name + " already exists in table " + table, table, name);
         }
         // A column not yet in the live table has nothing to copy; it takes its default.
         Column column = new Column(name, hasRun ? name : null, type, rest);
@@ -136,7 +137,8 @@ final class SQLiteTableState {
     void changeColumn(String name, String type, List<String> allowed, String rest, SQLiteChecks.Kind typeCheck) {
         Column column = require(name);
         if (autoIncrementColumn != null && autoIncrementColumn.equalsIgnoreCase(name)) {
-            throw new IllegalArgumentException("Column " + name + " is auto-increment and cannot be changed");
+            throw SqliteErrors.autoIncrementColumnLocked(
+                    "Column " + name + " is auto-increment and cannot be changed", table, name);
         }
         column.type = type;
         column.rest = rest;
@@ -156,7 +158,7 @@ final class SQLiteTableState {
 
     void addCheck(String name, String sql) {
         if (findCheck(name) != null) {
-            throw new IllegalArgumentException("Table " + table + " already has a check named " + name);
+            throw SqliteErrors.checkAlreadyExists("Table " + table + " already has a check named " + name, table);
         }
         checks.add(new TableCheck(name, sql));
     }
@@ -164,7 +166,7 @@ final class SQLiteTableState {
     void dropCheck(String name) {
         TableCheck check = findCheck(name);
         if (check == null) {
-            throw new IllegalArgumentException("Table " + table + " has no table check named " + name);
+            throw SqliteErrors.checkNotFound("Table " + table + " has no table check named " + name, table);
         }
         checks.remove(check);
     }
@@ -197,14 +199,14 @@ final class SQLiteTableState {
         }
         for (Index index : indexes) {
             if (index.rawSql != null && names(index.rawSql, name)) {
-                throw new UnsupportedOperationException("Column " + name + " of table " + table + " is named in"
+                throw SqliteErrors.unsupportedSchemaChange("Column " + name + " of table " + table + " is named in"
                         + " expression index " + index.name + ", which a SQLite table rebuild cannot rewrite;"
-                        + " drop the index first");
+                        + " drop the index first", table);
             }
             if (index.where != null && names(index.where, name)) {
-                throw new UnsupportedOperationException("Column " + name + " of table " + table + " is named in the"
-                        + " condition of partial index " + index.name + ", which a SQLite table rebuild cannot"
-                        + " rewrite; drop the index first");
+                throw SqliteErrors.unsupportedSchemaChange("Column " + name + " of table " + table + " is named in"
+                        + " the condition of partial index " + index.name + ", which a SQLite table rebuild cannot"
+                        + " rewrite; drop the index first", table);
             }
         }
     }
@@ -212,9 +214,9 @@ final class SQLiteTableState {
     // Constraint names and function names are skipped, so a column called "length" can still be renamed.
     private void refuseIfNames(String expression, String name) {
         if (names(expression, name)) {
-            throw new UnsupportedOperationException("Column " + name + " of table " + table + " is named in a"
+            throw SqliteErrors.unsupportedSchemaChange("Column " + name + " of table " + table + " is named in a"
                     + " check or generated column, which a SQLite table rebuild cannot rewrite; drop or change"
-                    + " that first");
+                    + " that first", table);
         }
     }
 
@@ -243,7 +245,7 @@ final class SQLiteTableState {
         }
         refuseIfUsed(name, primaryKey, "the primary key");
         if (autoIncrementColumn != null && autoIncrementColumn.equalsIgnoreCase(name)) {
-            throw new IllegalArgumentException("Column " + name + " is the primary key; drop it before the column");
+            throw SchemaErrors.columnInUse("Column " + name + " is the primary key; drop it before the column", name);
         }
         columns.remove(column);
     }
@@ -251,7 +253,7 @@ final class SQLiteTableState {
     void renameColumn(String from, String to, boolean hasRun) {
         Column column = require(from);
         if (find(to) != null) {
-            throw new IllegalArgumentException("Column " + to + " already exists in table " + table);
+            throw SqliteErrors.columnAlreadyExists("Column " + to + " already exists in table " + table, table, to);
         }
         column.name = to;
         if (hasRun) {
@@ -274,7 +276,8 @@ final class SQLiteTableState {
 
     void setPrimaryKey(List<String> columnsOfKey) {
         if (!primaryKey.isEmpty() || autoIncrementColumn != null) {
-            throw new IllegalArgumentException("Table " + table + " already has a primary key; drop it first");
+            throw SqliteErrors.primaryKeyAlreadyExists(
+                    "Table " + table + " already has a primary key; drop it first", table);
         }
         for (String name : columnsOfKey) {
             primaryKey.add(require(name).name);
@@ -283,7 +286,7 @@ final class SQLiteTableState {
 
     void dropPrimaryKey() {
         if (primaryKey.isEmpty() && autoIncrementColumn == null) {
-            throw new IllegalArgumentException("Table " + table + " has no primary key");
+            throw SqliteErrors.primaryKeyNotFound("Table " + table + " has no primary key", table);
         }
         primaryKey.clear();
         autoIncrementColumn = null;
@@ -303,7 +306,7 @@ final class SQLiteTableState {
                 return;
             }
         }
-        throw new IllegalArgumentException("Table " + table + " has no foreign key on " + columnsOfKey);
+        throw SqliteErrors.foreignKeyNotFound("Table " + table + " has no foreign key on " + columnsOfKey, table);
     }
 
     void addIndex(Index index) {
@@ -324,8 +327,8 @@ final class SQLiteTableState {
                 return index;
             }
         }
-        throw new IllegalArgumentException("Table " + table + " has no index " + name
-                + " that can be changed; a unique constraint written into the table cannot be");
+        throw SqliteErrors.indexNotFound("Table " + table + " has no index " + name
+                + " that can be changed; a unique constraint written into the table cannot be", table);
     }
 
     /** Marks every column as present under its current name, as after a rebuild. */
@@ -338,7 +341,7 @@ final class SQLiteTableState {
     private Column require(String name) {
         Column column = find(name);
         if (column == null) {
-            throw new IllegalArgumentException("Table " + table + " has no column " + name);
+            throw SqliteErrors.columnNotFound("Table " + table + " has no column " + name, table, name);
         }
         return column;
     }
@@ -355,8 +358,8 @@ final class SQLiteTableState {
     private void refuseIfUsed(String name, List<String> used, String what) {
         for (String column : used) {
             if (column.equalsIgnoreCase(name)) {
-                throw new IllegalArgumentException("Column " + name + " of table " + table + " is used by " + what
-                        + "; drop it before the column");
+                throw SchemaErrors.columnInUse("Column " + name + " of table " + table + " is used by " + what
+                        + "; drop it before the column", name);
             }
         }
     }

@@ -1,6 +1,5 @@
 package org.aristonis.diwan.database.eloquent.relations;
 
-import org.aristonis.diwan.database.eloquent.exception.RelationNotFoundException;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
@@ -13,8 +12,11 @@ import java.util.function.Consumer;
 import org.aristonis.diwan.database.eloquent.CompositeKey;
 import org.aristonis.diwan.database.eloquent.EloquentBuilder;
 import org.aristonis.diwan.database.eloquent.Model;
+import org.aristonis.diwan.database.eloquent.exception.RelationNotFoundException;
+import org.aristonis.diwan.database.eloquent.exception.internal.RelationErrors;
 import org.aristonis.diwan.database.eloquent.internal.AliasCounter;
 import org.aristonis.diwan.database.eloquent.internal.KeyPairs;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 
 /**
  * A relation whose related rows hold the key: the related table has a foreign key column that
@@ -67,7 +69,7 @@ public abstract class HasOneOrMany<R extends Model, S extends HasOneOrMany<R, S>
         super(query, parent, null);
         Objects.requireNonNull(pairs, "pairs");
         if (!pairs.isMultiPair()) {
-            throw new IllegalArgumentException("A relation over key lists needs at least 2 column pairs");
+            throw RelationErrors.relationKeyListTooShort("A relation over key lists needs at least 2 column pairs");
         }
         this.pairs = pairs;
         this.foreignKey = null;
@@ -107,7 +109,7 @@ public abstract class HasOneOrMany<R extends Model, S extends HasOneOrMany<R, S>
      * {@code comments.post_id}.
      *
      * @return the qualified foreign key, never {@code null}
-     * @throws IllegalStateException if the relation matches several key columns
+     * @throws DiwanDatabaseException if the relation matches several key columns
      */
     public final String getQualifiedForeignKeyName() {
         if (pairs != null) {
@@ -120,7 +122,7 @@ public abstract class HasOneOrMany<R extends Model, S extends HasOneOrMany<R, S>
      * Returns the foreign key column on the related table, without the table.
      *
      * @return the bare foreign key, never {@code null}
-     * @throws IllegalStateException if the relation matches several key columns
+     * @throws DiwanDatabaseException if the relation matches several key columns
      */
     public final String getForeignKeyName() {
         if (pairs != null) {
@@ -133,7 +135,7 @@ public abstract class HasOneOrMany<R extends Model, S extends HasOneOrMany<R, S>
      * Returns the parent's column the foreign key points at.
      *
      * @return the local key column, never {@code null}
-     * @throws IllegalStateException if the relation matches several key columns
+     * @throws DiwanDatabaseException if the relation matches several key columns
      */
     public final String getLocalKeyName() {
         if (pairs != null) {
@@ -171,7 +173,7 @@ public abstract class HasOneOrMany<R extends Model, S extends HasOneOrMany<R, S>
      *     never {@code null}
      * @return the new unsaved related model, never {@code null}
      * @throws NullPointerException if {@code attributes} is {@code null}
-     * @throws IllegalStateException if the parent has no local key value, such as before it is
+     * @throws DiwanDatabaseException if the parent has no local key value, such as before it is
      *     saved
      * @throws org.aristonis.diwan.database.eloquent.exception.MassAssignmentException if the related
      *     model's guards refuse an attribute
@@ -193,7 +195,7 @@ public abstract class HasOneOrMany<R extends Model, S extends HasOneOrMany<R, S>
      * @param model the related model, never {@code null}
      * @return the same model
      * @throws NullPointerException if {@code model} is {@code null}
-     * @throws IllegalStateException if the parent has no local key value, or the model has no
+     * @throws DiwanDatabaseException if the parent has no local key value, or the model has no
      *     connection
      * @throws org.aristonis.diwan.database.exception.QueryException if the database refuses the statement
      */
@@ -214,7 +216,7 @@ public abstract class HasOneOrMany<R extends Model, S extends HasOneOrMany<R, S>
      * @param models the related models, never {@code null}, no {@code null} element
      * @return the models, in order, never {@code null}
      * @throws NullPointerException if {@code models} or an element is {@code null}
-     * @throws IllegalStateException if the parent has no local key value
+     * @throws DiwanDatabaseException if the parent has no local key value
      * @throws org.aristonis.diwan.database.exception.QueryException if the database refuses a statement
      */
     public final List<R> saveMany(Collection<? extends R> models) {
@@ -234,7 +236,7 @@ public abstract class HasOneOrMany<R extends Model, S extends HasOneOrMany<R, S>
      *     never {@code null}
      * @return the saved related model, never {@code null}
      * @throws NullPointerException if {@code attributes} is {@code null}
-     * @throws IllegalStateException if the parent has no local key value
+     * @throws DiwanDatabaseException if the parent has no local key value
      * @throws org.aristonis.diwan.database.eloquent.exception.MassAssignmentException if the related
      *     model's guards refuse an attribute
      * @throws org.aristonis.diwan.database.exception.QueryException if the database refuses the statement
@@ -252,7 +254,7 @@ public abstract class HasOneOrMany<R extends Model, S extends HasOneOrMany<R, S>
      * @param records the attribute maps, never {@code null}, no {@code null} element
      * @return the saved related models, in order, never {@code null}
      * @throws NullPointerException if {@code records} or an element is {@code null}
-     * @throws IllegalStateException if the parent has no local key value
+     * @throws DiwanDatabaseException if the parent has no local key value
      * @throws org.aristonis.diwan.database.eloquent.exception.MassAssignmentException if the related
      *     model's guards refuse an attribute
      * @throws org.aristonis.diwan.database.exception.QueryException if the database refuses a statement
@@ -391,7 +393,7 @@ public abstract class HasOneOrMany<R extends Model, S extends HasOneOrMany<R, S>
      * local key. A polymorphic relation adds its type.
      *
      * @param child the related model to fill, never {@code null}
-     * @throws IllegalStateException if the parent has no local key value
+     * @throws DiwanDatabaseException if the parent has no local key value
      */
     void setForeignAttributes(Model child) {
         if (pairs != null) {
@@ -424,9 +426,9 @@ public abstract class HasOneOrMany<R extends Model, S extends HasOneOrMany<R, S>
                 if (getParent().getAttribute(local) == null) {
                     String name = getRelationName() == null ? String.join(", ", foreignKeyNames)
                             : getRelationName();
-                    throw new IllegalStateException("Cannot write through relation [" + name + "] of ["
+                    throw RelationErrors.modelKeyMissing("Cannot write through relation [" + name + "] of ["
                             + getParent().getClass().getName() + "]: the parent has no [" + local
-                            + "] value; save the parent first");
+                            + "] value; save the parent first", getParent().getClass().getName());
                 }
             }
             return getParentKey();
@@ -435,9 +437,9 @@ public abstract class HasOneOrMany<R extends Model, S extends HasOneOrMany<R, S>
         if (parentKey == null) {
             // Writing with a null key would save orphans.
             String name = getRelationName() == null ? foreignKeyName : getRelationName();
-            throw new IllegalStateException("Cannot write through relation [" + name + "] of ["
+            throw RelationErrors.modelKeyMissing("Cannot write through relation [" + name + "] of ["
                     + getParent().getClass().getName() + "]: the parent has no [" + localKey
-                    + "] value; save the parent first");
+                    + "] value; save the parent first", getParent().getClass().getName());
         }
         return parentKey;
     }
@@ -460,8 +462,8 @@ public abstract class HasOneOrMany<R extends Model, S extends HasOneOrMany<R, S>
      *
      * @param columns the columns to their aggregate, in order, never {@code null}
      * @param constraint the constraint for every subquery, or {@code null}
-     * @throws IllegalStateException if the lazy query was already built
-     * @throws IllegalArgumentException if a column or an aggregate is invalid
+     * @throws DiwanDatabaseException if the lazy query was already built
+     * @throws DiwanDatabaseException if a column or an aggregate is invalid
      */
     final void useOneOfMany(Map<String, String> columns, Consumer<EloquentBuilder<R>> constraint) {
         if (pairs != null) {
@@ -474,10 +476,11 @@ public abstract class HasOneOrMany<R extends Model, S extends HasOneOrMany<R, S>
                 getRelated().getKeyName(), OneOfMany.adapt(constraint), oneOfManyAlias);
     }
 
-    private IllegalStateException alreadyBuilt() {
-        return new IllegalStateException("Relation [" + getQualifiedForeignKeyName() + "] of ["
+    private DiwanDatabaseException alreadyBuilt() {
+        return RelationErrors.relationQueryAlreadyBuilt("Relation [" + getQualifiedForeignKeyName() + "] of ["
                 + getParent().getClass().getName()
-                + "] already built its query; call the ofMany method before the first read");
+                + "] already built its query; call the ofMany method before the first read",
+                getParent().getClass().getName());
     }
 
     /**
@@ -485,8 +488,8 @@ public abstract class HasOneOrMany<R extends Model, S extends HasOneOrMany<R, S>
      *
      * @param alias the alias, never {@code null} or blank
      * @throws NullPointerException if {@code alias} is {@code null}
-     * @throws IllegalArgumentException if {@code alias} is blank
-     * @throws IllegalStateException if the lazy query was already built
+     * @throws DiwanDatabaseException if {@code alias} is blank
+     * @throws DiwanDatabaseException if the lazy query was already built
      */
     final void useOneOfManyAlias(String alias) {
         if (pairs != null) {
@@ -497,7 +500,7 @@ public abstract class HasOneOrMany<R extends Model, S extends HasOneOrMany<R, S>
         }
         Objects.requireNonNull(alias, "alias");
         if (alias.trim().isEmpty()) {
-            throw new IllegalArgumentException("The ofMany alias must not be blank");
+            throw RelationErrors.invalidOfmanyAlias("The ofMany alias must not be blank");
         }
         oneOfMany = oneOfMany == null ? null : oneOfMany.withAlias(alias);
         oneOfManyAlias = alias;

@@ -39,7 +39,7 @@ abstract class EloquentWheres<T extends Model> {
      * @param value the value, as the base builder accepts it
      * @return this builder
      * @throws NullPointerException if a required argument is {@code null}
-     * @throws IllegalArgumentException if the base builder refuses an argument
+     * @throws org.aristonis.diwan.database.exception.DiwanDatabaseException if the base builder refuses an argument
      */
     public final EloquentBuilder<T> where(String column, Object value) {
         query.where(column, value);
@@ -54,7 +54,7 @@ abstract class EloquentWheres<T extends Model> {
      * @param value the value, as the base builder accepts it
      * @return this builder
      * @throws NullPointerException if a required argument is {@code null}
-     * @throws IllegalArgumentException if the base builder refuses an argument
+     * @throws org.aristonis.diwan.database.exception.DiwanDatabaseException if the base builder refuses an argument
      */
     public final EloquentBuilder<T> where(String column, String operator, Object value) {
         query.where(column, operator, value);
@@ -67,7 +67,7 @@ abstract class EloquentWheres<T extends Model> {
      * @param values the values
      * @return this builder
      * @throws NullPointerException if a required argument is {@code null}
-     * @throws IllegalArgumentException if the base builder refuses an argument
+     * @throws org.aristonis.diwan.database.exception.DiwanDatabaseException if the base builder refuses an argument
      */
     public final EloquentBuilder<T> where(Map<String, ?> values) {
         query.where(values);
@@ -80,7 +80,7 @@ abstract class EloquentWheres<T extends Model> {
      * @param nested builds the nested clauses
      * @return this builder
      * @throws NullPointerException if a required argument is {@code null}
-     * @throws IllegalArgumentException if the base builder refuses an argument
+     * @throws org.aristonis.diwan.database.exception.DiwanDatabaseException if the base builder refuses an argument
      */
     public final EloquentBuilder<T> where(Consumer<Builder> nested) {
         query.where(nested);
@@ -94,7 +94,7 @@ abstract class EloquentWheres<T extends Model> {
      * @param value the value, as the base builder accepts it
      * @return this builder
      * @throws NullPointerException if a required argument is {@code null}
-     * @throws IllegalArgumentException if the base builder refuses an argument
+     * @throws org.aristonis.diwan.database.exception.DiwanDatabaseException if the base builder refuses an argument
      */
     public final EloquentBuilder<T> orWhere(String column, Object value) {
         query.orWhere(column, value);
@@ -109,7 +109,7 @@ abstract class EloquentWheres<T extends Model> {
      * @param value the value, as the base builder accepts it
      * @return this builder
      * @throws NullPointerException if a required argument is {@code null}
-     * @throws IllegalArgumentException if the base builder refuses an argument
+     * @throws org.aristonis.diwan.database.exception.DiwanDatabaseException if the base builder refuses an argument
      */
     public final EloquentBuilder<T> orWhere(String column, String operator, Object value) {
         query.orWhere(column, operator, value);
@@ -122,7 +122,7 @@ abstract class EloquentWheres<T extends Model> {
      * @param values the values
      * @return this builder
      * @throws NullPointerException if a required argument is {@code null}
-     * @throws IllegalArgumentException if the base builder refuses an argument
+     * @throws org.aristonis.diwan.database.exception.DiwanDatabaseException if the base builder refuses an argument
      */
     public final EloquentBuilder<T> orWhere(Map<String, ?> values) {
         query.orWhere(values);
@@ -135,7 +135,7 @@ abstract class EloquentWheres<T extends Model> {
      * @param nested builds the nested clauses
      * @return this builder
      * @throws NullPointerException if a required argument is {@code null}
-     * @throws IllegalArgumentException if the base builder refuses an argument
+     * @throws org.aristonis.diwan.database.exception.DiwanDatabaseException if the base builder refuses an argument
      */
     public final EloquentBuilder<T> orWhere(Consumer<Builder> nested) {
         query.orWhere(nested);
@@ -149,7 +149,7 @@ abstract class EloquentWheres<T extends Model> {
      * @param value the value, as the base builder accepts it
      * @return this builder
      * @throws NullPointerException if a required argument is {@code null}
-     * @throws IllegalArgumentException if the base builder refuses an argument
+     * @throws org.aristonis.diwan.database.exception.DiwanDatabaseException if the base builder refuses an argument
      */
     public final EloquentBuilder<T> whereNot(String column, Object value) {
         query.whereNot(column, value);
@@ -162,7 +162,7 @@ abstract class EloquentWheres<T extends Model> {
      * @param nested builds the nested clauses
      * @return this builder
      * @throws NullPointerException if a required argument is {@code null}
-     * @throws IllegalArgumentException if the base builder refuses an argument
+     * @throws org.aristonis.diwan.database.exception.DiwanDatabaseException if the base builder refuses an argument
      */
     public final EloquentBuilder<T> whereNot(Consumer<Builder> nested) {
         query.whereNot(nested);
@@ -176,7 +176,7 @@ abstract class EloquentWheres<T extends Model> {
      * @param second the second column
      * @return this builder
      * @throws NullPointerException if a required argument is {@code null}
-     * @throws IllegalArgumentException if the base builder refuses an argument
+     * @throws org.aristonis.diwan.database.exception.DiwanDatabaseException if the base builder refuses an argument
      */
     public final EloquentBuilder<T> whereColumn(String first, String second) {
         query.whereColumn(first, second);
@@ -191,7 +191,7 @@ abstract class EloquentWheres<T extends Model> {
      * @param second the second column
      * @return this builder
      * @throws NullPointerException if a required argument is {@code null}
-     * @throws IllegalArgumentException if the base builder refuses an argument
+     * @throws org.aristonis.diwan.database.exception.DiwanDatabaseException if the base builder refuses an argument
      */
     public final EloquentBuilder<T> whereColumn(String first, String operator, String second) {
         query.whereColumn(first, operator, second);
@@ -204,7 +204,7 @@ abstract class EloquentWheres<T extends Model> {
      * @param sql the SQL
      * @return this builder
      * @throws NullPointerException if a required argument is {@code null}
-     * @throws IllegalArgumentException if the base builder refuses an argument
+     * @throws org.aristonis.diwan.database.exception.DiwanDatabaseException if the base builder refuses an argument
      */
     public final EloquentBuilder<T> whereRaw(String sql) {
         query.whereRaw(sql);
@@ -218,7 +218,7 @@ abstract class EloquentWheres<T extends Model> {
      * @param bindings the bindings
      * @return this builder
      * @throws NullPointerException if a required argument is {@code null}
-     * @throws IllegalArgumentException if the base builder refuses an argument
+     * @throws org.aristonis.diwan.database.exception.DiwanDatabaseException if the base builder refuses an argument
      */
     public final EloquentBuilder<T> whereRaw(String sql, List<?> bindings) {
         query.whereRaw(sql, bindings);
@@ -231,7 +231,7 @@ abstract class EloquentWheres<T extends Model> {
      * @param sql the SQL
      * @return this builder
      * @throws NullPointerException if a required argument is {@code null}
-     * @throws IllegalArgumentException if the base builder refuses an argument
+     * @throws org.aristonis.diwan.database.exception.DiwanDatabaseException if the base builder refuses an argument
      */
     public final EloquentBuilder<T> orWhereRaw(String sql) {
         query.orWhereRaw(sql);
@@ -245,7 +245,7 @@ abstract class EloquentWheres<T extends Model> {
      * @param bindings the bindings
      * @return this builder
      * @throws NullPointerException if a required argument is {@code null}
-     * @throws IllegalArgumentException if the base builder refuses an argument
+     * @throws org.aristonis.diwan.database.exception.DiwanDatabaseException if the base builder refuses an argument
      */
     public final EloquentBuilder<T> orWhereRaw(String sql, List<?> bindings) {
         query.orWhereRaw(sql, bindings);
@@ -259,7 +259,7 @@ abstract class EloquentWheres<T extends Model> {
      * @param values the values
      * @return this builder
      * @throws NullPointerException if a required argument is {@code null}
-     * @throws IllegalArgumentException if the base builder refuses an argument
+     * @throws org.aristonis.diwan.database.exception.DiwanDatabaseException if the base builder refuses an argument
      */
     public final EloquentBuilder<T> whereIn(String column, Collection<?> values) {
         query.whereIn(column, values);
@@ -273,7 +273,7 @@ abstract class EloquentWheres<T extends Model> {
      * @param values the values
      * @return this builder
      * @throws NullPointerException if a required argument is {@code null}
-     * @throws IllegalArgumentException if the base builder refuses an argument
+     * @throws org.aristonis.diwan.database.exception.DiwanDatabaseException if the base builder refuses an argument
      */
     public final EloquentBuilder<T> whereNotIn(String column, Collection<?> values) {
         query.whereNotIn(column, values);
@@ -287,7 +287,7 @@ abstract class EloquentWheres<T extends Model> {
      * @param values the values
      * @return this builder
      * @throws NullPointerException if a required argument is {@code null}
-     * @throws IllegalArgumentException if the base builder refuses an argument
+     * @throws org.aristonis.diwan.database.exception.DiwanDatabaseException if the base builder refuses an argument
      */
     public final EloquentBuilder<T> orWhereIn(String column, Collection<?> values) {
         query.orWhereIn(column, values);
@@ -301,7 +301,7 @@ abstract class EloquentWheres<T extends Model> {
      * @param values the values
      * @return this builder
      * @throws NullPointerException if a required argument is {@code null}
-     * @throws IllegalArgumentException if the base builder refuses an argument
+     * @throws org.aristonis.diwan.database.exception.DiwanDatabaseException if the base builder refuses an argument
      */
     public final EloquentBuilder<T> orWhereNotIn(String column, Collection<?> values) {
         query.orWhereNotIn(column, values);
@@ -314,7 +314,7 @@ abstract class EloquentWheres<T extends Model> {
      * @param columns the columns
      * @return this builder
      * @throws NullPointerException if a required argument is {@code null}
-     * @throws IllegalArgumentException if the base builder refuses an argument
+     * @throws org.aristonis.diwan.database.exception.DiwanDatabaseException if the base builder refuses an argument
      */
     public final EloquentBuilder<T> whereNull(String... columns) {
         query.whereNull(columns);
@@ -327,7 +327,7 @@ abstract class EloquentWheres<T extends Model> {
      * @param columns the columns
      * @return this builder
      * @throws NullPointerException if a required argument is {@code null}
-     * @throws IllegalArgumentException if the base builder refuses an argument
+     * @throws org.aristonis.diwan.database.exception.DiwanDatabaseException if the base builder refuses an argument
      */
     public final EloquentBuilder<T> whereNotNull(String... columns) {
         query.whereNotNull(columns);
@@ -340,7 +340,7 @@ abstract class EloquentWheres<T extends Model> {
      * @param column the column
      * @return this builder
      * @throws NullPointerException if a required argument is {@code null}
-     * @throws IllegalArgumentException if the base builder refuses an argument
+     * @throws org.aristonis.diwan.database.exception.DiwanDatabaseException if the base builder refuses an argument
      */
     public final EloquentBuilder<T> orWhereNull(String column) {
         query.orWhereNull(column);
@@ -353,7 +353,7 @@ abstract class EloquentWheres<T extends Model> {
      * @param column the column
      * @return this builder
      * @throws NullPointerException if a required argument is {@code null}
-     * @throws IllegalArgumentException if the base builder refuses an argument
+     * @throws org.aristonis.diwan.database.exception.DiwanDatabaseException if the base builder refuses an argument
      */
     public final EloquentBuilder<T> orWhereNotNull(String column) {
         query.orWhereNotNull(column);
@@ -367,7 +367,7 @@ abstract class EloquentWheres<T extends Model> {
      * @param range the two bounds
      * @return this builder
      * @throws NullPointerException if a required argument is {@code null}
-     * @throws IllegalArgumentException if the base builder refuses an argument
+     * @throws org.aristonis.diwan.database.exception.DiwanDatabaseException if the base builder refuses an argument
      */
     public final EloquentBuilder<T> whereBetween(String column, List<?> range) {
         query.whereBetween(column, range);
@@ -382,7 +382,7 @@ abstract class EloquentWheres<T extends Model> {
      * @param values the values, as many as the columns
      * @return this builder
      * @throws NullPointerException if an argument or a column is {@code null}
-     * @throws IllegalArgumentException if the counts differ, the operator is unknown, or a value
+     * @throws org.aristonis.diwan.database.exception.DiwanDatabaseException if the counts differ, the operator is unknown, or a value
      *     is a list, map, array or builder
      */
     public final EloquentBuilder<T> whereRowValues(List<String> columns, String operator, List<?> values) {
@@ -398,7 +398,7 @@ abstract class EloquentWheres<T extends Model> {
      * @param values the values, as many as the columns
      * @return this builder
      * @throws NullPointerException if an argument or a column is {@code null}
-     * @throws IllegalArgumentException if the counts differ, the operator is unknown, or a value
+     * @throws org.aristonis.diwan.database.exception.DiwanDatabaseException if the counts differ, the operator is unknown, or a value
      *     is a list, map, array or builder
      */
     public final EloquentBuilder<T> orWhereRowValues(List<String> columns, String operator, List<?> values) {
@@ -413,7 +413,7 @@ abstract class EloquentWheres<T extends Model> {
      * @param range the two bounds
      * @return this builder
      * @throws NullPointerException if a required argument is {@code null}
-     * @throws IllegalArgumentException if the base builder refuses an argument
+     * @throws org.aristonis.diwan.database.exception.DiwanDatabaseException if the base builder refuses an argument
      */
     public final EloquentBuilder<T> whereNotBetween(String column, List<?> range) {
         query.whereNotBetween(column, range);
@@ -427,7 +427,7 @@ abstract class EloquentWheres<T extends Model> {
      * @param range the two bounds
      * @return this builder
      * @throws NullPointerException if a required argument is {@code null}
-     * @throws IllegalArgumentException if the base builder refuses an argument
+     * @throws org.aristonis.diwan.database.exception.DiwanDatabaseException if the base builder refuses an argument
      */
     public final EloquentBuilder<T> orWhereBetween(String column, List<?> range) {
         query.orWhereBetween(column, range);
@@ -441,7 +441,7 @@ abstract class EloquentWheres<T extends Model> {
      * @param value the value, as the base builder accepts it
      * @return this builder
      * @throws NullPointerException if a required argument is {@code null}
-     * @throws IllegalArgumentException if the base builder refuses an argument
+     * @throws org.aristonis.diwan.database.exception.DiwanDatabaseException if the base builder refuses an argument
      */
     public final EloquentBuilder<T> whereLike(String column, Object value) {
         query.whereLike(column, value);
@@ -455,7 +455,7 @@ abstract class EloquentWheres<T extends Model> {
      * @param value the value, as the base builder accepts it
      * @return this builder
      * @throws NullPointerException if a required argument is {@code null}
-     * @throws IllegalArgumentException if the base builder refuses an argument
+     * @throws org.aristonis.diwan.database.exception.DiwanDatabaseException if the base builder refuses an argument
      */
     public final EloquentBuilder<T> whereNotLike(String column, Object value) {
         query.whereNotLike(column, value);
@@ -469,7 +469,7 @@ abstract class EloquentWheres<T extends Model> {
      * @param value the value, as the base builder accepts it
      * @return this builder
      * @throws NullPointerException if a required argument is {@code null}
-     * @throws IllegalArgumentException if the base builder refuses an argument
+     * @throws org.aristonis.diwan.database.exception.DiwanDatabaseException if the base builder refuses an argument
      */
     public final EloquentBuilder<T> orWhereLike(String column, Object value) {
         query.orWhereLike(column, value);
@@ -483,7 +483,7 @@ abstract class EloquentWheres<T extends Model> {
      * @param value the value, as the base builder accepts it
      * @return this builder
      * @throws NullPointerException if a required argument is {@code null}
-     * @throws IllegalArgumentException if the base builder refuses an argument
+     * @throws org.aristonis.diwan.database.exception.DiwanDatabaseException if the base builder refuses an argument
      */
     public final EloquentBuilder<T> whereDate(String column, Object value) {
         query.whereDate(column, value);
@@ -498,7 +498,7 @@ abstract class EloquentWheres<T extends Model> {
      * @param value the value, as the base builder accepts it
      * @return this builder
      * @throws NullPointerException if a required argument is {@code null}
-     * @throws IllegalArgumentException if the base builder refuses an argument
+     * @throws org.aristonis.diwan.database.exception.DiwanDatabaseException if the base builder refuses an argument
      */
     public final EloquentBuilder<T> whereDate(String column, String operator, Object value) {
         query.whereDate(column, operator, value);
@@ -513,7 +513,7 @@ abstract class EloquentWheres<T extends Model> {
      * @param value the value, as the base builder accepts it
      * @return this builder
      * @throws NullPointerException if a required argument is {@code null}
-     * @throws IllegalArgumentException if the base builder refuses an argument
+     * @throws org.aristonis.diwan.database.exception.DiwanDatabaseException if the base builder refuses an argument
      */
     public final EloquentBuilder<T> whereTime(String column, String operator, Object value) {
         query.whereTime(column, operator, value);
@@ -527,7 +527,7 @@ abstract class EloquentWheres<T extends Model> {
      * @param value the value, as the base builder accepts it
      * @return this builder
      * @throws NullPointerException if a required argument is {@code null}
-     * @throws IllegalArgumentException if the base builder refuses an argument
+     * @throws org.aristonis.diwan.database.exception.DiwanDatabaseException if the base builder refuses an argument
      */
     public final EloquentBuilder<T> whereDay(String column, Object value) {
         query.whereDay(column, value);
@@ -541,7 +541,7 @@ abstract class EloquentWheres<T extends Model> {
      * @param value the value, as the base builder accepts it
      * @return this builder
      * @throws NullPointerException if a required argument is {@code null}
-     * @throws IllegalArgumentException if the base builder refuses an argument
+     * @throws org.aristonis.diwan.database.exception.DiwanDatabaseException if the base builder refuses an argument
      */
     public final EloquentBuilder<T> whereMonth(String column, Object value) {
         query.whereMonth(column, value);
@@ -555,7 +555,7 @@ abstract class EloquentWheres<T extends Model> {
      * @param value the value, as the base builder accepts it
      * @return this builder
      * @throws NullPointerException if a required argument is {@code null}
-     * @throws IllegalArgumentException if the base builder refuses an argument
+     * @throws org.aristonis.diwan.database.exception.DiwanDatabaseException if the base builder refuses an argument
      */
     public final EloquentBuilder<T> whereYear(String column, Object value) {
         query.whereYear(column, value);
@@ -568,7 +568,7 @@ abstract class EloquentWheres<T extends Model> {
      * @param subquery builds the subquery
      * @return this builder
      * @throws NullPointerException if a required argument is {@code null}
-     * @throws IllegalArgumentException if the base builder refuses an argument
+     * @throws org.aristonis.diwan.database.exception.DiwanDatabaseException if the base builder refuses an argument
      */
     public final EloquentBuilder<T> whereExists(Consumer<Builder> subquery) {
         query.whereExists(subquery);
@@ -581,7 +581,7 @@ abstract class EloquentWheres<T extends Model> {
      * @param subquery builds the subquery
      * @return this builder
      * @throws NullPointerException if a required argument is {@code null}
-     * @throws IllegalArgumentException if the base builder refuses an argument
+     * @throws org.aristonis.diwan.database.exception.DiwanDatabaseException if the base builder refuses an argument
      */
     public final EloquentBuilder<T> whereNotExists(Consumer<Builder> subquery) {
         query.whereNotExists(subquery);
@@ -596,7 +596,7 @@ abstract class EloquentWheres<T extends Model> {
      * @param to the exclusive end
      * @return this builder
      * @throws NullPointerException if a required argument is {@code null}
-     * @throws IllegalArgumentException if the base builder refuses an argument
+     * @throws org.aristonis.diwan.database.exception.DiwanDatabaseException if the base builder refuses an argument
      */
     public final EloquentBuilder<T> whereInstantBetween(String column, Instant from, Instant to) {
         query.whereInstantBetween(column, from, to);
@@ -610,7 +610,7 @@ abstract class EloquentWheres<T extends Model> {
      * @param value the value, as the base builder accepts it
      * @return this builder
      * @throws NullPointerException if a required argument is {@code null}
-     * @throws IllegalArgumentException if the base builder refuses an argument
+     * @throws org.aristonis.diwan.database.exception.DiwanDatabaseException if the base builder refuses an argument
      */
     public final EloquentBuilder<T> orWhereNot(String column, Object value) {
         query.orWhereNot(column, value);
@@ -625,7 +625,7 @@ abstract class EloquentWheres<T extends Model> {
      * @param second the second column
      * @return this builder
      * @throws NullPointerException if a required argument is {@code null}
-     * @throws IllegalArgumentException if the base builder refuses an argument
+     * @throws org.aristonis.diwan.database.exception.DiwanDatabaseException if the base builder refuses an argument
      */
     public final EloquentBuilder<T> orWhereColumn(String first, String operator, String second) {
         query.orWhereColumn(first, operator, second);
@@ -639,7 +639,7 @@ abstract class EloquentWheres<T extends Model> {
      * @param value the value, as the base builder accepts it
      * @return this builder
      * @throws NullPointerException if a required argument is {@code null}
-     * @throws IllegalArgumentException if the base builder refuses an argument
+     * @throws org.aristonis.diwan.database.exception.DiwanDatabaseException if the base builder refuses an argument
      */
     public final EloquentBuilder<T> whereTime(String column, Object value) {
         query.whereTime(column, value);
@@ -653,7 +653,7 @@ abstract class EloquentWheres<T extends Model> {
      * @param subquery builds the subquery
      * @return this builder
      * @throws NullPointerException if a required argument is {@code null}
-     * @throws IllegalArgumentException if the base builder refuses an argument
+     * @throws org.aristonis.diwan.database.exception.DiwanDatabaseException if the base builder refuses an argument
      */
     public final EloquentBuilder<T> whereIn(String column, Consumer<Builder> subquery) {
         query.whereIn(column, subquery);
@@ -667,7 +667,7 @@ abstract class EloquentWheres<T extends Model> {
      * @param subquery builds the subquery
      * @return this builder
      * @throws NullPointerException if a required argument is {@code null}
-     * @throws IllegalArgumentException if the base builder refuses an argument
+     * @throws org.aristonis.diwan.database.exception.DiwanDatabaseException if the base builder refuses an argument
      */
     public final EloquentBuilder<T> whereNotIn(String column, Consumer<Builder> subquery) {
         query.whereNotIn(column, subquery);

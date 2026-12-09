@@ -15,6 +15,7 @@ import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import org.aristonis.diwan.database.exception.internal.ConnectionErrors;
 
 /** Checks binding values against the types every driver must accept, and copies them. */
 @Internal
@@ -30,7 +31,7 @@ public final class Bindings {
 
     static List<Object> check(Object[] bindings) {
         if (bindings == null) {
-            throw new IllegalArgumentException("bindings must not be a null array");
+            throw ConnectionErrors.nullBindings("bindings must not be a null array");
         }
         return check(Arrays.asList(bindings));
     }
@@ -38,7 +39,7 @@ public final class Bindings {
     /** Returns an unmodifiable checked copy, so a caller changing its list or arrays later cannot affect a run. */
     static List<Object> check(List<?> bindings) {
         if (bindings == null) {
-            throw new IllegalArgumentException("bindings must not be null");
+            throw ConnectionErrors.nullBindings("bindings must not be null");
         }
         List<Object> copy = copyArrays(bindings);
         for (int i = 0; i < copy.size(); i++) {
@@ -46,8 +47,8 @@ public final class Bindings {
             // Exact class match: BigDecimal and BigInteger are not final, and a subclass of them is
             // not something a driver can be asked to send.
             if (value != null && !SUPPORTED_TYPES.contains(value.getClass())) {
-                throw new IllegalArgumentException("Unsupported binding type " + value.getClass().getName()
-                        + " at position " + (i + 1));
+                throw ConnectionErrors.unsupportedBindingType("Unsupported binding type " + value.getClass().getName()
+                        + " at position " + (i + 1), value.getClass().getName());
             }
         }
         return Collections.unmodifiableList(copy);

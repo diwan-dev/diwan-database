@@ -1,5 +1,7 @@
 package org.aristonis.diwan.database.config;
 
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -83,7 +85,7 @@ class LayeredConfigSourceTest {
         LayeredConfigSource layered = LayeredConfigSource.of(MapConfigSource.of(map("a", "1")));
 
         assertEquals("1", layered.require("a"));
-        assertThrows(IllegalArgumentException.class, () -> layered.require("b"));
+        assertEquals(DiwanDatabaseErrorCode.MISSING_CONFIG_KEY, assertThrows(DiwanDatabaseException.class, () -> layered.require("b")).errorCode());
     }
 
     @Test

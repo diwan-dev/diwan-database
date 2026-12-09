@@ -616,7 +616,7 @@ final class FakeDriver implements Driver {
 
         private void checkOwner() {
             if (isCursorThreadOwned && Thread.currentThread() != owner) {
-                throw new IllegalStateException("cursor used off its owner thread");
+                throw org.aristonis.diwan.database.exception.internal.ConnectionErrors.cursorWrongThread("cursor used off its owner thread");
             }
         }
 

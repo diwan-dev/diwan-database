@@ -10,6 +10,7 @@ import org.aristonis.diwan.database.exception.UniqueConstraintViolationException
 import org.aristonis.diwan.database.eloquent.EloquentBuilder;
 import org.aristonis.diwan.database.eloquent.Model;
 import org.aristonis.diwan.database.eloquent.internal.Access;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 
 /**
  * The {@code findOrNew}, {@code firstOrNew}, {@code firstOrCreate}, {@code createOrFirst} and
@@ -42,7 +43,7 @@ abstract class ThroughCreators<R extends Model, S extends ThroughReads<R, S>> ex
      *
      * @param id the key of the related model
      * @return the model, never {@code null}
-     * @throws IllegalArgumentException if {@code id} is a collection
+     * @throws DiwanDatabaseException if {@code id} is a collection
      */
     public final R findOrNew(Object id) {
         Optional<R> found = find(id);

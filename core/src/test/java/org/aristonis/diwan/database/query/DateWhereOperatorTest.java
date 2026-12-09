@@ -1,11 +1,12 @@
 package org.aristonis.diwan.database.query;
 
+import static org.aristonis.diwan.database.query.ErrorAsserts.assertCode;
 import static org.aristonis.diwan.database.query.TestQueries.db;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.util.List;
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
 import org.junit.jupiter.api.Test;
 
 /** An unknown operator on a date-based where is treated as the value, so it never reaches the SQL. */
@@ -69,12 +70,12 @@ class DateWhereOperatorTest {
     // Diwan refuses a day or month that is not a whole number.
     @Test
     void anUnknownOperatorOnADayOrMonthWhereIsRefusedBeforeAnySql() {
-        assertThrows(IllegalArgumentException.class, () -> db().table("posts").whereDay("created_at", INJECTION, 2));
-        assertThrows(IllegalArgumentException.class,
+        assertCode(DiwanDatabaseErrorCode.INVALID_DATE_PART, () -> db().table("posts").whereDay("created_at", INJECTION, 2));
+        assertCode(DiwanDatabaseErrorCode.INVALID_DATE_PART,
                 () -> db().table("posts").orWhereDay("created_at", INJECTION, 2));
-        assertThrows(IllegalArgumentException.class,
+        assertCode(DiwanDatabaseErrorCode.INVALID_DATE_PART,
                 () -> db().table("posts").whereMonth("created_at", INJECTION, 1));
-        assertThrows(IllegalArgumentException.class,
+        assertCode(DiwanDatabaseErrorCode.INVALID_DATE_PART,
                 () -> db().table("posts").orWhereMonth("created_at", INJECTION, 1));
     }
 }

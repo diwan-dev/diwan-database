@@ -5,6 +5,7 @@ import java.util.Collections;
 import java.util.List;
 import org.aristonis.diwan.database.eloquent.CompositeKey;
 import org.aristonis.diwan.database.eloquent.Model;
+import org.aristonis.diwan.database.eloquent.exception.internal.ModelErrors;
 import org.aristonis.diwan.database.query.Builder;
 import org.aristonis.diwan.database.query.QueryFactory;
 
@@ -88,7 +89,8 @@ final class ModelAssertions {
     private static List<String> keyNames(Model model) {
         List<String> names = model.getKeyNames();
         if (names.isEmpty()) {
-            throw new IllegalArgumentException("Model [" + model.getClass().getName() + "] has no primary key column");
+            throw ModelErrors.noPrimaryKey("Model [" + model.getClass().getName() + "] has no primary key column",
+                    model.getClass().getName());
         }
         return names;
     }

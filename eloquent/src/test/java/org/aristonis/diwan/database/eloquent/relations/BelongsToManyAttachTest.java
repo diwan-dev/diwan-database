@@ -1,5 +1,6 @@
 package org.aristonis.diwan.database.eloquent.relations;
 
+import static org.aristonis.diwan.database.eloquent.ErrorAsserts.assertCode;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -12,6 +13,7 @@ import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
 import org.aristonis.diwan.database.exception.UniqueConstraintViolationException;
 import org.aristonis.diwan.database.sqlite.SQLiteQuery;
 import org.aristonis.diwan.database.eloquent.relations.BtmWriteModels.TsRole;
@@ -78,7 +80,7 @@ class BelongsToManyAttachTest {
         db.queryLog().clear();
 
         // Act
-        assertThrows(IllegalArgumentException.class, () -> owner.roles().attach(unsaved));
+        assertCode(DiwanDatabaseErrorCode.MODEL_KEY_MISSING, () -> owner.roles().attach(unsaved));
 
         // Assert
         assertTrue(db.queryLog().writes().isEmpty());
@@ -91,7 +93,7 @@ class BelongsToManyAttachTest {
         db.queryLog().clear();
 
         // Act
-        assertThrows(IllegalStateException.class, () -> unsaved.roles().attach(1));
+        assertCode(DiwanDatabaseErrorCode.MODEL_KEY_MISSING, () -> unsaved.roles().attach(1));
 
         // Assert
         assertTrue(db.queryLog().writes().isEmpty());
@@ -169,7 +171,7 @@ class BelongsToManyAttachTest {
         db.queryLog().clear();
 
         // Act
-        assertThrows(IllegalArgumentException.class,
+        assertCode(DiwanDatabaseErrorCode.INVALID_PIVOT_ATTRIBUTES,
                 () -> owner.roles().attach(perId, Collections.<String, Object>emptyMap()));
 
         // Assert
@@ -285,7 +287,7 @@ class BelongsToManyAttachTest {
             TsUser owner = TsUser.QUERY.on(unbound.db).findOrFail(1);
 
             // Act
-            assertThrows(IllegalStateException.class, () -> unbound.real.transaction(tx -> {
+            assertCode(DiwanDatabaseErrorCode.ROOT_CONNECTION_IN_TRANSACTION, () -> unbound.real.transaction(tx -> {
                 owner.roles().attach(3, attrs("status", "active"));
                 return null;
             }));
@@ -304,7 +306,7 @@ class BelongsToManyAttachTest {
         db.queryLog().clear();
 
         // Act
-        assertThrows(IllegalArgumentException.class,
+        assertCode(DiwanDatabaseErrorCode.INVALID_PIVOT_COLUMN,
                 () -> owner.roles().attach(3, attrs("pivot.status", "active")));
 
         // Assert

@@ -18,6 +18,8 @@ import org.aristonis.diwan.database.manager.ConnectionConfig;
 import org.aristonis.diwan.database.manager.DatabaseManager;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 
 /** The lock wait of a transaction on a SQLite file: the busy timeout is set before it and put back after. */
 class SqliteLockWaitTest {
@@ -103,9 +105,10 @@ class SqliteLockWaitTest {
     void aSingleStatementWaitIsNotSupported() {
         try (DatabaseManager manager = manager()) {
             Connection db = manager.connection("main");
-            UnsupportedOperationException e = assertThrows(UnsupportedOperationException.class,
+            DiwanDatabaseException e = assertThrows(DiwanDatabaseException.class,
                     () -> db.transaction(tx -> { return tx.withStatementLockWait(WAIT.toMillis(), () -> null); }));
 
+            assertEquals(DiwanDatabaseErrorCode.UNSUPPORTED_BY_DRIVER, e.errorCode());
             assertTrue(e.getMessage().contains("TransactionOptions.lockWait"), e.getMessage());
             assertEquals(OptionalInt.of(15), manager.connection("main").exactDecimalDigits());
         }

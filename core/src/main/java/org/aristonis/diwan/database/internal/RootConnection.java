@@ -7,6 +7,7 @@ import org.aristonis.diwan.database.PretendCallback;
 import org.aristonis.diwan.database.TransactionCallback;
 import org.aristonis.diwan.database.TransactionOptions;
 import org.aristonis.diwan.database.TransactionScope;
+import org.aristonis.diwan.database.exception.internal.ConnectionErrors;
 import org.aristonis.diwan.database.exception.QueryException;
 import java.lang.ref.WeakReference;
 import java.util.ArrayList;
@@ -239,9 +240,10 @@ public final class RootConnection extends AbstractConnection {
         }
         Depth depth = depths.get();
         if (depth != null && depth.count.get() > 0) {
-            throw new IllegalStateException("This thread is inside a transaction on connection '" + getName()
+            throw ConnectionErrors.rootConnectionInTransaction("This thread is inside a transaction on connection '"
+                    + getName()
                     + "'; use the connection passed to the transaction callback, or the transaction scope, instead"
-                    + " of the root connection, or build the connection with strictTransactions(false)");
+                    + " of the root connection, or build the connection with strictTransactions(false)", getName());
         }
     }
 
@@ -439,8 +441,10 @@ public final class RootConnection extends AbstractConnection {
     public TransactionScope beginJoinedTransaction() {
         Binding live = bindings.get();
         if (live != null && live.get() != null) {
-            throw new IllegalStateException("This thread already has a transaction bound to it on connection '"
-                    + getName() + "'; end it before joining another");
+            throw ConnectionErrors.transactionAlreadyBound(
+                    "This thread already has a transaction bound to it on connection '" + getName()
+                            + "'; end it before joining another",
+                    getName());
         }
         refuseInsideOwnTransaction();
         TransactionState state = openTransaction(TransactionOptions.none());

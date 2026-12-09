@@ -1,5 +1,7 @@
 package org.aristonis.diwan.database.migrations;
 
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.aristonis.diwan.database.migrations.internal.MigrationNames;
 import org.aristonis.diwan.database.migrations.MigrationEntryTest;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -20,11 +22,14 @@ class MigrationNamesTest {
     void refusesTableNamesThatCouldCarrySql() {
         String[] bad = {"", "my table", "t\"x", "t;drop", "1table", "Migrations", "t-x", "t.x",
             MigrationEntryTest.repeat('m', 64)};
-        String fixedMessage = assertThrows(IllegalArgumentException.class,
-                () -> MigrationNames.checkTable("t;drop")).getMessage();
+        DiwanDatabaseException reference =
+                assertThrows(DiwanDatabaseException.class, () -> MigrationNames.checkTable("t;drop"));
+        assertEquals(DiwanDatabaseErrorCode.INVALID_MIGRATIONS_TABLE_NAME, reference.errorCode());
+        String fixedMessage = reference.getMessage();
         for (String name : bad) {
-            IllegalArgumentException error =
-                    assertThrows(IllegalArgumentException.class, () -> MigrationNames.checkTable(name));
+            DiwanDatabaseException error =
+                    assertThrows(DiwanDatabaseException.class, () -> MigrationNames.checkTable(name));
+            assertEquals(DiwanDatabaseErrorCode.INVALID_MIGRATIONS_TABLE_NAME, error.errorCode());
             assertEquals(fixedMessage, error.getMessage(), "the message never echoes the name");
         }
         assertThrows(NullPointerException.class, () -> MigrationNames.checkTable(null));

@@ -9,6 +9,8 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -499,7 +501,8 @@ class TransactionRetryPolicyTest {
 
         assertEquals(1, runs.get());
         assertTrue(thrown.isConcurrencyFailure());
-        assertTrue(Arrays.stream(thrown.getSuppressed()).anyMatch(IllegalStateException.class::isInstance),
+        assertTrue(Arrays.stream(thrown.getSuppressed()).anyMatch(s -> s instanceof DiwanDatabaseException
+                && ((DiwanDatabaseException) s).errorCode() == DiwanDatabaseErrorCode.ROOT_CONNECTION_IN_TRANSACTION),
                 Arrays.toString(thrown.getSuppressed()));
     }
 

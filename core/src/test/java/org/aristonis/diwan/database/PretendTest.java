@@ -5,6 +5,8 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
 import java.util.Arrays;
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -68,8 +70,9 @@ class PretendTest {
 
     @Test
     void stillRefusesUnsupportedBindings() {
-        assertThrows(IllegalArgumentException.class, () ->
-                connection().pretend(p -> p.insert("insert into t values (?)", new Object())));
+        assertEquals(DiwanDatabaseErrorCode.UNSUPPORTED_BINDING_TYPE,
+                assertThrows(DiwanDatabaseException.class, () ->
+                connection().pretend(p -> p.insert("insert into t values (?)", new Object()))).errorCode());
     }
 
     @Test

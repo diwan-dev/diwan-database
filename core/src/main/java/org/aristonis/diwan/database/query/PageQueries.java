@@ -6,6 +6,8 @@ import java.util.Objects;
 import org.aristonis.diwan.database.Connection;
 import org.aristonis.diwan.database.Row;
 import org.aristonis.diwan.database.Rows;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
+import org.aristonis.diwan.database.exception.internal.QueryErrors;
 import org.aristonis.diwan.database.internal.ResultRows;
 
 /**
@@ -26,7 +28,7 @@ abstract class PageQueries extends ChunkQueries {
      *
      * @param perPage the rows per page, at least 1
      * @return the page, never {@code null}
-     * @throws IllegalArgumentException if {@code perPage} is below 1
+     * @throws DiwanDatabaseException if {@code perPage} is below 1
      * @throws org.aristonis.diwan.database.exception.QueryException if the database refuses a query
      */
     public final LengthAwarePage paginate(int perPage) {
@@ -39,7 +41,7 @@ abstract class PageQueries extends ChunkQueries {
      * @param perPage the rows per page, at least 1
      * @param page the page number, from 1
      * @return the page, never {@code null}
-     * @throws IllegalArgumentException if {@code perPage} or {@code page} is below 1
+     * @throws DiwanDatabaseException with code {@code INVALID_PAGE} if {@code perPage} or {@code page} is below 1
      * @throws ArithmeticException if the page's offset does not fit in an {@code int}
      * @throws org.aristonis.diwan.database.exception.QueryException if the database refuses a query
      */
@@ -59,7 +61,7 @@ abstract class PageQueries extends ChunkQueries {
      *     selects every column
      * @return the page, never {@code null}
      * @throws NullPointerException if {@code columns} or a column is {@code null}
-     * @throws IllegalArgumentException if {@code perPage} or {@code page} is below 1
+     * @throws DiwanDatabaseException with code {@code INVALID_PAGE} if {@code perPage} or {@code page} is below 1
      * @throws ArithmeticException if the page's offset does not fit in an {@code int}
      * @throws org.aristonis.diwan.database.exception.QueryException if the database refuses a query
      */
@@ -78,7 +80,7 @@ abstract class PageQueries extends ChunkQueries {
      *
      * @param perPage the rows per page, at least 1
      * @return the page, never {@code null}
-     * @throws IllegalArgumentException if {@code perPage} is below 1
+     * @throws DiwanDatabaseException if {@code perPage} is below 1
      * @throws org.aristonis.diwan.database.exception.QueryException if the database refuses the query
      */
     public final SimplePage simplePaginate(int perPage) {
@@ -92,7 +94,7 @@ abstract class PageQueries extends ChunkQueries {
      * @param perPage the rows per page, at least 1
      * @param page the page number, from 1
      * @return the page, never {@code null}
-     * @throws IllegalArgumentException if {@code perPage} or {@code page} is below 1
+     * @throws DiwanDatabaseException with code {@code INVALID_PAGE} if {@code perPage} or {@code page} is below 1
      * @throws ArithmeticException if the page's offset does not fit in an {@code int}
      * @throws org.aristonis.diwan.database.exception.QueryException if the database refuses the query
      */
@@ -110,7 +112,7 @@ abstract class PageQueries extends ChunkQueries {
      *     selects every column
      * @return the page, never {@code null}
      * @throws NullPointerException if {@code columns} or a column is {@code null}
-     * @throws IllegalArgumentException if {@code perPage} or {@code page} is below 1
+     * @throws DiwanDatabaseException with code {@code INVALID_PAGE} if {@code perPage} or {@code page} is below 1
      * @throws ArithmeticException if the page's offset does not fit in an {@code int}
      * @throws org.aristonis.diwan.database.exception.QueryException if the database refuses the query
      */
@@ -128,8 +130,8 @@ abstract class PageQueries extends ChunkQueries {
      *
      * @param perPage the rows per page, at least 1
      * @return the page, as for {@link Builder#cursorPaginate(int, Cursor, List)}
-     * @throws IllegalArgumentException if {@code perPage} is below 1
-     * @throws IllegalStateException if the query is not ordered by a column
+     * @throws DiwanDatabaseException if {@code perPage} is below 1
+     * @throws DiwanDatabaseException with code {@code CURSOR_ORDER_REQUIRED} if the query is not ordered by a column
      * @throws org.aristonis.diwan.database.exception.QueryException if the database refuses the query
      */
     public final CursorPage cursorPaginate(int perPage) {
@@ -142,9 +144,9 @@ abstract class PageQueries extends ChunkQueries {
      * @param perPage the rows per page, at least 1
      * @param cursor the cursor from an earlier page, {@code null} for the first page
      * @return the page, never {@code null}
-     * @throws IllegalArgumentException if {@code perPage} is below 1, or the cursor's parameters are
+     * @throws DiwanDatabaseException if {@code perPage} is below 1, or the cursor's parameters are
      *     not the query's order columns
-     * @throws IllegalStateException if the query is not ordered by a column
+     * @throws DiwanDatabaseException with code {@code CURSOR_ORDER_REQUIRED} if the query is not ordered by a column
      * @throws org.aristonis.diwan.database.exception.QueryException if the database refuses the query
      */
     public final CursorPage cursorPaginate(int perPage, Cursor cursor) {
@@ -169,9 +171,9 @@ abstract class PageQueries extends ChunkQueries {
      *     selects every column; the rows must hold every order column
      * @return the page, never {@code null}
      * @throws NullPointerException if {@code columns} or a column is {@code null}
-     * @throws IllegalArgumentException if {@code perPage} is below 1, the cursor's parameters are
+     * @throws DiwanDatabaseException if {@code perPage} is below 1, the cursor's parameters are
      *     not the query's order columns, or a row's order value cannot be kept in a {@link Cursor}
-     * @throws IllegalStateException if the query is not ordered by a column: "You must specify an
+     * @throws DiwanDatabaseException if the query is not ordered by a column: "You must specify an
      *     orderBy clause when using this function."
      * @throws org.aristonis.diwan.database.exception.QueryException if the database refuses the query
      */
@@ -190,7 +192,7 @@ abstract class PageQueries extends ChunkQueries {
 
     private static void checkPage(int perPage, int page) {
         if (perPage < 1 || page < 1) {
-            throw new IllegalArgumentException("The page and the rows per page must be at least 1");
+            throw QueryErrors.invalidPage("The page and the rows per page must be at least 1");
         }
     }
 

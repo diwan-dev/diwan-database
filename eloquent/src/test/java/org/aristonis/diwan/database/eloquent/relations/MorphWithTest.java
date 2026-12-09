@@ -1,5 +1,6 @@
 package org.aristonis.diwan.database.eloquent.relations;
 
+import static org.aristonis.diwan.database.eloquent.ErrorAsserts.assertCode;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
@@ -19,6 +20,7 @@ import org.aristonis.diwan.database.eloquent.Model;
 import org.aristonis.diwan.database.eloquent.relations.MorphWithModels.Comment;
 import org.aristonis.diwan.database.eloquent.relations.MorphWithModels.Post;
 import org.aristonis.diwan.database.eloquent.relations.MorphWithModels.Video;
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -133,9 +135,9 @@ class MorphWithTest {
     void wildcardAndNonModelKeysAreRefused() {
         MorphEagerOptions options = new MorphEagerOptions();
 
-        assertThrows(IllegalArgumentException.class, () -> options.morphWith("*", "author"));
-        assertThrows(IllegalArgumentException.class, () -> options.morphWith(String.class, "author"));
-        assertThrows(IllegalArgumentException.class, () -> options.morphWith(42, "author"));
+        assertCode(DiwanDatabaseErrorCode.INVALID_MORPH_TYPE, () -> options.morphWith("*", "author"));
+        assertCode(DiwanDatabaseErrorCode.INVALID_MORPH_TYPE, () -> options.morphWith(String.class, "author"));
+        assertCode(DiwanDatabaseErrorCode.INVALID_MORPH_TYPE, () -> options.morphWith(42, "author"));
         assertThrows(NullPointerException.class, () -> options.morphWith(null, "author"));
     }
 

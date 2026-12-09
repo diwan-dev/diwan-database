@@ -1,5 +1,6 @@
 package org.aristonis.diwan.database.eloquent;
 
+import static org.aristonis.diwan.database.eloquent.ErrorAsserts.assertCode;
 import static org.aristonis.diwan.database.eloquent.FakeDb.row;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -27,6 +28,8 @@ import org.aristonis.diwan.database.eloquent.SQLiteModelTest.SingleConnection;
 import org.aristonis.diwan.database.eloquent.casts.Cast;
 import org.aristonis.diwan.database.eloquent.casts.Casts;
 import org.aristonis.diwan.database.eloquent.exception.InvalidCastException;
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.aristonis.diwan.database.query.QueryFactory;
 import org.aristonis.diwan.database.sqlite.SQLiteQuery;
 import org.aristonis.diwan.database.sqlite.SQLiteSchema;
@@ -252,9 +255,10 @@ class InstantCastTest {
 
     @Test
     void timestampColumnWithInstantCastOnTextModelFailsFast() {
-        IllegalStateException failure = assertThrows(IllegalStateException.class,
+        DiwanDatabaseException failure = assertThrows(DiwanDatabaseException.class,
                 () -> new StampedEvent().getAttribute("created_at"));
 
+        assertEquals(DiwanDatabaseErrorCode.INVALID_CAST_DEFINITION, failure.errorCode());
         assertTrue(failure.getMessage().contains(StampedEvent.class.getName()));
         assertTrue(failure.getMessage().contains("created_at"));
         assertTrue(failure.getMessage().contains("TimestampFormat.INSTANT"));
@@ -270,7 +274,7 @@ class InstantCastTest {
         };
         Map<String, Object> merged = Collections.<String, Object>singletonMap("created_at", Casts.instant());
 
-        IllegalStateException failure = assertThrows(IllegalStateException.class, () -> plain.mergeCasts(merged));
+        DiwanDatabaseException failure = assertCode(DiwanDatabaseErrorCode.INVALID_CAST_DEFINITION, () -> plain.mergeCasts(merged));
 
         assertTrue(failure.getMessage().contains("created_at"));
     }

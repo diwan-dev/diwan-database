@@ -9,6 +9,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.NoSuchElementException;
 import org.aristonis.diwan.database.driver.RowCursor;
+import org.aristonis.diwan.database.exception.internal.ConnectionErrors;
 
 /**
  * Streams the rows of one JDBC result set, reading one row ahead. When its session opened a
@@ -40,7 +41,7 @@ final class JdbcRowCursor implements RowCursor {
     @Override
     public Iterator<Map<String, Object>> iterator() {
         if (isIterated) {
-            throw new IllegalStateException("A cursor can be iterated only once");
+            throw ConnectionErrors.cursorAlreadyIterated("A cursor can be iterated only once");
         }
         isIterated = true;
         return this;
@@ -78,7 +79,7 @@ final class JdbcRowCursor implements RowCursor {
     @Override
     public Map<String, Object> next() {
         if (state == State.CLOSED) {
-            throw new IllegalStateException("The cursor is closed");
+            throw ConnectionErrors.cursorClosed("The cursor is closed");
         }
         if (!hasNext()) {
             throw new NoSuchElementException("The cursor has no more rows");

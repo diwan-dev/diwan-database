@@ -22,6 +22,8 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import org.aristonis.diwan.database.Connection;
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.aristonis.diwan.database.jdbc.JdbcConnectionProvider;
 import org.aristonis.diwan.database.query.QueryCursor;
 import org.aristonis.diwan.database.query.QueryFactory;
@@ -218,7 +220,8 @@ class SQLiteModelTest {
         assertEquals(4L, account.getAttribute("votes"));
         assertTrue(account.isClean());
         assertEquals(4L, accounts.findOrFail(1).getLong("votes"));
-        assertThrows(IllegalStateException.class, () -> accounts.newModel().increment("votes"));
+        assertEquals(DiwanDatabaseErrorCode.MODEL_NOT_PERSISTED,
+                assertThrows(DiwanDatabaseException.class, () -> accounts.newModel().increment("votes")).errorCode());
     }
 
     @Test

@@ -1,6 +1,7 @@
 package org.aristonis.diwan.database.eloquent.relations;
 
 import org.aristonis.diwan.database.eloquent.exception.RelationNotFoundException;
+import static org.aristonis.diwan.database.eloquent.ErrorAsserts.assertCode;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -19,11 +20,13 @@ import org.aristonis.diwan.database.eloquent.Model;
 import org.aristonis.diwan.database.eloquent.ModelCollection;
 import org.aristonis.diwan.database.eloquent.relations.CountryModels.Country;
 import org.aristonis.diwan.database.eloquent.relations.RelationModels.User;
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
 import org.aristonis.diwan.database.pgsql.PostgresQuery;
 import org.aristonis.diwan.database.sqlite.SQLiteSchema;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 
 /**
  * Key collection and chunking of {@code load*}: the query
@@ -161,7 +164,7 @@ class LoadAggregateKeysTest {
         List<String> names = Collections.nCopies(SQLITE_CHUNK, "city");
         db.clearLog();
 
-        IllegalArgumentException thrown = assertThrows(IllegalArgumentException.class,
+        DiwanDatabaseException thrown = assertCode(DiwanDatabaseErrorCode.QUERY_BINDING_LIMIT_EXCEEDED,
                 () -> AggregateLoader.load(countries, relation("cities", q -> q.whereIn("name", names)), "*",
                         "count"));
 
@@ -197,8 +200,19 @@ class LoadAggregateKeysTest {
         Country country = Country.QUERY.on(db.db).query().get().get(0);
         db.clearLog();
 
-        assertThrows(IllegalArgumentException.class,
+        assertCode(DiwanDatabaseErrorCode.MODEL_CLASS_MISMATCH,
                 () -> AggregateLoader.load(Arrays.asList(user, country), relation("posts"), "*", "count"));
+        assertEquals(Collections.emptyList(), db.sql());
+    }
+
+    @Test
+    void aColumnThatIsNeitherTextNorExpressionIsRefusedBeforeAnyQuery() {
+        db.seed("users", Map.of("id", 1, "name", "Ann"));
+        User user = User.QUERY.on(db.db).findOrFail(1);
+        db.clearLog();
+
+        assertCode(DiwanDatabaseErrorCode.INVALID_AGGREGATE_COLUMN,
+                () -> AggregateLoader.load(Arrays.asList(user), relation("posts"), 42, "sum"));
         assertEquals(Collections.emptyList(), db.sql());
     }
 

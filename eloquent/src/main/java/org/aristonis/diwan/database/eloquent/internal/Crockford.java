@@ -2,6 +2,8 @@ package org.aristonis.diwan.database.eloquent.internal;
 
 import java.util.Arrays;
 import org.aristonis.diwan.database.Internal;
+import org.aristonis.diwan.database.eloquent.exception.internal.CastErrors;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 
 /**
  * The Crockford base-32 text of a 128-bit value, as ULIDs write it: one alphabet, one grouping.
@@ -35,11 +37,12 @@ public final class Crockford {
      *
      * @param bytes the 128-bit value, exactly 16 bytes, never {@code null}
      * @return the 26-character text, never {@code null}
-     * @throws IllegalArgumentException if {@code bytes} is not 16 bytes long
+     * @throws DiwanDatabaseException with code {@code INVALID_BINARY_ID} if {@code bytes} is not 16
+     *     bytes long
      */
     public static String encode128(byte[] bytes) {
         if (bytes.length != BYTES) {
-            throw new IllegalArgumentException("a 128-bit value has 16 bytes");
+            throw CastErrors.invalidBinaryId("a 128-bit value has 16 bytes");
         }
         char[] out = new char[CHARS];
         int pos = CHARS - 1;

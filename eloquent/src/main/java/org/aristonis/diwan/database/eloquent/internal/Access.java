@@ -2,6 +2,8 @@ package org.aristonis.diwan.database.eloquent.internal;
 
 import org.aristonis.diwan.database.Internal;
 import java.util.Objects;
+import org.aristonis.diwan.database.eloquent.exception.internal.ModelErrors;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 
 /**
  * Holds the two internal bridges, each set once from a static initialiser.
@@ -28,7 +30,7 @@ public final class Access {
      *
      * @param access the bridge, never {@code null}
      * @throws NullPointerException if {@code access} is {@code null}
-     * @throws IllegalStateException if a bridge is already registered
+     * @throws DiwanDatabaseException with code {@code INVARIANT_BROKEN} if a bridge is already registered
      */
     public static void setEloquent(EloquentAccess access) {
         ELOQUENT.set(access);
@@ -38,7 +40,7 @@ public final class Access {
      * Returns the model package's bridge.
      *
      * @return the bridge, never {@code null}
-     * @throws IllegalStateException if none is registered yet
+     * @throws DiwanDatabaseException with code {@code INVARIANT_BROKEN} if none is registered yet
      */
     public static EloquentAccess eloquent() {
         return ELOQUENT.get();
@@ -49,7 +51,7 @@ public final class Access {
      *
      * @param access the bridge, never {@code null}
      * @throws NullPointerException if {@code access} is {@code null}
-     * @throws IllegalStateException if a bridge is already registered
+     * @throws DiwanDatabaseException with code {@code INVARIANT_BROKEN} if a bridge is already registered
      */
     public static void setRelations(RelationAccess access) {
         RELATIONS.set(access);
@@ -59,7 +61,7 @@ public final class Access {
      * Returns the relation package's bridge.
      *
      * @return the bridge, never {@code null}
-     * @throws IllegalStateException if none is registered yet
+     * @throws DiwanDatabaseException with code {@code INVARIANT_BROKEN} if none is registered yet
      */
     public static RelationAccess relations() {
         return RELATIONS.get();
@@ -89,12 +91,12 @@ public final class Access {
          *
          * @param newValue the value, never {@code null}
          * @throws NullPointerException if {@code newValue} is {@code null}
-         * @throws IllegalStateException if a value is already stored
+         * @throws DiwanDatabaseException with code {@code INVARIANT_BROKEN} if a value is already stored
          */
         synchronized void set(T newValue) {
             Objects.requireNonNull(newValue, "access");
             if (value != null) {
-                throw new IllegalStateException("Internal access [" + name + "] is already set");
+                throw ModelErrors.invariantBroken("Internal access [" + name + "] is already set");
             }
             value = newValue;
         }
@@ -103,12 +105,12 @@ public final class Access {
          * Returns the stored value.
          *
          * @return the value, never {@code null}
-         * @throws IllegalStateException if no value is stored yet
+         * @throws DiwanDatabaseException with code {@code INVARIANT_BROKEN} if no value is stored yet
          */
         T get() {
             T current = value;
             if (current == null) {
-                throw new IllegalStateException("Internal access [" + name + "] is not set; the class that"
+                throw ModelErrors.invariantBroken("Internal access [" + name + "] is not set; the class that"
                         + " registers it has not been initialised");
             }
             return current;

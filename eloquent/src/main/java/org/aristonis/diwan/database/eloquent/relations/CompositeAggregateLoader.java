@@ -12,6 +12,7 @@ import org.aristonis.diwan.database.eloquent.EloquentBuilder;
 import org.aristonis.diwan.database.eloquent.Model;
 import org.aristonis.diwan.database.eloquent.internal.Access;
 import org.aristonis.diwan.database.eloquent.internal.EloquentAccess;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 
 /**
  * Loads relation aggregates onto models that have a composite primary key.
@@ -41,8 +42,8 @@ final class CompositeAggregateLoader {
      *     {@code null}
      * @param function the aggregate function, or {@code null} for one related row's column
      * @throws NullPointerException if an argument is {@code null}
-     * @throws IllegalArgumentException if the constraint bindings leave no room for one key
-     * @throws IllegalStateException if a constraint uses a clause the subselect cannot carry
+     * @throws DiwanDatabaseException if the constraint bindings leave no room for one key
+     * @throws DiwanDatabaseException if a constraint uses a clause the subselect cannot carry
      */
     static void load(List<? extends Model> models, Model first,
             Map<String, Consumer<EloquentBuilder<?>>> relations, Object column, String function) {

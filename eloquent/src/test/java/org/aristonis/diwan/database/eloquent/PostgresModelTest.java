@@ -18,6 +18,8 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import org.aristonis.diwan.database.Connection;
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.aristonis.diwan.database.pgsql.PostgresQuery;
 import org.aristonis.diwan.database.pgsql.PostgresSchema;
 import org.aristonis.diwan.database.pgsql.fixtures.PostgresServer;
@@ -142,7 +144,9 @@ class PostgresModelTest {
         assertEquals("select * from \"accounts\" where \"votes\" = ? for update",
                 accounts.query().where("votes", 1).lockForUpdate().toSql());
         assertEquals("select * from \"accounts\" for share", accounts.query().sharedLock().toSql());
-        assertThrows(IllegalStateException.class, () -> accounts.query().lockForUpdate().get());
+        DiwanDatabaseException refused = assertThrows(DiwanDatabaseException.class,
+                () -> accounts.query().lockForUpdate().get());
+        assertEquals(DiwanDatabaseErrorCode.TRANSACTION_REQUIRED, refused.errorCode());
 
         int locked = db.connection().transaction(c ->
                 Account.QUERY.on(PostgresQuery.of(c)).query().lockForUpdate().get().size());

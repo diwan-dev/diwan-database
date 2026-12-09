@@ -3,8 +3,14 @@ package org.aristonis.diwan.database.testing;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.aristonis.diwan.database.pgsql.PostgresSchema;
+import org.aristonis.diwan.database.schema.Schema;
+import org.aristonis.diwan.database.schema.grammar.SchemaGrammar;
 import org.aristonis.diwan.database.pgsql.fixtures.PostgresServer;
 import org.aristonis.diwan.database.sqlite.SQLiteSchema;
 import org.junit.jupiter.api.Test;
@@ -15,6 +21,7 @@ import org.junit.platform.engine.TestExecutionResult;
 import org.junit.platform.testkit.engine.EngineExecutionResults;
 import org.postgresql.ds.PGSimpleDataSource;
 import org.sqlite.SQLiteDataSource;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
 /** The refusals of template mode that do not need a copy engine. */
 class TemplateCopiesSelectorTest {
@@ -29,8 +36,9 @@ class TemplateCopiesSelectorTest {
         RunConnection run = RunConnection.open(root);
 
         try {
-            IllegalStateException error = assertThrows(IllegalStateException.class,
+            DiwanDatabaseException error = assertThrows(DiwanDatabaseException.class,
                     () -> TemplateCopiesSelector.choose(settings, run));
+            assertEquals(DiwanDatabaseErrorCode.TEMPLATE_DIRECTORY_REQUIRED, error.errorCode());
 
             assertTrue(error.getMessage().contains("in-memory SQLite"), error.getMessage());
             assertTrue(error.getMessage().contains("directory(Path)"), error.getMessage());
@@ -47,11 +55,56 @@ class TemplateCopiesSelectorTest {
         RunConnection run = RunConnection.open(root);
 
         try {
-            IllegalStateException error = assertThrows(IllegalStateException.class,
+            DiwanDatabaseException error = assertThrows(DiwanDatabaseException.class,
                     () -> TemplateCopiesSelector.choose(settings, run));
+            assertEquals(DiwanDatabaseErrorCode.OPTION_NOT_APPLICABLE, error.errorCode());
 
             assertTrue(error.getMessage().contains("directory() applies to SQLite template mode"),
                     error.getMessage());
+        } finally {
+            run.close();
+        }
+    }
+
+    @Test
+    void aDriverThatIsNeitherPostgresNorSqliteIsRefused() {
+        SQLiteDataSource root = sqlite("other-driver.db");
+        TemplateSettings settings = TemplateSettings.of(root, FakeCopies::manager,
+                connection -> Schema.of(connection, new SchemaGrammar() {
+                    @Override
+                    public String driverName() {
+                        return "other";
+                    }
+                }), Fixtures.base());
+        RunConnection run = RunConnection.open(root);
+
+        try {
+            DiwanDatabaseException error = assertThrows(DiwanDatabaseException.class,
+                    () -> TemplateCopiesSelector.choose(settings, run));
+
+            assertEquals(DiwanDatabaseErrorCode.TEMPLATE_DRIVER_UNSUPPORTED, error.errorCode());
+            assertEquals("other", error.context().get("driver"));
+        } finally {
+            run.close();
+        }
+    }
+
+    @Test
+    void aTemplateDirectoryThatIsAFileFailsThePreparation() throws IOException {
+        Path notADirectory = Files.createFile(folder.resolve("occupied"));
+        SQLiteDataSource root = sqlite("file-directory.db");
+        TemplateSettings settings = TemplateSettings.of(root, FakeCopies::manager, SQLiteSchema::of, Fixtures.base())
+                .withDirectory(notADirectory);
+        RunConnection run = RunConnection.open(root);
+
+        try {
+            TemplateCopies copies = TemplateCopiesSelector.choose(settings, run);
+
+            DiwanDatabaseException error = assertThrows(DiwanDatabaseException.class,
+                    () -> copies.prepare(name -> null, connection -> { }));
+
+            assertEquals(DiwanDatabaseErrorCode.TEMPLATE_FILE_FAILED, error.errorCode());
+            assertTrue(error.getMessage().contains("cannot create the directory"), error.getMessage());
         } finally {
             run.close();
         }

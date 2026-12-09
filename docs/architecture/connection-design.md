@@ -125,7 +125,7 @@ exceptions only.
 
 `TransactionScope extends Connection, AutoCloseable`: `commit()`; `close()` rolls back when
 `commit()` was not called or failed, and throws no checked exception. Closing twice does nothing.
-Any call after the scope ended fails with `IllegalStateException`. Closing an outer scope while an
+Any call after the scope ended fails with a coded `DiwanDatabaseException`. Closing an outer scope while an
 inner one is open ends the inner one first.
 
 `LoggedQuery`: final class with `sql()` and `bindings()` (unmodifiable copy). Its `toString()`
@@ -141,7 +141,8 @@ shuts it down.
 (`SAVEPOINT_RELEASE`, `TRANSACTIONAL_DDL`). Grammars and the migrator read it later.
 
 R11. Operations added in later versions (generated keys, batches, cursors) arrive as `default`
-methods that throw `UnsupportedOperationException`, so an existing driver keeps compiling. The core
+methods that throw `DiwanDatabaseException` with code `UNSUPPORTED_BY_DRIVER`, so an existing driver
+keeps compiling. The core
 sends every statement through one internal path, where events and logging can be added later
 without touching drivers.
 
@@ -191,7 +192,7 @@ Auto-commit:
   or, on Oracle, commits at release.
 - `begin` turns auto-commit off; `commit` and `rollback` turn it back on.
 - A session in an external transaction leaves auto-commit alone and refuses `begin`, `commit` and
-  `rollback` with `IllegalStateException`; savepoints remain available.
+  `rollback` with a coded `DiwanDatabaseException`; savepoints remain available.
 - `close` rolls back an open transaction, restores auto-commit and releases the connection, each
   step attempted even when an earlier one failed. A failure there after a successful commit goes
   to the cleanup-failure handler and never becomes a query failure.
@@ -306,7 +307,7 @@ on `transaction(cb, attempts)` says so.
 R12. A concurrency failure, or a failed rollback to a savepoint, means the database may have
 already dropped the whole transaction (MySQL and SQL Server do on a deadlock). The transaction
 becomes rollback-only: every later statement, savepoint and commit fails with
-`IllegalStateException` whose cause is the recorded failure, and the outermost level rolls back.
+a coded `DiwanDatabaseException` whose cause is the recorded failure, and the outermost level rolls back.
 
 R17. A connection handed to a callback refuses any use after its attempt ends. A scope refuses any
 use after it ended. Leaked references fail instead of reaching a session that went back to the
@@ -336,8 +337,8 @@ Every public exception extends `DiwanException` through one of two roots and car
 | `UniqueConstraintViolationException`, `ForeignKeyViolationException` | `QueryException` | the driver flags that violation |
 | `DiwanDatabaseException` | `DiwanException` | root of package errors, coded by `DiwanDatabaseErrorCode` |
 | `MultipleColumnsSelectedException` | `DiwanDatabaseException` | a `scalar` row has more than one column |
-| `IllegalArgumentException` | JDK | unsupported binding type or null bindings, before any SQL runs; `attempts` below 1 |
-| `IllegalStateException` | JDK | a scope, callback connection or recorder used after it ended; a rollback-only transaction; a root call inside its own transaction in strict mode with thread binding off |
+| `DiwanDatabaseException` | `DiwanException` | unsupported binding type or null bindings, before any SQL runs; `attempts` below 1 |
+| `DiwanDatabaseException` | `DiwanException` | a scope, callback connection or recorder used after it ended; a rollback-only transaction; a root call inside its own transaction in strict mode with thread binding off |
 
 Message hygiene:
 
@@ -385,7 +386,7 @@ builder, or `thread_bound_transactions=false` in configuration). A root call fro
 transaction callback then borrows a second connection outside the transaction: writes escape the
 rollback, and a small pool deadlocks. Strict mode keeps a map of the threads currently inside a
 transaction the root opened, with a nesting count per thread, and refuses such a call with
-`IllegalStateException`. The map holds its threads weakly, so dead threads never accumulate. A scope
+a coded `DiwanDatabaseException`. The map holds its threads weakly, so dead threads never accumulate. A scope
 closed on another thread still frees the thread that opened it. Code that deliberately writes
 outside the transaction (an audit log) switches binding off for its connection.
 

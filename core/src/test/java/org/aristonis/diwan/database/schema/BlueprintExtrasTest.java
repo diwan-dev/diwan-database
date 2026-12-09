@@ -1,6 +1,9 @@
 package org.aristonis.diwan.database.schema;
 
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.aristonis.diwan.database.schema.grammar.Command;
+import static org.aristonis.diwan.database.schema.ErrorAsserts.assertCode;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -98,11 +101,11 @@ class BlueprintExtrasTest {
         created.temporary();
 
         assertTrue(created.isTemporary());
-        IllegalStateException error = assertThrows(IllegalStateException.class,
+        DiwanDatabaseException error = assertCode(DiwanDatabaseErrorCode.INVALID_BLUEPRINT,
                 () -> new Blueprint("posts", "", false).temporary());
         assertTrue(error.getMessage().contains("Schema.create"));
         Schema schema = Schema.of(db, new SchemaTest.TestGrammar());
-        assertThrows(IllegalStateException.class, () -> schema.table("posts", t -> t.temporary()));
+        assertCode(DiwanDatabaseErrorCode.INVALID_BLUEPRINT, () -> schema.table("posts", t -> t.temporary()));
     }
 
     @Test
@@ -111,17 +114,17 @@ class BlueprintExtrasTest {
         table.string("name");
         table.prepare(63);
 
-        assertThrows(IllegalStateException.class, table::temporary);
+        assertCode(DiwanDatabaseErrorCode.DEFINITION_FROZEN, table::temporary);
     }
 
     @Test
     void rawIndexNeedsAName() {
         Blueprint table = creating();
 
-        assertThrows(IllegalArgumentException.class, () -> table.rawIndex("lower(email)", ""));
-        assertThrows(IllegalArgumentException.class, () -> table.rawIndex("lower(email)", "  "));
+        assertCode(DiwanDatabaseErrorCode.INVALID_INDEX_DEFINITION, () -> table.rawIndex("lower(email)", ""));
+        assertCode(DiwanDatabaseErrorCode.INVALID_INDEX_DEFINITION, () -> table.rawIndex("lower(email)", "  "));
         assertThrows(NullPointerException.class, () -> table.rawIndex("lower(email)", null));
-        assertThrows(IllegalArgumentException.class, () -> table.rawIndex(" ", "name"));
+        assertCode(DiwanDatabaseErrorCode.INVALID_INDEX_DEFINITION, () -> table.rawIndex(" ", "name"));
         assertThrows(NullPointerException.class, () -> table.rawIndex(null, "name"));
         assertTrue(table.commands().isEmpty());
     }
@@ -163,10 +166,12 @@ class BlueprintExtrasTest {
         Blueprint table = creating();
         IndexDefinition index = table.rawIndex("lower(email)", "posts_email_lower");
 
-        IllegalStateException error = assertThrows(IllegalStateException.class, () -> index.desc("lower(email)"));
-        assertEquals("Put the order and collation of a raw index inside its expression", error.getMessage());
-        assertThrows(IllegalStateException.class, () -> index.asc("lower(email)"));
-        assertThrows(IllegalStateException.class, () -> index.collate("lower(email)", "nocase"));
+        DiwanDatabaseException error = assertCode(DiwanDatabaseErrorCode.INVALID_INDEX_DEFINITION, () -> index.desc("lower(email)"));
+        assertEquals("diwan.database.INVALID_INDEX_DEFINITION: Put the order and collation of a raw index inside its expression",
+                error.getMessage());
+        assertEquals(DiwanDatabaseErrorCode.INVALID_INDEX_DEFINITION, error.errorCode());
+        assertCode(DiwanDatabaseErrorCode.INVALID_INDEX_DEFINITION, () -> index.asc("lower(email)"));
+        assertCode(DiwanDatabaseErrorCode.INVALID_INDEX_DEFINITION, () -> index.collate("lower(email)", "nocase"));
     }
 
     @Test
@@ -184,19 +189,20 @@ class BlueprintExtrasTest {
         clash.string("email");
         clash.rawIndex("lower(email)", "same_name");
         clash.index(Arrays.asList("email"), "same_name");
-        IllegalArgumentException error = assertThrows(IllegalArgumentException.class, () -> clash.prepare(63));
-        assertEquals("The same index name is used twice", error.getMessage());
+        DiwanDatabaseException error = assertCode(DiwanDatabaseErrorCode.INVALID_INDEX_DEFINITION, () -> clash.prepare(63));
+        assertEquals("diwan.database.INVALID_INDEX_DEFINITION: The same index name is used twice", error.getMessage());
+        assertEquals(DiwanDatabaseErrorCode.INVALID_INDEX_DEFINITION, error.errorCode());
 
         Blueprint twice = creating();
         twice.string("a");
         twice.rawIndex("lower(a)", "SAME");
         twice.rawIndex("lower(b)", "same");
-        assertThrows(IllegalArgumentException.class, () -> twice.prepare(63));
+        assertCode(DiwanDatabaseErrorCode.INVALID_INDEX_DEFINITION, () -> twice.prepare(63));
 
         Blueprint tooLong = creating();
         tooLong.string("a");
         tooLong.rawIndex("lower(a)", "n".repeat(64));
-        assertThrows(IllegalArgumentException.class, () -> tooLong.prepare(63));
+        assertCode(DiwanDatabaseErrorCode.INVALID_INDEX_DEFINITION, () -> tooLong.prepare(63));
     }
 
     @Test

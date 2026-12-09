@@ -17,6 +17,8 @@ import org.aristonis.diwan.database.Connection;
 import org.aristonis.diwan.database.TransactionScope;
 import org.aristonis.diwan.database.eloquent.EventFixtures.Article;
 import org.aristonis.diwan.database.eloquent.ModelAfterCommitTest.FileProvider;
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -91,9 +93,10 @@ class ThreadBoundAfterCommitTest {
 
         TransactionScope scope = root.beginJoinedTransaction();
         try {
-            IllegalStateException error = assertThrows(IllegalStateException.class,
+            DiwanDatabaseException error = assertThrows(DiwanDatabaseException.class,
                     () -> titled(root, "Refused").save());
 
+            assertEquals(DiwanDatabaseErrorCode.AFTER_COMMIT_UNAVAILABLE, error.errorCode());
             assertTrue(error.getMessage().contains(Article.class.getName()), error.getMessage());
         } finally {
             scope.close();

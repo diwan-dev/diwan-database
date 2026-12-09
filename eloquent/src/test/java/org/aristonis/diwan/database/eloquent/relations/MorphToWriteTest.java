@@ -1,9 +1,9 @@
 package org.aristonis.diwan.database.eloquent.relations;
 
+import static org.aristonis.diwan.database.eloquent.ErrorAsserts.assertCode;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.sql.SQLException;
@@ -12,6 +12,7 @@ import java.util.Map;
 import org.aristonis.diwan.database.eloquent.Model;
 import org.aristonis.diwan.database.eloquent.relations.MorphToModels.Comment;
 import org.aristonis.diwan.database.eloquent.relations.MorphToModels.Video;
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -57,7 +58,7 @@ class MorphToWriteTest {
         Comment comment = comment(1);
         Video unsaved = new Video();
 
-        assertThrows(IllegalStateException.class, () -> comment.commentable().associate(unsaved));
+        assertCode(DiwanDatabaseErrorCode.MODEL_KEY_MISSING, () -> comment.commentable().associate(unsaved));
     }
 
     @Test

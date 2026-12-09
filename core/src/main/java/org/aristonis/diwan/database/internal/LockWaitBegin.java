@@ -5,6 +5,8 @@ import java.util.List;
 import org.aristonis.diwan.database.TransactionOptions;
 import org.aristonis.diwan.database.driver.DriverSession;
 import org.aristonis.diwan.database.driver.LockWaitGuard;
+import org.aristonis.diwan.database.exception.internal.ConnectionErrors;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 
 /**
  * Starts the outermost transaction of a session, applying the per-transaction settings of the options
@@ -26,14 +28,15 @@ final class LockWaitBegin {
      * Refuses options that carry a setting a nested transaction cannot apply.
      *
      * @param options the options of the nested transaction, never {@code null}
-     * @throws IllegalStateException if the options carry a lock wait, an isolation level or read-only
+     * @throws DiwanDatabaseException with code {@code TRANSACTION_SETTINGS_NOT_OUTERMOST} if the options carry a
+     *     lock wait, an isolation level or read-only
      */
     static void refuseNested(TransactionOptions options) {
         if (options.lockWaitMillis().isPresent()) {
-            throw new IllegalStateException(NESTED_MESSAGE);
+            throw ConnectionErrors.transactionSettingsNotOutermost(NESTED_MESSAGE);
         }
         if (hasSettings(options)) {
-            throw new IllegalStateException(NESTED_SETTINGS_MESSAGE);
+            throw ConnectionErrors.transactionSettingsNotOutermost(NESTED_SETTINGS_MESSAGE);
         }
     }
 
@@ -42,11 +45,12 @@ final class LockWaitBegin {
      * a lock wait is ignored there.
      *
      * @param options the options of the transaction, never {@code null}
-     * @throws IllegalStateException if the options carry an isolation level or read-only
+     * @throws DiwanDatabaseException with code {@code EXTERNAL_TRANSACTION_SETTINGS} if the options carry an isolation
+     *     level or read-only
      */
     static void refuseExternal(TransactionOptions options) {
         if (hasSettings(options)) {
-            throw new IllegalStateException(EXTERNAL_SETTINGS_MESSAGE);
+            throw ConnectionErrors.externalTransactionSettings(EXTERNAL_SETTINGS_MESSAGE);
         }
     }
 
@@ -68,7 +72,8 @@ final class LockWaitBegin {
      * @param begin the command that starts the transaction, never {@code null}
      * @return the handle to {@link Handle#restore()} after the transaction ended, or {@code null}
      *     when the options carry no setting and no lock wait
-     * @throws UnsupportedOperationException if the session cannot apply a requested setting
+     * @throws DiwanDatabaseException with code {@code UNSUPPORTED_BY_DRIVER} if the session cannot apply a requested
+     *     setting
      */
     static Handle begin(DriverSession session, TransactionOptions options, Runnable begin) {
         List<LockWaitGuard> guards = new ArrayList<>(2);

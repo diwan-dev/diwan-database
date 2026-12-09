@@ -113,7 +113,7 @@ isolation level changes nothing there; it enforces read-only with `PRAGMA query_
 of the transaction and never leaves it on the connection.
 
 FR41. A nested transaction and a transaction inside an external one refuse these settings, before
-any savepoint is taken. A driver that cannot apply them throws `UnsupportedOperationException`
+any savepoint is taken. A driver that cannot apply them throws a coded `DiwanDatabaseException`
 before the transaction begins.
 
 FR42. A serialization failure (SQLSTATE `40001`) raised at commit is retried under `attempts` like
@@ -219,7 +219,7 @@ write side until the scope ends. Rolling back does not clear the mark.
 A failed attempt to open the read side is never retried. A read side connection lost while a read
 runs is retried once on the same side.
 
-Android refuses a read side with an `IllegalArgumentException` that names the connection. SQLite
+Android refuses a read side with a coded `DiwanDatabaseException` that names the connection. SQLite
 refuses an in-memory database as a read side in the same way.
 
 ## Values

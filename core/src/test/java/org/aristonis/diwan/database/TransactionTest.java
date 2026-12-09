@@ -1,5 +1,7 @@
 package org.aristonis.diwan.database;
 
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
 import org.aristonis.diwan.database.exception.QueryException;
 import static org.aristonis.diwan.database.FakeDriver.failure;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -124,7 +126,7 @@ class TransactionTest {
     void refusesToCommitAfterTheDatabaseLostTheWholeTransaction() {
         driver.losesSavepoints();
 
-        IllegalStateException error = assertThrows(IllegalStateException.class, () -> connection().transaction(tx -> {
+        DiwanDatabaseException error = assertThrows(DiwanDatabaseException.class, () -> connection().transaction(tx -> {
             try {
                 tx.transaction(inner -> {
                     throw new IllegalArgumentException("inner rule");
@@ -135,6 +137,7 @@ class TransactionTest {
             return null;
         }));
 
+        assertEquals(DiwanDatabaseErrorCode.TRANSACTION_ROLLBACK_ONLY, error.errorCode());
         assertTrue(error.getMessage().contains("rollback-only"));
         assertFalse(driver.calls().contains("commit"));
         assertTrue(driver.calls().contains("rollback"));
@@ -152,10 +155,11 @@ class TransactionTest {
             } catch (QueryException ignored) {
                 // swallowed on purpose
             }
-            later.set(assertThrows(IllegalStateException.class, () -> tx.insert("insert into t values (3)")));
+            later.set(assertThrows(DiwanDatabaseException.class, () -> tx.insert("insert into t values (3)")));
             return null;
         }));
 
+        assertEquals(DiwanDatabaseErrorCode.TRANSACTION_ROLLBACK_ONLY, ((DiwanDatabaseException) later.get()).errorCode());
         assertFalse(driver.calls().contains("execute insert into t values (3) []"));
     }
 
@@ -203,7 +207,8 @@ class TransactionTest {
 
     @Test
     void refusesFewerThanOneAttempt() {
-        assertThrows(IllegalArgumentException.class, () -> connection().transaction(tx -> null, 0));
+        assertEquals(DiwanDatabaseErrorCode.INVALID_ATTEMPTS,
+                assertThrows(DiwanDatabaseException.class, () -> connection().transaction(tx -> null, 0)).errorCode());
         assertEquals(0, driver.sessionsOpened());
     }
 
@@ -248,9 +253,10 @@ class TransactionTest {
         Connection connection = Connection.builder().name("main").driver(driver)
                 .onCleanupFailure(cleanupFailures::add).threadBoundTransactions(false).build();
 
-        IllegalStateException error = assertThrows(IllegalStateException.class, () ->
+        DiwanDatabaseException error = assertThrows(DiwanDatabaseException.class, () ->
                 connection.transaction(tx -> connection.insert("insert into audit values (1)")));
 
+        assertEquals(DiwanDatabaseErrorCode.ROOT_CONNECTION_IN_TRANSACTION, error.errorCode());
         assertTrue(error.getMessage().contains("transaction"));
         assertEquals(1, driver.sessionsOpened());
         assertEquals(0, driver.openSessions());

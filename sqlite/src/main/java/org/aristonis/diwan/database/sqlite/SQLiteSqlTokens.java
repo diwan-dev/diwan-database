@@ -96,7 +96,7 @@ final class SQLiteSqlTokens {
             value.append(c);
             i++;
         }
-        throw new IllegalArgumentException("The table definition has an unclosed " + open);
+        throw SqliteErrors.malformedTableDefinition("The table definition has an unclosed " + open);
     }
 
     /**
@@ -112,7 +112,7 @@ final class SQLiteSqlTokens {
             }
         }
         if (open < 0) {
-            throw new IllegalArgumentException("The table definition has no column list");
+            throw SqliteErrors.malformedTableDefinition("The table definition has no column list");
         }
         List<List<Token>> parts = new ArrayList<>();
         List<Token> current = new ArrayList<>();

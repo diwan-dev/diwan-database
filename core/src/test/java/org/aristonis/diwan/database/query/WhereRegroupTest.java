@@ -1,15 +1,16 @@
 package org.aristonis.diwan.database.query;
 
+import static org.aristonis.diwan.database.query.ErrorAsserts.assertCode;
 import static org.aristonis.diwan.database.query.TestQueries.db;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertSame;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
 import org.junit.jupiter.api.Test;
 
 /** {@code groupWheresAt} regroups only the where list: parentheses where an {@code or} needs them, bindings untouched. */
@@ -104,8 +105,8 @@ class WhereRegroupTest {
     void indexOutOfRangeIsRefused() {
         Builder query = db().table("t").where("a", 1);
 
-        assertThrows(IllegalArgumentException.class, () -> query.groupWheresAt(-1, true));
-        assertThrows(IllegalArgumentException.class, () -> query.groupWheresAt(2, true));
+        assertCode(DiwanDatabaseErrorCode.INVALID_WHERE_GROUP_INDEX, () -> query.groupWheresAt(-1, true));
+        assertCode(DiwanDatabaseErrorCode.INVALID_WHERE_GROUP_INDEX, () -> query.groupWheresAt(2, true));
         assertEquals(SELECT + "\"a\" = ?", query.toSql());
     }
 

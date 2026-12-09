@@ -1,5 +1,6 @@
 package org.aristonis.diwan.database.driver;
 
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.aristonis.diwan.database.exception.DriverException;
 import java.util.Iterator;
 import java.util.Map;
@@ -27,7 +28,8 @@ import org.aristonis.diwan.database.Internal;
  * @implSpec Rows must be in result order with columns in select order, keyed by the label as the
  *     database reports it, as for {@link DriverSession#query}. {@link #next()} after the last row
  *     must throw {@link java.util.NoSuchElementException}; after {@link #close()} it must throw
- *     {@link IllegalStateException}. {@link #hasNext()} after {@code close()} answers {@code false}.
+ *     {@link DiwanDatabaseException} with code {@code CURSOR_CLOSED}. {@link #hasNext()} after
+ *     {@code close()} answers {@code false}.
  *     {@link #close()} must be idempotent and must release the statement even when an earlier step
  *     of closing failed. A failure while reading must be reported as a {@link DriverException}; the
  *     caller then closes the cursor.
@@ -40,7 +42,8 @@ public interface RowCursor extends Iterator<Map<String, Object>>, Iterable<Map<S
      * Returns this cursor, once.
      *
      * @return this cursor, never {@code null}
-     * @throws IllegalStateException if the cursor was already iterated
+     * @throws DiwanDatabaseException with code {@code CURSOR_ALREADY_ITERATED} if the cursor was already
+     *     iterated
      */
     @Override
     Iterator<Map<String, Object>> iterator();
@@ -62,7 +65,7 @@ public interface RowCursor extends Iterator<Map<String, Object>>, Iterable<Map<S
      *
      * @return the row, columns in select order, never {@code null}
      * @throws java.util.NoSuchElementException if no row is left
-     * @throws IllegalStateException if the cursor is closed
+     * @throws DiwanDatabaseException with code {@code CURSOR_CLOSED} if the cursor is closed
      * @throws DriverException if reading the row fails (driver level)
      * @throws org.aristonis.diwan.database.exception.QueryException if reading the row fails (connection
      *     level; the cursor is then already closed)

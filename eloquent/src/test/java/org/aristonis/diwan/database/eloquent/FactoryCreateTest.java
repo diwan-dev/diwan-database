@@ -16,6 +16,8 @@ import java.util.concurrent.atomic.AtomicInteger;
 import org.aristonis.diwan.database.eloquent.casts.Cast;
 import org.aristonis.diwan.database.eloquent.casts.Casts;
 import org.aristonis.diwan.database.eloquent.factory.Factory;
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.aristonis.diwan.database.exception.UniqueConstraintViolationException;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -168,7 +170,8 @@ class FactoryCreateTest {
     void aVetoingSavingHookMakesCreateThrow() {
         Article.QUERY.events().saving(m -> false);
 
-        IllegalStateException failure = assertThrows(IllegalStateException.class, () -> articles().create());
+        DiwanDatabaseException failure = assertThrows(DiwanDatabaseException.class, () -> articles().create());
+        assertEquals(DiwanDatabaseErrorCode.FACTORY_SAVE_FAILED, failure.errorCode());
 
         assertTrue(failure.getMessage().contains("Article"), failure.getMessage());
         assertFalse(failure.getMessage().contains(SECRET_TITLE), failure.getMessage());
@@ -179,7 +182,8 @@ class FactoryCreateTest {
     void aNonIncrementingModelWithNoAttributesMakesCreateThrow() {
         Factory<Marker> markers = Factory.of(Marker.QUERY.on(database.db), LinkedHashMap::new);
 
-        IllegalStateException failure = assertThrows(IllegalStateException.class, markers::create);
+        DiwanDatabaseException failure = assertThrows(DiwanDatabaseException.class, markers::create);
+        assertEquals(DiwanDatabaseErrorCode.FACTORY_SAVE_FAILED, failure.errorCode());
 
         assertTrue(failure.getMessage().contains("Marker"), failure.getMessage());
         assertEquals(0L, count(database, "markers"));
@@ -210,7 +214,8 @@ class FactoryCreateTest {
         AtomicInteger runs = new AtomicInteger();
         Article.QUERY.events().saving(m -> false);
 
-        assertThrows(IllegalStateException.class, () -> articles().afterCreating(m -> runs.incrementAndGet()).create());
+        assertEquals(DiwanDatabaseErrorCode.FACTORY_SAVE_FAILED,
+                assertThrows(DiwanDatabaseException.class, () -> articles().afterCreating(m -> runs.incrementAndGet()).create()).errorCode());
 
         assertEquals(0, runs.get());
     }

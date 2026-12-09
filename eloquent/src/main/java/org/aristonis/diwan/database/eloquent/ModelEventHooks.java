@@ -3,6 +3,8 @@ package org.aristonis.diwan.database.eloquent;
 import java.util.Map;
 import java.util.Objects;
 import java.util.function.Supplier;
+import org.aristonis.diwan.database.eloquent.exception.internal.ModelErrors;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.aristonis.diwan.database.query.QueryFactory;
 
 /**
@@ -78,7 +80,8 @@ abstract class ModelEventHooks extends ModelGuards {
      * the model has no connection to ask: that write fails on its own, so there is nothing to
      * refuse first.
      *
-     * @throws IllegalStateException if the class has after-commit listeners and the model's
+     * @throws DiwanDatabaseException with code {@code AFTER_COMMIT_UNAVAILABLE} if the class has
+     *     after-commit listeners and the model's
      *     connection runs inside a transaction opened outside this library
      */
     final void requireDeferrable() {
@@ -86,10 +89,10 @@ abstract class ModelEventHooks extends ModelGuards {
             return;
         }
         if (!getQueryFactory().connection().canDeferUntilCommit()) {
-            throw new IllegalStateException("Model [" + getClass().getName() + "] has after-commit listeners,"
+            throw ModelErrors.afterCommitUnavailable("Model [" + getClass().getName() + "] has after-commit listeners,"
                     + " but its connection runs inside a transaction opened outside this library, so the"
                     + " commit is not known; nothing was written. Bind the model to a connection that owns"
-                    + " its transaction, or remove the after-commit listeners");
+                    + " its transaction, or remove the after-commit listeners", getClass().getName());
         }
     }
 
@@ -363,7 +366,8 @@ abstract class ModelEventHooks extends ModelGuards {
      * Returns the query factory this model uses, as {@code Model.getQueryFactory()}.
      *
      * @return the factory, never {@code null}
-     * @throws IllegalStateException if the model has no connection
+     * @throws DiwanDatabaseException with code {@code NO_CONNECTION_FOR_MODEL} if the model has no
+     *     connection
      */
     public abstract QueryFactory getQueryFactory();
 

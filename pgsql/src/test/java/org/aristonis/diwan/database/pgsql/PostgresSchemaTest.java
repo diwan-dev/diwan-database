@@ -8,6 +8,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.util.Arrays;
 import java.util.List;
 import org.aristonis.diwan.database.Connection;
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.aristonis.diwan.database.exception.QueryException;
 import org.aristonis.diwan.database.pgsql.fixtures.PostgresServer;
 import org.aristonis.diwan.database.schema.ForeignKeyInfo;
@@ -155,10 +157,10 @@ class PostgresSchemaTest {
 
     @Test
     void changeRefusesWhatPostgresCannotAlter() {
-        assertThrows(UnsupportedOperationException.class,
-                () -> schema.table("posts", t -> t.enumColumn("code", Arrays.asList("a")).change()));
-        assertThrows(UnsupportedOperationException.class,
-                () -> schema.table("posts", t -> t.integer("code").storedAs("1").change()));
+        assertEquals(DiwanDatabaseErrorCode.UNSUPPORTED_BY_DRIVER, assertThrows(DiwanDatabaseException.class,
+                () -> schema.table("posts", t -> t.enumColumn("code", Arrays.asList("a")).change())).errorCode());
+        assertEquals(DiwanDatabaseErrorCode.UNSUPPORTED_BY_DRIVER, assertThrows(DiwanDatabaseException.class,
+                () -> schema.table("posts", t -> t.integer("code").storedAs("1").change())).errorCode());
     }
 
     @Test
@@ -174,8 +176,10 @@ class PostgresSchemaTest {
 
     @Test
     void aLongGeneratedIndexNameIsRefusedBeforeSql() {
-        assertThrows(IllegalArgumentException.class, () -> schema.table("posts",
+        DiwanDatabaseException error = assertThrows(DiwanDatabaseException.class, () -> schema.table("posts",
                 t -> t.index("title", "code", "user_id", "id", "title_once_more_to_pass_the_limit")));
+
+        assertEquals(DiwanDatabaseErrorCode.INVALID_INDEX_DEFINITION, error.errorCode());
     }
 
     @Test
@@ -212,7 +216,8 @@ class PostgresSchemaTest {
         source.setCurrentSchema("missing_schema");
         Schema lost = PostgresSchema.of(Connection.builder().name("pgsql").dataSource(source).build());
 
-        assertThrows(IllegalStateException.class, () -> lost.create("lost", t -> t.id()));
+        assertEquals(DiwanDatabaseErrorCode.SEARCH_PATH_EMPTY,
+                assertThrows(DiwanDatabaseException.class, () -> lost.create("lost", t -> t.id())).errorCode());
     }
 
     @Test

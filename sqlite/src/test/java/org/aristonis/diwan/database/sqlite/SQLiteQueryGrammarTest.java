@@ -19,6 +19,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.sqlite.SQLiteDataSource;
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 
 class SQLiteQueryGrammarTest {
 
@@ -346,9 +348,10 @@ class SQLiteQueryGrammarTest {
         Builder query = db.table("items").lock(org.aristonis.diwan.database.query.LockStrength.UPDATE,
                 java.time.Duration.ofSeconds(1));
 
-        UnsupportedOperationException error = org.junit.jupiter.api.Assertions
-                .assertThrows(UnsupportedOperationException.class, query::toSql);
+        DiwanDatabaseException error = org.junit.jupiter.api.Assertions
+                .assertThrows(DiwanDatabaseException.class, query::toSql);
 
+        assertEquals(DiwanDatabaseErrorCode.UNSUPPORTED_BY_DRIVER, error.errorCode());
         assertTrue(error.getMessage().contains("timed row lock wait"));
     }
 }

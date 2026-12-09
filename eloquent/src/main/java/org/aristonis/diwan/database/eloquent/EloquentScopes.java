@@ -1,5 +1,6 @@
 package org.aristonis.diwan.database.eloquent;
 
+import org.aristonis.diwan.database.eloquent.exception.internal.ModelErrors;
 import org.aristonis.diwan.database.eloquent.scope.Scope;
 import org.aristonis.diwan.database.eloquent.scope.SoftDeletingScope;
 import java.util.ArrayList;
@@ -11,6 +12,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.aristonis.diwan.database.query.Builder;
 
 /**
@@ -81,12 +83,13 @@ abstract class EloquentScopes<T extends Model> extends EloquentSearches<T> {
      * Refuses an operation that needs a soft-deleting model.
      *
      * @param operation the operation, for the message
-     * @throws IllegalStateException if the model does not soft delete
+     * @throws DiwanDatabaseException with code {@code SOFT_DELETES_NOT_ENABLED} if the model does not
+     *     soft delete
      */
     final void requireSoftDeletes(String operation) {
         if (!model.isSoftDeletable()) {
-            throw new IllegalStateException(model.getClass().getName() + " does not use soft deletes; "
-                    + operation + " needs softDeletes() to be true");
+            throw ModelErrors.softDeletesNotEnabled(model.getClass().getName() + " does not use soft deletes; "
+                    + operation + " needs softDeletes() to be true", model.getClass().getName());
         }
     }
 
@@ -101,7 +104,8 @@ abstract class EloquentScopes<T extends Model> extends EloquentSearches<T> {
      * such as {@code withCount} does) does not apply the scopes again.
      *
      * @return the query, never {@code null}
-     * @throws IllegalStateException if a scope changed eager loads, casts or the row hook
+     * @throws DiwanDatabaseException with code {@code INVALID_GLOBAL_SCOPE} if a scope changed eager
+     *     loads, casts or the row hook
      */
     final Builder scoped() {
         if (scopes.isEmpty() || isApplying) {
@@ -128,7 +132,7 @@ abstract class EloquentScopes<T extends Model> extends EloquentSearches<T> {
 
     private void refuseStateChange(String key, State before, EloquentBuilder<T> work) {
         if (!before.matches(work)) {
-            throw new IllegalStateException("Global scope '" + key + "' of " + model.getClass().getName()
+            throw ModelErrors.invalidGlobalScope("Global scope '" + key + "' of " + model.getClass().getName()
                     + " changed eager loads, casts or the row hook; a scope may add query clauses only");
         }
     }
@@ -160,13 +164,13 @@ abstract class EloquentScopes<T extends Model> extends EloquentSearches<T> {
      * @param scope the scope, never {@code null}
      * @return this builder
      * @throws NullPointerException if an argument is {@code null}
-     * @throws IllegalArgumentException if {@code name} is blank
+     * @throws DiwanDatabaseException with code {@code INVALID_GLOBAL_SCOPE} if {@code name} is blank
      */
     public final EloquentBuilder<T> withGlobalScope(String name, Scope scope) {
         Objects.requireNonNull(name, "name");
         Objects.requireNonNull(scope, "scope");
         if (name.trim().isEmpty()) {
-            throw new IllegalArgumentException("A global scope name must not be blank");
+            throw ModelErrors.invalidGlobalScope("A global scope name must not be blank");
         }
         Map<String, Scope> next = new LinkedHashMap<>(scopes);
         next.put(name, scope);
@@ -181,7 +185,7 @@ abstract class EloquentScopes<T extends Model> extends EloquentSearches<T> {
      * @param scope adds the scope's clauses, never {@code null}
      * @return this builder
      * @throws NullPointerException if an argument is {@code null}
-     * @throws IllegalArgumentException if {@code name} is blank
+     * @throws DiwanDatabaseException with code {@code INVALID_GLOBAL_SCOPE} if {@code name} is blank
      */
     public final EloquentBuilder<T> withGlobalScope(String name, Consumer<EloquentBuilder<?>> scope) {
         Objects.requireNonNull(scope, "scope");
@@ -319,7 +323,8 @@ abstract class EloquentScopes<T extends Model> extends EloquentSearches<T> {
      * Includes soft-deleted rows.
      *
      * @return this builder
-     * @throws IllegalStateException if the model does not soft delete
+     * @throws DiwanDatabaseException with code {@code SOFT_DELETES_NOT_ENABLED} if the model does not
+     *     soft delete
      */
     public final EloquentBuilder<T> withTrashed() {
         requireSoftDeletes("withTrashed()");
@@ -331,7 +336,8 @@ abstract class EloquentScopes<T extends Model> extends EloquentSearches<T> {
      *
      * @param withTrashed {@code true} to include them, {@code false} to exclude them
      * @return this builder
-     * @throws IllegalStateException if the model does not soft delete
+     * @throws DiwanDatabaseException with code {@code SOFT_DELETES_NOT_ENABLED} if the model does not
+     *     soft delete
      */
     public final EloquentBuilder<T> withTrashed(boolean withTrashed) {
         return withTrashed ? withTrashed() : withoutTrashed();
@@ -341,7 +347,8 @@ abstract class EloquentScopes<T extends Model> extends EloquentSearches<T> {
      * Excludes soft-deleted rows, also after {@code withTrashed()}.
      *
      * @return this builder
-     * @throws IllegalStateException if the model does not soft delete
+     * @throws DiwanDatabaseException with code {@code SOFT_DELETES_NOT_ENABLED} if the model does not
+     *     soft delete
      */
     public final EloquentBuilder<T> withoutTrashed() {
         requireSoftDeletes("withoutTrashed()");
@@ -353,7 +360,8 @@ abstract class EloquentScopes<T extends Model> extends EloquentSearches<T> {
      * Returns only soft-deleted rows.
      *
      * @return this builder
-     * @throws IllegalStateException if the model does not soft delete
+     * @throws DiwanDatabaseException with code {@code SOFT_DELETES_NOT_ENABLED} if the model does not
+     *     soft delete
      */
     public final EloquentBuilder<T> onlyTrashed() {
         requireSoftDeletes("onlyTrashed()");

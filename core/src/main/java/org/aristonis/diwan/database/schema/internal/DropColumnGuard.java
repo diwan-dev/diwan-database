@@ -1,6 +1,7 @@
 package org.aristonis.diwan.database.schema.internal;
 
 import org.aristonis.diwan.database.Internal;
+import org.aristonis.diwan.database.exception.internal.SchemaErrors;
 import org.aristonis.diwan.database.schema.Blueprint;
 import org.aristonis.diwan.database.schema.ForeignKeyInfo;
 import org.aristonis.diwan.database.schema.IndexInfo;
@@ -68,9 +69,9 @@ public final class DropColumnGuard {
             boolean isGone = index.isPrimary() ? isPrimaryDropped
                     : dropped.contains(index.name().toLowerCase(Locale.ROOT));
             if (!isGone && lower(index.columns()).contains(column.toLowerCase(Locale.ROOT))) {
-                throw new IllegalArgumentException("Column " + column + " is used by "
+                throw SchemaErrors.columnInUse("Column " + column + " is used by "
                         + (index.isPrimary() ? "the primary key" : "index " + index.name())
-                        + "; drop it before the column");
+                        + "; drop it before the column", column);
             }
         }
     }
@@ -79,8 +80,8 @@ public final class DropColumnGuard {
         for (ForeignKeyInfo key : keys) {
             List<String> columns = lower(key.columns());
             if (!dropped.contains(columns) && columns.contains(column.toLowerCase(Locale.ROOT))) {
-                throw new IllegalArgumentException("Column " + column + " is used by the foreign key on "
-                        + key.columns() + "; drop it before the column");
+                throw SchemaErrors.columnInUse("Column " + column + " is used by the foreign key on "
+                        + key.columns() + "; drop it before the column", column);
             }
         }
     }

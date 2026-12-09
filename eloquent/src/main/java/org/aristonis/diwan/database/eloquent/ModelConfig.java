@@ -12,6 +12,7 @@ import org.aristonis.diwan.database.eloquent.casts.AttributeHasher;
 import org.aristonis.diwan.database.eloquent.casts.Cast;
 import org.aristonis.diwan.database.eloquent.json.JsonCodec;
 import org.aristonis.diwan.database.eloquent.relations.RelationMap;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.aristonis.diwan.database.support.Inflector;
 
 /**
@@ -82,8 +83,8 @@ abstract class ModelConfig {
      *
      * @return the key columns in declared order, unmodifiable; one name for a single-key model,
      *     none for a model without a key
-     * @throws IllegalArgumentException if the composite declaration is invalid
-     * @throws IllegalStateException if the model also overrides {@code primaryKey()}
+     * @throws DiwanDatabaseException with code {@code INVALID_KEY_DECLARATION} if the composite declaration
+     *     is invalid or the model also overrides {@code primaryKey()}
      */
     public final List<String> getKeyNames() {
         return keyColumns();
@@ -93,8 +94,8 @@ abstract class ModelConfig {
      * Returns the key columns: none, the single key, or the validated composite declaration.
      *
      * @return the key columns, unmodifiable
-     * @throws IllegalArgumentException if the composite declaration is invalid
-     * @throws IllegalStateException if the model also overrides {@code primaryKey()}
+     * @throws DiwanDatabaseException with code {@code INVALID_KEY_DECLARATION} if the composite declaration
+     *     is invalid or the model also overrides {@code primaryKey()}
      */
     final List<String> keyColumns() {
         if (compositeKey().isEmpty()) {
@@ -422,7 +423,8 @@ abstract class ModelConfig {
      * Returns the primary key column.
      *
      * @return the key column, or {@code null} for a model without a primary key
-     * @throws IllegalStateException if the model has a composite key
+     * @throws DiwanDatabaseException with code {@code MODEL_HAS_COMPOSITE_KEY} if the model has a composite
+     *     key
      */
     public String getKeyName() {
         if (isCompositeKey()) {

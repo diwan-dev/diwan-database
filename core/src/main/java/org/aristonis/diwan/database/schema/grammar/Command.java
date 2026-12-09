@@ -1,5 +1,7 @@
 package org.aristonis.diwan.database.schema.grammar;
 
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
+import org.aristonis.diwan.database.exception.internal.SchemaErrors;
 import org.aristonis.diwan.database.schema.Blueprint;
 import org.aristonis.diwan.database.schema.ColumnDefinition;
 import org.aristonis.diwan.database.schema.ForeignKeyDefinition;
@@ -156,12 +158,12 @@ public final class Command {
      *
      * @param key the attribute key, never {@code null}
      * @return the value, never {@code null}
-     * @throws IllegalStateException if the attribute is missing or is not text
+     * @throws DiwanDatabaseException if the attribute is missing or is not text
      */
     public String string(String key) {
         Object value = require(key);
         if (!(value instanceof String)) {
-            throw new IllegalStateException("Attribute " + key + " of command " + name + " is not text");
+            throw SchemaErrors.internalSchemaCommand("Attribute " + key + " of command " + name + " is not text");
         }
         return (String) value;
     }
@@ -171,17 +173,17 @@ public final class Command {
      *
      * @param key the attribute key, never {@code null}
      * @return an unmodifiable list, never {@code null}
-     * @throws IllegalStateException if the attribute is missing, is not a list or holds a value
-     *     that is not text
+     * @throws DiwanDatabaseException if the attribute is missing, is not a list or holds a value that is
+     *     not text
      */
     public List<String> strings(String key) {
         Object value = require(key);
         if (!(value instanceof List)) {
-            throw new IllegalStateException("Attribute " + key + " of command " + name + " is not a list");
+            throw SchemaErrors.internalSchemaCommand("Attribute " + key + " of command " + name + " is not a list");
         }
         for (Object element : (List<?>) value) {
             if (!(element instanceof String)) {
-                throw new IllegalStateException("Attribute " + key + " of command " + name + " holds a non-text value");
+                throw SchemaErrors.internalSchemaCommand("Attribute " + key + " of command " + name + " holds a non-text value");
             }
         }
         @SuppressWarnings("unchecked")
@@ -193,12 +195,12 @@ public final class Command {
      * Returns the column definition attribute that the command must have.
      *
      * @return the definition, never {@code null}
-     * @throws IllegalStateException if the command has no {@link #COLUMN} attribute
+     * @throws DiwanDatabaseException if the command has no {@link #COLUMN} attribute
      */
     public ColumnDefinition column() {
         Object value = require(COLUMN);
         if (!(value instanceof ColumnDefinition)) {
-            throw new IllegalStateException("Attribute column of command " + name + " is not a column definition");
+            throw SchemaErrors.internalSchemaCommand("Attribute column of command " + name + " is not a column definition");
         }
         return (ColumnDefinition) value;
     }
@@ -212,12 +214,12 @@ public final class Command {
      * Returns the {@link #FOREIGN_KEY} attribute.
      *
      * @return the foreign key, never {@code null}
-     * @throws IllegalStateException if the command has no foreign key
+     * @throws DiwanDatabaseException if the command has no foreign key
      */
     public ForeignKeyDefinition foreignKey() {
         Object value = require(FOREIGN_KEY);
         if (!(value instanceof ForeignKeyDefinition)) {
-            throw new IllegalStateException("Attribute foreignKey of command " + name + " is not a foreign key");
+            throw SchemaErrors.internalSchemaCommand("Attribute foreignKey of command " + name + " is not a foreign key");
         }
         return (ForeignKeyDefinition) value;
     }
@@ -241,7 +243,7 @@ public final class Command {
     private Object require(String key) {
         Object value = attributes.get(Objects.requireNonNull(key, "key"));
         if (value == null) {
-            throw new IllegalStateException("Command " + name + " has no attribute " + key);
+            throw SchemaErrors.internalSchemaCommand("Command " + name + " has no attribute " + key);
         }
         return value;
     }

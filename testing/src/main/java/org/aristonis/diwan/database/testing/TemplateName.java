@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.aristonis.diwan.database.migrations.Migration;
 import org.aristonis.diwan.database.migrations.MigrationChecksum;
 
@@ -87,8 +88,8 @@ final class TemplateName {
      *
      * @param runId a run id as {@link #runId()} returns, never {@code null}
      * @return the key, read as an unsigned 32-bit number
-     * @throws IllegalArgumentException if {@code runId} is not {@value #RUN_ID_LENGTH} base-36
-     *     characters
+     * @throws DiwanDatabaseException with code {@code INVALID_RUN_ID} if {@code runId} is not
+     *     {@value #RUN_ID_LENGTH} base-36 characters
      */
     static int runKey(String runId) {
         checkRunId(runId);
@@ -128,8 +129,8 @@ final class TemplateName {
      *
      * @param runId the building run's id, never {@code null}
      * @return the name, never {@code null}
-     * @throws IllegalArgumentException if {@code runId} is not {@value #RUN_ID_LENGTH} base-36
-     *     characters
+     * @throws DiwanDatabaseException with code {@code INVALID_RUN_ID} if {@code runId} is not
+     *     {@value #RUN_ID_LENGTH} base-36 characters
      */
     String building(String runId) {
         checkRunId(runId);
@@ -142,13 +143,13 @@ final class TemplateName {
      * @param runId the owning run's id, never {@code null}
      * @param n the copy's number within the run, zero or more
      * @return the name, never {@code null}
-     * @throws IllegalArgumentException if {@code runId} is not {@value #RUN_ID_LENGTH} base-36
-     *     characters, or {@code n} is negative
+     * @throws DiwanDatabaseException with code {@code INVALID_RUN_ID} if {@code runId} is not
+     *     {@value #RUN_ID_LENGTH} base-36 characters, or {@code INVALID_COPY_NUMBER} if {@code n} is negative
      */
     String copy(String runId, long n) {
         checkRunId(runId);
         if (n < 0) {
-            throw new IllegalArgumentException("A copy number must not be negative: " + n);
+            throw TestingErrors.invalidCopyNumber("A copy number must not be negative: " + n);
         }
         return checked("diwan_t_" + hash8 + "_" + runId + "_" + n);
     }
@@ -172,13 +173,13 @@ final class TemplateName {
 
     private static void checkRunId(String runId) {
         if (runId == null || !RUN_ID_FORM.matcher(runId).matches()) {
-            throw new IllegalArgumentException("A run id is " + RUN_ID_LENGTH + " characters of [0-9a-z]: " + runId);
+            throw TestingErrors.invalidRunId("A run id is " + RUN_ID_LENGTH + " characters of [0-9a-z]: " + runId);
         }
     }
 
     private static String checked(String name) {
         if (!SAFE.matcher(name).matches() || name.length() > MAX_LENGTH) {
-            throw new IllegalStateException("The generated database name is not a safe identifier: " + name);
+            throw TestingErrors.unsafeDatabaseName("The generated database name is not a safe identifier: " + name);
         }
         return name;
     }

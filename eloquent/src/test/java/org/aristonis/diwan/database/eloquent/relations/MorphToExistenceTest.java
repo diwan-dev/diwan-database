@@ -1,15 +1,17 @@
 package org.aristonis.diwan.database.eloquent.relations;
 
+import static org.aristonis.diwan.database.eloquent.ErrorAsserts.assertCode;
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.sql.SQLException;
 import java.util.Collections;
 import org.aristonis.diwan.database.eloquent.relations.MorphToModels.Comment;
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 
 class MorphToExistenceTest {
 
@@ -28,7 +30,7 @@ class MorphToExistenceTest {
 
     @Test
     void whereHasPointsAtWhereHasMorph() {
-        UnsupportedOperationException thrown = assertThrows(UnsupportedOperationException.class,
+        DiwanDatabaseException thrown = assertCode(DiwanDatabaseErrorCode.UNSUPPORTED_MORPH_TO_EXISTENCE,
                 () -> Comment.QUERY.on(db.db).query().whereHas("commentable", query -> {
                 }));
 
@@ -38,7 +40,7 @@ class MorphToExistenceTest {
 
     @Test
     void hasPointsAtWhereHasMorph() {
-        UnsupportedOperationException thrown = assertThrows(UnsupportedOperationException.class,
+        DiwanDatabaseException thrown = assertCode(DiwanDatabaseErrorCode.UNSUPPORTED_MORPH_TO_EXISTENCE,
                 () -> Comment.QUERY.on(db.db).query().has("commentable"));
 
         assertTrue(thrown.getMessage().contains("whereHasMorph"), thrown.getMessage());

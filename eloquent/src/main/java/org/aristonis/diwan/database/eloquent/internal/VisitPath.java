@@ -10,6 +10,8 @@ import java.util.Objects;
 import java.util.Set;
 import org.aristonis.diwan.database.Connection;
 import org.aristonis.diwan.database.eloquent.Model;
+import org.aristonis.diwan.database.eloquent.exception.internal.ModelErrors;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.aristonis.diwan.database.query.QueryFactory;
 
 /**
@@ -145,7 +147,7 @@ public final class VisitPath {
      *
      * @param value the relation value, may be {@code null}
      * @return an unmodifiable snapshot of the models, empty for {@code null}, never {@code null}
-     * @throws IllegalArgumentException if {@code value} is neither a model, a collection nor
+     * @throws DiwanDatabaseException with code {@code INVALID_RELATION_VALUE} if {@code value} is neither a model, a collection nor
      *         {@code null}, or a collection holds something other than a model
      */
     public static List<Model> modelsOf(Object value) {
@@ -156,7 +158,7 @@ public final class VisitPath {
             return Collections.singletonList((Model) value);
         }
         if (!(value instanceof Collection)) {
-            throw new IllegalArgumentException("A relation value must be a model, a collection of "
+            throw ModelErrors.invalidRelationValue("A relation value must be a model, a collection of "
                     + "models or null, not [" + value.getClass().getName() + "]");
         }
         List<Model> models = new ArrayList<>();
@@ -165,7 +167,7 @@ public final class VisitPath {
                 continue;
             }
             if (!(item instanceof Model)) {
-                throw new IllegalArgumentException("A relation collection must hold models only, "
+                throw ModelErrors.invalidRelationValue("A relation collection must hold models only, "
                         + "not [" + item.getClass().getName() + "]");
             }
             models.add((Model) item);

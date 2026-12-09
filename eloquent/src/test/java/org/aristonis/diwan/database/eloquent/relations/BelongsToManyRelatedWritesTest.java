@@ -1,5 +1,6 @@
 package org.aristonis.diwan.database.eloquent.relations;
 
+import static org.aristonis.diwan.database.eloquent.ErrorAsserts.assertCode;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -18,6 +19,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import org.aristonis.diwan.database.Connection;
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
 import org.aristonis.diwan.database.exception.QueryException;
 import org.aristonis.diwan.database.exception.UniqueConstraintViolationException;
 import org.aristonis.diwan.database.eloquent.exception.MassAssignmentException;
@@ -165,7 +167,7 @@ class BelongsToManyRelatedWritesTest {
         db.queryLog().clear();
 
         // Act
-        assertThrows(IllegalArgumentException.class,
+        assertCode(DiwanDatabaseErrorCode.INVALID_PIVOT_ATTRIBUTES,
                 () -> user.roles().saveMany(roles, pivots(1)));
 
         // Assert
@@ -207,8 +209,8 @@ class BelongsToManyRelatedWritesTest {
         db.queryLog().clear();
 
         // Act and Assert
-        assertThrows(IllegalStateException.class, () -> unsaved.roles().save(role, attrs("status", "active")));
-        assertThrows(IllegalStateException.class,
+        assertCode(DiwanDatabaseErrorCode.MODEL_KEY_MISSING, () -> unsaved.roles().save(role, attrs("status", "active")));
+        assertCode(DiwanDatabaseErrorCode.MODEL_KEY_MISSING,
                 () -> unsaved.roles().create(attrs("name", "y"), attrs("status", "active")));
         assertTrue(db.queryLog().writes().isEmpty());
         assertEquals(2, scalarCount("select count(*) from roles"));

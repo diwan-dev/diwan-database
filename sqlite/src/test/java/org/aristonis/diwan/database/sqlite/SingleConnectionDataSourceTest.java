@@ -15,6 +15,8 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Test;
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 
 class SingleConnectionDataSourceTest {
 
@@ -118,5 +120,15 @@ class SingleConnectionDataSourceTest {
 
     private static SingleConnectionDataSource open(long timeoutMillis) throws SQLException {
         return new SingleConnectionDataSource("mem", DriverManager.getConnection(URL), timeoutMillis);
+    }
+
+    @Test
+    void aNegativeTimeoutIsRefused() throws SQLException {
+        try (Connection real = DriverManager.getConnection(URL)) {
+            DiwanDatabaseException error = assertThrows(DiwanDatabaseException.class,
+                    () -> new SingleConnectionDataSource("main", real, -1));
+
+            assertEquals(DiwanDatabaseErrorCode.INVALID_TIMEOUT, error.errorCode());
+        }
     }
 }

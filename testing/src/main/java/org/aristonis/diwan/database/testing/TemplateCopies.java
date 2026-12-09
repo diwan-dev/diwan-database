@@ -3,6 +3,8 @@ package org.aristonis.diwan.database.testing;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import org.aristonis.diwan.database.Connection;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
+import org.aristonis.diwan.database.exception.QueryException;
 import org.aristonis.diwan.database.manager.DatabaseManager;
 
 /**
@@ -28,7 +30,8 @@ interface TemplateCopies extends AutoCloseable {
      * @param perDatabase opens a manager on the database of the given name, never {@code null};
      *     the caller closes the manager it gets
      * @param migrate migrates the database behind the given connection, never {@code null}
-     * @throws IllegalStateException if the template cannot be built or the engine refuses
+     * @throws DiwanDatabaseException with code {@code TEMPLATE_FILE_FAILED}, {@code TEMPLATE_LOCK_FAILED}
+     *     or {@code ROLE_CANNOT_CREATE_DATABASE} if the template cannot be built or the engine refuses
      */
     void prepare(Function<String, DatabaseManager> perDatabase, Consumer<Connection> migrate);
 
@@ -44,7 +47,8 @@ interface TemplateCopies extends AutoCloseable {
      * @param n the copy's number in this run, one or more, never repeated
      * @return the name to give {@code perDatabase}, which {@link #dropCopy} later takes back, never
      *     {@code null}
-     * @throws IllegalStateException if the copy cannot be made
+     * @throws DiwanDatabaseException with code {@code TEMPLATE_FILE_FAILED} or {@code TEMPLATE_IN_USE} if
+     *     the copy cannot be made
      */
     String createCopy(long n);
 
@@ -53,7 +57,8 @@ interface TemplateCopies extends AutoCloseable {
      *
      * @param copy the name {@link #createCopy} returned, never {@code null}
      * @param manager the manager {@code perDatabase} returned, never {@code null}
-     * @throws IllegalStateException if the manager did not open the copy
+     * @throws DiwanDatabaseException with code {@code PER_DATABASE_WRONG_PATH} if the manager did not open
+     *     the copy
      */
     default void afterOpen(String copy, DatabaseManager manager) {
     }
@@ -62,7 +67,8 @@ interface TemplateCopies extends AutoCloseable {
      * Removes a copy. The manager on it is already closed.
      *
      * @param copy the name {@link #createCopy} returned, never {@code null}
-     * @throws IllegalStateException if the copy cannot be removed; the caller logs it and goes on
+     * @throws DiwanDatabaseException if the copy cannot be removed on disk
+     * @throws QueryException if the server refuses the drop; the caller logs either failure and goes on
      */
     void dropCopy(String copy);
 
@@ -80,7 +86,8 @@ interface TemplateCopies extends AutoCloseable {
          * @param settings the extension's settings, never {@code null}
          * @param run the run's root connection, never {@code null}
          * @return the copies, never {@code null}
-         * @throws IllegalStateException if the target is not supported, for example an in-memory
+         * @throws DiwanDatabaseException with code {@code TEMPLATE_DRIVER_UNSUPPORTED} or
+         *     {@code TEMPLATE_DIRECTORY_REQUIRED} if the target is not supported, for example an in-memory
          *     SQLite database
          */
         TemplateCopies create(TemplateSettings settings, RunConnection run);
@@ -92,13 +99,15 @@ interface TemplateCopies extends AutoCloseable {
      * @param perDatabase opens a manager on a database name, never {@code null}
      * @param database the name to open, never {@code null}
      * @param migrate migrates the database behind a connection, never {@code null}
-     * @throws IllegalStateException if {@code perDatabase} returns {@code null}
+     * @throws DiwanDatabaseException with code {@code PER_DATABASE_RETURNED_NULL} if {@code perDatabase}
+     *     returns {@code null}
      */
     static void migrateInto(Function<String, DatabaseManager> perDatabase, String database,
             Consumer<Connection> migrate) {
         DatabaseManager manager = perDatabase.apply(database);
         if (manager == null) {
-            throw new IllegalStateException("perDatabase returned null for the database '" + database + "'");
+            throw TestingErrors.perDatabaseReturnedNull(
+                    "perDatabase returned null for the database '" + database + "'", database);
         }
         try {
             migrate.accept(manager.connection());

@@ -1,6 +1,7 @@
 package org.aristonis.diwan.database.eloquent.relations;
 
 import org.aristonis.diwan.database.eloquent.exception.RelationNotFoundException;
+import static org.aristonis.diwan.database.eloquent.ErrorAsserts.assertCode;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -17,6 +18,7 @@ import java.util.function.Consumer;
 import org.aristonis.diwan.database.eloquent.EloquentBuilder;
 import org.aristonis.diwan.database.eloquent.Model;
 import org.aristonis.diwan.database.eloquent.ModelCollection;
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
 import org.aristonis.diwan.database.query.QueryCursor;
 import org.aristonis.diwan.database.eloquent.page.ModelPage;
 import org.aristonis.diwan.database.eloquent.ModelQuery;
@@ -217,7 +219,7 @@ class WithAggregateTest {
 
     @Test
     void badFunctionRejected() {
-        assertThrows(IllegalArgumentException.class, () -> users().withAggregate("posts", "id", "group_concat"));
+        assertCode(DiwanDatabaseErrorCode.UNKNOWN_AGGREGATE_FUNCTION, () -> users().withAggregate("posts", "id", "group_concat"));
     }
 
     @Test

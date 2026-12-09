@@ -1,9 +1,11 @@
 package org.aristonis.diwan.database.schema;
 
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.aristonis.diwan.database.schema.grammar.Command;
+import static org.aristonis.diwan.database.schema.ErrorAsserts.assertCode;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.ArrayList;
@@ -84,7 +86,7 @@ class ChangeColumnBlueprintTest {
         Blueprint table = altering();
         table.string("code").unique(false);
 
-        assertThrows(IllegalArgumentException.class, () -> table.prepare(63));
+        assertCode(DiwanDatabaseErrorCode.INVALID_COLUMN_DEFINITION, () -> table.prepare(63));
     }
 
     @Test
@@ -92,7 +94,7 @@ class ChangeColumnBlueprintTest {
         Blueprint table = new Blueprint("posts", "", true);
         table.string("code").change();
 
-        IllegalArgumentException error = assertThrows(IllegalArgumentException.class, () -> table.prepare(63));
+        DiwanDatabaseException error = assertCode(DiwanDatabaseErrorCode.INVALID_BLUEPRINT, () -> table.prepare(63));
         assertTrue(error.getMessage().contains("existing table"));
     }
 
@@ -101,7 +103,7 @@ class ChangeColumnBlueprintTest {
         Blueprint table = altering();
         table.increments("id").change();
 
-        assertThrows(IllegalArgumentException.class, () -> table.prepare(63));
+        assertCode(DiwanDatabaseErrorCode.INVALID_COLUMN_DEFINITION, () -> table.prepare(63));
     }
 
     @Test
@@ -110,7 +112,7 @@ class ChangeColumnBlueprintTest {
         table.string("code").change();
         table.text("code").change();
 
-        assertThrows(IllegalArgumentException.class, () -> table.prepare(63));
+        assertCode(DiwanDatabaseErrorCode.INVALID_BLUEPRINT, () -> table.prepare(63));
     }
 
     @Test
@@ -122,8 +124,8 @@ class ChangeColumnBlueprintTest {
         to.renameColumn("slug", "code");
         to.string("code", 10).change();
 
-        assertThrows(IllegalArgumentException.class, () -> from.prepare(63));
-        assertThrows(IllegalArgumentException.class, () -> to.prepare(63));
+        assertCode(DiwanDatabaseErrorCode.INVALID_COLUMN_DEFINITION, () -> from.prepare(63));
+        assertCode(DiwanDatabaseErrorCode.INVALID_COLUMN_DEFINITION, () -> to.prepare(63));
     }
 
     @Test

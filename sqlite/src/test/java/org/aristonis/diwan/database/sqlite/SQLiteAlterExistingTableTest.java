@@ -10,6 +10,8 @@ import java.util.Arrays;
 import java.util.List;
 import org.aristonis.diwan.database.Connection;
 import org.aristonis.diwan.database.Row;
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.aristonis.diwan.database.exception.QueryException;
 import org.aristonis.diwan.database.schema.ForeignKeyInfo;
 import org.aristonis.diwan.database.schema.Schema;
@@ -264,9 +266,10 @@ class SQLiteAlterExistingTableTest {
 
     @Test
     void withoutForeignKeyConstraintsIsRefusedInsideATransaction() {
-        assertThrows(IllegalStateException.class, () -> db.transaction(tx -> {
+        assertEquals(DiwanDatabaseErrorCode.FOREIGN_KEYS_TOGGLE_IN_TRANSACTION,
+                assertThrows(DiwanDatabaseException.class, () -> db.transaction(tx -> {
             SQLiteSchema.of(tx).withoutForeignKeyConstraints(free -> { });
             return null;
-        }));
+        })).errorCode());
     }
 }

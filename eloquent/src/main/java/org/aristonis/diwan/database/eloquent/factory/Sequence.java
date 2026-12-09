@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.function.IntFunction;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 
 /**
  * A list of attribute entries a factory cycles through, one entry per model.
@@ -29,7 +30,7 @@ public final class Sequence {
      * @param entries the entries, copied, never {@code null} or empty, none {@code null}
      * @return the sequence, never {@code null}
      * @throws NullPointerException if {@code entries} or an entry is {@code null}
-     * @throws IllegalArgumentException if there are no entries
+     * @throws DiwanDatabaseException if there are no entries
      */
     @SafeVarargs
     public static Sequence of(Map<String, Object>... entries) {
@@ -48,7 +49,7 @@ public final class Sequence {
      *     {@code null} or empty, none {@code null}
      * @return the sequence, never {@code null}
      * @throws NullPointerException if {@code entries} or a function is {@code null}
-     * @throws IllegalArgumentException if there are no entries
+     * @throws DiwanDatabaseException if there are no entries
      */
     @SafeVarargs
     public static Sequence byIndex(IntFunction<Map<String, Object>>... entries) {
@@ -67,14 +68,14 @@ public final class Sequence {
      * @param lists the lists, never {@code null} or empty, none {@code null} or empty
      * @return the sequence, never {@code null}
      * @throws NullPointerException if {@code lists}, a list or an entry is {@code null}
-     * @throws IllegalArgumentException if there is no list, a list is empty or the product has more
+     * @throws DiwanDatabaseException if there is no list, a list is empty or the product has more
      *     entries than an {@code int} counts
      */
     @SafeVarargs
     public static Sequence crossJoin(List<Map<String, Object>>... lists) {
         Objects.requireNonNull(lists, "lists");
         if (lists.length == 0) {
-            throw new IllegalArgumentException("crossJoin needs at least one list");
+            throw FactoryErrors.emptyFactoryInput("crossJoin needs at least one list");
         }
         List<List<Map<String, Object>>> all = new ArrayList<>();
         for (List<Map<String, Object>> list : lists) {
@@ -146,7 +147,7 @@ public final class Sequence {
 
     private static Sequence nonEmpty(List<IntFunction<Map<String, Object>>> list) {
         if (list.isEmpty()) {
-            throw new IllegalArgumentException("A sequence needs at least one entry");
+            throw FactoryErrors.emptyFactoryInput("A sequence needs at least one entry");
         }
         return new Sequence(list);
     }
@@ -162,12 +163,12 @@ public final class Sequence {
         for (int i = 0; i < lists.size(); i++) {
             List<Map<String, Object>> list = Objects.requireNonNull(lists.get(i), "list");
             if (list.isEmpty()) {
-                throw new IllegalArgumentException("crossJoin list at position [" + i + "] is empty");
+                throw FactoryErrors.emptyFactoryInput("crossJoin list at position [" + i + "] is empty");
             }
             try {
                 product = Math.multiplyExact(product, list.size());
             } catch (ArithmeticException e) {
-                throw new IllegalArgumentException("crossJoin result is larger than the largest sequence", e);
+                throw FactoryErrors.sequenceTooLarge("crossJoin result is larger than the largest sequence", e);
             }
         }
     }

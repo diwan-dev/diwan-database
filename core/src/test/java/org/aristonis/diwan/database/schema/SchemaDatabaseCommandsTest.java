@@ -1,8 +1,8 @@
 package org.aristonis.diwan.database.schema;
 
+import static org.aristonis.diwan.database.schema.ErrorAsserts.assertCode;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.nio.file.Path;
@@ -12,6 +12,8 @@ import java.util.List;
 import java.util.function.Consumer;
 import org.aristonis.diwan.database.Connection;
 import org.aristonis.diwan.database.LoggedQuery;
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.aristonis.diwan.database.schema.grammar.SchemaGrammar;
 import org.aristonis.diwan.database.schema.grammar.SchemaQuery;
 import org.junit.jupiter.api.BeforeEach;
@@ -71,13 +73,11 @@ class SchemaDatabaseCommandsTest {
     void baseGrammarRefusesEveryDatabaseCommand() {
         SchemaGrammar base = new SchemaGrammar() { };
 
-        assertThrows(UnsupportedOperationException.class,
-                () -> base.compileCreateDatabase(db, "a", null, null));
-        assertThrows(UnsupportedOperationException.class,
-                () -> base.compileDropDatabaseIfExists(db, "a", false));
-        assertThrows(UnsupportedOperationException.class, () -> base.compileDatabaseExists("a"));
-        assertThrows(UnsupportedOperationException.class, () -> base.createDatabase(db, "a", null, null));
-        assertThrows(UnsupportedOperationException.class, () -> base.dropDatabaseIfExists(db, "a", false));
+        assertCode(DiwanDatabaseErrorCode.UNSUPPORTED_BY_DRIVER, () -> base.compileCreateDatabase(db, "a", null, null));
+        assertCode(DiwanDatabaseErrorCode.UNSUPPORTED_BY_DRIVER, () -> base.compileDropDatabaseIfExists(db, "a", false));
+        assertCode(DiwanDatabaseErrorCode.UNSUPPORTED_BY_DRIVER, () -> base.compileDatabaseExists("a"));
+        assertCode(DiwanDatabaseErrorCode.UNSUPPORTED_BY_DRIVER, () -> base.createDatabase(db, "a", null, null));
+        assertCode(DiwanDatabaseErrorCode.UNSUPPORTED_BY_DRIVER, () -> base.dropDatabaseIfExists(db, "a", false));
         assertFalse(base.supportsCopyStrategy(db));
     }
 
@@ -85,22 +85,21 @@ class SchemaDatabaseCommandsTest {
     void schemaRefusesCommandsTheGrammarDoesNotKnow() {
         Schema schema = Schema.of(db, new SchemaGrammar() { });
 
-        UnsupportedOperationException error =
-                assertThrows(UnsupportedOperationException.class, () -> schema.createDatabase("a"));
-        assertTrue(error.getMessage().startsWith("Creating a database is not supported by"));
-        assertThrows(UnsupportedOperationException.class, () -> schema.dropDatabaseIfExists("a"));
+        DiwanDatabaseException error = assertCode(DiwanDatabaseErrorCode.UNSUPPORTED_BY_DRIVER, () -> schema.createDatabase("a"));
+        assertTrue(error.getMessage().startsWith("diwan.database.UNSUPPORTED_BY_DRIVER: Creating a database is not supported by"));
+        assertCode(DiwanDatabaseErrorCode.UNSUPPORTED_BY_DRIVER, () -> schema.dropDatabaseIfExists("a"));
     }
 
     @Test
     void nullOrBlankNamesAreRefused() {
         Schema schema = Schema.of(db, new DatabaseGrammar());
 
-        assertThrows(IllegalArgumentException.class, () -> schema.createDatabase(null));
-        assertThrows(IllegalArgumentException.class, () -> schema.createDatabase(" "));
-        assertThrows(IllegalArgumentException.class, () -> schema.createDatabase("a", " "));
-        assertThrows(IllegalArgumentException.class, () -> schema.createDatabase("", "t", CopyStrategy.WAL_LOG));
-        assertThrows(IllegalArgumentException.class, () -> schema.dropDatabaseIfExists(null));
-        assertThrows(IllegalArgumentException.class, () -> schema.dropDatabaseIfExists("", true));
+        assertCode(DiwanDatabaseErrorCode.INVALID_SCHEMA_NAME, () -> schema.createDatabase(null));
+        assertCode(DiwanDatabaseErrorCode.INVALID_SCHEMA_NAME, () -> schema.createDatabase(" "));
+        assertCode(DiwanDatabaseErrorCode.INVALID_SCHEMA_NAME, () -> schema.createDatabase("a", " "));
+        assertCode(DiwanDatabaseErrorCode.INVALID_SCHEMA_NAME, () -> schema.createDatabase("", "t", CopyStrategy.WAL_LOG));
+        assertCode(DiwanDatabaseErrorCode.INVALID_SCHEMA_NAME, () -> schema.dropDatabaseIfExists(null));
+        assertCode(DiwanDatabaseErrorCode.INVALID_SCHEMA_NAME, () -> schema.dropDatabaseIfExists("", true));
     }
 
     @Test

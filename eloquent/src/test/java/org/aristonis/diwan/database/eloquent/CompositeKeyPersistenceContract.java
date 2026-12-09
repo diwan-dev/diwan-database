@@ -20,6 +20,8 @@ import java.util.concurrent.atomic.AtomicInteger;
 import org.aristonis.diwan.database.Connection;
 import org.aristonis.diwan.database.LoggedQuery;
 import org.aristonis.diwan.database.eloquent.exception.ModelNotFoundException;
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.aristonis.diwan.database.query.QueryFactory;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -286,7 +288,8 @@ abstract class CompositeKeyPersistenceContract {
         });
         connection.events().flushQueryLog();
 
-        IllegalStateException thrown = assertThrows(IllegalStateException.class, partial::delete);
+        DiwanDatabaseException thrown = assertThrows(DiwanDatabaseException.class, partial::delete);
+        assertEquals(DiwanDatabaseErrorCode.COMPOSITE_KEY_VALUE_MISSING, thrown.errorCode());
 
         assertTrue(thrown.getMessage().contains(Level.class.getName()));
         assertTrue(thrown.getMessage().contains("[b]"));

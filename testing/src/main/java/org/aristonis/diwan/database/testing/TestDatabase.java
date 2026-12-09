@@ -4,6 +4,7 @@ import java.util.function.Consumer;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 import org.aristonis.diwan.database.Connection;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.aristonis.diwan.database.manager.DatabaseManager;
 import org.aristonis.diwan.database.query.QueryFactory;
 
@@ -52,7 +53,8 @@ final class TestDatabase {
      * Returns the query factory of the copy.
      *
      * @return the factory, never {@code null}
-     * @throws IllegalStateException if no manager was opened on the copy
+     * @throws DiwanDatabaseException with code {@code TEST_MANAGER_NOT_OPENED} if no manager was opened on
+     *     the copy
      */
     QueryFactory query() {
         return manager().query();
@@ -62,7 +64,8 @@ final class TestDatabase {
      * Returns the connection of the copy.
      *
      * @return the connection, never {@code null}
-     * @throws IllegalStateException if no manager was opened on the copy
+     * @throws DiwanDatabaseException with code {@code TEST_MANAGER_NOT_OPENED} if no manager was opened on
+     *     the copy
      */
     Connection connection() {
         return manager().connection();
@@ -70,7 +73,7 @@ final class TestDatabase {
 
     private DatabaseManager manager() {
         if (manager == null) {
-            throw new IllegalStateException("No manager was opened on the copy '" + name + "'");
+            throw TestingErrors.testManagerNotOpened("No manager was opened on the copy '" + name + "'");
         }
         return manager;
     }

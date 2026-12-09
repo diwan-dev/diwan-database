@@ -1,11 +1,13 @@
 package org.aristonis.diwan.database.eloquent.casts;
 
-import org.aristonis.diwan.database.eloquent.exception.InvalidCastException;
-import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.Map;
 import org.aristonis.diwan.database.eloquent.Model;
+import org.aristonis.diwan.database.eloquent.exception.InvalidCastException;
+import org.aristonis.diwan.database.eloquent.exception.internal.CastErrors;
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 
 /**
  * The built-in {@code decimal:N} cast: reads a {@code BigDecimal} of scale N and stores its plain
@@ -29,11 +31,12 @@ final class DecimalCast implements Cast<Object>, CastComparator, CastSerializer<
      * Creates the cast.
      *
      * @param scale the number of digits after the point, 0 to {@link #MAX_SCALE}
-     * @throws IllegalArgumentException if the scale is out of range
+     * @throws DiwanDatabaseException with code {@code INVALID_CAST_DEFINITION} if the scale is out of
+     *     range
      */
     DecimalCast(int scale) {
         if (scale < 0 || scale > MAX_SCALE) {
-            throw new IllegalArgumentException("Decimal scale must be 0 to " + MAX_SCALE + ", got " + scale);
+            throw CastErrors.invalidCastDefinition("Decimal scale must be 0 to " + MAX_SCALE + ", got " + scale);
         }
         this.scale = scale;
         this.name = "decimal:" + scale;
@@ -78,7 +81,8 @@ final class DecimalCast implements Cast<Object>, CastComparator, CastSerializer<
     private BigDecimal round(DiwanDatabaseErrorCode code, Model model, String key, Object raw) {
         try {
             if (!(raw instanceof Number) && !(raw instanceof String)) {
-                throw new IllegalArgumentException("Not a number: a " + raw.getClass().getSimpleName());
+                throw PrimitiveCasts.invalid(code, model, key, name,
+                        "Not a number: a " + raw.getClass().getSimpleName());
             }
             // CastValues reads a Double through its shortest text, never new BigDecimal(double).
             BigDecimal decimal = CastValues.toBigDecimal(raw);
@@ -89,8 +93,10 @@ final class DecimalCast implements Cast<Object>, CastComparator, CastSerializer<
                 return BigDecimal.ZERO.setScale(scale);
             }
             return decimal.setScale(scale, RoundingMode.HALF_UP);
-        } catch (IllegalArgumentException | ArithmeticException e) {
+        } catch (ArithmeticException e) {
             throw PrimitiveCasts.invalid(code, model, key, name, e);
+        } catch (DiwanDatabaseException e) {
+            throw PrimitiveCasts.rewrapNotConvertible(e, code, model, key, name);
         }
     }
 }

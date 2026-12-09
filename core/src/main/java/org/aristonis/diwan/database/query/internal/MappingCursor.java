@@ -11,6 +11,7 @@ import java.util.stream.Stream;
 import java.util.stream.StreamSupport;
 import org.aristonis.diwan.database.Internal;
 import org.aristonis.diwan.database.driver.RowCursor;
+import org.aristonis.diwan.database.exception.internal.ConnectionErrors;
 import org.aristonis.diwan.database.query.QueryCursor;
 
 /**
@@ -50,7 +51,7 @@ public final class MappingCursor<T> implements QueryCursor<T> {
     @Override
     public Iterator<T> iterator() {
         if (state.isConsumed) {
-            throw new IllegalStateException("The cursor was already iterated");
+            throw ConnectionErrors.cursorAlreadyIterated("The cursor was already iterated");
         }
         state.isConsumed = true;
         return new RowIterator();

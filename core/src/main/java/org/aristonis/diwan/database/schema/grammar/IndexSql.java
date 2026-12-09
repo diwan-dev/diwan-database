@@ -1,6 +1,7 @@
 package org.aristonis.diwan.database.schema.grammar;
 
 import org.aristonis.diwan.database.Internal;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.aristonis.diwan.database.schema.Collation;
 import java.math.BigDecimal;
 import java.util.List;
@@ -117,7 +118,7 @@ public final class IndexSql {
      * @param grammar the grammar that spells booleans, never {@code null}
      * @param value a text, boolean or number the index definition accepted, never {@code null}
      * @return the literal; text in single quotes with each single quote doubled, numbers unquoted
-     * @throws IllegalArgumentException if text holds a NUL character
+     * @throws DiwanDatabaseException if text holds a NUL character
      */
     public static String literal(SchemaGrammar grammar, Object value) {
         return valueLiteral(grammar, value);
@@ -130,7 +131,7 @@ public final class IndexSql {
      * @param grammar the grammar layer that spells booleans, never {@code null}
      * @param value a text, boolean or number the index definition accepted, never {@code null}
      * @return the literal, never {@code null}
-     * @throws IllegalArgumentException if text holds a NUL character
+     * @throws DiwanDatabaseException if text holds a NUL character
      */
     static String valueLiteral(SchemaTypes grammar, Object value) {
         if (value instanceof Boolean) {

@@ -1,5 +1,6 @@
 package org.aristonis.diwan.database.eloquent.relations;
 
+import static org.aristonis.diwan.database.eloquent.ErrorAsserts.assertCode;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -12,6 +13,7 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import org.aristonis.diwan.database.Connection;
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
 import org.aristonis.diwan.database.pgsql.PostgresQuery;
 import org.aristonis.diwan.database.query.Builder;
 import org.aristonis.diwan.database.query.QueryFactory;
@@ -148,7 +150,7 @@ class PivotClauseTest {
         void badBetweenListThrowsFromCore() {
             PivotClause clause = PivotClause.between("a", Collections.singletonList(1), false, false);
 
-            assertThrows(IllegalArgumentException.class, () -> clause.applyTo(table()));
+            assertCode(DiwanDatabaseErrorCode.INVALID_BETWEEN_VALUES, () -> clause.applyTo(table()));
         }
 
         @Test

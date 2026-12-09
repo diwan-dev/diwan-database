@@ -31,6 +31,8 @@ import org.aristonis.diwan.database.migrations.FileMigrationLock;
 import org.aristonis.diwan.database.migrations.MigrationLock;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 
 class SQLiteConnectorTest {
 
@@ -463,8 +465,9 @@ class SQLiteConnectorTest {
         MigrationLock holder = new FileMigrationLock(() -> db);
         holder.acquire();
         try {
-            IllegalStateException e = assertThrows(IllegalStateException.class, lock::acquire);
+            DiwanDatabaseException e = assertThrows(DiwanDatabaseException.class, lock::acquire);
 
+            assertEquals(DiwanDatabaseErrorCode.MIGRATION_LOCK_TIMEOUT, e.errorCode());
             assertTrue(e.getMessage().contains("waited 300 ms"), e.getMessage());
             assertTrue(e.getMessage().contains("wait.db.migrate.lock"), e.getMessage());
         } finally {
@@ -605,8 +608,9 @@ class SQLiteConnectorTest {
         MigrationLock holder = new FileMigrationLock(() -> write);
         holder.acquire();
         try {
-            IllegalStateException e = assertThrows(IllegalStateException.class, lock::acquire);
+            DiwanDatabaseException e = assertThrows(DiwanDatabaseException.class, lock::acquire);
 
+            assertEquals(DiwanDatabaseErrorCode.MIGRATION_LOCK_TIMEOUT, e.errorCode());
             assertTrue(e.getMessage().contains("write.db.migrate.lock"), e.getMessage());
             assertFalse(e.getMessage().contains("read.db"), e.getMessage());
         } finally {

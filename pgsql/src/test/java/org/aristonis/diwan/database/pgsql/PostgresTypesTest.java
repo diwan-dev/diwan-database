@@ -9,6 +9,8 @@ import java.util.HashMap;
 import java.util.Map;
 import org.aristonis.diwan.database.Connection;
 import org.aristonis.diwan.database.Row;
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.aristonis.diwan.database.exception.QueryException;
 import org.aristonis.diwan.database.Expression;
 import org.aristonis.diwan.database.pgsql.fixtures.PostgresServer;
@@ -111,8 +113,8 @@ class PostgresTypesTest {
 
     @Test
     void setIsRefused() {
-        assertThrows(UnsupportedOperationException.class,
-                () -> schema.create("s", t -> t.set("flags", Arrays.asList("a"))));
+        assertEquals(DiwanDatabaseErrorCode.UNSUPPORTED_BY_DRIVER, assertThrows(DiwanDatabaseException.class,
+                () -> schema.create("s", t -> t.set("flags", Arrays.asList("a")))).errorCode());
     }
 
     @Test
@@ -151,10 +153,11 @@ class PostgresTypesTest {
             db.insert("insert into v (a) values (4)");
             assertEquals(8, ((Number) db.scalar("select twice from v").get()).intValue());
         } else {
-            assertThrows(UnsupportedOperationException.class, () -> schema.create("v", t -> {
+            assertEquals(DiwanDatabaseErrorCode.UNSUPPORTED_SERVER_VERSION,
+                    assertThrows(DiwanDatabaseException.class, () -> schema.create("v", t -> {
                 t.integer("a");
                 t.integer("twice").virtualAs("a * 2");
-            }));
+            })).errorCode());
         }
     }
 

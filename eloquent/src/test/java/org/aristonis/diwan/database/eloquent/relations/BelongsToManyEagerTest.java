@@ -1,5 +1,6 @@
 package org.aristonis.diwan.database.eloquent.relations;
 
+import static org.aristonis.diwan.database.eloquent.ErrorAsserts.assertCode;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -20,6 +21,7 @@ import java.util.Set;
 import org.aristonis.diwan.database.eloquent.Model;
 import org.aristonis.diwan.database.eloquent.ModelCollection;
 import org.aristonis.diwan.database.eloquent.ModelQuery;
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
 import org.aristonis.diwan.database.sqlite.SQLiteSchema;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -209,13 +211,13 @@ class BelongsToManyEagerTest {
 
     @Test
     void closureLimitIsRefused() {
-        assertThrows(IllegalStateException.class,
+        assertCode(DiwanDatabaseErrorCode.LIMIT_IN_EAGER_CONSTRAINT,
                 () -> ScopedUser.QUERY.on(db.db).with("roles", q -> q.limit(2)).get());
     }
 
     @Test
     void relationLimitIsRefused() {
-        assertThrows(IllegalStateException.class, () -> ScopedUser.QUERY.on(db.db).with("limitedRoles").get());
+        assertCode(DiwanDatabaseErrorCode.LIMIT_IN_EAGER_CONSTRAINT, () -> ScopedUser.QUERY.on(db.db).with("limitedRoles").get());
     }
 
     @Test
@@ -318,7 +320,7 @@ class BelongsToManyEagerTest {
         List<Model> parents = Arrays.asList(ScopedUser.QUERY.on(db.db).findOrFail(1),
                 BtmModels.Role.QUERY.on(db.db).findOrFail(1));
 
-        assertThrows(IllegalArgumentException.class,
+        assertCode(DiwanDatabaseErrorCode.MODEL_CLASS_MISMATCH,
                 () -> EagerLoader.load(parents, Collections.singletonMap("roles", EagerLoader.NO_OP)));
     }
 

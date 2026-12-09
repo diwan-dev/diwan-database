@@ -1,7 +1,6 @@
 package org.aristonis.diwan.database.testing;
 
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.channels.FileChannel;
 import java.nio.channels.FileLock;
 import java.nio.channels.OverlappingFileLockException;
@@ -29,6 +28,8 @@ import java.util.logging.Logger;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import org.aristonis.diwan.database.Connection;
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.aristonis.diwan.database.manager.DatabaseManager;
 import org.aristonis.diwan.database.schema.Schema;
 
@@ -104,7 +105,7 @@ final class SQLiteFileTemplateCopies implements TemplateCopies {
         try {
             Files.createDirectories(directory);
         } catch (IOException e) {
-            throw new IllegalStateException("Template mode cannot create the directory " + directory, e);
+            throw TestingErrors.templateFileFailed("Template mode cannot create the directory " + directory, e);
         }
         acquireRunLock(runLockFile());
         isHoldingRunLock = true;
@@ -125,7 +126,7 @@ final class SQLiteFileTemplateCopies implements TemplateCopies {
                     lock.release();
                 }
             } catch (IOException e) {
-                throw new IllegalStateException("Template mode cannot build the template file " + template
+                throw TestingErrors.templateFileFailed("Template mode cannot build the template file " + template
                         + ": " + e.getMessage(), e);
             }
         }
@@ -155,8 +156,8 @@ final class SQLiteFileTemplateCopies implements TemplateCopies {
         Path expected = Paths.get(copy);
         Object opened = manager.connection().scalar(OPENED_FILE_SQL).orElse("");
         if (!isSameFile(expected, String.valueOf(opened))) {
-            throw new IllegalStateException("perDatabase must open the path it is given: expected " + expected
-                    + ", opened " + (String.valueOf(opened).isEmpty() ? "no file" : opened));
+            throw TestingErrors.perDatabaseWrongPath("perDatabase must open the path it is given: expected "
+                    + expected + ", opened " + (String.valueOf(opened).isEmpty() ? "no file" : opened));
         }
     }
 
@@ -164,7 +165,8 @@ final class SQLiteFileTemplateCopies implements TemplateCopies {
     public void dropCopy(String copy) {
         Path path = Paths.get(copy).toAbsolutePath().normalize();
         if (!directory.equals(path.getParent())) {
-            throw new IllegalArgumentException("The copy " + copy + " is not in the template directory " + directory);
+            throw TestingErrors.copyOutsideTemplateDirectory(
+                    "The copy " + copy + " is not in the template directory " + directory);
         }
         dropFiles(path);
     }
@@ -185,14 +187,15 @@ final class SQLiteFileTemplateCopies implements TemplateCopies {
                 connection.unprepared(CHECKPOINT_SQL);
             });
             if (!Files.isRegularFile(building)) {
-                throw new IllegalStateException("perDatabase must open the path it is given: expected " + building);
+                throw TestingErrors.perDatabaseWrongPath(
+                        "perDatabase must open the path it is given: expected " + building);
             }
             Files.move(building, template);
         } catch (FileAlreadyExistsException e) {
             // Another run moved its finished template in first; that one is as good as ours.
             LOG.log(Level.FINE, "The template {0} was built by another run; reusing it", template);
         } catch (IOException e) {
-            throw new IllegalStateException("Template mode cannot move the finished template to " + template
+            throw TestingErrors.templateFileFailed("Template mode cannot move the finished template to " + template
                     + ": " + e.getMessage(), e);
         } finally {
             dropFiles(building);
@@ -215,7 +218,7 @@ final class SQLiteFileTemplateCopies implements TemplateCopies {
                         .add(directory.resolve(stem + DB_SUFFIX)));
             }
         } catch (IOException e) {
-            throw new IllegalStateException("Template mode cannot list the directory " + directory, e);
+            throw TestingErrors.templateFileFailed("Template mode cannot list the directory " + directory, e);
         }
         return byRun;
     }
@@ -237,7 +240,11 @@ final class SQLiteFileTemplateCopies implements TemplateCopies {
             }
         } catch (OverlappingFileLockException e) {
             return;
-        } catch (IOException | UncheckedIOException e) {
+        } catch (IOException e) {
+            LOG.log(Level.WARNING, "Template mode cannot sweep the leftovers of run " + otherRunId, e);
+            return;
+        } catch (DiwanDatabaseException e) {
+            rethrowUnlessFileFailure(e);
             LOG.log(Level.WARNING, "Template mode cannot sweep the leftovers of run " + otherRunId, e);
             return;
         } finally {
@@ -278,7 +285,7 @@ final class SQLiteFileTemplateCopies implements TemplateCopies {
                 }
             }
         } catch (IOException e) {
-            throw new IllegalStateException("Template mode cannot list the directory " + directory, e);
+            throw TestingErrors.templateFileFailed("Template mode cannot list the directory " + directory, e);
         }
         for (String stem : stems) {
             dropStaleTemplate(stem);
@@ -299,10 +306,21 @@ final class SQLiteFileTemplateCopies implements TemplateCopies {
             Files.deleteIfExists(buildLock);
         } catch (OverlappingFileLockException e) {
             return;
-        } catch (IOException | UncheckedIOException e) {
+        } catch (IOException e) {
+            LOG.log(Level.WARNING, "Template mode could not drop the stale template " + stem, e);
+        } catch (DiwanDatabaseException e) {
+            rethrowUnlessFileFailure(e);
             LOG.log(Level.WARNING, "Template mode could not drop the stale template " + stem, e);
         } finally {
             closeQuietly(lock, channel);
+        }
+    }
+
+    // Only a file that cannot be created or deleted is a leftover to skip; any other error is a fault
+    // in the run and must reach the caller.
+    private static void rethrowUnlessFileFailure(DiwanDatabaseException e) {
+        if (e.errorCode() != DiwanDatabaseErrorCode.DATABASE_FILE_FAILED) {
+            throw e;
         }
     }
 
@@ -319,7 +337,7 @@ final class SQLiteFileTemplateCopies implements TemplateCopies {
         try {
             Files.deleteIfExists(Paths.get(database + MIGRATE_LOCK_SUFFIX));
         } catch (IOException e) {
-            throw new UncheckedIOException("Cannot delete the migration lock file of " + database, e);
+            throw TestingErrors.templateFileFailed("Cannot delete the migration lock file of " + database, e);
         }
     }
 
@@ -375,8 +393,8 @@ final class SQLiteFileTemplateCopies implements TemplateCopies {
                 }
             }
         }
-        throw new IllegalStateException("Template mode cannot hold the run lock file " + file
-                + ": another process keeps deleting it");
+        throw TestingErrors.templateLockFailed("Template mode cannot hold the run lock file " + file
+                + ": another process keeps deleting it", null);
     }
 
     /** Locks the file, or returns {@code null} when a sweep deleted it between creating and locking. */
@@ -392,7 +410,7 @@ final class SQLiteFileTemplateCopies implements TemplateCopies {
             return null;
         } catch (IOException | RuntimeException e) {
             closeAfterFailure(channel, e);
-            throw new IllegalStateException("Template mode cannot hold the run lock file " + file
+            throw TestingErrors.templateLockFailed("Template mode cannot hold the run lock file " + file
                     + ": " + e.getMessage(), e);
         }
     }
@@ -424,7 +442,7 @@ final class SQLiteFileTemplateCopies implements TemplateCopies {
                 failure = closeAndDelete(held.channel, file, failure);
             }
             if (failure != null) {
-                throw new IllegalStateException("Template mode cannot release the run lock file " + file, failure);
+                throw TestingErrors.templateLockFailed("Template mode cannot release the run lock file " + file, failure);
             }
         }
     }

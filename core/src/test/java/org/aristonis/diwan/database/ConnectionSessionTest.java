@@ -1,5 +1,7 @@
 package org.aristonis.diwan.database;
 
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
 import org.aristonis.diwan.database.exception.QueryException;
 import static org.aristonis.diwan.database.FakeDriver.failure;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -78,14 +80,16 @@ class ConnectionSessionTest {
             return null;
         });
 
-        assertThrows(IllegalStateException.class, () -> leaked.get().statement("late"));
+        assertEquals(DiwanDatabaseErrorCode.CALLBACK_CONNECTION_ENDED,
+                assertThrows(DiwanDatabaseException.class, () -> leaked.get().statement("late")).errorCode());
     }
 
     @Test
     void aSessionRefusesScopesAndReportsLevelZero() {
         db.session(session -> {
             assertEquals(0, session.transactionLevel());
-            assertThrows(UnsupportedOperationException.class, session::beginTransaction);
+            assertEquals(DiwanDatabaseErrorCode.TRANSACTION_API_NOT_AVAILABLE_IN_SESSION,
+                assertThrows(DiwanDatabaseException.class, session::beginTransaction).errorCode());
             assertEquals(1, session.pretend(p -> p.statement("x")).size());
             return null;
         });
@@ -102,7 +106,8 @@ class ConnectionSessionTest {
     @Test
     void aSessionTransactionRefusesBadAttempts() {
         db.session(session -> {
-            assertThrows(IllegalArgumentException.class, () -> session.transaction(tx -> null, 0));
+            assertEquals(DiwanDatabaseErrorCode.INVALID_ATTEMPTS,
+                assertThrows(DiwanDatabaseException.class, () -> session.transaction(tx -> null, 0)).errorCode());
             return null;
         });
         assertThrows(NullPointerException.class, () -> db.session(null));

@@ -7,6 +7,7 @@ import static org.junit.Assert.assertTrue;
 import android.database.sqlite.SQLiteDatabase;
 import java.util.ArrayList;
 import java.util.List;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.aristonis.diwan.database.Connection;
 import org.junit.After;
 import org.junit.Before;
@@ -71,8 +72,8 @@ public class AndroidSessionForeignTransactionTest {
         });
 
         assertEquals("one cleanup failure is reported", 1, cleanupFailures.size());
-        assertTrue("the failure is an IllegalStateException",
-                cleanupFailures.get(0) instanceof IllegalStateException);
+        assertTrue("the failure is a DiwanDatabaseException",
+                cleanupFailures.get(0) instanceof DiwanDatabaseException);
         database.endTransaction();
         assertFalse("the leftover transaction is ended in cleanup", database.inTransaction());
     }

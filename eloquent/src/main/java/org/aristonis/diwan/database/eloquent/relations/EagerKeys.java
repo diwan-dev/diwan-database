@@ -1,9 +1,5 @@
 package org.aristonis.diwan.database.eloquent.relations;
 
-import org.aristonis.diwan.database.eloquent.CompositeKey;
-import org.aristonis.diwan.database.eloquent.Model;
-import org.aristonis.diwan.database.eloquent.internal.Access;
-import org.aristonis.diwan.database.eloquent.internal.KeyChunks;
 import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.time.DateTimeException;
@@ -24,6 +20,12 @@ import java.util.Objects;
 import java.util.function.Function;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import org.aristonis.diwan.database.eloquent.CompositeKey;
+import org.aristonis.diwan.database.eloquent.Model;
+import org.aristonis.diwan.database.eloquent.exception.internal.RelationErrors;
+import org.aristonis.diwan.database.eloquent.internal.Access;
+import org.aristonis.diwan.database.eloquent.internal.KeyChunks;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 
 /**
  * Collects, normalises and chunks the keys of an eager load, and matches results back by the same
@@ -397,7 +399,7 @@ final class EagerKeys {
      * @param modelClass the class the key belongs to, for the message
      * @param relation the relation name, for the message
      * @return the key as a {@code long}
-     * @throws IllegalArgumentException if the key is not an exact integer; the message names the
+     * @throws DiwanDatabaseException if the key is not an exact integer; the message names the
      *     key's type, never its value
      */
     static long exactLong(Object key, Class<?> modelClass, String relation) {
@@ -406,8 +408,8 @@ final class EagerKeys {
             return (Long) normal;
         }
         String type = key == null ? "null" : key.getClass().getName();
-        throw new IllegalArgumentException("Key of [" + modelClass.getName() + "] for relation [" + relation
-                + "] is not an integer: " + type);
+        throw RelationErrors.invalidRelationKeyType("Key of [" + modelClass.getName() + "] for relation [" + relation
+                + "] is not an integer: " + type, modelClass.getName(), relation);
     }
 
     /**
@@ -417,7 +419,7 @@ final class EagerKeys {
      * @param keys the keys, never {@code null}
      * @param size the largest chunk, at least 1
      * @return the chunks, each a new list, none empty; empty for no keys
-     * @throws IllegalArgumentException if {@code size} is below 1
+     * @throws DiwanDatabaseException if {@code size} is below 1
      */
     static <T> List<List<T>> chunks(List<T> keys, int size) {
         return KeyChunks.chunks(keys, size);

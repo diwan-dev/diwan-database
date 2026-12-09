@@ -1,5 +1,7 @@
 package org.aristonis.diwan.database.migrations;
 
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
@@ -115,18 +117,18 @@ class UpperCaseDriverTest {
 
     @Test
     void unreadableValuesFailWithAClearError() {
-        assertThrows(IllegalStateException.class, () -> repository(Collections.singletonList(row(null, 1))).getRan());
-        assertThrows(IllegalStateException.class, () -> repository(Collections.singletonList(row("a", "x"))).getLast());
-        assertThrows(IllegalStateException.class,
-                () -> repository(Collections.singletonList(row("a", new Object()))).getLast());
+        assertEquals(DiwanDatabaseErrorCode.MIGRATIONS_TABLE_UNREADABLE, assertThrows(DiwanDatabaseException.class, () -> repository(Collections.singletonList(row(null, 1))).getRan()).errorCode());
+        assertEquals(DiwanDatabaseErrorCode.UNEXPECTED_DRIVER_RESULT, assertThrows(DiwanDatabaseException.class, () -> repository(Collections.singletonList(row("a", "x"))).getLast()).errorCode());
+        assertEquals(DiwanDatabaseErrorCode.UNEXPECTED_DRIVER_RESULT, assertThrows(DiwanDatabaseException.class,
+                () -> repository(Collections.singletonList(row("a", new Object()))).getLast()).errorCode());
         Map<String, Object> oneColumn = new LinkedHashMap<>();
         oneColumn.put("MIGRATION", "a");
-        assertThrows(IllegalStateException.class, () -> repository(Collections.singletonList(oneColumn)).getLast());
+        assertEquals(DiwanDatabaseErrorCode.UNEXPECTED_DRIVER_RESULT, assertThrows(DiwanDatabaseException.class, () -> repository(Collections.singletonList(oneColumn)).getLast()).errorCode());
     }
 
     @Test
     void tableCheckIsRefusedByAGrammarWithoutIt() {
-        assertThrows(UnsupportedOperationException.class,
-                () -> repository(Collections.<Map<String, Object>>emptyList()).repositoryExists());
+        assertEquals(DiwanDatabaseErrorCode.UNSUPPORTED_BY_DRIVER, assertThrows(DiwanDatabaseException.class,
+                () -> repository(Collections.<Map<String, Object>>emptyList()).repositoryExists()).errorCode());
     }
 }

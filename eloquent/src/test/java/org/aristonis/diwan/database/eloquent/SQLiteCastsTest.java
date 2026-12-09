@@ -454,7 +454,7 @@ class SQLiteCastsTest {
 
         assertEquals("hashed", e.getCastName());
         assertEquals("password", e.getKey());
-        assertTrue(e.getCause() instanceof IllegalArgumentException, String.valueOf(e.getCause()));
+        assertTrue(e.getMessage().contains("accepts a String"), e.getMessage());
         assertEquals(0, Order.hasher.hashCalls);
     }
 

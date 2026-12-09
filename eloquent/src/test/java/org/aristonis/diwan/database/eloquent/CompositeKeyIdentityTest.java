@@ -10,6 +10,8 @@ import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.junit.jupiter.api.Test;
 
 /** is(), isNot() and replicate() on a composite-key model. */
@@ -169,9 +171,10 @@ class CompositeKeyIdentityTest {
         ProductLevelPrice copy = price(1, 2).replicate();
         copy.setAttribute("price", 30);
 
-        IllegalStateException refused = assertThrows(IllegalStateException.class, copy::save);
+        DiwanDatabaseException refused = assertThrows(DiwanDatabaseException.class, copy::save);
+        assertEquals(DiwanDatabaseErrorCode.COMPOSITE_KEY_VALUE_MISSING, refused.errorCode());
 
-        assertEquals("Cannot insert model [" + ProductLevelPrice.class.getName()
+        assertEquals("diwan.database.COMPOSITE_KEY_VALUE_MISSING: Cannot insert model [" + ProductLevelPrice.class.getName()
                 + "]: no value for key column(s) [product_id, level_id]", refused.getMessage());
         assertTrue(fake.calls.isEmpty());
 

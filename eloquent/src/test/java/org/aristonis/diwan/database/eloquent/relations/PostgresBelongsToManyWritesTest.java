@@ -1,5 +1,6 @@
 package org.aristonis.diwan.database.eloquent.relations;
 
+import static org.aristonis.diwan.database.eloquent.ErrorAsserts.assertCode;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -13,6 +14,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import org.aristonis.diwan.database.Connection;
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
 import org.aristonis.diwan.database.exception.UniqueConstraintViolationException;
 import org.aristonis.diwan.database.eloquent.Model;
 import org.aristonis.diwan.database.eloquent.ModelQuery;
@@ -152,7 +154,7 @@ class PostgresBelongsToManyWritesTest {
         createSchema(unbound);
         PgUser ann = user(PostgresQuery.of(unbound));
 
-        assertThrows(IllegalStateException.class, () -> unbound.transaction(c -> {
+        assertCode(DiwanDatabaseErrorCode.ROOT_CONNECTION_IN_TRANSACTION, () -> unbound.transaction(c -> {
             ann.roles().attach(1L);
             return null;
         }));

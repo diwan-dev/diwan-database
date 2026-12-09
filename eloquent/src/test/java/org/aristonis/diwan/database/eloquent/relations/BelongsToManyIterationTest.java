@@ -1,9 +1,9 @@
 package org.aristonis.diwan.database.eloquent.relations;
 
+import static org.aristonis.diwan.database.eloquent.ErrorAsserts.assertCode;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.sql.SQLException;
@@ -13,6 +13,7 @@ import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
 import org.aristonis.diwan.database.eloquent.ModelCollection;
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
 import org.aristonis.diwan.database.query.QueryCursor;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -181,7 +182,7 @@ class BelongsToManyIterationTest {
         BelongsToMany<BtmModels.Role> roles = user(1).roles();
         roles.getQuery().with("permissions");
 
-        assertThrows(IllegalStateException.class, () -> roles.cursor());
+        assertCode(DiwanDatabaseErrorCode.CURSOR_EAGER_LOAD_UNSUPPORTED, () -> roles.cursor());
     }
 
     @Test

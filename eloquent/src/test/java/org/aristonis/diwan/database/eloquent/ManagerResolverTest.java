@@ -12,6 +12,8 @@ import javax.sql.DataSource;
 import org.aristonis.diwan.database.Connection;
 import org.aristonis.diwan.database.eloquent.TestModels.Person;
 import org.aristonis.diwan.database.eloquent.TestModels.User;
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.aristonis.diwan.database.manager.ConnectionConfig;
 import org.aristonis.diwan.database.manager.Connector;
 import org.aristonis.diwan.database.manager.DatabaseConfig;
@@ -140,10 +142,12 @@ class ManagerResolverTest {
     void registerAndSetDefaultConnectionAreRefusedNamingTheManager() {
         ConnectionResolver resolver = ConnectionResolver.of(manager);
 
-        UnsupportedOperationException register = assertThrows(UnsupportedOperationException.class,
+        DiwanDatabaseException register = assertThrows(DiwanDatabaseException.class,
                 () -> resolver.register("x", manager.query("main")));
-        UnsupportedOperationException setDefault = assertThrows(UnsupportedOperationException.class,
+        assertEquals(DiwanDatabaseErrorCode.RESOLVER_READ_ONLY, register.errorCode());
+        DiwanDatabaseException setDefault = assertThrows(DiwanDatabaseException.class,
                 () -> resolver.setDefaultConnection("x"));
+        assertEquals(DiwanDatabaseErrorCode.RESOLVER_READ_ONLY, setDefault.errorCode());
 
         assertTrue(register.getMessage().contains("DatabaseManager"), register.getMessage());
         assertTrue(setDefault.getMessage().contains("DatabaseManager"), setDefault.getMessage());

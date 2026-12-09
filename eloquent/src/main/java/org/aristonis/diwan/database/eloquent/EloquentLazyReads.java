@@ -3,6 +3,7 @@ package org.aristonis.diwan.database.eloquent;
 import org.aristonis.diwan.collection.Enumerable;
 import org.aristonis.diwan.database.Row;
 import org.aristonis.diwan.database.eloquent.casts.Cast;
+import org.aristonis.diwan.database.eloquent.exception.internal.ModelErrors;
 import org.aristonis.diwan.database.query.QueryCursor;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -68,7 +69,7 @@ final class EloquentLazyReads<T extends Model> {
 
     QueryCursor<T> cursor() {
         if (builder.hasEagerLoads()) {
-            throw new IllegalStateException("Eager loading is not supported with cursor(); use lazy()");
+            throw ModelErrors.cursorEagerLoadUnsupported("Eager loading is not supported with cursor(); use lazy()");
         }
         Map<String, Cast<?>> casts = builder.castsToMerge();
         Consumer<? super T> hook = builder.rowHook();

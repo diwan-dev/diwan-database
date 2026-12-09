@@ -13,6 +13,7 @@ import org.aristonis.diwan.database.eloquent.Model;
 import org.aristonis.diwan.database.eloquent.internal.Access;
 import org.aristonis.diwan.database.eloquent.internal.EloquentAccess;
 import org.aristonis.diwan.database.eloquent.exception.UnregisteredModelException;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 
 /**
  * The checked {@code relations()} map of one model class, cached on the class's
@@ -55,7 +56,8 @@ final class RelationRegistry {
      * @param model a model of the class, never {@code null}
      * @return the registry, never {@code null}
      * @throws InvalidRelationException if the class's map failed its check, now or before
-     * @throws IllegalStateException if the model's class has no {@code ModelQuery} entry
+     * @throws org.aristonis.diwan.database.eloquent.exception.UnregisteredModelException with code
+     *     {@code MODEL_NOT_REGISTERED} if the model's class has no {@code ModelQuery} entry
      */
     static RelationRegistry of(Model model) {
         Objects.requireNonNull(model, "model");

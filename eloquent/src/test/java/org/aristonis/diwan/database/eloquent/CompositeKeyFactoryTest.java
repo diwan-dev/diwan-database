@@ -11,6 +11,8 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import org.aristonis.diwan.database.eloquent.factory.Factory;
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -104,7 +106,8 @@ class CompositeKeyFactoryTest {
         Factory<ProductLevelPrice> partial = Factory.of(ProductLevelPrice.QUERY.on(fake.db),
                 () -> row("product_id", 7, "price", SECRET));
 
-        IllegalStateException thrown = assertThrows(IllegalStateException.class, partial::create);
+        DiwanDatabaseException thrown = assertThrows(DiwanDatabaseException.class, partial::create);
+        assertEquals(DiwanDatabaseErrorCode.COMPOSITE_KEY_VALUE_MISSING, thrown.errorCode());
 
         assertTrue(thrown.getMessage().contains(ProductLevelPrice.class.getName()), thrown.getMessage());
         assertTrue(thrown.getMessage().contains("level_id"), thrown.getMessage());

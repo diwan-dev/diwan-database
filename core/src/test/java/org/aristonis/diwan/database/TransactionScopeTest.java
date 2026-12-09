@@ -1,5 +1,7 @@
 package org.aristonis.diwan.database;
 
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
 import org.aristonis.diwan.database.exception.QueryException;
 import static org.aristonis.diwan.database.FakeDriver.failure;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -56,8 +58,10 @@ class TransactionScopeTest {
         TransactionScope tx = connection().beginTransaction();
         tx.commit();
 
-        assertThrows(IllegalStateException.class, () -> tx.insert("insert into t values (1)"));
-        assertThrows(IllegalStateException.class, tx::commit);
+        assertEquals(DiwanDatabaseErrorCode.CALLBACK_CONNECTION_ENDED,
+                assertThrows(DiwanDatabaseException.class, () -> tx.insert("insert into t values (1)")).errorCode());
+        assertEquals(DiwanDatabaseErrorCode.CALLBACK_CONNECTION_ENDED,
+                assertThrows(DiwanDatabaseException.class, tx::commit).errorCode());
         tx.close();
         assertEquals(0, driver.openSessions());
     }
@@ -102,7 +106,8 @@ class TransactionScopeTest {
 
         List<String> calls = driver.calls();
         assertTrue(calls.indexOf("rollbackToSavepoint diwan_2") < calls.indexOf("rollback"));
-        assertThrows(IllegalStateException.class, () -> inner.insert("insert into t values (3)"));
+        assertEquals(DiwanDatabaseErrorCode.CALLBACK_CONNECTION_ENDED,
+                assertThrows(DiwanDatabaseException.class, () -> inner.insert("insert into t values (3)")).errorCode());
         assertEquals(0, driver.openSessions());
     }
 }

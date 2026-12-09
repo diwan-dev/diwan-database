@@ -9,6 +9,7 @@ import java.util.function.Supplier;
 import javax.sql.DataSource;
 import org.aristonis.diwan.database.Connection;
 import org.aristonis.diwan.database.TransactionScope;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.aristonis.diwan.database.manager.DatabaseManager;
 import org.aristonis.diwan.database.migrations.DatabaseMigrationRepository;
 import org.aristonis.diwan.database.migrations.Migration;
@@ -33,7 +34,7 @@ import org.junit.jupiter.api.parallel.ExecutionMode;
  * <p>The migrations run once per test run, through {@link Migrator#fresh()}, the first time a test
  * class that uses the extension starts. Later classes with the same connection instance and the same
  * migration list reuse that schema. The same connection with a different list in the same run is
- * refused with an {@link IllegalStateException}: migrating again would drop the tables of the
+ * refused with a {@link DiwanDatabaseException}: migrating again would drop the tables of the
  * classes that already ran. The record lives in the root store of the JUnit run, so it is shared by
  * every class of the run. The migration list is compared by migration class and name, so editing the
  * body of a migration within one run is not noticed.
@@ -60,7 +61,7 @@ import org.junit.jupiter.api.parallel.ExecutionMode;
  *       tables, such as PostGIS's {@code spatial_ref_sys}, are left alone, and a table counts only
  *       when its name starts with the table prefix of the connection. The list of tables is read
  *       once per run, after the first test, so a table a test creates later is not emptied. Tests
- *       must not run in parallel in this mode: it fails with an {@link IllegalStateException}
+ *       must not run in parallel in this mode: it fails with a {@link DiwanDatabaseException}
  *       under {@link ExecutionMode#CONCURRENT}; use rollback mode, or
  *       {@code @Execution(ExecutionMode.SAME_THREAD)}.
  *   <li>{@link #template(DataSource, Function, Function, List)} gives every test its own database,
@@ -204,13 +205,14 @@ public final class RefreshDatabase
      * Returns an extension like this one that sends a copy strategy when it creates each copy.
      *
      * <p>Without it, PostgreSQL 15 or later gets {@code FILE_COPY} and older servers get none. An
-     * explicit strategy on a server older than 15 fails with an
-     * {@link UnsupportedOperationException} when the first copy is made.
+     * explicit strategy on a server older than 15 fails with a {@link DiwanDatabaseException} with code
+     * {@code UNSUPPORTED_SERVER_VERSION} when the first copy is made.
      *
      * @param strategy the strategy, never {@code null}
      * @return a new extension with the option set; this one is not changed, never {@code null}
      * @throws NullPointerException if {@code strategy} is {@code null}
-     * @throws IllegalStateException if this extension is not in template mode
+     * @throws DiwanDatabaseException with code {@code OPTION_NOT_APPLICABLE} if this extension is not in
+     *     template mode
      */
     public RefreshDatabase strategy(CopyStrategy strategy) {
         Objects.requireNonNull(strategy, "strategy");
@@ -225,7 +227,8 @@ public final class RefreshDatabase
      *     {@code perDatabase} receives is the path of a file in it
      * @return a new extension with the option set; this one is not changed, never {@code null}
      * @throws NullPointerException if {@code directory} is {@code null}
-     * @throws IllegalStateException if this extension is not in template mode
+     * @throws DiwanDatabaseException with code {@code OPTION_NOT_APPLICABLE} if this extension is not in
+     *     template mode
      */
     public RefreshDatabase directory(Path directory) {
         Objects.requireNonNull(directory, "directory");
@@ -242,7 +245,8 @@ public final class RefreshDatabase
      * template whose build lock another holder has.
      *
      * @return a new extension with the option set; this one is not changed, never {@code null}
-     * @throws IllegalStateException if this extension is not in template mode
+     * @throws DiwanDatabaseException with code {@code OPTION_NOT_APPLICABLE} if this extension is not in
+     *     template mode
      */
     public RefreshDatabase dropStaleTemplates() {
         return withTemplate("dropStaleTemplates", template == null ? null : template.withDroppingStale());
@@ -255,7 +259,7 @@ public final class RefreshDatabase
 
     private RefreshDatabase withTemplate(String option, TemplateSettings changed) {
         if (mode != Mode.TEMPLATE) {
-            throw new IllegalStateException(option + "() applies to template mode");
+            throw TestingErrors.optionNotApplicable(option + "() applies to template mode");
         }
         return new RefreshDatabase(mode, false, db, schema, migrations, changed);
     }
@@ -271,20 +275,21 @@ public final class RefreshDatabase
      * table; see {@link QueryFactory#restartIdentities(List)}. The table list is read once per run,
      * right after the migrations, so a table a test creates later is not restarted. This needs
      * PostgreSQL 10 or later and does nothing on SQLite. Tests must not run in parallel with this
-     * option: they share the sequences, and the extension fails with an
-     * {@link IllegalStateException} under {@link ExecutionMode#CONCURRENT}. The check sees one
+     * option: they share the sequences, and the extension fails with a
+     * {@link DiwanDatabaseException} under {@link ExecutionMode#CONCURRENT}. The check sees one
      * JVM, so Gradle forks that use one database are not caught.
      *
      * @return a new extension with the option on; this one is not changed, never {@code null}
-     * @throws IllegalStateException if this extension is in truncate mode, which restarts identities
-     *     already, or in template mode, where every test starts on a fresh copy
+     * @throws DiwanDatabaseException with code {@code OPTION_NOT_APPLICABLE} if this extension is in
+     *     truncate mode, which restarts identities already, or in template mode, where every test starts
+     *     on a fresh copy
      */
     public RefreshDatabase restartingIdentities() {
         if (mode == Mode.TRUNCATE) {
-            throw new IllegalStateException("Truncate mode already restarts identities");
+            throw TestingErrors.optionNotApplicable("Truncate mode already restarts identities");
         }
         if (mode == Mode.TEMPLATE) {
-            throw new IllegalStateException("Template mode starts every test on a fresh copy");
+            throw TestingErrors.optionNotApplicable("Template mode starts every test on a fresh copy");
         }
         return new RefreshDatabase(mode, true, db, schema, migrations, null);
     }
@@ -348,12 +353,13 @@ public final class RefreshDatabase
             return;
         }
         if (mode == Mode.TRUNCATE) {
-            throw new IllegalStateException("Truncate mode cannot run tests in parallel: one test would empty the"
-                    + " tables under another. Use rollback mode, or @Execution(ExecutionMode.SAME_THREAD)");
+            throw TestingErrors.parallelRunUnsupported("Truncate mode cannot run tests in parallel: one test would"
+                    + " empty the tables under another. Use rollback mode, or"
+                    + " @Execution(ExecutionMode.SAME_THREAD)");
         }
         if (isRestartingIdentities) {
-            throw new IllegalStateException("restartingIdentities() cannot run tests in parallel: tests share the"
-                    + " sequences. Use @Execution(ExecutionMode.SAME_THREAD)");
+            throw TestingErrors.parallelRunUnsupported("restartingIdentities() cannot run tests in parallel: tests"
+                    + " share the sequences. Use @Execution(ExecutionMode.SAME_THREAD)");
         }
     }
 
@@ -442,9 +448,10 @@ public final class RefreshDatabase
                 return;
             }
             if (known != null) {
-                throw new IllegalStateException("Connection '" + connection.getName() + "' was already migrated in"
-                        + " this run with a different migration list; migrating again would drop the tables of the"
-                        + " classes that ran before. Use one migration list per database in a run");
+                throw TestingErrors.migrationListConflict("Connection '" + connection.getName()
+                        + "' was already migrated in this run with a different migration list; migrating again would"
+                        + " drop the tables of the classes that ran before. Use one migration list per database in a"
+                        + " run", connection.getName());
             }
             migrate(schema, migrations, connection);
             store.put(key, signature);

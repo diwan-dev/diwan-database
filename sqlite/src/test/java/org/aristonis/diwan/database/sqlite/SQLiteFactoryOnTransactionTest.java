@@ -16,6 +16,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.sqlite.SQLiteDataSource;
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 
 /** A factory and a schema builder carried into a transaction with on(tx), without naming SQLite again. */
 class SQLiteFactoryOnTransactionTest {
@@ -86,8 +88,10 @@ class SQLiteFactoryOnTransactionTest {
         };
         Connection foreign = Connection.builder().name("other").driver(other).build();
 
-        assertThrows(IllegalArgumentException.class, () -> db.on(foreign));
-        assertThrows(IllegalArgumentException.class, () -> schema.on(foreign));
+        DiwanDatabaseException onQuery = assertThrows(DiwanDatabaseException.class, () -> db.on(foreign));
+        DiwanDatabaseException onSchema = assertThrows(DiwanDatabaseException.class, () -> schema.on(foreign));
+        assertEquals(DiwanDatabaseErrorCode.DRIVER_MISMATCH, onQuery.errorCode());
+        assertEquals(DiwanDatabaseErrorCode.DRIVER_MISMATCH, onSchema.errorCode());
         assertThrows(NullPointerException.class, () -> db.on(null));
     }
 }

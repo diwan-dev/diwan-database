@@ -23,6 +23,8 @@ import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.aristonis.diwan.database.Connection;
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.aristonis.diwan.database.manager.DatabaseManager;
 import org.aristonis.diwan.database.sqlite.SQLiteSchema;
 import org.junit.jupiter.api.AfterEach;
@@ -191,8 +193,9 @@ class SQLiteTemplateModeTest {
         String other = folder.resolve("other.db").toString();
 
         try (DatabaseManager manager = FakeCopies.manager(other)) {
-            IllegalStateException error = assertThrows(IllegalStateException.class,
+            DiwanDatabaseException error = assertThrows(DiwanDatabaseException.class,
                     () -> copies.afterOpen(copy, manager));
+            assertEquals(DiwanDatabaseErrorCode.PER_DATABASE_WRONG_PATH, error.errorCode());
 
             assertTrue(error.getMessage().contains("perDatabase must open the path it is given"),
                     error.getMessage());
@@ -220,7 +223,8 @@ class SQLiteTemplateModeTest {
         assertFalse(Files.exists(Path.of(copy)));
         assertFalse(Files.exists(Path.of(copy + "-wal")));
         String elsewhere = folder.getParent().resolve("x.db").toString();
-        assertThrows(IllegalArgumentException.class, () -> copies.dropCopy(elsewhere));
+        assertEquals(DiwanDatabaseErrorCode.COPY_OUTSIDE_TEMPLATE_DIRECTORY,
+                assertThrows(DiwanDatabaseException.class, () -> copies.dropCopy(elsewhere)).errorCode());
     }
 
     @Test

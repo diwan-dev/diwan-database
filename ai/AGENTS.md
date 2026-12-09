@@ -52,8 +52,11 @@ Always:
   `org.aristonis.diwan.database.eloquent.exception`. Every public exception extends one of two roots
   under `DiwanException`: `DiwanDatabaseException` (package errors) or `DiwanDatabaseDriverException`
   (driver failures: `QueryException` and its subtypes). Branch on `errorCode()` or `error().code()`,
-  never on message text. Plain `IllegalArgumentException` and `IllegalStateException` remain only for
-  checks that have no code yet. Never import from an `internal` package: those
+  never on message text. Catch `DiwanException` or `DiwanDatabaseException`; misuse,
+  configuration and state errors are coded, not `IllegalArgumentException`, `IllegalStateException` or
+  `UnsupportedOperationException`. JDK types remain only for `NullPointerException` on null arguments,
+  `Iterator.remove` and read-only results (`UnsupportedOperationException`), `NoSuchElementException`
+  and `IndexOutOfBoundsException`. Never import from an `internal` package: those
   classes are `@Internal`, not exported from the Java module, and may change in any release.
 
 Never:
@@ -64,11 +67,11 @@ Never:
   known accident).
 - Write two versions of one rule by branching on the database driver in a migration.
 - Call `upsert` on SQLite older than 3.24 (Android API 28 and 29). It throws
-  `UnsupportedOperationException`.
+  a coded `DiwanDatabaseException`.
 - Use reflection or annotations to register models, relations or migrations. Diwan scans nothing.
 - Call the root connection from inside one of its own transactions when thread binding is off
   (`threadBoundTransactions(false)`) or inside a `beginTransaction()` scope. Strict transactions
-  refuse it with `IllegalStateException`; with thread binding on (the default) a call inside the
+  refuse it with a coded `DiwanDatabaseException`; with thread binding on (the default) a call inside the
   transaction joins it.
 - Put a connection string with a password, or binding values with personal data, in logs or issues.
 

@@ -6,6 +6,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.aristonis.diwan.database.Connection;
 import org.aristonis.diwan.database.TransactionScope;
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.aristonis.diwan.database.exception.QueryException;
 import org.aristonis.diwan.database.pgsql.fixtures.PostgresServer;
 import org.junit.jupiter.api.Test;
@@ -31,10 +33,11 @@ class PostgresAbortedTransactionTest {
     void aCaughtFailureMakesTheNextQueryFailWithTheAbortedMessageAndTheFirstCause() {
         Connection db = database();
 
-        IllegalStateException refused = assertThrows(IllegalStateException.class, () -> db.transaction(tx -> {
+        DiwanDatabaseException refused = assertThrows(DiwanDatabaseException.class, () -> db.transaction(tx -> {
             assertThrows(QueryException.class, () -> tx.insert(DUPLICATE));
             return tx.select("select * from aborted_rows");
         }));
+        assertEquals(DiwanDatabaseErrorCode.TRANSACTION_ABORTED, refused.errorCode());
 
         assertTrue(refused.getMessage().contains(ABORTED), refused.getMessage());
         assertTrue(refused.getCause() instanceof QueryException);
@@ -66,7 +69,8 @@ class PostgresAbortedTransactionTest {
             scope.insert("insert into aborted_rows values (2)");
             assertThrows(QueryException.class, () -> scope.insert(DUPLICATE));
 
-            IllegalStateException refused = assertThrows(IllegalStateException.class, scope::commit);
+            DiwanDatabaseException refused = assertThrows(DiwanDatabaseException.class, scope::commit);
+            assertEquals(DiwanDatabaseErrorCode.TRANSACTION_ABORTED, refused.errorCode());
 
             assertTrue(refused.getMessage().contains(ABORTED), refused.getMessage());
         }

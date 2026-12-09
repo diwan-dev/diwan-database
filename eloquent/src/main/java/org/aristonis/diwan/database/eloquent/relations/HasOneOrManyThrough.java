@@ -13,8 +13,10 @@ import java.util.Objects;
 import java.util.function.Consumer;
 import org.aristonis.diwan.database.eloquent.EloquentBuilder;
 import org.aristonis.diwan.database.eloquent.Model;
+import org.aristonis.diwan.database.eloquent.exception.internal.RelationErrors;
 import org.aristonis.diwan.database.eloquent.internal.Access;
 import org.aristonis.diwan.database.eloquent.internal.AliasCounter;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 
 /**
  * A relation that reaches the related rows through an intermediate table: the far parent owns
@@ -30,7 +32,7 @@ import org.aristonis.diwan.database.eloquent.internal.AliasCounter;
  * relation instance, to match each row to its parent. The relation therefore serves one read or
  * one eager load: it is single use and not safe to share across threads (see {@link Relation}).
  * The related and the through table must differ; the relation refuses, with an
- * {@link IllegalStateException}, to build a query when they do not.
+ * {@link DiwanDatabaseException}, to build a query when they do not.
  *
  * @param <R> the related model class
  * @param <S> the relation's own class
@@ -300,13 +302,13 @@ public abstract class HasOneOrManyThrough<R extends Model, S extends HasOneOrMan
      *
      * @param results the related models of every chunk, never {@code null}
      * @return the groups, never {@code null}
-     * @throws IllegalStateException if a result has no recorded through key
+     * @throws DiwanDatabaseException if a result has no recorded through key
      */
     final Map<Object, List<R>> dictionary(List<R> results) {
         Map<Object, List<R>> dictionary = new HashMap<>();
         for (R result : results) {
             if (!throughKeys.containsKey(result)) {
-                throw new IllegalStateException("A result of relation [" + describe()
+                throw RelationErrors.throughKeyNotRecorded("A result of relation [" + describe()
                         + "] has no recorded through key; the results were not read by this relation's eager load");
             }
             Object key = EagerKeys.normalise(throughKeys.get(result));
@@ -338,7 +340,7 @@ public abstract class HasOneOrManyThrough<R extends Model, S extends HasOneOrMan
      * @param parentQuery the outer query, never {@code null}
      * @param aliases the outermost query's alias counter, never {@code null}
      * @return the subquery, the relation's own query, never {@code null}
-     * @throws IllegalStateException if the related and the through table are the same
+     * @throws DiwanDatabaseException if the related and the through table are the same
      */
     @Override
     final EloquentBuilder<R> existenceQuery(EloquentBuilder<?> parentQuery, AliasCounter aliases) {
@@ -405,12 +407,14 @@ public abstract class HasOneOrManyThrough<R extends Model, S extends HasOneOrMan
      * this call does.
      *
      * @return this relation
-     * @throws IllegalStateException if the relation already built a query
+     * @throws DiwanDatabaseException if the relation already built a query
      */
     public final S withTrashedParents() {
         if (hasBuilt) {
-            throw new IllegalStateException("Relation [" + describe() + "] of [" + getParent().getClass().getName()
-                    + "] already built a query; call withTrashedParents() before the first read");
+            throw RelationErrors.relationQueryAlreadyBuilt("Relation [" + describe() + "] of ["
+                    + getParent().getClass().getName()
+                    + "] already built a query; call withTrashedParents() before the first read",
+                    getParent().getClass().getName());
         }
         isWithTrashedParents = true;
         return self();
@@ -423,8 +427,8 @@ public abstract class HasOneOrManyThrough<R extends Model, S extends HasOneOrMan
      *
      * @param columns the columns to their aggregate, in order, never {@code null}
      * @param constraint the constraint for every subquery, or {@code null}
-     * @throws IllegalStateException if the lazy query was already built
-     * @throws IllegalArgumentException if a column or an aggregate is invalid
+     * @throws DiwanDatabaseException if the lazy query was already built
+     * @throws DiwanDatabaseException if a column or an aggregate is invalid
      */
     final void useOneOfMany(Map<String, String> columns, Consumer<EloquentBuilder<R>> constraint) {
         if (isLazyFinished() || hasBuilt) {
@@ -434,9 +438,11 @@ public abstract class HasOneOrManyThrough<R extends Model, S extends HasOneOrMan
                 getRelated().getKeyName(), OneOfMany.adapt(constraint), oneOfManyAlias);
     }
 
-    private IllegalStateException alreadyBuilt() {
-        return new IllegalStateException("Relation [" + describe() + "] of [" + getParent().getClass().getName()
-                + "] already built its query; call the ofMany method before the first read");
+    private DiwanDatabaseException alreadyBuilt() {
+        return RelationErrors.relationQueryAlreadyBuilt("Relation [" + describe() + "] of ["
+                + getParent().getClass().getName()
+                + "] already built its query; call the ofMany method before the first read",
+                getParent().getClass().getName());
     }
 
     /**
@@ -444,8 +450,8 @@ public abstract class HasOneOrManyThrough<R extends Model, S extends HasOneOrMan
      *
      * @param alias the alias, never {@code null} or blank
      * @throws NullPointerException if {@code alias} is {@code null}
-     * @throws IllegalArgumentException if {@code alias} is blank
-     * @throws IllegalStateException if the lazy query was already built
+     * @throws DiwanDatabaseException if {@code alias} is blank
+     * @throws DiwanDatabaseException if the lazy query was already built
      */
     final void useOneOfManyAlias(String alias) {
         if (isLazyFinished() || hasBuilt) {
@@ -453,7 +459,7 @@ public abstract class HasOneOrManyThrough<R extends Model, S extends HasOneOrMan
         }
         Objects.requireNonNull(alias, "alias");
         if (alias.trim().isEmpty()) {
-            throw new IllegalArgumentException("The ofMany alias must not be blank");
+            throw RelationErrors.invalidOfmanyAlias("The ofMany alias must not be blank");
         }
         oneOfMany = oneOfMany == null ? null : oneOfMany.withAlias(alias);
         oneOfManyAlias = alias;
@@ -552,9 +558,11 @@ public abstract class HasOneOrManyThrough<R extends Model, S extends HasOneOrMan
     private void refuseSameTables() {
         hasBuilt = true;
         if (getRelated().getTable().equals(throughParent.getTable())) {
-            throw new IllegalStateException("Relation [" + describe() + "] of [" + getParent().getClass().getName()
+            throw RelationErrors.invalidThroughModel("Relation [" + describe() + "] of ["
+                    + getParent().getClass().getName()
                     + "] reads the table [" + throughParent.getTable()
-                    + "] as both its related and its through table; use a different through model");
+                    + "] as both its related and its through table; use a different through model",
+                    getParent().getClass().getName());
         }
     }
 

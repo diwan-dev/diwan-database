@@ -18,6 +18,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.Consumer;
+import org.aristonis.diwan.database.exception.internal.QueryErrors;
 
 /** The value and operator rules the builder applies before it records a clause. */
 final class Clauses {
@@ -62,7 +63,7 @@ final class Clauses {
     /** Rejects a null value with an operator that cannot compare with null. */
     static void checkNullOperator(String operator, Object value) {
         if (value == null && OPERATORS.contains(operator) && !NULL_OPERATORS.contains(operator)) {
-            throw new IllegalArgumentException("Illegal operator and value combination: " + operator + " null");
+            throw QueryErrors.invalidWhereOperator("Illegal operator and value combination: " + operator + " null");
         }
     }
 
@@ -79,10 +80,10 @@ final class Clauses {
      */
     static Object checkValue(Object value) {
         if (value instanceof Collection || value instanceof Map || value instanceof Object[]) {
-            throw new IllegalArgumentException("A list is not a single value; use whereIn for a list");
+            throw QueryErrors.whereValueNotScalar("A list is not a single value; use whereIn for a list");
         }
         if (value instanceof Builder || value instanceof Consumer) {
-            throw new IllegalArgumentException("A subquery is not a value here; use a method that takes a subquery");
+            throw QueryErrors.whereValueNotScalar("A subquery is not a value here; use a method that takes a subquery");
         }
         return castBinding(value);
     }
@@ -125,7 +126,7 @@ final class Clauses {
             try {
                 number = Long.parseLong(value.toString().trim());
             } catch (NumberFormatException e) {
-                throw new IllegalArgumentException("A day or month must be a whole number", e);
+                throw QueryErrors.invalidDatePart("A day or month must be a whole number", e);
             }
         }
         return String.format(Locale.ROOT, "%02d", number);
@@ -138,7 +139,8 @@ final class Clauses {
 
     static <T> List<T> requireTwo(List<T> values, String what) {
         if (values.size() != 2) {
-            throw new IllegalArgumentException(what + " needs exactly two values, got " + values.size());
+            throw QueryErrors.invalidBetweenValues(
+                    what + " needs exactly two values, got " + values.size(), values.size());
         }
         return values;
     }

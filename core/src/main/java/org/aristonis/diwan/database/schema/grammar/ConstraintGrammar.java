@@ -2,6 +2,7 @@ package org.aristonis.diwan.database.schema.grammar;
 
 import java.util.List;
 import org.aristonis.diwan.database.Connection;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.aristonis.diwan.database.schema.Blueprint;
 
 /**
@@ -58,7 +59,8 @@ abstract class ConstraintGrammar extends SchemaTypes {
      * @param command the command, never {@code null}
      * @param connection the connection, never {@code null}
      * @return the statement, never {@code null}
-     * @throws UnsupportedOperationException if the grammar does not support the command
+     * @throws DiwanDatabaseException with code {@code UNSUPPORTED_BY_DRIVER} if the grammar does not
+     *     support the command
      */
     protected String compileDropIndex(Blueprint blueprint, Command command, Connection connection) {
         throw unsupported("The command " + command.name());
@@ -73,7 +75,8 @@ abstract class ConstraintGrammar extends SchemaTypes {
      * @param command the command, never {@code null}
      * @param connection the connection, never {@code null}
      * @return the statements, never {@code null}, may be empty
-     * @throws UnsupportedOperationException if the grammar does not support the command
+     * @throws DiwanDatabaseException with code {@code UNSUPPORTED_BY_DRIVER} if the grammar does not
+     *     support the command
      */
     protected List<String> compilePrimary(Blueprint blueprint, Command command, Connection connection) {
         throw unsupported("The command " + command.name());
@@ -88,7 +91,8 @@ abstract class ConstraintGrammar extends SchemaTypes {
      * @param command the command, never {@code null}
      * @param connection the connection, never {@code null}
      * @return the statements, never {@code null}, may be empty
-     * @throws UnsupportedOperationException if the grammar does not support the command
+     * @throws DiwanDatabaseException with code {@code UNSUPPORTED_BY_DRIVER} if the grammar does not
+     *     support the command
      */
     protected List<String> compileForeign(Blueprint blueprint, Command command, Connection connection) {
         throw unsupported("The command " + command.name());
@@ -103,7 +107,8 @@ abstract class ConstraintGrammar extends SchemaTypes {
      * @param command the command, never {@code null}
      * @param connection the connection, never {@code null}
      * @return the statements, never {@code null}, may be empty
-     * @throws UnsupportedOperationException if the grammar does not support the command
+     * @throws DiwanDatabaseException with code {@code UNSUPPORTED_BY_DRIVER} if the grammar does not
+     *     support the command
      */
     protected List<String> compileDropPrimary(Blueprint blueprint, Command command, Connection connection) {
         throw unsupported("The command " + command.name());
@@ -118,7 +123,8 @@ abstract class ConstraintGrammar extends SchemaTypes {
      * @param command the command, never {@code null}
      * @param connection the connection, never {@code null}
      * @return the statements, never {@code null}, may be empty
-     * @throws UnsupportedOperationException if the grammar does not support the command
+     * @throws DiwanDatabaseException with code {@code UNSUPPORTED_BY_DRIVER} if the grammar does not
+     *     support the command
      */
     protected List<String> compileDropForeign(Blueprint blueprint, Command command, Connection connection) {
         throw unsupported("The command " + command.name());
@@ -133,7 +139,8 @@ abstract class ConstraintGrammar extends SchemaTypes {
      * @param command the command, never {@code null}
      * @param connection the connection, never {@code null}
      * @return the statements, never {@code null}, may be empty
-     * @throws UnsupportedOperationException if the grammar does not support the command
+     * @throws DiwanDatabaseException with code {@code UNSUPPORTED_BY_DRIVER} if the grammar does not
+     *     support the command
      */
     protected List<String> compileRenameIndex(Blueprint blueprint, Command command, Connection connection) {
         throw unsupported("The command " + command.name());
@@ -148,7 +155,8 @@ abstract class ConstraintGrammar extends SchemaTypes {
      * @param command the command, never {@code null}
      * @param connection the connection, never {@code null}
      * @return the statements, never {@code null}, may be empty
-     * @throws UnsupportedOperationException if the grammar does not support the command
+     * @throws DiwanDatabaseException with code {@code UNSUPPORTED_BY_DRIVER} if the grammar does not
+     *     support the command
      */
     protected List<String> compileCheck(Blueprint blueprint, Command command, Connection connection) {
         throw unsupported("The command " + command.name());
@@ -163,7 +171,8 @@ abstract class ConstraintGrammar extends SchemaTypes {
      * @param command the command, never {@code null}
      * @param connection the connection, never {@code null}
      * @return the statements, never {@code null}, may be empty
-     * @throws UnsupportedOperationException if the grammar does not support the command
+     * @throws DiwanDatabaseException with code {@code UNSUPPORTED_BY_DRIVER} if the grammar does not
+     *     support the command
      */
     protected List<String> compileDropCheck(Blueprint blueprint, Command command, Connection connection) {
         throw unsupported("The command " + command.name());

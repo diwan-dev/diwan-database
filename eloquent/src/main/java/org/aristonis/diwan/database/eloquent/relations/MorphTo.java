@@ -12,8 +12,10 @@ import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import org.aristonis.diwan.database.eloquent.EloquentBuilder;
 import org.aristonis.diwan.database.eloquent.Model;
+import org.aristonis.diwan.database.eloquent.exception.internal.RelationErrors;
 import org.aristonis.diwan.database.eloquent.internal.Access;
 import org.aristonis.diwan.database.eloquent.internal.AliasCounter;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 
 /**
  * The inverse of a morph-one or morph-many relation: the model this relation is built on, the
@@ -172,7 +174,7 @@ public final class MorphTo<R extends Model> extends Relation<R, MorphTo<R>> {
      * @param model the owner, never {@code null}
      * @return the child
      * @throws NullPointerException if {@code model} is {@code null}
-     * @throws IllegalStateException if the owner has no key value, such as before it is saved
+     * @throws DiwanDatabaseException if the owner has no key value, such as before it is saved
      * @throws org.aristonis.diwan.database.eloquent.exception.ClassMorphViolationException if the owner's
      *     class has no alias and the morph map is required
      */
@@ -180,9 +182,9 @@ public final class MorphTo<R extends Model> extends Relation<R, MorphTo<R>> {
         Objects.requireNonNull(model, "model");
         Object ownerValue = model.getAttribute(ownerKeyFor(model));
         if (ownerValue == null) {
-            throw new IllegalStateException("Cannot associate [" + model.getClass().getName() + "] with ["
+            throw RelationErrors.modelKeyMissing("Cannot associate [" + model.getClass().getName() + "] with ["
                     + getChild().getClass().getName() + "]: the owner has no [" + ownerKeyFor(model)
-                    + "] value; save the owner first");
+                    + "] value; save the owner first", model.getClass().getName());
         }
         Model child = getChild();
         child.setAttribute(foreignKey, ownerValue);
@@ -427,7 +429,7 @@ public final class MorphTo<R extends Model> extends Relation<R, MorphTo<R>> {
 
     @Override
     EloquentBuilder<R> existenceQuery(EloquentBuilder<?> parentQuery, AliasCounter aliases) {
-        throw new UnsupportedOperationException("A morphTo relation [" + getRelationName()
+        throw RelationErrors.unsupportedMorphToExistence("A morphTo relation [" + getRelationName()
                 + "] has no single owner table to test for existence; use whereHasMorph instead");
     }
 

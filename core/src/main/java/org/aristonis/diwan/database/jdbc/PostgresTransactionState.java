@@ -8,6 +8,9 @@ import java.util.Map;
 import java.util.WeakHashMap;
 import java.util.logging.Level;
 import java.util.logging.Logger;
+import java.util.EnumSet;
+import org.aristonis.diwan.database.driver.DriverFailureKind;
+import org.aristonis.diwan.database.exception.DriverException;
 
 /**
  * Reads the PostgreSQL driver's transaction state by reflection, so the core needs no compile-time
@@ -20,6 +23,8 @@ final class PostgresTransactionState {
     private static final String BASE_CONNECTION = "org.postgresql.core.BaseConnection";
     private static final String STATE_METHOD = "getTransactionState";
     private static final String IDLE_STATE = "IDLE";
+    private static final String POSTGRESQL_PRODUCT = "PostgreSQL";
+    private static final String UNREADABLE_MESSAGE = "Could not read the PostgreSQL transaction state";
 
     // Keyed weakly so a discarded class loader is not kept alive by this cache.
     private static final Map<ClassLoader, Lookup> LOOKUPS = new WeakHashMap<>();
@@ -44,7 +49,8 @@ final class PostgresTransactionState {
      * @param connection the connection of a session already known to run on PostgreSQL
      * @return {@code true} when the driver reports a state other than idle; {@code false} when the
      *         driver classes are absent or the connection is not a driver connection
-     * @throws IllegalStateException when the driver's state cannot be read
+     * @throws DriverException when the driver's state cannot be read, with the kinds the database error maps to
+     *     when it is an SQL error, and with no kind when the reflective call fails
      */
     static boolean isActive(Connection connection) {
         try {
@@ -56,8 +62,10 @@ final class PostgresTransactionState {
             }
             Object state = found.method.invoke(target.unwrap(found.type));
             return state instanceof Enum<?> && !IDLE_STATE.equals(((Enum<?>) state).name());
-        } catch (SQLException | InvocationTargetException | IllegalAccessException e) {
-            throw new IllegalStateException("Could not read the PostgreSQL transaction state", e);
+        } catch (SQLException e) {
+            throw JdbcFailures.translate(e, POSTGRESQL_PRODUCT);
+        } catch (InvocationTargetException | IllegalAccessException e) {
+            throw new DriverException(UNREADABLE_MESSAGE, EnumSet.noneOf(DriverFailureKind.class), e);
         }
     }
 

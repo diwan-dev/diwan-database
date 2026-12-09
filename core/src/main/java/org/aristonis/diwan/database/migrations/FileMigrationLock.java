@@ -1,5 +1,7 @@
 package org.aristonis.diwan.database.migrations;
 
+import org.aristonis.diwan.database.exception.internal.MigrationErrors;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import java.io.File;
 import java.io.IOException;
 import java.io.RandomAccessFile;
@@ -65,12 +67,12 @@ public final class FileMigrationLock implements MigrationLock {
      * @param wait how long {@link #acquire()} waits for another holder, 0 or more
      * @param unit the unit of {@code wait}, never {@code null}
      * @throws NullPointerException if an argument is {@code null}
-     * @throws IllegalArgumentException if {@code wait} is negative
+     * @throws DiwanDatabaseException with code {@code INVALID_LOCK_WAIT} if {@code wait} is negative
      */
     public FileMigrationLock(Supplier<File> database, long wait, TimeUnit unit) {
         this.database = Objects.requireNonNull(database, "database");
         if (wait < 0) {
-            throw new IllegalArgumentException("The wait must not be negative");
+            throw MigrationErrors.invalidLockWait("The wait must not be negative");
         }
         this.waitMillis = Objects.requireNonNull(unit, "unit").toMillis(wait);
     }
@@ -78,15 +80,16 @@ public final class FileMigrationLock implements MigrationLock {
     /**
      * {@inheritDoc}
      *
-     * @throws IllegalStateException if this lock is already held, another holder still has the lock
-     *     file when the wait runs out, the wait is interrupted (the thread's interrupt flag is
-     *     kept), or the lock file cannot be opened or locked, for example when its folder is missing
-     *     or read-only
+     * @throws DiwanDatabaseException with code {@code MIGRATION_LOCK_ALREADY_HELD} if this lock is
+     *     already held, {@code MIGRATION_LOCK_TIMEOUT} if another holder still has the lock file when
+     *     the wait runs out, {@code MIGRATION_LOCK_INTERRUPTED} if the wait is interrupted (the
+     *     thread's interrupt flag is kept), or {@code MIGRATION_LOCK_FAILED} if the lock file cannot
+     *     be opened or locked, for example when its folder is missing or read-only
      */
     @Override
     public synchronized void acquire() {
         if (heldGuard != null) {
-            throw new IllegalStateException("The migration lock is already held");
+            throw MigrationErrors.migrationLockAlreadyHeld("The migration lock is already held");
         }
         // nanoTime, so a wall-clock jump neither ends the wait early nor stretches it.
         long deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(waitMillis);
@@ -107,10 +110,10 @@ public final class FileMigrationLock implements MigrationLock {
             heldLock = fileLock;
             isTaken = true;
         } catch (IOException e) {
-            throw new IllegalStateException("The migration lock " + lockFile + " could not be taken", e);
+            throw MigrationErrors.migrationLockFailed("The migration lock " + lockFile + " could not be taken", e);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
-            throw new IllegalStateException("Interrupted while waiting for the migration lock", e);
+            throw MigrationErrors.migrationLockInterrupted("Interrupted while waiting for the migration lock", e);
         } finally {
             if (!isTaken) {
                 closeQuietly(file);
@@ -126,8 +129,9 @@ public final class FileMigrationLock implements MigrationLock {
      *
      * <p>Does nothing when this lock is not held.
      *
-     * @throws IllegalStateException if the file lock could not be released or the lock file could
-     *     not be closed; the lock is given back for other holders in every case
+     * @throws DiwanDatabaseException with code {@code MIGRATION_LOCK_RELEASE_FAILED} if the file lock
+     *     could not be released or the lock file could not be closed; the lock is given back for
+     *     other holders in every case
      */
     @Override
     public synchronized void release() {
@@ -158,7 +162,7 @@ public final class FileMigrationLock implements MigrationLock {
             guard.release();
         }
         if (problem != null) {
-            throw new IllegalStateException("The migration lock could not be released", problem);
+            throw MigrationErrors.migrationLockReleaseFailed("The migration lock could not be released", problem);
         }
     }
 
@@ -178,7 +182,8 @@ public final class FileMigrationLock implements MigrationLock {
         try {
             return lockFileOf(file.getCanonicalFile());
         } catch (IOException e) {
-            throw new IllegalStateException("The migration lock " + lockFileOf(file) + " could not be taken", e);
+            throw MigrationErrors.migrationLockFailed(
+                    "The migration lock " + lockFileOf(file) + " could not be taken", e);
         }
     }
 
@@ -202,9 +207,9 @@ public final class FileMigrationLock implements MigrationLock {
         }
     }
 
-    private IllegalStateException timeout(File lockFile) {
-        return new IllegalStateException("The migration lock " + lockFile
-                + " is held by another process; waited " + waitMillis + " ms");
+    private DiwanDatabaseException timeout(File lockFile) {
+        return MigrationErrors.migrationLockTimeout("The migration lock " + lockFile
+                + " is held by another process; waited " + waitMillis + " ms", waitMillis);
     }
 
     private static long remainingMillis(long deadline) {

@@ -1,5 +1,6 @@
 package org.aristonis.diwan.database.eloquent.relations;
 
+import static org.aristonis.diwan.database.eloquent.ErrorAsserts.assertCode;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -19,6 +20,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import org.aristonis.diwan.database.eloquent.exception.ClassMorphViolationException;
 import org.aristonis.diwan.database.eloquent.Model;
 import org.aristonis.diwan.database.eloquent.ModelQuery;
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
 import org.junit.jupiter.api.Test;
 
 class MorphMapTest {
@@ -119,7 +121,7 @@ class MorphMapTest {
     void aliasBoundToAnotherClassIsRefused() {
         MorphMap.morphMap(single("things", Alpha.class));
 
-        assertThrows(IllegalArgumentException.class, () -> MorphMap.morphMap(single("things", Beta.class)));
+        assertCode(DiwanDatabaseErrorCode.MORPH_ALIAS_CONFLICT, () -> MorphMap.morphMap(single("things", Beta.class)));
         assertEquals(Optional.of(Alpha.class), MorphMap.getMorphedModel("things"));
     }
 
@@ -127,7 +129,7 @@ class MorphMapTest {
     void classUnderASecondAliasIsRefused() {
         MorphMap.morphMap(single("first", Alpha.class));
 
-        assertThrows(IllegalArgumentException.class, () -> MorphMap.morphMap(single("second", Alpha.class)));
+        assertCode(DiwanDatabaseErrorCode.MORPH_ALIAS_CONFLICT, () -> MorphMap.morphMap(single("second", Alpha.class)));
         assertEquals(Optional.empty(), MorphMap.getMorphedModel("second"));
     }
 
@@ -145,13 +147,13 @@ class MorphMapTest {
         batch.put("alphas", Alpha.class);
         batch.put("alphas2", Alpha.class);
 
-        assertThrows(IllegalArgumentException.class, () -> MorphMap.morphMap(batch));
+        assertCode(DiwanDatabaseErrorCode.MORPH_ALIAS_CONFLICT, () -> MorphMap.morphMap(batch));
         assertTrue(MorphMap.morphMap().isEmpty());
     }
 
     @Test
     void emptyAndNullAliasesAreRefused() {
-        assertThrows(IllegalArgumentException.class, () -> MorphMap.morphMap(single("", Alpha.class)));
+        assertCode(DiwanDatabaseErrorCode.INVALID_MORPH_ALIAS, () -> MorphMap.morphMap(single("", Alpha.class)));
         assertThrows(NullPointerException.class, () -> MorphMap.morphMap(single(null, Alpha.class)));
         assertThrows(NullPointerException.class, () -> MorphMap.morphMap(single("alphas", null)));
     }

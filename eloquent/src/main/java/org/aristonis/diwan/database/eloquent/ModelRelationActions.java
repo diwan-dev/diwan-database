@@ -48,7 +48,7 @@ abstract class ModelRelationActions extends ModelMorphRelations {
      * @return this model
      * @throws NullPointerException if {@code relations} or a name is {@code null}
      * @throws RelationNotFoundException if a name is not a relation of this model
-     * @throws IllegalStateException if the model class has no {@link ModelQuery} entry
+     * @throws org.aristonis.diwan.database.eloquent.exception.UnregisteredModelException with code {@code MODEL_NOT_REGISTERED} if the model class has no {@link ModelQuery} entry
      */
     public Model loadCount(String... relations) {
         return loadParsed(WithParser.parseAggregates(relations), ANY_COLUMN, "count");
@@ -61,7 +61,7 @@ abstract class ModelRelationActions extends ModelMorphRelations {
      * @return this model
      * @throws NullPointerException if {@code relations}, a name or a constraint is {@code null}
      * @throws RelationNotFoundException if a name is not a relation of this model
-     * @throws IllegalStateException if the model class has no {@link ModelQuery} entry
+     * @throws org.aristonis.diwan.database.eloquent.exception.UnregisteredModelException with code {@code MODEL_NOT_REGISTERED} if the model class has no {@link ModelQuery} entry
      */
     public Model loadCount(Map<String, Consumer<EloquentBuilder<?>>> relations) {
         return loadParsed(WithParser.parseAggregates(relations), ANY_COLUMN, "count");
@@ -75,7 +75,7 @@ abstract class ModelRelationActions extends ModelMorphRelations {
      * @return this model
      * @throws NullPointerException if an argument is {@code null}
      * @throws RelationNotFoundException if the name is not a relation of this model
-     * @throws IllegalStateException if the model class has no {@link ModelQuery} entry
+     * @throws org.aristonis.diwan.database.eloquent.exception.UnregisteredModelException with code {@code MODEL_NOT_REGISTERED} if the model class has no {@link ModelQuery} entry
      */
     public Model loadMax(String relation, String column) {
         return loadAggregate(relation, column, "max");
@@ -89,7 +89,7 @@ abstract class ModelRelationActions extends ModelMorphRelations {
      * @return this model
      * @throws NullPointerException if an argument, a name or a constraint is {@code null}
      * @throws RelationNotFoundException if a name is not a relation of this model
-     * @throws IllegalStateException if the model class has no {@link ModelQuery} entry
+     * @throws org.aristonis.diwan.database.eloquent.exception.UnregisteredModelException with code {@code MODEL_NOT_REGISTERED} if the model class has no {@link ModelQuery} entry
      */
     public Model loadMax(Map<String, Consumer<EloquentBuilder<?>>> relations, String column) {
         return loadAggregate(relations, column, "max");
@@ -103,7 +103,7 @@ abstract class ModelRelationActions extends ModelMorphRelations {
      * @return this model
      * @throws NullPointerException if an argument is {@code null}
      * @throws RelationNotFoundException if the name is not a relation of this model
-     * @throws IllegalStateException if the model class has no {@link ModelQuery} entry
+     * @throws org.aristonis.diwan.database.eloquent.exception.UnregisteredModelException with code {@code MODEL_NOT_REGISTERED} if the model class has no {@link ModelQuery} entry
      */
     public Model loadMin(String relation, String column) {
         return loadAggregate(relation, column, "min");
@@ -117,7 +117,7 @@ abstract class ModelRelationActions extends ModelMorphRelations {
      * @return this model
      * @throws NullPointerException if an argument, a name or a constraint is {@code null}
      * @throws RelationNotFoundException if a name is not a relation of this model
-     * @throws IllegalStateException if the model class has no {@link ModelQuery} entry
+     * @throws org.aristonis.diwan.database.eloquent.exception.UnregisteredModelException with code {@code MODEL_NOT_REGISTERED} if the model class has no {@link ModelQuery} entry
      */
     public Model loadMin(Map<String, Consumer<EloquentBuilder<?>>> relations, String column) {
         return loadAggregate(relations, column, "min");
@@ -131,7 +131,7 @@ abstract class ModelRelationActions extends ModelMorphRelations {
      * @return this model
      * @throws NullPointerException if an argument is {@code null}
      * @throws RelationNotFoundException if the name is not a relation of this model
-     * @throws IllegalStateException if the model class has no {@link ModelQuery} entry
+     * @throws org.aristonis.diwan.database.eloquent.exception.UnregisteredModelException with code {@code MODEL_NOT_REGISTERED} if the model class has no {@link ModelQuery} entry
      */
     public Model loadSum(String relation, String column) {
         return loadAggregate(relation, column, "sum");
@@ -145,7 +145,7 @@ abstract class ModelRelationActions extends ModelMorphRelations {
      * @return this model
      * @throws NullPointerException if an argument, a name or a constraint is {@code null}
      * @throws RelationNotFoundException if a name is not a relation of this model
-     * @throws IllegalStateException if the model class has no {@link ModelQuery} entry
+     * @throws org.aristonis.diwan.database.eloquent.exception.UnregisteredModelException with code {@code MODEL_NOT_REGISTERED} if the model class has no {@link ModelQuery} entry
      */
     public Model loadSum(Map<String, Consumer<EloquentBuilder<?>>> relations, String column) {
         return loadAggregate(relations, column, "sum");
@@ -159,7 +159,7 @@ abstract class ModelRelationActions extends ModelMorphRelations {
      * @return this model
      * @throws NullPointerException if an argument is {@code null}
      * @throws RelationNotFoundException if the name is not a relation of this model
-     * @throws IllegalStateException if the model class has no {@link ModelQuery} entry
+     * @throws org.aristonis.diwan.database.eloquent.exception.UnregisteredModelException with code {@code MODEL_NOT_REGISTERED} if the model class has no {@link ModelQuery} entry
      */
     public Model loadAvg(String relation, String column) {
         return loadAggregate(relation, column, "avg");
@@ -173,7 +173,7 @@ abstract class ModelRelationActions extends ModelMorphRelations {
      * @return this model
      * @throws NullPointerException if an argument, a name or a constraint is {@code null}
      * @throws RelationNotFoundException if a name is not a relation of this model
-     * @throws IllegalStateException if the model class has no {@link ModelQuery} entry
+     * @throws org.aristonis.diwan.database.eloquent.exception.UnregisteredModelException with code {@code MODEL_NOT_REGISTERED} if the model class has no {@link ModelQuery} entry
      */
     public Model loadAvg(Map<String, Consumer<EloquentBuilder<?>>> relations, String column) {
         return loadAggregate(relations, column, "avg");
@@ -187,7 +187,7 @@ abstract class ModelRelationActions extends ModelMorphRelations {
      * @return this model
      * @throws NullPointerException if {@code relations} or a name is {@code null}
      * @throws RelationNotFoundException if a name is not a relation of this model
-     * @throws IllegalStateException if the model class has no {@link ModelQuery} entry
+     * @throws org.aristonis.diwan.database.eloquent.exception.UnregisteredModelException with code {@code MODEL_NOT_REGISTERED} if the model class has no {@link ModelQuery} entry
      */
     public Model loadExists(String... relations) {
         return loadParsed(WithParser.parseAggregates(relations), ANY_COLUMN, "exists");
@@ -200,7 +200,7 @@ abstract class ModelRelationActions extends ModelMorphRelations {
      * @return this model
      * @throws NullPointerException if {@code relations}, a name or a constraint is {@code null}
      * @throws RelationNotFoundException if a name is not a relation of this model
-     * @throws IllegalStateException if the model class has no {@link ModelQuery} entry
+     * @throws org.aristonis.diwan.database.eloquent.exception.UnregisteredModelException with code {@code MODEL_NOT_REGISTERED} if the model class has no {@link ModelQuery} entry
      */
     public Model loadExists(Map<String, Consumer<EloquentBuilder<?>>> relations) {
         return loadParsed(WithParser.parseAggregates(relations), ANY_COLUMN, "exists");
@@ -215,9 +215,9 @@ abstract class ModelRelationActions extends ModelMorphRelations {
      *     row's column, as {@link #loadAggregate(String, String)}
      * @return this model
      * @throws NullPointerException if {@code relation} or {@code column} is {@code null}
-     * @throws IllegalArgumentException if the function is not one the loader knows
+     * @throws org.aristonis.diwan.database.exception.DiwanDatabaseException with code {@code UNKNOWN_AGGREGATE_FUNCTION} if the function is not one the loader knows
      * @throws RelationNotFoundException if the name is not a relation of this model
-     * @throws IllegalStateException if the model class has no {@link ModelQuery} entry
+     * @throws org.aristonis.diwan.database.eloquent.exception.UnregisteredModelException with code {@code MODEL_NOT_REGISTERED} if the model class has no {@link ModelQuery} entry
      */
     public Model loadAggregate(String relation, String column, String function) {
         Objects.requireNonNull(relation, "relation");
@@ -233,9 +233,9 @@ abstract class ModelRelationActions extends ModelMorphRelations {
      * @return this model
      * @throws NullPointerException if {@code relations}, {@code column}, a name or a constraint is
      *     {@code null}
-     * @throws IllegalArgumentException if the function is not one the loader knows
+     * @throws org.aristonis.diwan.database.exception.DiwanDatabaseException with code {@code UNKNOWN_AGGREGATE_FUNCTION} if the function is not one the loader knows
      * @throws RelationNotFoundException if a name is not a relation of this model
-     * @throws IllegalStateException if the model class has no {@link ModelQuery} entry
+     * @throws org.aristonis.diwan.database.eloquent.exception.UnregisteredModelException with code {@code MODEL_NOT_REGISTERED} if the model class has no {@link ModelQuery} entry
      */
     public Model loadAggregate(Map<String, Consumer<EloquentBuilder<?>>> relations, String column,
             String function) {
@@ -252,7 +252,7 @@ abstract class ModelRelationActions extends ModelMorphRelations {
      * @return this model
      * @throws NullPointerException if an argument is {@code null}
      * @throws RelationNotFoundException if the name is not a relation of this model
-     * @throws IllegalStateException if the model class has no {@link ModelQuery} entry
+     * @throws org.aristonis.diwan.database.eloquent.exception.UnregisteredModelException with code {@code MODEL_NOT_REGISTERED} if the model class has no {@link ModelQuery} entry
      */
     public Model loadAggregate(String relation, String column) {
         return loadAggregate(relation, column, null);
@@ -278,9 +278,9 @@ abstract class ModelRelationActions extends ModelMorphRelations {
      * @throws org.aristonis.diwan.database.eloquent.exception.InvalidRelationException if a name in
      *     {@code touches()} is not a relation of this model or names a relation type that does not
      *     support touches
-     * @throws IllegalArgumentException if a loaded relation value is not a model, a collection of
+     * @throws org.aristonis.diwan.database.exception.DiwanDatabaseException if a loaded relation value is not a model, a collection of
      *     models or null
-     * @throws IllegalStateException if the model class has no {@link ModelQuery} entry
+     * @throws org.aristonis.diwan.database.eloquent.exception.UnregisteredModelException with code {@code MODEL_NOT_REGISTERED} if the model class has no {@link ModelQuery} entry
      * @throws org.aristonis.diwan.database.exception.QueryException if the database refuses an update
      */
     public void touchOwners() {
@@ -397,9 +397,9 @@ abstract class ModelRelationActions extends ModelMorphRelations {
      *
      * @return {@code true} when every model was saved or already clean, {@code false} when a hook
      *     vetoed a save
-     * @throws IllegalArgumentException if a loaded relation value is not a model, a collection of
+     * @throws org.aristonis.diwan.database.exception.DiwanDatabaseException if a loaded relation value is not a model, a collection of
      *     models or null
-     * @throws IllegalStateException if a model to save has no connection
+     * @throws org.aristonis.diwan.database.exception.DiwanDatabaseException with code {@code NO_CONNECTION_FOR_MODEL} if a model to save has no connection
      * @throws org.aristonis.diwan.database.exception.QueryException if the database refuses a statement
      */
     public boolean push() {

@@ -1,5 +1,7 @@
 package org.aristonis.diwan.database;
 
+import org.aristonis.diwan.database.exception.internal.ConnectionErrors;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.aristonis.diwan.database.exception.DriverException;
 import java.util.Objects;
 
@@ -23,17 +25,17 @@ public final class RetryAttempt {
      * @param attempt the run that just failed, counted from 1 for the first run, greater than 0
      * @param maxAttempts the most runs allowed for the call, at least {@code attempt}
      * @throws NullPointerException if {@code kind} or {@code failure} is {@code null}
-     * @throws IllegalArgumentException if {@code attempt} is 0 or negative, or {@code maxAttempts}
-     *     is less than {@code attempt}
+     * @throws DiwanDatabaseException with code {@code INVALID_ATTEMPTS} if {@code attempt} is 0 or negative,
+     *     or {@code maxAttempts} is less than {@code attempt}
      */
     public RetryAttempt(RetryKind kind, DriverException failure, int attempt, int maxAttempts) {
         this.kind = Objects.requireNonNull(kind, "kind");
         this.failure = Objects.requireNonNull(failure, "failure");
         if (attempt < 1) {
-            throw new IllegalArgumentException("attempt must be greater than 0");
+            throw ConnectionErrors.invalidAttempts("attempt must be greater than 0");
         }
         if (maxAttempts < attempt) {
-            throw new IllegalArgumentException("maxAttempts must not be less than attempt");
+            throw ConnectionErrors.invalidAttempts("maxAttempts must not be less than attempt");
         }
         this.attempt = attempt;
         this.maxAttempts = maxAttempts;

@@ -21,7 +21,7 @@ import org.junit.jupiter.api.Test;
 
 class DiwanDatabaseErrorCodeTest {
 
-    private static final int CODE_COUNT = 28;
+    private static final int CODE_COUNT = 276;
     private static final int DRIVER_CODE_COUNT = 8;
 
     @Test

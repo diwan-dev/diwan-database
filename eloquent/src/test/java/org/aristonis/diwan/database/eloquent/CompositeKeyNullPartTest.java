@@ -8,6 +8,8 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -45,7 +47,7 @@ class CompositeKeyNullPartTest {
     }
 
     private static String levelMessage() {
-        return "The chunkById operation on [product_level_prices] was aborted because the [level_id] column"
+        return "diwan.database.KEY_COLUMN_MISSING: The chunkById operation on [product_level_prices] was aborted because the [level_id] column"
                 + " is not present in the query result.";
     }
 
@@ -53,9 +55,10 @@ class CompositeKeyNullPartTest {
     void chunkByIdThrowsWhenLastRowHasNullLevelId() {
         fake.returns(PAGE_ONE, row("product_id", 1, "level_id", 1), row("product_id", 1, "level_id", null));
 
-        IllegalStateException thrown = assertThrows(IllegalStateException.class,
+        DiwanDatabaseException thrown = assertThrows(DiwanDatabaseException.class,
                 () -> ProductLevelPrice.QUERY.on(fake.db).query().chunkById(PAGE_SIZE, chunk -> true));
 
+        assertEquals(DiwanDatabaseErrorCode.KEY_COLUMN_MISSING, thrown.errorCode());
         assertEquals(levelMessage(), thrown.getMessage());
         assertEquals(1, fake.calls.size(), fake.calls.toString());
     }
@@ -66,12 +69,13 @@ class CompositeKeyNullPartTest {
         Iterable<ProductLevelPrice> rows = ProductLevelPrice.QUERY.on(fake.db).query().lazyById(PAGE_SIZE);
         List<ProductLevelPrice> seen = new ArrayList<>();
 
-        IllegalStateException thrown = assertThrows(IllegalStateException.class, () -> {
+        DiwanDatabaseException thrown = assertThrows(DiwanDatabaseException.class, () -> {
             for (ProductLevelPrice price : rows) {
                 seen.add(price);
             }
         });
 
+        assertEquals(DiwanDatabaseErrorCode.KEY_COLUMN_MISSING, thrown.errorCode());
         assertEquals(levelMessage().replace("chunkById", "lazyById"), thrown.getMessage());
         assertEquals(PAGE_SIZE, seen.size());
         assertEquals(1, fake.calls.size(), fake.calls.toString());
@@ -81,9 +85,10 @@ class CompositeKeyNullPartTest {
     void nullFirstColumnNamesFirstColumn() {
         fake.returns(PAGE_ONE, row("product_id", 1, "level_id", 1), row("product_id", null, "level_id", null));
 
-        IllegalStateException thrown = assertThrows(IllegalStateException.class,
+        DiwanDatabaseException thrown = assertThrows(DiwanDatabaseException.class,
                 () -> ProductLevelPrice.QUERY.on(fake.db).query().chunkById(PAGE_SIZE, chunk -> true));
 
+        assertEquals(DiwanDatabaseErrorCode.KEY_COLUMN_MISSING, thrown.errorCode());
         assertEquals(levelMessage().replace("level_id", "product_id"), thrown.getMessage());
     }
 
@@ -91,9 +96,10 @@ class CompositeKeyNullPartTest {
     void messageHoldsNoRowValue() {
         fake.returns(PAGE_ONE, row("product_id", 424242, "level_id", 1), row("product_id", 737373, "level_id", null));
 
-        IllegalStateException thrown = assertThrows(IllegalStateException.class,
+        DiwanDatabaseException thrown = assertThrows(DiwanDatabaseException.class,
                 () -> ProductLevelPrice.QUERY.on(fake.db).query().chunkById(PAGE_SIZE, chunk -> true));
 
+        assertEquals(DiwanDatabaseErrorCode.KEY_COLUMN_MISSING, thrown.errorCode());
         assertFalse(thrown.getMessage().contains("424242"));
         assertFalse(thrown.getMessage().contains("737373"));
     }
@@ -102,10 +108,11 @@ class CompositeKeyNullPartTest {
     void singleKeyNullIdMessageIsUnchanged() {
         fake.returns(SINGLE_PAGE_ONE, row("id", 1L), row("id", null));
 
-        IllegalStateException thrown = assertThrows(IllegalStateException.class,
+        DiwanDatabaseException thrown = assertThrows(DiwanDatabaseException.class,
                 () -> Post.QUERY.on(fake.db).query().chunkById(PAGE_SIZE, chunk -> true));
 
-        assertEquals("The chunkById operation was aborted because the [id] column is not present in the query"
+        assertEquals(DiwanDatabaseErrorCode.KEY_COLUMN_MISSING, thrown.errorCode());
+        assertEquals("diwan.database.KEY_COLUMN_MISSING: The chunkById operation was aborted because the [id] column is not present in the query"
                 + " result.", thrown.getMessage());
     }
 }

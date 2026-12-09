@@ -1,6 +1,7 @@
 package org.aristonis.diwan.database.eloquent.casts;
 
 import org.aristonis.diwan.database.eloquent.exception.InvalidCastException;
+import static org.aristonis.diwan.database.eloquent.ErrorAsserts.assertCode;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -10,6 +11,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.Collections;
 import java.util.Map;
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
 import org.junit.jupiter.api.Test;
 
 class EnumCastTest {
@@ -82,7 +84,7 @@ class EnumCastTest {
 
         assertEquals("status", e.getKey());
         assertTrue(e.getCastName().contains(Status.class.getName()));
-        assertFalse(e.getCause().getMessage().contains("ARCHIVED"));
+        assertFalse(e.getMessage().contains("ARCHIVED"));
     }
 
     @Test
@@ -111,12 +113,12 @@ class EnumCastTest {
 
     @Test
     void duplicateValueTextRejected() {
-        assertThrows(IllegalArgumentException.class, () -> new EnumCast(Clash.class));
+        assertCode(DiwanDatabaseErrorCode.INVALID_CAST_DEFINITION, () -> new EnumCast(Clash.class));
     }
 
     @Test
     void nonEnumTypeRejected() {
-        assertThrows(IllegalArgumentException.class, () -> new EnumCast(String.class));
+        assertCode(DiwanDatabaseErrorCode.INVALID_CAST_DEFINITION, () -> new EnumCast(String.class));
     }
 
     @Test

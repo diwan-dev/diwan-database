@@ -5,6 +5,8 @@ import java.util.Map;
 import java.util.Objects;
 import org.aristonis.diwan.database.Rows;
 import org.aristonis.diwan.database.eloquent.Model;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
+import org.aristonis.diwan.database.exception.internal.QueryErrors;
 import org.aristonis.diwan.database.query.QueryFactory;
 
 /**
@@ -59,7 +61,8 @@ public final class DatabaseAssertions {
      * @param values the column values the row must have, never {@code null} or empty; a {@code null}
      *     value matches a {@code null} column
      * @throws NullPointerException if an argument is {@code null}
-     * @throws IllegalArgumentException if the table name is blank or {@code values} is empty
+     * @throws DiwanDatabaseException with code {@code INVALID_TABLE_NAME} if the table name is blank, or
+     *     {@code EMPTY_COMPARISON_VALUES} if {@code values} is empty
      * @throws AssertionError if no row matches; the message lists up to three rows of the table
      */
     public void assertHas(String table, Map<String, ?> values) {
@@ -78,7 +81,8 @@ public final class DatabaseAssertions {
      * @param values the column values no row may have, never {@code null} or empty; a {@code null}
      *     value matches a {@code null} column
      * @throws NullPointerException if an argument is {@code null}
-     * @throws IllegalArgumentException if the table name is blank or {@code values} is empty
+     * @throws DiwanDatabaseException with code {@code INVALID_TABLE_NAME} if the table name is blank, or
+     *     {@code EMPTY_COMPARISON_VALUES} if {@code values} is empty
      * @throws AssertionError if a row matches; the message shows up to three matching rows
      */
     public void assertMissing(String table, Map<String, ?> values) {
@@ -100,7 +104,7 @@ public final class DatabaseAssertions {
      * @param table the table name, never {@code null} or blank
      * @param expected the expected number of rows
      * @throws NullPointerException if {@code table} is {@code null}
-     * @throws IllegalArgumentException if the table name is blank
+     * @throws DiwanDatabaseException with code {@code INVALID_TABLE_NAME} if the table name is blank
      * @throws AssertionError if the table has another number of rows
      */
     public void assertCount(String table, long expected) {
@@ -116,7 +120,7 @@ public final class DatabaseAssertions {
      *
      * @param table the table name, never {@code null} or blank
      * @throws NullPointerException if {@code table} is {@code null}
-     * @throws IllegalArgumentException if the table name is blank
+     * @throws DiwanDatabaseException with code {@code INVALID_TABLE_NAME} if the table name is blank
      * @throws AssertionError if the table has rows
      */
     public void assertEmpty(String table) {
@@ -128,7 +132,8 @@ public final class DatabaseAssertions {
      *
      * @param model the model, never {@code null}, with primary key columns and a key value
      * @throws NullPointerException if {@code model} is {@code null}
-     * @throws IllegalArgumentException if the model has no primary key column
+     * @throws DiwanDatabaseException with code {@code NO_PRIMARY_KEY} if the model has no primary key
+     *     column
      * @throws AssertionError if the model has no key value or no row has it; the message names the
      *     table, key column and key value
      */
@@ -141,7 +146,8 @@ public final class DatabaseAssertions {
      *
      * @param model the model, never {@code null}, with primary key columns
      * @throws NullPointerException if {@code model} is {@code null}
-     * @throws IllegalArgumentException if the model has no primary key column
+     * @throws DiwanDatabaseException with code {@code NO_PRIMARY_KEY} if the model has no primary key
+     *     column
      * @throws AssertionError if a row has the model's key; a model with no key value passes
      */
     public void assertModelMissing(Model model) {
@@ -153,7 +159,8 @@ public final class DatabaseAssertions {
      *
      * @param model the model, never {@code null}, of a class that soft-deletes
      * @throws NullPointerException if {@code model} is {@code null}
-     * @throws IllegalArgumentException if the model has no primary key column
+     * @throws DiwanDatabaseException with code {@code NO_PRIMARY_KEY} if the model has no primary key
+     *     column
      * @throws AssertionError if the model does not soft-delete, has no key value, has no row, or its
      *     row is not soft deleted
      */
@@ -166,7 +173,8 @@ public final class DatabaseAssertions {
      *
      * @param model the model, never {@code null}, of a class that soft-deletes
      * @throws NullPointerException if {@code model} is {@code null}
-     * @throws IllegalArgumentException if the model has no primary key column
+     * @throws DiwanDatabaseException with code {@code NO_PRIMARY_KEY} if the model has no primary key
+     *     column
      * @throws AssertionError if the model does not soft-delete, has no key value, has no row, or its
      *     row is soft deleted
      */
@@ -178,14 +186,14 @@ public final class DatabaseAssertions {
         checkTable(table);
         Objects.requireNonNull(values, "values");
         if (values.isEmpty()) {
-            throw new IllegalArgumentException("The column values to compare are empty");
+            throw TestingErrors.emptyComparisonValues("The column values to compare are empty");
         }
         return new LinkedHashMap<String, Object>(values);
     }
 
     private static void checkTable(String table) {
         if (Objects.requireNonNull(table, "table").trim().isEmpty()) {
-            throw new IllegalArgumentException("The table name is blank");
+            throw QueryErrors.invalidTableName("The table name is blank");
         }
     }
 }

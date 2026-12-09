@@ -5,6 +5,8 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
 import java.util.List;
 import java.util.Map;
 import org.aristonis.diwan.database.driver.DriverFailureKind;
@@ -99,7 +101,7 @@ class ReadWriteScopesTest {
         read.failsToOpen(readSideDown());
         Connection connection = connection(false, true);
 
-        IllegalStateException error = assertThrows(IllegalStateException.class, () -> {
+        DiwanDatabaseException error = assertThrows(DiwanDatabaseException.class, () -> {
             TransactionScope scope = connection.beginTransaction();
             try {
                 connection.select(READ_SQL);
@@ -108,6 +110,7 @@ class ReadWriteScopesTest {
             }
         });
 
+        assertEquals(DiwanDatabaseErrorCode.ROOT_CONNECTION_IN_TRANSACTION, error.errorCode());
         assertTrue(error.getMessage().contains("transaction"), error.getMessage());
         assertTrue(read.calls().isEmpty(), read.calls().toString());
         assertFalse(write.calls().contains(READ_CALL), write.calls().toString());

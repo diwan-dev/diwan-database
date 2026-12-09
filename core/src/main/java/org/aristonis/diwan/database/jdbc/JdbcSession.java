@@ -22,6 +22,7 @@ import java.util.function.Consumer;
 import org.aristonis.diwan.database.TransactionOptions;
 import org.aristonis.diwan.database.driver.DatabaseFamily;
 import org.aristonis.diwan.database.driver.DriverCapability;
+import org.aristonis.diwan.database.exception.internal.ConnectionErrors;
 import org.aristonis.diwan.database.exception.DiwanError;
 import org.aristonis.diwan.database.exception.DriverException;
 import org.aristonis.diwan.database.driver.sqlite.SQLiteScripts;
@@ -577,7 +578,7 @@ final class JdbcSession implements DriverSession {
     // Connection.abort is missing from Android's java.sql, so it is looked up at run time; where it
     // is missing the connection is only released, and the session's setting goes with it.
     // Returns whether the connection was aborted.
-    private static boolean abort(Connection connection) throws ReflectiveOperationException {
+    private boolean abort(Connection connection) throws ReflectiveOperationException {
         Method abort;
         try {
             abort = Connection.class.getMethod("abort", Executor.class);
@@ -593,7 +594,11 @@ final class JdbcSession implements DriverSession {
             if (cause == null) {
                 throw e;
             }
-            throw new IllegalStateException("Failed to abort the database connection", cause);
+            if (cause instanceof SQLException) {
+                throw failure((SQLException) cause);
+            }
+            throw new DriverException("Failed to abort the database connection",
+                    EnumSet.noneOf(DriverFailureKind.class), cause);
         }
     }
 
@@ -616,7 +621,7 @@ final class JdbcSession implements DriverSession {
 
     private void ensureOwnTransaction() {
         if (isExternal) {
-            throw new IllegalStateException("session is in an external transaction it does not own");
+            throw ConnectionErrors.externalTransactionActive("session is in an external transaction it does not own");
         }
     }
 
@@ -627,7 +632,7 @@ final class JdbcSession implements DriverSession {
 
     private void ensureOpen() {
         if (isClosed) {
-            throw new IllegalStateException("session is closed");
+            throw ConnectionErrors.sessionClosed("session is closed");
         }
     }
 

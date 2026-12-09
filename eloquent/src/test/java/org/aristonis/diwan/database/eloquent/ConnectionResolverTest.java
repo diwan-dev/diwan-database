@@ -9,6 +9,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.aristonis.diwan.database.eloquent.TestModels.Person;
 import org.aristonis.diwan.database.eloquent.TestModels.User;
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
@@ -32,8 +34,9 @@ class ConnectionResolverTest {
         assertEquals("main", resolver.getDefaultConnection());
         assertTrue(resolver.hasConnection("crm"));
         assertFalse(resolver.hasConnection("other"));
-        IllegalStateException e = assertThrows(IllegalStateException.class, () -> resolver.resolve("other"));
-        assertEquals("No connection is registered as [other]", e.getMessage());
+        DiwanDatabaseException e = assertThrows(DiwanDatabaseException.class, () -> resolver.resolve("other"));
+        assertEquals(DiwanDatabaseErrorCode.UNKNOWN_CONNECTION, e.errorCode());
+        assertEquals("diwan.database.UNKNOWN_CONNECTION: No connection is registered as [other]", e.getMessage());
     }
 
     @Test
@@ -70,7 +73,8 @@ class ConnectionResolverTest {
         assertSame(first, ConnectionResolver.getDefault().get());
         outer.close();
         assertFalse(ConnectionResolver.getDefault().isPresent());
-        assertThrows(IllegalStateException.class, () -> new User().getQueryFactory());
+        assertEquals(DiwanDatabaseErrorCode.NO_CONNECTION_FOR_MODEL,
+                assertThrows(DiwanDatabaseException.class, () -> new User().getQueryFactory()).errorCode());
     }
 
     @Test

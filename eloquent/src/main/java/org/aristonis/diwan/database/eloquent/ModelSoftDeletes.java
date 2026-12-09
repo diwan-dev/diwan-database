@@ -4,6 +4,8 @@ import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.function.Supplier;
+import org.aristonis.diwan.database.eloquent.exception.internal.ModelErrors;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.aristonis.diwan.database.query.Builder;
 
 /**
@@ -45,14 +47,14 @@ abstract class ModelSoftDeletes extends ModelEventHooks {
      * Returns the name of the deleted-at column.
      *
      * @return the column, never {@code null} or blank on a soft-deleting model
-     * @throws IllegalStateException if the model soft-deletes and its {@code deletedAtColumn()} is
-     *     {@code null} or blank
+     * @throws DiwanDatabaseException with code {@code INVALID_SOFT_DELETE_COLUMN} if the model soft-deletes
+     *     and its {@code deletedAtColumn()} is {@code null} or blank
      */
     public String getDeletedAtColumn() {
         String column = deletedAtColumn();
         if (softDeletes() && (column == null || column.trim().isEmpty())) {
-            throw new IllegalStateException("The deleted-at column of soft-deleting model ["
-                    + getClass().getName() + "] is null or blank");
+            throw ModelErrors.invalidSoftDeleteColumn("The deleted-at column of soft-deleting model ["
+                    + getClass().getName() + "] is null or blank", getClass().getName());
         }
         return column;
     }
@@ -61,7 +63,7 @@ abstract class ModelSoftDeletes extends ModelEventHooks {
      * Returns the deleted-at column qualified with the table name, as {@code qualifyColumn} does.
      *
      * @return the qualified column, never {@code null}
-     * @throws IllegalStateException as {@link #getDeletedAtColumn()}
+     * @throws DiwanDatabaseException as {@link #getDeletedAtColumn()}
      */
     public String getQualifiedDeletedAtColumn() {
         return qualifyColumn(getDeletedAtColumn());
@@ -73,7 +75,7 @@ abstract class ModelSoftDeletes extends ModelEventHooks {
      * Returns whether the model is soft-deleted: its deleted-at column holds a value.
      *
      * @return {@code true} when the column is set
-     * @throws IllegalStateException as {@link #getDeletedAtColumn()}
+     * @throws DiwanDatabaseException as {@link #getDeletedAtColumn()}
      */
     public boolean trashed() {
         return getAttribute(getDeletedAtColumn()) != null;
@@ -142,7 +144,8 @@ abstract class ModelSoftDeletes extends ModelEventHooks {
      *
      * @return {@code true} when deleted; {@code false} when a hook vetoed it or the model does not
      *     exist
-     * @throws IllegalStateException if the model does not soft-delete, or has no primary key
+     * @throws DiwanDatabaseException with code {@code SOFT_DELETES_NOT_ENABLED} if the model does not
+     *     soft-delete, or with code {@code NO_PRIMARY_KEY} if it has no primary key
      * @throws org.aristonis.diwan.database.exception.QueryException if the database refuses the statement
      */
     public boolean forceDelete() {
@@ -173,7 +176,8 @@ abstract class ModelSoftDeletes extends ModelEventHooks {
      * statement. {@code restored()} runs after the save returned {@code true}.
      *
      * @return {@code true} when saved or already clean; {@code false} when a hook vetoed it
-     * @throws IllegalStateException if the model does not soft-delete
+     * @throws DiwanDatabaseException with code {@code SOFT_DELETES_NOT_ENABLED} if the model does not
+     *     soft-delete
      * @throws org.aristonis.diwan.database.exception.QueryException if the database refuses the statement
      */
     public boolean restore() {
@@ -195,7 +199,8 @@ abstract class ModelSoftDeletes extends ModelEventHooks {
      * Restores the model with the registered listeners silenced.
      *
      * @return as {@link #restore()}
-     * @throws IllegalStateException if the model does not soft-delete
+     * @throws DiwanDatabaseException with code {@code SOFT_DELETES_NOT_ENABLED} if the model does not
+     *     soft-delete
      */
     public boolean restoreQuietly() {
         Supplier<Boolean> work = this::restore;
@@ -206,7 +211,8 @@ abstract class ModelSoftDeletes extends ModelEventHooks {
      * Deletes the row for good with the registered listeners silenced.
      *
      * @return as {@link #forceDelete()}
-     * @throws IllegalStateException if the model does not soft-delete, or has no primary key
+     * @throws DiwanDatabaseException with code {@code SOFT_DELETES_NOT_ENABLED} if the model does not
+     *     soft-delete, or with code {@code NO_PRIMARY_KEY} if it has no primary key
      */
     public boolean forceDeleteQuietly() {
         Supplier<Boolean> work = this::forceDelete;
@@ -215,8 +221,8 @@ abstract class ModelSoftDeletes extends ModelEventHooks {
 
     private void requireSoftDeletes(String operation) {
         if (!softDeletes()) {
-            throw new IllegalStateException("Cannot " + operation + " model [" + getClass().getName()
-                    + "]: it does not soft-delete");
+            throw ModelErrors.softDeletesNotEnabled("Cannot " + operation + " model [" + getClass().getName()
+                    + "]: it does not soft-delete", getClass().getName());
         }
     }
 

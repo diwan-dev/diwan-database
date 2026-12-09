@@ -11,11 +11,13 @@ import org.aristonis.diwan.database.eloquent.CompositeKey;
 import org.aristonis.diwan.database.eloquent.EloquentBuilder;
 import org.aristonis.diwan.database.eloquent.Model;
 import org.aristonis.diwan.database.eloquent.ModelCollection;
+import org.aristonis.diwan.database.eloquent.exception.internal.RelationErrors;
 import org.aristonis.diwan.database.eloquent.internal.Access;
 import org.aristonis.diwan.database.eloquent.internal.AliasCounter;
 import org.aristonis.diwan.database.eloquent.internal.EloquentAccess;
 import org.aristonis.diwan.database.eloquent.internal.KeyTuples;
 import org.aristonis.diwan.database.eloquent.internal.TouchScope;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.aristonis.diwan.database.query.Builder;
 import org.aristonis.diwan.database.query.QueryGrammar;
 
@@ -203,8 +205,7 @@ public abstract class Relation<R extends Model, S extends Relation<R, S>> extend
      *     bound as given
      * @return the number of rows changed
      * @throws NullPointerException if {@code attributes} is {@code null}
-     * @throws IllegalArgumentException if {@code attributes} is empty or a value is a list, map or
-     *     array
+     * @throws DiwanDatabaseException if {@code attributes} is empty or a value is a list, map or array
      * @throws org.aristonis.diwan.database.exception.QueryException if the database refuses the update
      */
     public final int rawUpdate(Map<String, ?> attributes) {
@@ -584,8 +585,7 @@ public abstract class Relation<R extends Model, S extends Relation<R, S>> extend
      * @param constraint the user constraint, never {@code null}
      * @param context receives the constraint's eager loads, never {@code null}
      * @return the related models, never {@code null}
-     * @throws IllegalStateException if the constraint sets a limit or an offset
-     * @throws IllegalArgumentException if a key that must be inlined is not an integer
+     * @throws DiwanDatabaseException if the constraint sets a limit or an offset, or a key to inline is not an integer
      */
     List<R> eagerResults(List<Object> keys, Consumer<EloquentBuilder<?>> constraint, EagerContext context) {
         Objects.requireNonNull(constraint, "constraint");
@@ -627,9 +627,9 @@ public abstract class Relation<R extends Model, S extends Relation<R, S>> extend
     private void refuseLimit(EloquentBuilder<R> eager) {
         Builder base = eager.toBase();
         if (base.getLimit().isPresent() || base.getOffset().isPresent()) {
-            throw new IllegalStateException("The eager constraint of relation [" + relationName + "] on model ["
+            throw RelationErrors.limitInEagerConstraint("The eager constraint of relation [" + relationName + "] on model ["
                     + parent.getClass().getName() + "] sets a limit or an offset; that would cut the results of"
-                    + " every parent together, not per parent");
+                    + " every parent together, not per parent", parent.getClass().getName());
         }
     }
 
@@ -684,7 +684,7 @@ public abstract class Relation<R extends Model, S extends Relation<R, S>> extend
      * @param eagerQuery the eager query, never {@code null}
      * @param column the qualified key column, never {@code null}
      * @param chunk the keys, never {@code null}
-     * @throws IllegalArgumentException if a key to inline is not an integer
+     * @throws DiwanDatabaseException if a key to inline is not an integer
      */
     final void whereEagerKeys(EloquentBuilder<?> eagerQuery, String column, List<Object> chunk) {
         if (!inlinesEagerKeys()) {

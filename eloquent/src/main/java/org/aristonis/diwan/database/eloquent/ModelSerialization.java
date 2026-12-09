@@ -12,9 +12,11 @@ import org.aristonis.diwan.database.eloquent.casts.CastSerializer;
 import org.aristonis.diwan.database.eloquent.casts.CastValues;
 import org.aristonis.diwan.database.eloquent.casts.Casts;
 import org.aristonis.diwan.database.eloquent.exception.InvalidCastException;
+import org.aristonis.diwan.database.eloquent.exception.internal.ModelErrors;
 import org.aristonis.diwan.database.eloquent.internal.VisitPath;
 import org.aristonis.diwan.database.eloquent.exception.JsonException;
 import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 
 /**
  * The serialization layer of {@link Model}: the map and JSON forms, shaped by the hidden, visible
@@ -68,8 +70,8 @@ abstract class ModelSerialization extends ModelAccessors {
      *
      * @return a new mutable map in attribute order, then append order, then relation order; never
      *     {@code null}
-     * @throws IllegalStateException if an appended key has no accessor with a getter; the message
-     *     names the key
+     * @throws DiwanDatabaseException with code {@code APPEND_ACCESSOR_MISSING} if an appended key has no
+     *     accessor with a getter; the message names the key
      * @throws InvalidCastException if a cast cannot read or serialize a stored value, or an uncast
      *     timestamp column holds something that is not a moment
      */
@@ -120,8 +122,8 @@ abstract class ModelSerialization extends ModelAccessors {
                 continue;
             }
             if (!hasGetter(key)) {
-                throw new IllegalStateException("Appended attribute [" + key + "] has no accessor on ["
-                        + getClass().getName() + "]");
+                throw ModelErrors.appendAccessorMissing("Appended attribute [" + key + "] has no accessor on ["
+                        + getClass().getName() + "]", getClass().getName());
             }
             result.put(key, SerialValues.toSerializable(getAttribute(key)));
         }
@@ -134,7 +136,8 @@ abstract class ModelSerialization extends ModelAccessors {
      * @return the JSON text, never {@code null}
      * @throws JsonException if a value cannot be encoded, such as a {@code NaN} or infinite
      *     number, or a {@code byte[]}
-     * @throws IllegalStateException if an appended key has no accessor with a getter
+     * @throws DiwanDatabaseException with code {@code APPEND_ACCESSOR_MISSING} if an appended key has no
+     *     accessor with a getter
      * @throws InvalidCastException if a cast cannot read or serialize a stored value
      */
     public String toJson() {
@@ -289,11 +292,8 @@ abstract class ModelSerialization extends ModelAccessors {
         CastSerializer<Object> serializer = (CastSerializer<Object>) cast;
         try {
             return serializer.serialize(self(), key, value, rawAttributesView());
-        } catch (InvalidCastException e) {
-            throw e;
         } catch (RuntimeException e) {
-            throw new InvalidCastException(DiwanDatabaseErrorCode.CAST_FAILED, getClass(), key,
-                    Casts.typeName(cast), e);
+            throw wrapCastFailure(e, key, cast);
         }
     }
 

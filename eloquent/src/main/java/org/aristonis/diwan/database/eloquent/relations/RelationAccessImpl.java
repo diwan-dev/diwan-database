@@ -8,6 +8,7 @@ import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import org.aristonis.diwan.database.eloquent.EloquentBuilder;
 import org.aristonis.diwan.database.eloquent.Model;
+import org.aristonis.diwan.database.eloquent.exception.internal.RelationErrors;
 import org.aristonis.diwan.database.eloquent.internal.KeyPairs;
 import org.aristonis.diwan.database.eloquent.internal.RelationAccess;
 import org.aristonis.diwan.database.eloquent.internal.VisitPath;
@@ -161,7 +162,8 @@ final class RelationAccessImpl implements RelationAccess {
         if (relation instanceof BelongsTo) {
             return ((BelongsTo<?>) relation).keyPairs();
         }
-        throw new IllegalArgumentException(
-                "Relation [" + relation.getClass().getName() + "] has no key pairs");
+        throw RelationErrors.invalidRelation(
+                "Relation [" + relation.getClass().getName() + "] has no key pairs",
+                relation.getParent().getClass().getName());
     }
 }

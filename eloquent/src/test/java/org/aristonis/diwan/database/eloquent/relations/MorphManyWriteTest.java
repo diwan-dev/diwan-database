@@ -1,8 +1,8 @@
 package org.aristonis.diwan.database.eloquent.relations;
 
+import static org.aristonis.diwan.database.eloquent.ErrorAsserts.assertCode;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.sql.SQLException;
@@ -14,6 +14,7 @@ import org.aristonis.diwan.database.eloquent.relations.MorphModels.Comment;
 import org.aristonis.diwan.database.eloquent.relations.MorphModels.Image;
 import org.aristonis.diwan.database.eloquent.relations.MorphModels.Post;
 import org.aristonis.diwan.database.eloquent.relations.MorphModels.Video;
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -115,7 +116,7 @@ class MorphManyWriteTest {
     void writingWithoutAParentKeyIsRefused() {
         Post unsaved = Post.QUERY.on(db.db).newModel();
 
-        assertThrows(IllegalStateException.class, () -> unsaved.comments().make(Collections.emptyMap()));
+        assertCode(DiwanDatabaseErrorCode.MODEL_KEY_MISSING, () -> unsaved.comments().make(Collections.emptyMap()));
     }
 
     @Test

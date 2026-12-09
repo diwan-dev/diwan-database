@@ -1,6 +1,6 @@
 package org.aristonis.diwan.database.eloquent.relations;
 
-import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.aristonis.diwan.database.eloquent.ErrorAsserts.assertCode;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.sql.SQLException;
@@ -8,9 +8,11 @@ import java.util.Map;
 import org.aristonis.diwan.database.eloquent.Model;
 import org.aristonis.diwan.database.eloquent.ModelQuery;
 import org.aristonis.diwan.database.eloquent.relations.RelationModels.Post;
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 
 /** A global scope that eager loads a relation is refused, since a scope may add query clauses only. */
 class GlobalScopeEagerLoadTest {
@@ -60,7 +62,7 @@ class GlobalScopeEagerLoadTest {
     @Test
     void aGlobalScopeThatEagerLoadsIsRefused() {
         // Act
-        IllegalStateException error = assertThrows(IllegalStateException.class,
+        DiwanDatabaseException error = assertCode(DiwanDatabaseErrorCode.INVALID_GLOBAL_SCOPE,
                 () -> ScopedUser.QUERY.on(db.db).query().get());
 
         // Assert

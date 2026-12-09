@@ -9,6 +9,7 @@ import java.util.function.Consumer;
 import org.aristonis.diwan.database.eloquent.EloquentBuilder;
 import org.aristonis.diwan.database.eloquent.Model;
 import org.aristonis.diwan.database.eloquent.internal.KeyPairs;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 
 /**
  * A one-to-one relation whose related row holds the key, such as a user's profile.
@@ -44,7 +45,7 @@ public final class HasOne<R extends Model> extends HasOneOrMany<R, HasOne<R>> {
      * @param parent the model the relation belongs to, never {@code null}
      * @param pairs the key column pairs, two or more, never {@code null}
      * @throws NullPointerException if an argument is {@code null}
-     * @throws IllegalArgumentException if {@code pairs} holds fewer than two pairs
+     * @throws DiwanDatabaseException if {@code pairs} holds fewer than two pairs
      */
     HasOne(EloquentBuilder<R> query, Model parent, KeyPairs pairs) {
         super(query, parent, pairs);
@@ -121,7 +122,7 @@ public final class HasOne<R extends Model> extends HasOneOrMany<R, HasOne<R>> {
      * subqueries are added when the query is built, so clauses and scopes added later are seen.
      *
      * @return this relation
-     * @throws IllegalStateException if the relation matches several key columns, or it already
+     * @throws DiwanDatabaseException if the relation matches several key columns, or it already
      *     built its query
      */
     public HasOne<R> latestOfMany() {
@@ -139,8 +140,8 @@ public final class HasOne<R extends Model> extends HasOneOrMany<R, HasOne<R>> {
      * @param columns the columns to order by, never {@code null} or empty, plain column names
      * @return this relation
      * @throws NullPointerException if {@code columns} or a column is {@code null}
-     * @throws IllegalArgumentException if {@code columns} is empty or a column is not a plain name
-     * @throws IllegalStateException if the relation already built its query
+     * @throws DiwanDatabaseException if {@code columns} is empty or a column is not a plain name
+     * @throws DiwanDatabaseException if the relation already built its query
      */
     public HasOne<R> latestOfMany(String... columns) {
         useOneOfMany(OneOfMany.uniform(OneOfMany.MAX, columns), null);
@@ -151,7 +152,7 @@ public final class HasOne<R extends Model> extends HasOneOrMany<R, HasOne<R>> {
      * Turns the relation into the oldest related row of each parent, by the primary key.
      *
      * @return this relation
-     * @throws IllegalStateException if the relation matches several key columns, or it already
+     * @throws DiwanDatabaseException if the relation matches several key columns, or it already
      *     built its query
      */
     public HasOne<R> oldestOfMany() {
@@ -169,8 +170,8 @@ public final class HasOne<R extends Model> extends HasOneOrMany<R, HasOne<R>> {
      * @param columns the columns to order by, never {@code null} or empty, plain column names
      * @return this relation
      * @throws NullPointerException if {@code columns} or a column is {@code null}
-     * @throws IllegalArgumentException if {@code columns} is empty or a column is not a plain name
-     * @throws IllegalStateException if the relation already built its query
+     * @throws DiwanDatabaseException if {@code columns} is empty or a column is not a plain name
+     * @throws DiwanDatabaseException if the relation already built its query
      */
     public HasOne<R> oldestOfMany(String... columns) {
         useOneOfMany(OneOfMany.uniform(OneOfMany.MIN, columns), null);
@@ -185,9 +186,9 @@ public final class HasOne<R extends Model> extends HasOneOrMany<R, HasOne<R>> {
      * @param aggregate {@code min} or {@code max}, in any case, never {@code null}
      * @return this relation
      * @throws NullPointerException if {@code column} is {@code null}
-     * @throws IllegalArgumentException if the column is not a plain name or the aggregate is
+     * @throws DiwanDatabaseException if the column is not a plain name or the aggregate is
      *     neither {@code min} nor {@code max}
-     * @throws IllegalStateException if the relation already built its query
+     * @throws DiwanDatabaseException if the relation already built its query
      */
     public HasOne<R> ofMany(String column, String aggregate) {
         return ofMany(column, aggregate, null);
@@ -202,9 +203,9 @@ public final class HasOne<R extends Model> extends HasOneOrMany<R, HasOne<R>> {
      * @param constraint adds clauses to each subquery, such as a date limit, or {@code null} for none
      * @return this relation
      * @throws NullPointerException if {@code column} is {@code null}
-     * @throws IllegalArgumentException if the column is not a plain name or the aggregate is
+     * @throws DiwanDatabaseException if the column is not a plain name or the aggregate is
      *     neither {@code min} nor {@code max}
-     * @throws IllegalStateException if the relation already built its query
+     * @throws DiwanDatabaseException if the relation already built its query
      */
     public HasOne<R> ofMany(String column, String aggregate, Consumer<EloquentBuilder<R>> constraint) {
         useOneOfMany(Collections.singletonMap(column, aggregate), constraint);
@@ -222,9 +223,9 @@ public final class HasOne<R extends Model> extends HasOneOrMany<R, HasOne<R>> {
      *     or empty
      * @return this relation
      * @throws NullPointerException if {@code columns} is {@code null}
-     * @throws IllegalArgumentException if {@code columns} is empty, a column is not a plain name or
+     * @throws DiwanDatabaseException if {@code columns} is empty, a column is not a plain name or
      *     an aggregate is neither {@code min} nor {@code max}
-     * @throws IllegalStateException if the relation already built its query
+     * @throws DiwanDatabaseException if the relation already built its query
      */
     public HasOne<R> ofMany(Map<String, String> columns) {
         return ofMany(columns, null);
@@ -238,9 +239,9 @@ public final class HasOne<R extends Model> extends HasOneOrMany<R, HasOne<R>> {
      * @param constraint adds clauses to each subquery, or {@code null} for none
      * @return this relation
      * @throws NullPointerException if {@code columns} is {@code null}
-     * @throws IllegalArgumentException if {@code columns} is empty, a column is not a plain name or
+     * @throws DiwanDatabaseException if {@code columns} is empty, a column is not a plain name or
      *     an aggregate is neither {@code min} nor {@code max}
-     * @throws IllegalStateException if the relation already built its query
+     * @throws DiwanDatabaseException if the relation already built its query
      */
     public HasOne<R> ofMany(Map<String, String> columns, Consumer<EloquentBuilder<R>> constraint) {
         useOneOfMany(columns, constraint);
@@ -255,8 +256,8 @@ public final class HasOne<R extends Model> extends HasOneOrMany<R, HasOne<R>> {
      * @param alias the alias, never {@code null} or blank
      * @return this relation
      * @throws NullPointerException if {@code alias} is {@code null}
-     * @throws IllegalArgumentException if {@code alias} is blank
-     * @throws IllegalStateException if the relation already built its query
+     * @throws DiwanDatabaseException if {@code alias} is blank
+     * @throws DiwanDatabaseException if the relation already built its query
      */
     public HasOne<R> ofManyAs(String alias) {
         useOneOfManyAlias(alias);

@@ -2,6 +2,7 @@ package org.aristonis.diwan.database.pgsql;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -18,6 +19,9 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.logging.Logger;
 import javax.sql.DataSource;
 import org.aristonis.diwan.database.Connection;
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
+import org.aristonis.diwan.database.exception.DriverException;
 import org.aristonis.diwan.database.migrations.Migration;
 import org.aristonis.diwan.database.migrations.Migrator;
 import org.aristonis.diwan.database.pgsql.fixtures.PostgresServer;
@@ -128,7 +132,7 @@ class PostgresMigrationLockTest {
 
     private static boolean hasHint(Throwable failure) {
         return Arrays.stream(failure.getSuppressed())
-                .anyMatch(s -> s instanceof IllegalStateException && POOL_HINT.equals(s.getMessage()));
+                .anyMatch(s -> s instanceof DiwanDatabaseException && s.getMessage().endsWith(POOL_HINT));
     }
 
     @Test
@@ -180,10 +184,10 @@ class PostgresMigrationLockTest {
         Object pid = db.scalar(ADVISORY_PID).get();
         db.scalar("select pg_terminate_backend(" + pid + ")");
 
-        IllegalStateException error = assertThrows(IllegalStateException.class, lock::release);
+        DriverException error = assertThrows(DriverException.class, lock::release);
 
-        // The ended session cannot answer the unlock, so the report says the lock could not be released.
-        assertTrue(error.getMessage().contains("released"), error.getMessage());
+        // The ended session cannot answer the unlock, so the release fails as a driver failure.
+        assertNotNull(error.getCause());
         lock.release();
     }
 
@@ -209,7 +213,8 @@ class PostgresMigrationLockTest {
                 SHORT_WAIT_MILLIS, TimeUnit.MILLISECONDS);
         holder.acquire();
         try {
-            assertThrows(IllegalStateException.class, waiter::acquire);
+            assertEquals(DiwanDatabaseErrorCode.MIGRATION_LOCK_TIMEOUT,
+                    assertThrows(DiwanDatabaseException.class, waiter::acquire).errorCode());
         } finally {
             holder.release();
         }
@@ -227,7 +232,8 @@ class PostgresMigrationLockTest {
         try {
             String pid = String.valueOf(db.scalar(ADVISORY_PID).get());
 
-            IllegalStateException error = assertThrows(IllegalStateException.class, waiter::acquire);
+            DiwanDatabaseException error = assertThrows(DiwanDatabaseException.class, waiter::acquire);
+            assertEquals(DiwanDatabaseErrorCode.MIGRATION_LOCK_TIMEOUT, error.errorCode());
 
             assertTrue(error.getMessage().contains("PostgreSQL pid " + pid + ")"), error.getMessage());
         } finally {

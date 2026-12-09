@@ -52,7 +52,7 @@ abstract class EloquentRelationQueries<T extends Model> extends EloquentCreators
      * @param relations the relation paths, none {@code null}
      * @return this builder
      * @throws NullPointerException if a path is {@code null}
-     * @throws IllegalArgumentException if a {@code name:columns} path lists an empty column
+     * @throws org.aristonis.diwan.database.exception.DiwanDatabaseException with code {@code INVALID_EAGER_LOAD_PATH} if a {@code name:columns} path lists an empty column
      */
     public final EloquentBuilder<T> with(String... relations) {
         WithParser.merge(eagerLoads, WithParser.parse(relations));
@@ -109,7 +109,7 @@ abstract class EloquentRelationQueries<T extends Model> extends EloquentCreators
      * @param relations the relation paths, none {@code null}
      * @return this builder
      * @throws NullPointerException if a path is {@code null}
-     * @throws IllegalArgumentException if a {@code name:columns} path lists an empty column
+     * @throws org.aristonis.diwan.database.exception.DiwanDatabaseException with code {@code INVALID_EAGER_LOAD_PATH} if a {@code name:columns} path lists an empty column
      */
     public final EloquentBuilder<T> withOnly(String... relations) {
         Map<String, Consumer<EloquentBuilder<?>>> parsed = WithParser.parse(relations);
@@ -156,7 +156,7 @@ abstract class EloquentRelationQueries<T extends Model> extends EloquentCreators
      * @param models the models, never {@code null}
      * @param relations the constraints by dot path, never {@code null}
      * @param missingOnly whether to load only what is not loaded yet
-     * @throws IllegalArgumentException if the models are of more than one class
+     * @throws org.aristonis.diwan.database.exception.DiwanDatabaseException with code {@code MODEL_CLASS_MISMATCH} if the models are of more than one class
      */
     static void eagerLoad(List<? extends Model> models, Map<String, Consumer<EloquentBuilder<?>>> relations,
             boolean missingOnly) {
@@ -201,7 +201,7 @@ abstract class EloquentRelationQueries<T extends Model> extends EloquentCreators
      * @param count the count compared with
      * @return this builder
      * @throws NullPointerException if an argument is {@code null}
-     * @throws IllegalArgumentException if the operator is not one of the seven
+     * @throws org.aristonis.diwan.database.exception.DiwanDatabaseException with code {@code INVALID_WHERE_OPERATOR} if the operator is not one of the seven
      * @throws org.aristonis.diwan.database.eloquent.exception.RelationNotFoundException if the
      *     path names an unknown relation
      */
@@ -276,7 +276,7 @@ abstract class EloquentRelationQueries<T extends Model> extends EloquentCreators
      * @param count the count compared with
      * @return this builder
      * @throws NullPointerException if {@code relation} or {@code operator} is {@code null}
-     * @throws IllegalArgumentException if the operator is not one of the seven
+     * @throws org.aristonis.diwan.database.exception.DiwanDatabaseException with code {@code INVALID_WHERE_OPERATOR} if the operator is not one of the seven
      * @throws org.aristonis.diwan.database.eloquent.exception.RelationNotFoundException if the
      *     path names an unknown relation
      */
@@ -336,7 +336,7 @@ abstract class EloquentRelationQueries<T extends Model> extends EloquentCreators
      * @param value the value, as {@link EloquentBuilder#where(String, Object)} accepts it
      * @return this builder
      * @throws NullPointerException if {@code relation} or {@code column} is {@code null}
-     * @throws IllegalArgumentException if the related builder refuses the value
+     * @throws org.aristonis.diwan.database.exception.DiwanDatabaseException if the related builder refuses the value
      * @throws org.aristonis.diwan.database.eloquent.exception.RelationNotFoundException if the
      *     path names an unknown relation
      */
@@ -357,7 +357,7 @@ abstract class EloquentRelationQueries<T extends Model> extends EloquentCreators
      * @return this builder
      * @throws NullPointerException if {@code relation}, {@code column} or {@code operator} is
      *     {@code null}
-     * @throws IllegalArgumentException if the related builder refuses the value
+     * @throws org.aristonis.diwan.database.exception.DiwanDatabaseException if the related builder refuses the value
      * @throws org.aristonis.diwan.database.eloquent.exception.RelationNotFoundException if the
      *     path names an unknown relation
      */
@@ -375,7 +375,7 @@ abstract class EloquentRelationQueries<T extends Model> extends EloquentCreators
      * @param value the value
      * @return this builder
      * @throws NullPointerException if {@code relation} or {@code column} is {@code null}
-     * @throws IllegalArgumentException if the related builder refuses the value
+     * @throws org.aristonis.diwan.database.exception.DiwanDatabaseException if the related builder refuses the value
      * @throws org.aristonis.diwan.database.eloquent.exception.RelationNotFoundException if the
      *     path names an unknown relation
      */
@@ -394,7 +394,7 @@ abstract class EloquentRelationQueries<T extends Model> extends EloquentCreators
      * @return this builder
      * @throws NullPointerException if {@code relation}, {@code column} or {@code operator} is
      *     {@code null}
-     * @throws IllegalArgumentException if the related builder refuses the value
+     * @throws org.aristonis.diwan.database.exception.DiwanDatabaseException if the related builder refuses the value
      * @throws org.aristonis.diwan.database.eloquent.exception.RelationNotFoundException if the
      *     path names an unknown relation
      */
@@ -457,7 +457,7 @@ abstract class EloquentRelationQueries<T extends Model> extends EloquentCreators
      * @param related the owner, never {@code null}, with a value for the relation's owner key
      * @return this builder
      * @throws NullPointerException if {@code related} is {@code null}
-     * @throws IllegalArgumentException if the owner is not of the relation's related class or has no
+     * @throws org.aristonis.diwan.database.exception.DiwanDatabaseException if the owner is not of the relation's related class or has no
      *     owner key value
      * @throws org.aristonis.diwan.database.eloquent.exception.RelationNotFoundException if the model
      *     has no such belongs-to relation
@@ -475,7 +475,7 @@ abstract class EloquentRelationQueries<T extends Model> extends EloquentCreators
      *     {@link EloquentBuilder#whereBelongsTo(Model)}
      * @return this builder
      * @throws NullPointerException if {@code related} is {@code null}
-     * @throws IllegalArgumentException if the owner is not of the relation's related class or has no
+     * @throws org.aristonis.diwan.database.exception.DiwanDatabaseException if the owner is not of the relation's related class or has no
      *     owner key value
      * @throws org.aristonis.diwan.database.eloquent.exception.RelationNotFoundException if the name
      *     is unknown or is not a belongs-to relation
@@ -494,7 +494,7 @@ abstract class EloquentRelationQueries<T extends Model> extends EloquentCreators
      *     {@link EloquentBuilder#whereBelongsTo(Model)}
      * @return this builder
      * @throws NullPointerException if {@code related} is {@code null}
-     * @throws IllegalArgumentException if the collection is empty, an owner is not of the relation's
+     * @throws org.aristonis.diwan.database.exception.DiwanDatabaseException if the collection is empty, an owner is not of the relation's
      *     related class or has no owner key value
      * @throws org.aristonis.diwan.database.eloquent.exception.RelationNotFoundException if the name
      *     is unknown or is not a belongs-to relation
@@ -509,7 +509,7 @@ abstract class EloquentRelationQueries<T extends Model> extends EloquentCreators
      * @param related the owner, never {@code null}, with a value for the relation's owner key
      * @return this builder
      * @throws NullPointerException if {@code related} is {@code null}
-     * @throws IllegalArgumentException as {@link EloquentBuilder#whereBelongsTo(Model)}
+     * @throws org.aristonis.diwan.database.exception.DiwanDatabaseException as {@link EloquentBuilder#whereBelongsTo(Model)}
      * @throws org.aristonis.diwan.database.eloquent.exception.RelationNotFoundException as
      *     {@link EloquentBuilder#whereBelongsTo(Model)}
      */
@@ -524,7 +524,7 @@ abstract class EloquentRelationQueries<T extends Model> extends EloquentCreators
      * @param relation the belongs-to relation name, or {@code null} for the default
      * @return this builder
      * @throws NullPointerException if {@code related} is {@code null}
-     * @throws IllegalArgumentException as {@link EloquentBuilder#whereBelongsTo(Model, String)}
+     * @throws org.aristonis.diwan.database.exception.DiwanDatabaseException as {@link EloquentBuilder#whereBelongsTo(Model, String)}
      * @throws org.aristonis.diwan.database.eloquent.exception.RelationNotFoundException as
      *     {@link EloquentBuilder#whereBelongsTo(Model, String)}
      */
@@ -540,7 +540,7 @@ abstract class EloquentRelationQueries<T extends Model> extends EloquentCreators
      * @param relation the belongs-to relation name, or {@code null} for the default
      * @return this builder
      * @throws NullPointerException if {@code related} is {@code null}
-     * @throws IllegalArgumentException as {@link EloquentBuilder#whereBelongsTo(Collection, String)}
+     * @throws org.aristonis.diwan.database.exception.DiwanDatabaseException as {@link EloquentBuilder#whereBelongsTo(Collection, String)}
      * @throws org.aristonis.diwan.database.eloquent.exception.RelationNotFoundException as
      *     {@link EloquentBuilder#whereBelongsTo(Collection, String)}
      */

@@ -48,7 +48,8 @@ tasks.register<Javadoc>("apiDocs") {
         addStringOption("-release", "17")
         addBooleanOption("Xdoclint:all", true)
         addBooleanOption("Xdoclint/package:-$apiBase.internal,-$apiBase.query.internal,"
-            + "-$apiBase.schema.internal,-$apiBase.migrations.internal,-$apiBase.eloquent.internal", true)
+            + "-$apiBase.schema.internal,-$apiBase.migrations.internal,-$apiBase.eloquent.internal,"
+            + "-$apiBase.exception.internal,-$apiBase.eloquent.exception.internal", true)
         addBooleanOption("Werror", true)
         tags("apiNote:a:API Note:", "implSpec:a:Implementation Requirements:", "implNote:a:Implementation Note:")
         addBooleanOption("use", true)

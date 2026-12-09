@@ -1,5 +1,6 @@
 package org.aristonis.diwan.database.eloquent.relations;
 
+import static org.aristonis.diwan.database.eloquent.ErrorAsserts.assertCode;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
@@ -29,6 +30,8 @@ import org.aristonis.diwan.database.eloquent.Model;
 import org.aristonis.diwan.database.eloquent.relations.RelationModels.Post;
 import org.aristonis.diwan.database.eloquent.relations.RelationModels.User;
 import org.junit.jupiter.api.Test;
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 
 /** Eager key handling: normalise, collect, inline check and chunking, then the queries they give. */
 class EagerKeysTest {
@@ -284,16 +287,17 @@ class EagerKeysTest {
 
     @Test
     void nonIntegralKeyRejected() {
-        IllegalArgumentException e = assertThrows(IllegalArgumentException.class,
+        DiwanDatabaseException e = assertThrows(DiwanDatabaseException.class,
                 () -> EagerKeys.exactLong(1.5d, String.class, "comments"));
 
-        assertEquals("Key of [java.lang.String] for relation [comments] is not an integer: java.lang.Double",
-                e.getMessage());
+        assertEquals(DiwanDatabaseErrorCode.INVALID_RELATION_KEY_TYPE, e.errorCode());
+        assertEquals("diwan.database.INVALID_RELATION_KEY_TYPE: Key of [java.lang.String] for relation [comments]"
+                + " is not an integer: java.lang.Double", e.getMessage());
     }
 
     @Test
     void messageHasTypeNotValue() {
-        IllegalArgumentException e = assertThrows(IllegalArgumentException.class,
+        DiwanDatabaseException e = assertCode(DiwanDatabaseErrorCode.INVALID_RELATION_KEY_TYPE,
                 () -> EagerKeys.exactLong("secret-key-text", String.class, "comments"));
 
         assertTrue(e.getMessage().endsWith("java.lang.String"));
@@ -302,7 +306,7 @@ class EagerKeysTest {
 
     @Test
     void nullKeyIsRejectedForInlining() {
-        IllegalArgumentException e = assertThrows(IllegalArgumentException.class,
+        DiwanDatabaseException e = assertCode(DiwanDatabaseErrorCode.INVALID_RELATION_KEY_TYPE,
                 () -> EagerKeys.exactLong(null, String.class, "comments"));
 
         assertTrue(e.getMessage().endsWith("is not an integer: null"));
@@ -340,7 +344,7 @@ class EagerKeysTest {
 
     @Test
     void chunkSizeBelowOneIsRefused() {
-        assertThrows(IllegalArgumentException.class, () -> EagerKeys.chunks(keys(1), 0));
+        assertCode(DiwanDatabaseErrorCode.INVALID_CHUNK_SIZE, () -> EagerKeys.chunks(keys(1), 0));
     }
 
     @Test

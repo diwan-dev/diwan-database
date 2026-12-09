@@ -7,6 +7,7 @@ import java.util.Map;
 import java.util.Objects;
 import org.aristonis.diwan.database.eloquent.Model;
 import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 
 /**
  * Holds the built-in {@code int}, {@code float}, {@code string} and {@code bool} casts.
@@ -74,6 +75,24 @@ final class PrimitiveCasts {
                 model == null ? null : model.getClass(), key, name, reason, null);
     }
 
+    /**
+     * Wraps a failed raw conversion as a cast failure and passes every other Diwan failure through.
+     *
+     * @param failure the Diwan failure raised while converting the raw value
+     * @param code {@code CAST_DATA_UNREADABLE} for a stored value, {@code CAST_FAILED} for a caller's value
+     * @param model the owning model, or null when the cast is used on its own
+     * @param key the attribute key
+     * @param name the cast name
+     * @return the cast failure for a {@code VALUE_NOT_CONVERTIBLE} failure, otherwise {@code failure} itself
+     */
+    static DiwanDatabaseException rewrapNotConvertible(DiwanDatabaseException failure,
+            DiwanDatabaseErrorCode code, Model model, String key, String name) {
+        if (failure.errorCode() != DiwanDatabaseErrorCode.VALUE_NOT_CONVERTIBLE) {
+            return failure;
+        }
+        return invalid(code, model, key, name, failure);
+    }
+
     /** Reads whole numbers as {@code Long}, truncating a fraction. */
     static final class IntCast implements Cast<Object>, CastComparator, CastSerializer<Object> {
 
@@ -116,18 +135,20 @@ final class PrimitiveCasts {
 
         private Long convert(DiwanDatabaseErrorCode code, Model model, String key, Object raw) {
             try {
-                return truncate(raw);
-            } catch (IllegalArgumentException | ArithmeticException e) {
+                return truncate(code, model, key, raw);
+            } catch (ArithmeticException e) {
                 throw invalid(code, model, key, name, e);
+            } catch (DiwanDatabaseException e) {
+                throw rewrapNotConvertible(e, code, model, key, name);
             }
         }
 
-        private static Long truncate(Object raw) {
+        private Long truncate(DiwanDatabaseErrorCode code, Model model, String key, Object raw) {
             if (raw instanceof Boolean) {
                 return ((Boolean) raw) ? 1L : 0L;
             }
             if (!(raw instanceof Number) && !(raw instanceof String)) {
-                throw new IllegalArgumentException("Not a number: a " + raw.getClass().getSimpleName());
+                throw invalid(code, model, key, name, "Not a number: a " + raw.getClass().getSimpleName());
             }
             BigDecimal decimal = CastValues.toBigDecimal(raw);
             // Checked before setScale, so text such as "1e999999999" cannot expand into a huge number.
@@ -208,13 +229,13 @@ final class PrimitiveCasts {
 
         private Double convert(DiwanDatabaseErrorCode code, Model model, String key, Object raw) {
             try {
-                return toDouble(raw);
-            } catch (IllegalArgumentException e) {
-                throw invalid(code, model, key, name, e);
+                return toDouble(code, model, key, raw);
+            } catch (DiwanDatabaseException e) {
+                throw rewrapNotConvertible(e, code, model, key, name);
             }
         }
 
-        private static Double toDouble(Object raw) {
+        private Double toDouble(DiwanDatabaseErrorCode code, Model model, String key, Object raw) {
             // As IntCast reads it, so a flag column cast to float holds 1.0 or 0.0.
             if (raw instanceof Boolean) {
                 return ((Boolean) raw) ? 1.0d : 0.0d;
@@ -223,7 +244,7 @@ final class PrimitiveCasts {
                 return ((Number) raw).doubleValue();
             }
             if (!(raw instanceof String)) {
-                throw new IllegalArgumentException("Not a number: a " + raw.getClass().getSimpleName());
+                throw invalid(code, model, key, name, "Not a number: a " + raw.getClass().getSimpleName());
             }
             String text = ((String) raw).trim();
             switch (text) {
@@ -316,8 +337,7 @@ final class PrimitiveCasts {
             if (raw instanceof Number || raw instanceof Character) {
                 return raw.toString();
             }
-            throw invalid(code, model, key, name,
-                    new IllegalArgumentException("Not a scalar: a " + raw.getClass().getSimpleName()));
+            throw invalid(code, model, key, name, "Not a scalar: a " + raw.getClass().getSimpleName());
         }
 
         /**
@@ -389,8 +409,8 @@ final class PrimitiveCasts {
         private Boolean convert(DiwanDatabaseErrorCode code, Model model, String key, Object raw) {
             try {
                 return CastValues.toBoolean(raw);
-            } catch (IllegalArgumentException e) {
-                throw invalid(code, model, key, name, e);
+            } catch (DiwanDatabaseException e) {
+                throw rewrapNotConvertible(e, code, model, key, name);
             }
         }
     }

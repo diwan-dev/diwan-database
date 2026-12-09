@@ -11,6 +11,8 @@ import java.util.Arrays;
 import java.util.Locale;
 import java.util.Random;
 import org.aristonis.diwan.database.eloquent.UniqueIds;
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.junit.jupiter.api.Test;
 
 /** The Crockford base-32 holder: the 128-bit text form, its bounds, strict decoding and locale independence. */
@@ -118,9 +120,12 @@ class CrockfordTest {
 
     @Test
     void encodeRejectsOtherLengths() {
-        assertThrows(IllegalArgumentException.class, () -> Crockford.encode128(new byte[BYTES - 1]));
-        assertThrows(IllegalArgumentException.class, () -> Crockford.encode128(new byte[BYTES + 1]));
-        assertThrows(IllegalArgumentException.class, () -> Crockford.encode128(new byte[0]));
+        assertEquals(DiwanDatabaseErrorCode.INVALID_BINARY_ID,
+                assertThrows(DiwanDatabaseException.class, () -> Crockford.encode128(new byte[BYTES - 1])).errorCode());
+        assertEquals(DiwanDatabaseErrorCode.INVALID_BINARY_ID,
+                assertThrows(DiwanDatabaseException.class, () -> Crockford.encode128(new byte[BYTES + 1])).errorCode());
+        assertEquals(DiwanDatabaseErrorCode.INVALID_BINARY_ID,
+                assertThrows(DiwanDatabaseException.class, () -> Crockford.encode128(new byte[0])).errorCode());
     }
 
     @Test

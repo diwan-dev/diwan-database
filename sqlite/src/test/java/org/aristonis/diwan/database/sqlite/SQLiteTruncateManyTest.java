@@ -14,6 +14,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.sqlite.SQLiteDataSource;
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 
 class SQLiteTruncateManyTest {
 
@@ -105,8 +107,12 @@ class SQLiteTruncateManyTest {
     @Test
     void aNullListOrABadNameIsRefused() {
         assertThrows(NullPointerException.class, () -> db.truncate(null));
-        assertThrows(IllegalArgumentException.class, () -> db.truncate(Arrays.asList("lines", null)));
-        assertThrows(IllegalArgumentException.class, () -> db.truncate(List.of("lines", "  ")));
+        DiwanDatabaseException nullName = assertThrows(DiwanDatabaseException.class,
+                () -> db.truncate(Arrays.asList("lines", null)));
+        DiwanDatabaseException blankName = assertThrows(DiwanDatabaseException.class,
+                () -> db.truncate(List.of("lines", "  ")));
+        assertEquals(DiwanDatabaseErrorCode.INVALID_TABLE_NAME, nullName.errorCode());
+        assertEquals(DiwanDatabaseErrorCode.INVALID_TABLE_NAME, blankName.errorCode());
         assertEquals(1L, db.table("lines").count());
     }
 

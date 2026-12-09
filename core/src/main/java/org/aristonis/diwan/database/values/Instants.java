@@ -1,5 +1,7 @@
 package org.aristonis.diwan.database.values;
 
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
+import org.aristonis.diwan.database.exception.internal.CoreErrors;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.temporal.ChronoUnit;
@@ -25,19 +27,19 @@ public final class Instants {
      * @param moment the moment, never {@code null}
      * @return the microseconds
      * @throws NullPointerException if {@code moment} is {@code null}
-     * @throws IllegalArgumentException if the moment has a fraction finer than a microsecond, or is
-     *     too far from the epoch for a {@code long}
+     * @throws DiwanDatabaseException with code {@code INSTANT_NOT_REPRESENTABLE} if the moment has a
+     *     fraction finer than a microsecond, or is too far from the epoch for a {@code long}
      */
     public static long toMicros(Instant moment) {
         Objects.requireNonNull(moment, "moment");
         if (moment.getNano() % NANOS_PER_MICRO != 0) {
-            throw new IllegalArgumentException("The moment is finer than a microsecond; truncate it first");
+            throw CoreErrors.instantNotRepresentable("The moment is finer than a microsecond; truncate it first");
         }
         try {
             return Math.addExact(Math.multiplyExact(moment.getEpochSecond(), MICROS_PER_SECOND),
                     moment.getNano() / NANOS_PER_MICRO);
         } catch (ArithmeticException e) {
-            throw new IllegalArgumentException("The moment is too far from the epoch for microseconds");
+            throw CoreErrors.instantNotRepresentable("The moment is too far from the epoch for microseconds", e);
         }
     }
 
@@ -58,7 +60,8 @@ public final class Instants {
      * @param stored the value as the connection returned it, never {@code null}
      * @return the moment
      * @throws NullPointerException if {@code stored} is {@code null}
-     * @throws IllegalArgumentException if the value is of another type
+     * @throws DiwanDatabaseException with code {@code INSTANT_DATA_UNREADABLE} if the value is of another
+     *     type
      */
     public static Instant read(Object stored) {
         Objects.requireNonNull(stored, "stored");
@@ -71,7 +74,7 @@ public final class Instants {
         if (stored instanceof Instant) {
             return (Instant) stored;
         }
-        throw new IllegalArgumentException("A moment is stored as microseconds or a zoned timestamp, not "
+        throw CoreErrors.instantDataUnreadable("A moment is stored as microseconds or a zoned timestamp, not "
                 + stored.getClass().getSimpleName());
     }
 

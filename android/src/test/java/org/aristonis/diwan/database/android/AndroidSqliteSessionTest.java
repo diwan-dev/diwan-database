@@ -19,6 +19,8 @@ import java.util.List;
 import org.aristonis.diwan.database.Connection;
 import org.aristonis.diwan.database.Row;
 import org.aristonis.diwan.database.Rows;
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.aristonis.diwan.database.exception.DriverException;
 import org.aristonis.diwan.database.driver.DriverSession;
 import org.junit.After;
@@ -82,8 +84,9 @@ public class AndroidSqliteSessionTest {
 
     @Test
     public void aNonFiniteDoubleIsRefusedBeforeAnySqlRuns() {
-        IllegalArgumentException error = assertThrows(IllegalArgumentException.class,
+        DiwanDatabaseException error = assertThrows(DiwanDatabaseException.class,
                 () -> db.insert("insert into v (r) values (?)", Double.NaN));
+        assertEquals(DiwanDatabaseErrorCode.NON_FINITE_BINDING, error.errorCode());
 
         assertFalse(error.getMessage().contains("NaN"));
         assertTrue(db.select("select r from v").isEmpty());
@@ -91,7 +94,8 @@ public class AndroidSqliteSessionTest {
 
     @Test
     public void anUnsupportedBindingTypeIsRefused() {
-        assertThrows(IllegalArgumentException.class, () -> db.insert("insert into v (t) values (?)", new Object()));
+        assertEquals(DiwanDatabaseErrorCode.UNSUPPORTED_BINDING_TYPE,
+                assertThrows(DiwanDatabaseException.class, () -> db.insert("insert into v (t) values (?)", new Object())).errorCode());
     }
 
     @Test
@@ -144,9 +148,11 @@ public class AndroidSqliteSessionTest {
         session.execute("insert into v (i) values (2)", Collections.emptyList());
         session.savepoint("b");
         session.rollbackToSavepoint("a");
-        assertThrows(IllegalArgumentException.class, () -> session.releaseSavepoint("b"));
+        assertEquals(DiwanDatabaseErrorCode.SAVEPOINT_NOT_FOUND,
+                assertThrows(DiwanDatabaseException.class, () -> session.releaseSavepoint("b")).errorCode());
         session.releaseSavepoint("a");
-        assertThrows(IllegalArgumentException.class, () -> session.savepoint("1bad"));
+        assertEquals(DiwanDatabaseErrorCode.INVALID_SAVEPOINT_NAME,
+                assertThrows(DiwanDatabaseException.class, () -> session.savepoint("1bad")).errorCode());
         session.commit();
         session.close();
 
@@ -164,7 +170,8 @@ public class AndroidSqliteSessionTest {
 
         assertTrue(database.isOpen());
         assertTrue(column("select i from v").isEmpty());
-        assertThrows(IllegalStateException.class, () -> session.query("select 1", Collections.emptyList()));
+        assertEquals(DiwanDatabaseErrorCode.SESSION_CLOSED,
+                assertThrows(DiwanDatabaseException.class, () -> session.query("select 1", Collections.emptyList())).errorCode());
     }
 
     @Test
@@ -173,7 +180,8 @@ public class AndroidSqliteSessionTest {
         DriverSession session = driver.open();
         try {
             assertTrue(session.inExternalTransaction());
-            assertThrows(IllegalStateException.class, session::begin);
+            assertEquals(DiwanDatabaseErrorCode.EXTERNAL_TRANSACTION_ACTIVE,
+                    assertThrows(DiwanDatabaseException.class, session::begin).errorCode());
         } finally {
             session.close();
             database.endTransaction();
@@ -183,10 +191,13 @@ public class AndroidSqliteSessionTest {
     @Test
     public void commitOrRollbackWithoutATransactionIsRefused() {
         DriverSession session = driver.open();
-        assertThrows(IllegalStateException.class, session::commit);
-        assertThrows(IllegalStateException.class, session::rollback);
+        assertEquals(DiwanDatabaseErrorCode.TRANSACTION_REQUIRED,
+                assertThrows(DiwanDatabaseException.class, session::commit).errorCode());
+        assertEquals(DiwanDatabaseErrorCode.TRANSACTION_REQUIRED,
+                assertThrows(DiwanDatabaseException.class, session::rollback).errorCode());
         session.begin();
-        assertThrows(IllegalStateException.class, session::begin);
+        assertEquals(DiwanDatabaseErrorCode.TRANSACTION_ALREADY_ACTIVE,
+                assertThrows(DiwanDatabaseException.class, session::begin).errorCode());
         session.rollback();
         session.close();
     }
@@ -207,7 +218,8 @@ public class AndroidSqliteSessionTest {
         other.start();
         other.join();
 
-        assertTrue(error.get() instanceof IllegalStateException);
+        assertTrue(error.get() instanceof DiwanDatabaseException);
+        assertEquals(DiwanDatabaseErrorCode.TRANSACTION_WRONG_THREAD, ((DiwanDatabaseException) error.get()).errorCode());
         session.commit();
         session.close();
         assertEquals(Collections.singletonList(5L), column("select i from v"));
@@ -218,7 +230,8 @@ public class AndroidSqliteSessionTest {
         DriverSession session = driver.open();
         session.begin();
         session.savepoint("SP1");
-        assertThrows(IllegalArgumentException.class, () -> session.savepoint("sp1"));
+        assertEquals(DiwanDatabaseErrorCode.SAVEPOINT_ALREADY_EXISTS,
+                assertThrows(DiwanDatabaseException.class, () -> session.savepoint("sp1")).errorCode());
         session.releaseSavepoint("sp1");
         session.rollback();
         session.close();

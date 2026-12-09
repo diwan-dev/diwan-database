@@ -17,6 +17,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
 import org.aristonis.diwan.database.Connection;
+import org.aristonis.diwan.database.exception.DriverException;
 import org.aristonis.diwan.database.jdbc.JdbcConnectionProvider;
 import org.aristonis.diwan.database.pgsql.fixtures.PostgresServer;
 import org.junit.jupiter.api.AfterEach;
@@ -150,7 +151,7 @@ class PostgresSessionForeignTransactionTest {
 
         assertEquals("done", result);
         assertEquals(1, reported.size(), () -> String.valueOf(reported));
-        assertInstanceOf(IllegalStateException.class, reported.get(0));
+        assertInstanceOf(DriverException.class, reported.get(0));
         assertEquals(0, pool.getHikariPoolMXBean().getActiveConnections());
         isBroken.set(false);
         assertEquals(1L, count(db, "select 1"));

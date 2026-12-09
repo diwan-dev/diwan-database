@@ -1,5 +1,7 @@
 package org.aristonis.diwan.database.schema;
 
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
+import org.aristonis.diwan.database.exception.internal.SchemaErrors;
 import org.aristonis.diwan.database.schema.grammar.IndexCondition;
 import org.aristonis.diwan.database.schema.internal.SchemaNames;
 import java.math.BigDecimal;
@@ -54,9 +56,8 @@ public final class IndexDefinition {
      *     {@code Double} or {@code Float}, or {@code null}
      * @return this definition
      * @throws NullPointerException if {@code column} is {@code null}
-     * @throws IllegalArgumentException if the name is empty or has a control character, or the value
-     *     has another type or is not finite
-     * @throws IllegalStateException if the definition is frozen
+     * @throws DiwanDatabaseException if the name is empty or has a control character, or the value has
+     *     another type or is not finite, or the definition is frozen
      */
     public IndexDefinition where(String column, Object value) {
         ensureOpen();
@@ -75,8 +76,8 @@ public final class IndexDefinition {
      * @param column the column name, never {@code null}
      * @return this definition
      * @throws NullPointerException if {@code column} is {@code null}
-     * @throws IllegalArgumentException if the name is empty or has a control character
-     * @throws IllegalStateException if the definition is frozen
+     * @throws DiwanDatabaseException if the name is empty or has a control character, or the definition is
+     *     frozen
      */
     public IndexDefinition whereNull(String column) {
         ensureOpen();
@@ -90,8 +91,8 @@ public final class IndexDefinition {
      * @param column the column name, never {@code null}
      * @return this definition
      * @throws NullPointerException if {@code column} is {@code null}
-     * @throws IllegalArgumentException if the name is empty or has a control character
-     * @throws IllegalStateException if the definition is frozen
+     * @throws DiwanDatabaseException if the name is empty or has a control character, or the definition is
+     *     frozen
      */
     public IndexDefinition whereNotNull(String column) {
         ensureOpen();
@@ -105,9 +106,8 @@ public final class IndexDefinition {
      * @param column one of the index's columns, never {@code null}
      * @return this definition
      * @throws NullPointerException if {@code column} is {@code null}
-     * @throws IllegalArgumentException if the column is not in the index
-     * @throws IllegalStateException if the definition is frozen, or is a raw index, whose order and
-     *     collation belong inside its expression
+     * @throws DiwanDatabaseException if the column is not in the index, or the definition is frozen, or is
+     *     a raw index, whose order and collation belong inside its expression
      */
     public IndexDefinition asc(String column) {
         return order(column, "asc");
@@ -119,9 +119,8 @@ public final class IndexDefinition {
      * @param column one of the index's columns, never {@code null}
      * @return this definition
      * @throws NullPointerException if {@code column} is {@code null}
-     * @throws IllegalArgumentException if the column is not in the index
-     * @throws IllegalStateException if the definition is frozen, or is a raw index, whose order and
-     *     collation belong inside its expression
+     * @throws DiwanDatabaseException if the column is not in the index, or the definition is frozen, or is
+     *     a raw index, whose order and collation belong inside its expression
      */
     public IndexDefinition desc(String column) {
         return order(column, "desc");
@@ -134,9 +133,8 @@ public final class IndexDefinition {
      * @param collation the collation name, never {@code null}
      * @return this definition
      * @throws NullPointerException if an argument is {@code null}
-     * @throws IllegalArgumentException if the column is not in the index, or the collation name is
-     *     empty or has a quote or control character
-     * @throws IllegalStateException if the definition is frozen, or is a raw index, whose order and
+     * @throws DiwanDatabaseException if the column is not in the index, or the collation name is empty or
+     *     has a quote or control character, or the definition is frozen, or is a raw index, whose order and
      *     collation belong inside its expression
      */
     public IndexDefinition collate(String column, String collation) {
@@ -181,7 +179,7 @@ public final class IndexDefinition {
 
     private void refuseRaw() {
         if (isRaw) {
-            throw new IllegalStateException("Put the order and collation of a raw index inside its expression");
+            throw SchemaErrors.invalidIndexDefinition("Put the order and collation of a raw index inside its expression");
         }
     }
 
@@ -192,7 +190,7 @@ public final class IndexDefinition {
                 return own;
             }
         }
-        throw new IllegalArgumentException("The column is not in the index " + columns);
+        throw SchemaErrors.invalidIndexDefinition("The column is not in the index " + columns);
     }
 
     private static void checkValue(Object value) {
@@ -204,14 +202,14 @@ public final class IndexDefinition {
                     && !Double.isInfinite(((Number) value).doubleValue());
         }
         if (!isAllowed) {
-            throw new IllegalArgumentException("An index condition value must be text, a boolean or a finite number, not "
+            throw SchemaErrors.invalidIndexDefinition("An index condition value must be text, a boolean or a finite number, not "
                     + value.getClass().getSimpleName());
         }
     }
 
     private void ensureOpen() {
         if (isFrozen) {
-            throw new IllegalStateException("The index on " + columns + " can no longer be changed");
+            throw SchemaErrors.definitionFrozen("The index on " + columns + " can no longer be changed");
         }
     }
 }

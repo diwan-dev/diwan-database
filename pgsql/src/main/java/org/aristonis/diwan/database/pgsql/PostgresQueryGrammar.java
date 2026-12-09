@@ -11,6 +11,8 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.regex.Pattern;
 import org.aristonis.diwan.database.Connection;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
+import org.aristonis.diwan.database.exception.internal.QueryErrors;
 import org.aristonis.diwan.database.query.Builder;
 import org.aristonis.diwan.database.query.LockStrength;
 import org.aristonis.diwan.database.query.LockWait;
@@ -212,7 +214,9 @@ public class PostgresQueryGrammar extends QueryGrammar {
      */
     @Override
     protected String compileInsertOrIgnore(Builder query, List<? extends Map<String, ?>> rows) {
-        return compileInsert(query, rows).orElseThrow(IllegalStateException::new) + " on conflict do nothing";
+        return compileInsert(query, rows).orElseThrow(() -> QueryErrors.insertNotCompiled(
+                "The insert of the PostgreSQL statement compiled to no SQL for rows that are not empty"))
+                + " on conflict do nothing";
     }
 
     /**
@@ -229,7 +233,8 @@ public class PostgresQueryGrammar extends QueryGrammar {
     @Override
     protected String compileUpsert(Builder query, List<? extends Map<String, ?>> rows, List<String> uniqueBy,
             List<String> excluded, Map<String, ?> values) {
-        return compileInsert(query, rows).orElseThrow(IllegalStateException::new) + " "
+        return compileInsert(query, rows).orElseThrow(() -> QueryErrors.insertNotCompiled(
+                "The insert of the PostgreSQL statement compiled to no SQL for rows that are not empty")) + " "
                 + compileOnConflict(uniqueBy, excluded, values);
     }
 
@@ -240,7 +245,7 @@ public class PostgresQueryGrammar extends QueryGrammar {
      * @param query the query, never {@code null}
      * @param lock the lock, never {@code null}
      * @return the SQL, such as {@code for update skip locked}, never {@code null}
-     * @throws IllegalArgumentException if the query has unions
+     * @throws DiwanDatabaseException with code {@code ROW_LOCK_IN_UNION} if the query has unions
      */
     @Override
     protected String compileLock(Builder query, RowLock lock) {
@@ -279,7 +284,7 @@ public class PostgresQueryGrammar extends QueryGrammar {
             return super.compileUpdate(query, values);
         }
         if (Objects.requireNonNull(values, "values").isEmpty()) {
-            throw new IllegalArgumentException("An update needs at least one column");
+            throw QueryErrors.emptyUpdate("An update needs at least one column");
         }
         return "update " + wrapTable(query.getFrom()) + " set " + compileUpdateColumns(query, values)
                 + " where " + wrap("ctid") + " in (" + ctidSelect(query) + ")";
@@ -359,7 +364,8 @@ public class PostgresQueryGrammar extends QueryGrammar {
      * @implNote Moves each sequence owned by a column of the tables to just past the highest
      *     committed value, with {@code setval}. The sequences are read from the catalog, which
      *     needs PostgreSQL 10 or later.
-     * @throws UnsupportedOperationException if the server is older than PostgreSQL 10
+     * @throws DiwanDatabaseException with code {@code UNSUPPORTED_SERVER_VERSION} if the server is older than
+     *     PostgreSQL 10
      */
     @Override
     protected void restartIdentities(Connection connection, List<String> tables) {

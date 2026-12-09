@@ -7,6 +7,7 @@ import org.aristonis.diwan.database.eloquent.EloquentBuilder;
 import org.aristonis.diwan.database.eloquent.Model;
 import org.aristonis.diwan.database.eloquent.scope.Scope;
 import org.aristonis.diwan.database.query.Builder;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 
 /**
  * The clause forwarders of {@link Relation}: the common {@code where}, {@code orderBy},
@@ -78,7 +79,7 @@ abstract class RelationClauses<R extends Model, S extends RelationClauses<R, S>>
      * @param operator the comparison operator, such as {@code >=}, never {@code null}
      * @param value the value
      * @return this relation
-     * @throws IllegalArgumentException if the query builder refuses the operator
+     * @throws DiwanDatabaseException if the query builder refuses the operator
      */
     public final S where(String column, String operator, Object value) {
         applyWhere(query -> query.where(column, operator, value));
@@ -121,7 +122,7 @@ abstract class RelationClauses<R extends Model, S extends RelationClauses<R, S>>
      * @param operator the comparison operator, never {@code null}
      * @param value the value
      * @return this relation
-     * @throws IllegalArgumentException if the query builder refuses the operator
+     * @throws DiwanDatabaseException if the query builder refuses the operator
      */
     public final S orWhere(String column, String operator, Object value) {
         applyWhere(query -> query.orWhere(column, operator, value));
@@ -183,7 +184,7 @@ abstract class RelationClauses<R extends Model, S extends RelationClauses<R, S>>
      * @param operator the comparison operator, never {@code null}
      * @param second the second column, never {@code null}
      * @return this relation
-     * @throws IllegalArgumentException if the query builder refuses the operator
+     * @throws DiwanDatabaseException if the query builder refuses the operator
      */
     public final S whereColumn(String first, String operator, String second) {
         applyWhere(query -> query.whereColumn(first, operator, second));
@@ -207,7 +208,7 @@ abstract class RelationClauses<R extends Model, S extends RelationClauses<R, S>>
      * @param column the column, never {@code null}
      * @param direction {@code asc} or {@code desc}, never {@code null}
      * @return this relation
-     * @throws IllegalArgumentException if the direction is neither
+     * @throws DiwanDatabaseException if the direction is neither
      */
     public final S orderBy(String column, String direction) {
         applyClause(query -> query.orderBy(column, direction));
@@ -286,7 +287,7 @@ abstract class RelationClauses<R extends Model, S extends RelationClauses<R, S>>
      *
      * @param value the maximum row count, zero or more
      * @return this relation
-     * @throws IllegalArgumentException if the query builder refuses the value
+     * @throws DiwanDatabaseException if the query builder refuses the value
      */
     public final S limit(int value) {
         applyClause(query -> query.limit(value));
@@ -299,7 +300,7 @@ abstract class RelationClauses<R extends Model, S extends RelationClauses<R, S>>
      *
      * @param value the maximum row count, zero or more
      * @return this relation
-     * @throws IllegalArgumentException if the query builder refuses the value
+     * @throws DiwanDatabaseException if the query builder refuses the value
      */
     public final S take(int value) {
         return limit(value);

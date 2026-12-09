@@ -7,6 +7,7 @@ import org.aristonis.diwan.database.Rows;
 import org.aristonis.diwan.database.eloquent.exception.InvalidCastException;
 import org.aristonis.diwan.database.eloquent.exception.ModelNotFoundException;
 import org.aristonis.diwan.database.eloquent.exception.MultipleRecordsFoundException;
+import org.aristonis.diwan.database.eloquent.exception.internal.ModelErrors;
 import org.aristonis.diwan.database.eloquent.page.CursorModelPage;
 import org.aristonis.diwan.database.eloquent.page.ModelPage;
 import org.aristonis.diwan.database.eloquent.page.SimpleModelPage;
@@ -24,6 +25,7 @@ import java.util.function.Consumer;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
 import org.aristonis.diwan.database.eloquent.casts.Cast;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.aristonis.diwan.database.query.Builder;
 import org.aristonis.diwan.database.query.Cursor;
 import org.aristonis.diwan.database.query.CursorPage;
@@ -210,11 +212,12 @@ public final class EloquentBuilder<T extends Model> extends EloquentAggregates<T
      *
      * @param id the key, or a model whose key to use
      * @return the model, or empty
-     * @throws IllegalArgumentException if {@code id} is a {@link Collection}
+     * @throws DiwanDatabaseException with code {@code SINGLE_KEY_REQUIRED} if {@code id} is a
+     *     {@link Collection}
      */
     public Optional<T> find(Object id) {
         if (id instanceof Collection) {
-            throw new IllegalArgumentException("find() takes one key; use findMany() for a collection of keys");
+            throw ModelErrors.singleKeyRequired("find() takes one key; use findMany() for a collection of keys");
         }
         return whereKey(id).first();
     }
@@ -238,7 +241,8 @@ public final class EloquentBuilder<T extends Model> extends EloquentAggregates<T
      *
      * @param ids the keys, never {@code null}
      * @return the models found, in the database's order, never {@code null}
-     * @throws IllegalArgumentException if a key is not a {@link CompositeKey} of the key size
+     * @throws DiwanDatabaseException with code {@code KEY_SHAPE_MISMATCH} if a key is not a
+     *     {@link CompositeKey} of the key size
      */
     public ModelCollection<T> findMany(Collection<?> ids) {
         if (ids.isEmpty()) {
@@ -448,7 +452,7 @@ public final class EloquentBuilder<T extends Model> extends EloquentAggregates<T
      * @param scale the digits after the point, 0 or more
      * @return the sum at {@code scale}, never {@code null}
      * @throws NullPointerException if {@code column} is {@code null}
-     * @throws IllegalArgumentException if {@code scale} is negative
+     * @throws DiwanDatabaseException with code {@code INVALID_DECIMAL_SCALE} if {@code scale} is negative
      */
     public BigDecimal sumDecimal(String column, int scale) {
         return scoped().sumDecimal(column, scale);
@@ -463,7 +467,7 @@ public final class EloquentBuilder<T extends Model> extends EloquentAggregates<T
      * @param mode how the sum is rounded, never {@code null}
      * @return the sum at {@code scale}, never {@code null}
      * @throws NullPointerException if {@code column} or {@code mode} is {@code null}
-     * @throws IllegalArgumentException if {@code scale} is negative
+     * @throws DiwanDatabaseException with code {@code INVALID_DECIMAL_SCALE} if {@code scale} is negative
      */
     public BigDecimal sumDecimal(String column, int scale, RoundingMode mode) {
         return scoped().sumDecimal(column, scale, mode);
@@ -636,7 +640,7 @@ public final class EloquentBuilder<T extends Model> extends EloquentAggregates<T
      * that writes.
      *
      * @return the open cursor, never {@code null}
-     * @throws IllegalStateException if eager loads are set
+     * @throws DiwanDatabaseException with code {@code CURSOR_EAGER_LOAD_UNSUPPORTED} if eager loads are set
      */
     public QueryCursor<T> cursor() {
         return new EloquentLazyReads<>(this).cursor();

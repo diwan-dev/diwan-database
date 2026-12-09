@@ -13,6 +13,8 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.regex.Pattern;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
+import org.aristonis.diwan.database.exception.internal.QueryErrors;
 
 /**
  * The where layer of {@link QueryGrammar}: compiles the where clause and every condition type.
@@ -44,7 +46,7 @@ abstract class WhereGrammar extends GrammarQuoting {
      *
      * @param query the query, never {@code null}
      * @return the SQL with {@code ?} marks, never {@code null}
-     * @throws UnsupportedOperationException if the grammar does not support a clause
+     * @throws DiwanDatabaseException with code {@code UNSUPPORTED_BY_DRIVER} if the grammar does not support a clause
      */
     public abstract String compileSelect(Builder query);
 
@@ -85,7 +87,7 @@ abstract class WhereGrammar extends GrammarQuoting {
      * @param query the query, never {@code null}
      * @return {@code where ...}, or {@code on ...} for a {@link JoinClause}, or an empty string if
      *     the query has no conditions
-     * @throws UnsupportedOperationException if a condition is not supported
+     * @throws DiwanDatabaseException with code {@code UNSUPPORTED_BY_DRIVER} if a condition is not supported
      */
     public String compileWheres(Builder query) {
         List<Where> wheres = query.getWheres();
@@ -105,7 +107,7 @@ abstract class WhereGrammar extends GrammarQuoting {
      * @param query the query, never {@code null}
      * @param where the condition, never {@code null}
      * @return the SQL, never {@code null}
-     * @throws UnsupportedOperationException if the condition is not supported
+     * @throws DiwanDatabaseException with code {@code UNSUPPORTED_BY_DRIVER} if the condition is not supported
      */
     protected String compileWhere(Builder query, Where where) {
         if (where instanceof Where.Basic) {
@@ -154,7 +156,8 @@ abstract class WhereGrammar extends GrammarQuoting {
         } else if (where instanceof WhereRowValues) {
             return whereRowValues(query, (WhereRowValues) where);
         }
-        throw new IllegalStateException("Unknown where condition " + where.getClass().getName());
+        throw QueryErrors.unknownClauseType("Unknown where condition " + where.getClass().getName(),
+                where.getClass().getName());
     }
 
     private String compileDateBased(Builder query, Where.DateBased where) {
@@ -211,7 +214,7 @@ abstract class WhereGrammar extends GrammarQuoting {
      * @param query the query, never {@code null}
      * @param where the condition, never {@code null}
      * @return the SQL, never {@code null}
-     * @throws UnsupportedOperationException if the match is case-sensitive
+     * @throws DiwanDatabaseException with code {@code UNSUPPORTED_BY_DRIVER} if the match is case-sensitive
      */
     protected String whereLike(Builder query, Where.Like where) {
         if (where.caseSensitive()) {
@@ -230,7 +233,7 @@ abstract class WhereGrammar extends GrammarQuoting {
      * @param anchor where the text must appear, never {@code null}
      * @param options the search settings, never {@code null}
      * @return the pattern, never {@code null}
-     * @throws UnsupportedOperationException if the grammar cannot honour a setting in {@code options}
+     * @throws DiwanDatabaseException if the grammar cannot honour a setting in {@code options}
      * @throws NullPointerException if {@code options} is {@code null}
      */
     public String searchPattern(String value, SearchWhere.Anchor anchor, SearchOptions options) {
@@ -252,7 +255,7 @@ abstract class WhereGrammar extends GrammarQuoting {
      *     the default pattern method.
      *
      * @param options the search settings, never {@code null}
-     * @throws UnsupportedOperationException if a setting cannot be honoured
+     * @throws DiwanDatabaseException with code {@code UNSUPPORTED_BY_DRIVER} if a setting cannot be honoured
      */
     protected void validateSearchOptions(SearchOptions options) {
     }

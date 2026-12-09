@@ -21,6 +21,8 @@ import org.aristonis.diwan.database.eloquent.relations.MorphOne;
 import org.aristonis.diwan.database.eloquent.relations.MorphMap;
 import org.aristonis.diwan.database.eloquent.relations.MorphTo;
 import org.aristonis.diwan.database.eloquent.relations.RelationMap;
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.function.Executable;
@@ -127,9 +129,11 @@ class CompositeKeyRefusalTest {
     }
 
     private void assertRefused(Executable call) {
-        IllegalStateException thrown = assertThrows(IllegalStateException.class, call);
+        DiwanDatabaseException thrown = assertThrows(DiwanDatabaseException.class, call);
+        assertEquals(DiwanDatabaseErrorCode.MODEL_HAS_COMPOSITE_KEY, thrown.errorCode());
 
-        assertEquals("Model [" + Link.class.getName() + "] has a composite key; use getKeyNames()",
+        assertEquals("diwan.database.MODEL_HAS_COMPOSITE_KEY: Model [" + Link.class.getName()
+                + "] has a composite key; use getKeyNames()",
                 thrown.getMessage());
         assertTrue(fake.calls.isEmpty(), fake.calls.toString());
     }

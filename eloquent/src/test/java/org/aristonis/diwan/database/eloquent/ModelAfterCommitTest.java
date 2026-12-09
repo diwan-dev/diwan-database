@@ -1,6 +1,7 @@
 package org.aristonis.diwan.database.eloquent;
 
 import org.aristonis.diwan.database.eloquent.ModelEvents;
+import static org.aristonis.diwan.database.eloquent.ErrorAsserts.assertCode;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -24,6 +25,8 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.aristonis.diwan.database.Connection;
 import org.aristonis.diwan.database.eloquent.EventFixtures.Article;
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.aristonis.diwan.database.jdbc.JdbcConnectionProvider;
 import org.aristonis.diwan.database.query.QueryFactory;
 import org.aristonis.diwan.database.sqlite.SQLiteQuery;
@@ -257,18 +260,19 @@ class ModelAfterCommitTest {
     void haltingRegistrarsOnTheViewNameTheEvent() {
         ModelEvents<Article> view = Article.QUERY.events().afterCommit();
 
-        UnsupportedOperationException error = assertThrows(UnsupportedOperationException.class,
+        DiwanDatabaseException error = assertThrows(DiwanDatabaseException.class,
                 () -> view.saving(m -> true));
+        assertEquals(DiwanDatabaseErrorCode.AFTER_COMMIT_EVENT_UNSUPPORTED, error.errorCode());
         assertTrue(error.getMessage().contains("SAVING"), error.getMessage());
-        assertTrue(assertThrows(UnsupportedOperationException.class, () -> view.creating(m -> true))
+        assertTrue(assertCode(DiwanDatabaseErrorCode.AFTER_COMMIT_EVENT_UNSUPPORTED, () -> view.creating(m -> true))
                 .getMessage().contains("CREATING"));
-        assertTrue(assertThrows(UnsupportedOperationException.class, () -> view.updating(m -> true))
+        assertTrue(assertCode(DiwanDatabaseErrorCode.AFTER_COMMIT_EVENT_UNSUPPORTED, () -> view.updating(m -> true))
                 .getMessage().contains("UPDATING"));
-        assertTrue(assertThrows(UnsupportedOperationException.class, () -> view.deleting(m -> true))
+        assertTrue(assertCode(DiwanDatabaseErrorCode.AFTER_COMMIT_EVENT_UNSUPPORTED, () -> view.deleting(m -> true))
                 .getMessage().contains("DELETING"));
-        assertTrue(assertThrows(UnsupportedOperationException.class, () -> view.restoring(m -> true))
+        assertTrue(assertCode(DiwanDatabaseErrorCode.AFTER_COMMIT_EVENT_UNSUPPORTED, () -> view.restoring(m -> true))
                 .getMessage().contains("RESTORING"));
-        assertTrue(assertThrows(UnsupportedOperationException.class, () -> view.forceDeleting(m -> true))
+        assertTrue(assertCode(DiwanDatabaseErrorCode.AFTER_COMMIT_EVENT_UNSUPPORTED, () -> view.forceDeleting(m -> true))
                 .getMessage().contains("FORCE_DELETING"));
         assertFalse(Article.QUERY.events().hasListeners());
     }
@@ -277,8 +281,10 @@ class ModelAfterCommitTest {
     void retrievedAndReplicatingAreNotOfferedOnTheView() {
         ModelEvents<Article> view = Article.QUERY.events().afterCommit();
 
-        assertThrows(UnsupportedOperationException.class, () -> view.retrieved(m -> { }));
-        assertThrows(UnsupportedOperationException.class, () -> view.replicating(m -> { }));
+        assertEquals(DiwanDatabaseErrorCode.AFTER_COMMIT_EVENT_UNSUPPORTED,
+                assertThrows(DiwanDatabaseException.class, () -> view.retrieved(m -> { })).errorCode());
+        assertEquals(DiwanDatabaseErrorCode.AFTER_COMMIT_EVENT_UNSUPPORTED,
+                assertThrows(DiwanDatabaseException.class, () -> view.replicating(m -> { })).errorCode());
     }
 
     // ---- a transaction the caller owns ----
@@ -290,8 +296,9 @@ class ModelAfterCommitTest {
                 .connectionProvider(new FileProvider(url, true, 0)).build();
         Article.QUERY.events().afterCommit().saved(this::remember);
 
-        IllegalStateException error = assertThrows(IllegalStateException.class,
+        DiwanDatabaseException error = assertThrows(DiwanDatabaseException.class,
                 () -> external.transaction(tx -> titled(SQLiteQuery.of(tx), "Refused").save()));
+        assertEquals(DiwanDatabaseErrorCode.AFTER_COMMIT_UNAVAILABLE, error.errorCode());
 
         assertTrue(error.getMessage().contains(Article.class.getName()), error.getMessage());
         assertTrue(seen.isEmpty());
@@ -309,9 +316,12 @@ class ModelAfterCommitTest {
             Article article = Article.QUERY.on(SQLiteQuery.of(tx)).make(Map.of("title", "Row"));
             article.setAttribute("id", 7);
             article.markExisting();
-            assertThrows(IllegalStateException.class, article::delete);
-            assertThrows(IllegalStateException.class, article::restore);
-            assertThrows(IllegalStateException.class, article::forceDelete);
+            assertEquals(DiwanDatabaseErrorCode.AFTER_COMMIT_UNAVAILABLE,
+                    assertThrows(DiwanDatabaseException.class, article::delete).errorCode());
+            assertEquals(DiwanDatabaseErrorCode.AFTER_COMMIT_UNAVAILABLE,
+                    assertThrows(DiwanDatabaseException.class, article::restore).errorCode());
+            assertEquals(DiwanDatabaseErrorCode.AFTER_COMMIT_UNAVAILABLE,
+                    assertThrows(DiwanDatabaseException.class, article::forceDelete).errorCode());
             return null;
         });
 
@@ -332,8 +342,10 @@ class ModelAfterCommitTest {
             Article article = Article.QUERY.on(SQLiteQuery.of(tx)).make(Map.of("title", "Counted"));
             article.setAttribute("id", 1);
             article.markExisting();
-            assertThrows(IllegalStateException.class, () -> article.increment("views"));
-            assertThrows(IllegalStateException.class, () -> article.decrement("views"));
+            assertEquals(DiwanDatabaseErrorCode.AFTER_COMMIT_UNAVAILABLE,
+                    assertThrows(DiwanDatabaseException.class, () -> article.increment("views")).errorCode());
+            assertEquals(DiwanDatabaseErrorCode.AFTER_COMMIT_UNAVAILABLE,
+                    assertThrows(DiwanDatabaseException.class, () -> article.decrement("views")).errorCode());
             return null;
         });
 
@@ -394,7 +406,8 @@ class ModelAfterCommitTest {
         Article.QUERY.events().afterCommit().saved(this::remember);
 
         strict.transaction(tx -> {
-            assertThrows(IllegalStateException.class, () -> titled(SQLiteQuery.of(strict), "Root").save());
+            assertEquals(DiwanDatabaseErrorCode.ROOT_CONNECTION_IN_TRANSACTION,
+                    assertThrows(DiwanDatabaseException.class, () -> titled(SQLiteQuery.of(strict), "Root").save()).errorCode());
             return null;
         });
 

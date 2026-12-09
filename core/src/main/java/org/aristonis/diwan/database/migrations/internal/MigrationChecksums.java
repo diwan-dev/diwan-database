@@ -1,5 +1,7 @@
 package org.aristonis.diwan.database.migrations.internal;
 
+import org.aristonis.diwan.database.exception.internal.MigrationErrors;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.aristonis.diwan.database.Internal;
 import org.aristonis.diwan.database.exception.MigrationChecksumException;
 import org.aristonis.diwan.database.migrations.Migration;
@@ -23,15 +25,16 @@ public final class MigrationChecksums {
      *
      * @param migration the migration, never {@code null}
      * @return the checksum, or empty when the migration declares none
-     * @throws IllegalStateException if the value is null, blank, longer than the column or holds
-     *     control characters
+     * @throws DiwanDatabaseException with code {@code INVALID_MIGRATION_CHECKSUM} if the value is null,
+     *     blank, longer than the column or holds control characters
      */
     @Internal
     public static Optional<String> declared(Migration migration) {
         Optional<String> declared = migration.checksum();
         if (declared == null) {
-            throw new IllegalStateException(
-                    "The checksum of " + migration.name() + " is null; return Optional.empty()");
+            String name = String.valueOf(migration.name());
+            throw MigrationErrors.invalidMigrationChecksum(
+                    "The checksum of " + name + " is null; return Optional.empty()", name);
         }
         if (declared.isPresent()) {
             String value = declared.get();
@@ -40,8 +43,9 @@ public final class MigrationChecksums {
                 isValid = !Character.isISOControl(value.charAt(i));
             }
             if (!isValid) {
-                throw new IllegalStateException("The checksum of " + migration.name() + " must be 1 to "
-                        + MigrationChecksum.LENGTH + " characters without control characters");
+                String name = String.valueOf(migration.name());
+                throw MigrationErrors.invalidMigrationChecksum("The checksum of " + name + " must be 1 to "
+                        + MigrationChecksum.LENGTH + " characters without control characters", name);
             }
         }
         return declared;
@@ -75,8 +79,8 @@ public final class MigrationChecksums {
      *
      * @param stored the stored checksums by migration name
      * @param migrations the migrations to compare
-     * @throws IllegalStateException if a migration declares a null, blank, too long or
-     *     control-character checksum, whether or not it ran
+     * @throws DiwanDatabaseException with code {@code INVALID_MIGRATION_CHECKSUM} if a migration declares a
+     *     null, blank, too long or control-character checksum, whether or not it ran
      * @throws MigrationChecksumException if a stored and a declared checksum differ
      */
     @Internal

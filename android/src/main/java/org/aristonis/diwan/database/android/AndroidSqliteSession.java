@@ -23,6 +23,8 @@ import java.util.OptionalInt;
 import java.util.Set;
 import java.util.regex.Pattern;
 import org.aristonis.diwan.database.TransactionOptions;
+import org.aristonis.diwan.database.exception.internal.ConnectionErrors;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.aristonis.diwan.database.exception.DiwanError;
 import org.aristonis.diwan.database.exception.DriverException;
 import org.aristonis.diwan.database.driver.DriverFailureKind;
@@ -118,11 +120,12 @@ final class AndroidSqliteSession implements DriverSession {
     /**
      * {@inheritDoc}
      *
-     * @throws UnsupportedOperationException always, since SQLite has no per-statement lock wait
+     * @throws DiwanDatabaseException always, with code {@code UNSUPPORTED_BY_DRIVER}, since SQLite has no
+     *     per-statement lock wait
      */
     @Override
     public LockWaitGuard statementLockWait(long millis) {
-        throw new UnsupportedOperationException(
+        throw ConnectionErrors.unsupportedByDriver(
                 "A lock wait timeout on a single statement is not supported by SQLite; use TransactionOptions.lockWait");
     }
 
@@ -376,10 +379,11 @@ final class AndroidSqliteSession implements DriverSession {
     public void begin() {
         ensureOpen();
         if (hasBegun) {
-            throw new IllegalStateException("A transaction is already open");
+            throw ConnectionErrors.transactionAlreadyActive("A transaction is already open");
         }
         if (database.inTransaction()) {
-            throw new IllegalStateException("The thread is already inside a transaction this session did not begin");
+            throw ConnectionErrors.externalTransactionActive(
+                    "The thread is already inside a transaction this session did not begin");
         }
         try {
             if (isNonExclusive) {
@@ -483,7 +487,7 @@ final class AndroidSqliteSession implements DriverSession {
         checkName(name);
         String key = name.toLowerCase(Locale.ROOT);
         if (savepoints.contains(key)) {
-            throw new IllegalArgumentException("savepoint already exists: " + name);
+            throw ConnectionErrors.savepointAlreadyExists("savepoint already exists: " + name, name);
         }
         executeUnprepared("savepoint " + name);
         savepoints.add(key);
@@ -560,8 +564,8 @@ final class AndroidSqliteSession implements DriverSession {
             }
         }
         if (database.inTransaction()) {
-            throw new IllegalStateException("A transaction opened by raw SQL is still open after "
-                    + MAX_FOREIGN_TRANSACTION_DEPTH + " attempts to end it");
+            throw ConnectionErrors.externalTransactionNotEnded("A transaction opened by raw SQL is still open after "
+                    + MAX_FOREIGN_TRANSACTION_DEPTH + " attempts to end it", MAX_FOREIGN_TRANSACTION_DEPTH);
         }
     }
 
@@ -627,10 +631,10 @@ final class AndroidSqliteSession implements DriverSession {
     private void requireOwner() {
         Thread current = owner == null ? null : owner.get();
         if (current == null) {
-            throw new IllegalStateException("The transaction's owning thread has ended");
+            throw ConnectionErrors.transactionWrongThread("The transaction's owning thread has ended");
         }
         if (current != Thread.currentThread()) {
-            throw new IllegalStateException("The transaction belongs to thread " + ownerName
+            throw ConnectionErrors.transactionWrongThread("The transaction belongs to thread " + ownerName
                     + "; Android lets only that thread end it");
         }
     }
@@ -699,7 +703,8 @@ final class AndroidSqliteSession implements DriverSession {
         if (value instanceof Instant) {
             return OffsetDateTime.ofInstant((Instant) value, ZoneOffset.UTC).toString();
         }
-        throw new IllegalArgumentException("Unsupported binding type " + value.getClass().getName());
+        throw ConnectionErrors.unsupportedBindingType(
+                "Unsupported binding type " + value.getClass().getName(), value.getClass().getName());
     }
 
     private static Object read(Cursor cursor, int column) {
@@ -740,7 +745,7 @@ final class AndroidSqliteSession implements DriverSession {
 
     private static void checkName(String name) {
         if (name == null || !SAVEPOINT_NAME.matcher(name).matches()) {
-            throw new IllegalArgumentException(
+            throw ConnectionErrors.invalidSavepointName(
                     "savepoint name must be 1 to 30 ASCII letters, digits or underscores, not starting with a digit");
         }
     }
@@ -750,20 +755,20 @@ final class AndroidSqliteSession implements DriverSession {
         // SQLite compares savepoint names without case.
         int at = savepoints.indexOf(name.toLowerCase(Locale.ROOT));
         if (at < 0) {
-            throw new IllegalArgumentException("no such savepoint: " + name);
+            throw ConnectionErrors.savepointNotFound("no such savepoint: " + name, name);
         }
         return at;
     }
 
     private void requireBegun() {
         if (!hasBegun) {
-            throw new IllegalStateException("No transaction is open");
+            throw ConnectionErrors.transactionRequired("No transaction is open");
         }
     }
 
     private void ensureOpen() {
         if (isClosed) {
-            throw new IllegalStateException("The session is closed");
+            throw ConnectionErrors.sessionClosed("The session is closed");
         }
     }
 }

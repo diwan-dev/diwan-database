@@ -1,7 +1,6 @@
 package org.aristonis.diwan.database.sqlite;
 
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.file.FileAlreadyExistsException;
 import java.nio.file.Files;
 import java.nio.file.InvalidPathException;
@@ -10,6 +9,7 @@ import java.nio.file.Paths;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 
 /**
  * Creates and drops SQLite databases, which are plain files.
@@ -37,9 +37,11 @@ final class SQLiteDatabaseFiles {
      *
      * @param name the path of the new file, never {@code null}
      * @param template the path of the file to copy, or {@code null} for an empty database
-     * @throws IllegalArgumentException if {@code name} is an in-memory spelling, is not a valid path, or
-     *     {@code template} is not an existing file
-     * @throws UncheckedIOException if the file exists already or cannot be written; a partial file this
+     * @throws DiwanDatabaseException with code {@code IN_MEMORY_DATABASE_HAS_NO_FILE} if {@code name} is an
+     *     in-memory spelling, {@code INVALID_FILE_PATH} if it is not a valid path, or
+     *     {@code TEMPLATE_FILE_NOT_FOUND} if {@code template} is not an existing file
+     * @throws DiwanDatabaseException with code {@code DATABASE_FILE_FAILED} if the file exists already or cannot
+     *     be written; a partial file this
      *     call made is deleted first
      */
     static void create(String name, String template) {
@@ -52,13 +54,15 @@ final class SQLiteDatabaseFiles {
      * @param name the path of the new file, never {@code null}
      * @param template the path of the file to copy, or {@code null} for an empty database
      * @param copier copies the template to the target, never {@code null}
-     * @throws IllegalArgumentException if {@code name} is an in-memory spelling, is not a valid path, or
-     *     {@code template} is not an existing file
-     * @throws UncheckedIOException if the file exists already or cannot be written
+     * @throws DiwanDatabaseException with code {@code IN_MEMORY_DATABASE_HAS_NO_FILE} if {@code name} is an
+     *     in-memory spelling, {@code INVALID_FILE_PATH} if it is not a valid path, or
+     *     {@code TEMPLATE_FILE_NOT_FOUND} if {@code template} is not an existing file
+     * @throws DiwanDatabaseException with code {@code DATABASE_FILE_FAILED} if the file exists already or cannot
+     *     be written
      */
     static void create(String name, String template, FileCopier copier) {
         if (SQLiteNames.isMemoryTarget(name)) {
-            throw new IllegalArgumentException("Cannot create the SQLite database [" + name
+            throw SqliteErrors.inMemoryDatabaseHasNoFile("Cannot create the SQLite database [" + name
                     + "]: an in-memory database has no file to create");
         }
         Path target = pathOf(name);
@@ -69,11 +73,11 @@ final class SQLiteDatabaseFiles {
             }
             Path source = pathOf(template);
             if (!Files.isRegularFile(source)) {
-                throw new IllegalArgumentException("Template database file [" + template + "] does not exist");
+                throw SqliteErrors.templateFileNotFound("Template database file [" + template + "] does not exist");
             }
             copyOrClean(copier, source, target);
         } catch (IOException e) {
-            throw new UncheckedIOException("Cannot create the SQLite database file [" + name + "]: "
+            throw SqliteErrors.databaseFileFailed("Cannot create the SQLite database file [" + name + "]: "
                     + e.getClass().getSimpleName(), e);
         }
     }
@@ -113,12 +117,13 @@ final class SQLiteDatabaseFiles {
      *
      * @param name the path of the file, never {@code null}
      * @return {@code true} if the database file existed and was deleted, {@code false} if it was absent
-     * @throws IllegalArgumentException if {@code name} is an in-memory spelling or not a valid path
-     * @throws UncheckedIOException if a file exists but cannot be deleted
+     * @throws DiwanDatabaseException with code {@code IN_MEMORY_DATABASE_HAS_NO_FILE} if {@code name} is an
+     *     in-memory spelling, or {@code INVALID_FILE_PATH} if it is not a valid path
+     * @throws DiwanDatabaseException with code {@code DATABASE_FILE_FAILED} if a file exists but cannot be deleted
      */
     static boolean dropIfExists(String name) {
         if (SQLiteNames.isMemoryTarget(name)) {
-            throw new IllegalArgumentException("Cannot drop the SQLite database [" + name
+            throw SqliteErrors.inMemoryDatabaseHasNoFile("Cannot drop the SQLite database [" + name
                     + "]: an in-memory database has no file to delete");
         }
         Path target = pathOf(name);
@@ -129,7 +134,7 @@ final class SQLiteDatabaseFiles {
             }
             return existed;
         } catch (IOException e) {
-            throw new UncheckedIOException("Cannot delete the SQLite database file [" + name + "]: "
+            throw SqliteErrors.databaseFileFailed("Cannot delete the SQLite database file [" + name + "]: "
                     + e.getClass().getSimpleName(), e);
         }
     }
@@ -138,7 +143,7 @@ final class SQLiteDatabaseFiles {
         try {
             return Paths.get(text);
         } catch (InvalidPathException e) {
-            throw new IllegalArgumentException("[" + text + "] is not a valid file path", e);
+            throw SqliteErrors.invalidFilePath("[" + text + "] is not a valid file path", e);
         }
     }
 }

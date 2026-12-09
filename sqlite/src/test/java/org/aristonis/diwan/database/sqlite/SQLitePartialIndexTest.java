@@ -8,6 +8,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.nio.file.Path;
 import java.util.Arrays;
 import org.aristonis.diwan.database.Connection;
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.aristonis.diwan.database.exception.QueryException;
 import org.aristonis.diwan.database.schema.IndexInfo;
 import org.aristonis.diwan.database.schema.Schema;
@@ -168,8 +170,9 @@ class SQLitePartialIndexTest {
         createRuns();
         schema.table("runs", t -> t.index(Arrays.asList("code"), "runs_started").where("outcome", "STARTED"));
 
-        UnsupportedOperationException error = assertThrows(UnsupportedOperationException.class,
+        DiwanDatabaseException error = assertThrows(DiwanDatabaseException.class,
                 () -> old.table("runs", t -> t.renameColumn("outcome", "state")));
+        assertEquals(DiwanDatabaseErrorCode.UNSUPPORTED_SCHEMA_CHANGE, error.errorCode());
 
         assertTrue(error.getMessage().contains("runs_started"), error.getMessage());
         assertTrue(error.getMessage().contains("outcome"), error.getMessage());
@@ -180,8 +183,9 @@ class SQLitePartialIndexTest {
         createRuns();
         schema.table("runs", t -> t.index(Arrays.asList("code"), "runs_started").where("outcome", "STARTED"));
 
-        UnsupportedOperationException error = assertThrows(UnsupportedOperationException.class,
+        DiwanDatabaseException error = assertThrows(DiwanDatabaseException.class,
                 () -> old.table("runs", t -> t.dropColumn("outcome")));
+        assertEquals(DiwanDatabaseErrorCode.UNSUPPORTED_SCHEMA_CHANGE, error.errorCode());
 
         assertTrue(error.getMessage().contains("runs_started"), error.getMessage());
         assertTrue(error.getMessage().contains("outcome"), error.getMessage());

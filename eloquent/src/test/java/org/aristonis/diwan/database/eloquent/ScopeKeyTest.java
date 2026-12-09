@@ -16,6 +16,8 @@ import java.util.Collections;
 import java.util.function.Consumer;
 import org.aristonis.diwan.database.eloquent.ScopeFixtures.Post;
 import org.aristonis.diwan.database.eloquent.ScopeFixtures.Tag;
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -53,8 +55,9 @@ class ScopeKeyTest {
     void lambdaWithoutNameIsRefusedAndRegistryUnchanged() {
         Scope lambda = (builder, model) -> builder.where("name", "php");
 
-        IllegalArgumentException refused = assertThrows(IllegalArgumentException.class,
+        DiwanDatabaseException refused = assertThrows(DiwanDatabaseException.class,
                 () -> Tag.QUERY.addGlobalScope(lambda));
+        assertEquals(DiwanDatabaseErrorCode.INVALID_GLOBAL_SCOPE, refused.errorCode());
 
         assertTrue(refused.getMessage().contains(NAME_HINT), refused.getMessage());
         assertTrue(Tag.QUERY.getGlobalScopes().isEmpty());
@@ -69,8 +72,9 @@ class ScopeKeyTest {
             }
         };
 
-        IllegalArgumentException refused = assertThrows(IllegalArgumentException.class,
+        DiwanDatabaseException refused = assertThrows(DiwanDatabaseException.class,
                 () -> Tag.QUERY.addGlobalScope(anonymous));
+        assertEquals(DiwanDatabaseErrorCode.INVALID_GLOBAL_SCOPE, refused.errorCode());
 
         assertTrue(refused.getMessage().contains(NAME_HINT), refused.getMessage());
         assertTrue(Tag.QUERY.getGlobalScopes().isEmpty());

@@ -7,11 +7,13 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.Arrays;
 import org.aristonis.diwan.database.Connection;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.aristonis.diwan.database.pgsql.fixtures.PostgresServer;
 import org.aristonis.diwan.database.schema.IndexInfo;
 import org.aristonis.diwan.database.schema.Schema;
 import org.junit.jupiter.api.Test;
 import org.postgresql.ds.PGSimpleDataSource;
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
 
 class PostgresNamesTest {
 
@@ -31,8 +33,9 @@ class PostgresNamesTest {
         String forty = "فهرس_العملاء_حسب_البريد_الالكتروني_والاسم";
 
         assertTrue(forty.length() < 63);
-        assertThrows(IllegalArgumentException.class,
+        DiwanDatabaseException error = assertThrows(DiwanDatabaseException.class,
                 () -> schema.table("t", table -> table.index(Arrays.asList("x"), forty)));
+        assertEquals(DiwanDatabaseErrorCode.INVALID_INDEX_DEFINITION, error.errorCode());
     }
 
     @Test

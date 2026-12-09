@@ -63,7 +63,7 @@ public final class ConnectionConfig {
      * @param name the connection name, never {@code null} or blank
      * @return a new builder, never {@code null}
      * @throws NullPointerException if {@code name} is {@code null}
-     * @throws IllegalArgumentException if {@code name} is blank
+     * @throws DatabaseConfigException with code {@code INVALID_CONFIG} if {@code name} is blank
      */
     public static Builder builder(String name) {
         return new Builder(name);
@@ -308,7 +308,7 @@ public final class ConnectionConfig {
         private Builder(String name) {
             Objects.requireNonNull(name, "name");
             if (name.trim().isEmpty()) {
-                throw new IllegalArgumentException("name must not be blank");
+                throw new DatabaseConfigException("name must not be blank", null, null);
             }
             this.name = name;
         }
@@ -439,13 +439,13 @@ public final class ConnectionConfig {
          * @param value the option value, never {@code null}
          * @return this builder
          * @throws NullPointerException if an argument is {@code null}
-         * @throws IllegalArgumentException if {@code key} is blank
+         * @throws DatabaseConfigException with code {@code INVALID_CONFIG} if {@code key} is blank
          */
         public Builder option(String key, String value) {
             Objects.requireNonNull(key, "key");
             Objects.requireNonNull(value, "value");
             if (key.trim().isEmpty()) {
-                throw new IllegalArgumentException("option key must not be blank");
+                throw new DatabaseConfigException("option key must not be blank", null, null);
             }
             options.put(key, value);
             return this;

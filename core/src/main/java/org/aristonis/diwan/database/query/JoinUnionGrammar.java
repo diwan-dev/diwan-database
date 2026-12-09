@@ -7,6 +7,8 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
+import org.aristonis.diwan.database.exception.internal.QueryErrors;
 
 /**
  * The join, union and insert-from-select layer of {@link QueryGrammar}, with the hooks a database
@@ -137,7 +139,7 @@ abstract class JoinUnionGrammar extends WhereGrammar {
      * @param query the query, never {@code null}
      * @param joins the joins, never {@code null}
      * @return the SQL, or an empty string when there are no joins
-     * @throws UnsupportedOperationException if a condition is not supported
+     * @throws DiwanDatabaseException with code {@code UNSUPPORTED_BY_DRIVER} if a condition is not supported
      */
     protected String compileJoins(Builder query, List<JoinClause> joins) {
         List<String> sql = new ArrayList<>(joins.size());
@@ -158,12 +160,12 @@ abstract class JoinUnionGrammar extends WhereGrammar {
      *
      * @param union the union, never {@code null}
      * @return the SQL, never {@code null}
-     * @throws UnsupportedOperationException if the grammar does not support a clause
-     * @throws IllegalArgumentException if the part has a row lock
+     * @throws DiwanDatabaseException with code {@code UNSUPPORTED_BY_DRIVER} if the grammar does not support a clause
+     * @throws DiwanDatabaseException if the part has a row lock
      */
     protected String compileUnion(Union union) {
         if (union.builder().getLock().isPresent()) {
-            throw new IllegalArgumentException("A union part cannot carry a row lock");
+            throw QueryErrors.rowLockInUnion("A union part cannot carry a row lock");
         }
         return (union.isAll() ? " union all " : " union ") + wrapUnion(compileSelect(union.builder()));
     }
@@ -190,8 +192,8 @@ abstract class JoinUnionGrammar extends WhereGrammar {
      * @param query the query, never {@code null}
      * @param lock the lock, never {@code null}
      * @return the SQL, an empty string when nothing is written, never {@code null}
-     * @throws IllegalArgumentException if the query has unions
-     * @throws UnsupportedOperationException if the strength or wait cannot be written
+     * @throws DiwanDatabaseException if the query has unions
+     * @throws DiwanDatabaseException with code {@code UNSUPPORTED_BY_DRIVER} if the strength or wait cannot be written
      */
     protected String compileLock(Builder query, RowLock lock) {
         checkLockable(query);
@@ -211,11 +213,11 @@ abstract class JoinUnionGrammar extends WhereGrammar {
      * Refuses a row lock on a query with unions, which PostgreSQL rejects.
      *
      * @param query the query, never {@code null}
-     * @throws IllegalArgumentException if the query has unions
+     * @throws DiwanDatabaseException if the query has unions
      */
     protected final void checkLockable(Builder query) {
         if (!query.unions.isEmpty()) {
-            throw new IllegalArgumentException("A union cannot carry a row lock");
+            throw QueryErrors.rowLockInUnion("A union cannot carry a row lock");
         }
     }
 
@@ -260,7 +262,7 @@ abstract class JoinUnionGrammar extends WhereGrammar {
      * @param columns the target columns, as for {@link QueryGrammar#compileInsertUsing}
      * @param sql the subquery's SQL, never {@code null}
      * @return the SQL, never {@code null}
-     * @throws UnsupportedOperationException always, in the base grammar
+     * @throws DiwanDatabaseException with code {@code UNSUPPORTED_BY_DRIVER} always, in the base grammar
      */
     public String compileInsertOrIgnoreUsing(Builder query, List<String> columns, String sql) {
         throw unsupported("Inserting while ignoring errors");
@@ -276,7 +278,7 @@ abstract class JoinUnionGrammar extends WhereGrammar {
      * @param query the query naming the target table, never {@code null}
      * @param rows the rows, never {@code null} or empty, as for {@link QueryGrammar#compileInsert}
      * @return the SQL, never {@code null}
-     * @throws UnsupportedOperationException always, in the base grammar
+     * @throws DiwanDatabaseException with code {@code UNSUPPORTED_BY_DRIVER} always, in the base grammar
      */
     protected String compileInsertOrIgnore(Builder query, List<? extends Map<String, ?>> rows) {
         throw unsupported("Inserting while ignoring errors");
@@ -293,7 +295,7 @@ abstract class JoinUnionGrammar extends WhereGrammar {
      * @param values the columns to set to a given value, never {@code null}; with {@code excluded}
      *     both empty, a conflicting row is left as it is
      * @return the SQL, never {@code null}
-     * @throws UnsupportedOperationException always, in the base grammar
+     * @throws DiwanDatabaseException with code {@code UNSUPPORTED_BY_DRIVER} always, in the base grammar
      */
     protected String compileUpsert(Builder query, List<? extends Map<String, ?>> rows, List<String> uniqueBy,
             List<String> excluded, Map<String, ?> values) {
@@ -321,7 +323,7 @@ abstract class JoinUnionGrammar extends WhereGrammar {
      * them here.
      *
      * @param databaseVersion the version the driver reports, never {@code null}
-     * @throws UnsupportedOperationException if the version is too old, or cannot be read
+     * @throws DiwanDatabaseException if the version is too old, or cannot be read
      */
     protected void checkUpsert(String databaseVersion) {
         // Every version is accepted by default.
@@ -341,7 +343,7 @@ abstract class JoinUnionGrammar extends WhereGrammar {
      * @param columns the compiled {@code set} list, never {@code null}
      * @param where the compiled where clause, never {@code null}, may be empty
      * @return the SQL, never {@code null}
-     * @throws UnsupportedOperationException always, in the base grammar
+     * @throws DiwanDatabaseException with code {@code UNSUPPORTED_BY_DRIVER} always, in the base grammar
      */
     protected String compileUpdateWithJoins(Builder query, String table, String columns, String where) {
         throw unsupported("Update with joins");
@@ -355,7 +357,7 @@ abstract class JoinUnionGrammar extends WhereGrammar {
      * @param table the wrapped table, never {@code null}
      * @param where the compiled where clause, never {@code null}, may be empty
      * @return the SQL, never {@code null}
-     * @throws UnsupportedOperationException always, in the base grammar
+     * @throws DiwanDatabaseException with code {@code UNSUPPORTED_BY_DRIVER} always, in the base grammar
      */
     protected String compileDeleteWithJoins(Builder query, String table, String where) {
         throw unsupported("Delete with joins");

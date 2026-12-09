@@ -1,5 +1,7 @@
 package org.aristonis.diwan.database.schema;
 
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
+import org.aristonis.diwan.database.exception.internal.SchemaErrors;
 import org.aristonis.diwan.database.schema.grammar.Command;
 
 import java.util.ArrayList;
@@ -45,13 +47,13 @@ public final class Blueprint extends BlueprintHelpers {
      *
      * @apiNote A temporary table lives on one connection: use it inside a transaction, or on a
      *     database that keeps a single connection.
-     * @throws IllegalStateException if the blueprint changes an existing table, or can no longer
-     *     be changed
+     * @throws DiwanDatabaseException if the blueprint changes an existing table, or can no longer be
+     *     changed
      */
     public void temporary() {
         ensureOpen();
         if (!isCreating) {
-            throw new IllegalStateException("temporary() applies only to Schema.create; table " + table
+            throw SchemaErrors.invalidBlueprint("temporary() applies only to Schema.create; table " + table
                     + " already exists");
         }
         isTemporary = true;
@@ -64,7 +66,7 @@ public final class Blueprint extends BlueprintHelpers {
      * @param text the comment, never {@code null}; empty removes the comment where the database
      *     supports one
      * @throws NullPointerException if {@code text} is {@code null}
-     * @throws IllegalStateException if the blueprint can no longer be changed
+     * @throws DiwanDatabaseException if the blueprint can no longer be changed
      */
     public void comment(String text) {
         ensureOpen();
@@ -78,8 +80,8 @@ public final class Blueprint extends BlueprintHelpers {
      * @return the column definition; {@link ForeignIdColumnDefinition#constrained()} adds the key
      *     to the source's table, never {@code null}
      * @throws NullPointerException if {@code source} or one of its values is {@code null}
-     * @throws IllegalArgumentException if a name is empty or has a control character
-     * @throws IllegalStateException if the blueprint can no longer be changed
+     * @throws DiwanDatabaseException if a name is empty or has a control character, or the blueprint can no
+     *     longer be changed
      */
     public ForeignIdColumnDefinition foreignIdFor(ForeignKeySource source) {
         return foreignIdFor(source, null);
@@ -95,8 +97,8 @@ public final class Blueprint extends BlueprintHelpers {
      * @param column the column name; {@code null} means the source's foreign key name
      * @return the column definition, never {@code null}
      * @throws NullPointerException if {@code source} or one of its values is {@code null}
-     * @throws IllegalArgumentException if a name is empty or has a control character
-     * @throws IllegalStateException if the blueprint can no longer be changed
+     * @throws DiwanDatabaseException if a name is empty or has a control character, or the blueprint can no
+     *     longer be changed
      */
     public ForeignIdColumnDefinition foreignIdFor(ForeignKeySource source, String column) {
         Objects.requireNonNull(source, "source");
@@ -127,19 +129,19 @@ public final class Blueprint extends BlueprintHelpers {
      * on columns.
      *
      * @param maxIdentifierLength the grammar's longest identifier
-     * @throws IllegalArgumentException if the blueprint is invalid
+     * @throws DiwanDatabaseException if the blueprint is invalid
      */
     void prepare(int maxIdentifierLength) {
         if (isPrepared) {
             return;
         }
         if (isCreating && columns.isEmpty()) {
-            throw new IllegalArgumentException("A table needs at least one column");
+            throw SchemaErrors.invalidBlueprint("A table needs at least one column");
         }
         Set<String> seen = new HashSet<>();
         for (ColumnDefinition column : columns) {
             if (!seen.add(column.name().toLowerCase(Locale.ROOT))) {
-                throw new IllegalArgumentException("The same column is added or changed twice");
+                throw SchemaErrors.invalidBlueprint("The same column is added or changed twice");
             }
             checkChange(column);
         }
@@ -186,24 +188,24 @@ public final class Blueprint extends BlueprintHelpers {
         boolean dropsFluent = column.dropsUnique() || column.dropsIndex() || column.dropsPrimary();
         if (!column.isChange()) {
             if (dropsFluent) {
-                throw new IllegalArgumentException("unique(false), index(false) and primary(false) need change() on"
+                throw SchemaErrors.invalidColumnDefinition("unique(false), index(false) and primary(false) need change() on"
                         + " column " + column.name());
             }
             return;
         }
         if (isCreating) {
-            throw new IllegalArgumentException("change() applies only to an existing table; column " + column.name()
+            throw SchemaErrors.invalidBlueprint("change() applies only to an existing table; column " + column.name()
                     + " is in a new one");
         }
         if (column.isAutoIncrement()) {
-            throw new IllegalArgumentException("A column cannot be changed to auto-increment: " + column.name());
+            throw SchemaErrors.invalidColumnDefinition("A column cannot be changed to auto-increment: " + column.name());
         }
         for (Command command : commands) {
             if (Command.RENAME_COLUMN.equals(command.name())
                     && (command.string(Command.FROM).equalsIgnoreCase(column.name())
                     || command.string(Command.TO).equalsIgnoreCase(column.name()))) {
                 // Whether the change means the old or the new name depends on order the blueprint does not keep.
-                throw new IllegalArgumentException("Column " + column.name() + " is changed and renamed in one"
+                throw SchemaErrors.invalidColumnDefinition("Column " + column.name() + " is changed and renamed in one"
                         + " call; split them into two calls");
             }
         }
@@ -278,7 +280,7 @@ public final class Blueprint extends BlueprintHelpers {
         String name = requested != null ? requested : defaultName(type, columns);
         checkLength(name, requested == null, maxIdentifierLength);
         if (!indexes.add(name.toLowerCase(Locale.ROOT))) {
-            throw new IllegalArgumentException("The same index name is used twice");
+            throw SchemaErrors.invalidIndexDefinition("The same index name is used twice");
         }
         Map<String, Object> attributes = new LinkedHashMap<>();
         attributes.put(Command.INDEX, name);
@@ -293,9 +295,9 @@ public final class Blueprint extends BlueprintHelpers {
             return name;
         }
         if (isGenerated) {
-            throw new IllegalArgumentException("The generated index name is longer than " + maxIdentifierLength
+            throw SchemaErrors.invalidIndexDefinition("The generated index name is longer than " + maxIdentifierLength
                     + " bytes (UTF-8); pass a name");
         }
-        throw new IllegalArgumentException("An index name is longer than " + maxIdentifierLength + " bytes (UTF-8)");
+        throw SchemaErrors.invalidIndexDefinition("An index name is longer than " + maxIdentifierLength + " bytes (UTF-8)");
     }
 }

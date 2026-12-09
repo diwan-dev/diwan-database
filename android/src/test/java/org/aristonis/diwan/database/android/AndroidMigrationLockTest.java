@@ -12,6 +12,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 import org.aristonis.diwan.database.Connection;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.aristonis.diwan.database.manager.ConnectionConfig;
 import org.aristonis.diwan.database.migrations.FileMigrationLock;
 import org.aristonis.diwan.database.migrations.Migration;
@@ -89,7 +90,7 @@ public class AndroidMigrationLockTest {
             isLockFilePresent.set(lockFile.exists());
             try {
                 new FileMigrationLock(() -> database, 0, TimeUnit.MILLISECONDS).acquire();
-            } catch (IllegalStateException e) {
+            } catch (DiwanDatabaseException e) {
                 second.set(e);
             }
         });

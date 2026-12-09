@@ -10,6 +10,8 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import org.aristonis.diwan.database.Connection;
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.aristonis.diwan.database.exception.QueryException;
 import org.aristonis.diwan.database.pgsql.fixtures.PostgresServer;
 import org.aristonis.diwan.database.query.LengthAwarePage;
@@ -114,10 +116,11 @@ class PostgresRowLockTest {
     void aLockedSelectOutsideATransactionIsRefused() {
         QueryFactory factory = PostgresQuery.of(items());
 
-        IllegalStateException error = assertThrows(IllegalStateException.class,
+        DiwanDatabaseException error = assertThrows(DiwanDatabaseException.class,
                 () -> factory.table("items").lockForUpdate().get());
+        assertEquals(DiwanDatabaseErrorCode.TRANSACTION_REQUIRED, error.errorCode());
 
-        assertEquals("A row lock outside a transaction is released at once; run the query inside transaction(...)",
+        assertEquals("diwan.database.TRANSACTION_REQUIRED: A row lock outside a transaction is released at once; run the query inside transaction(...)",
                 error.getMessage());
     }
 

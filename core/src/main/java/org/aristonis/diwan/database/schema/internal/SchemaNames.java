@@ -2,6 +2,8 @@ package org.aristonis.diwan.database.schema.internal;
 
 import org.aristonis.diwan.database.Internal;
 import java.util.Objects;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
+import org.aristonis.diwan.database.exception.internal.SchemaErrors;
 
 /** Checks table, column and index names before they reach a grammar. */
 @Internal
@@ -20,17 +22,17 @@ public final class SchemaNames {
      * @param name the name, may be {@code null}
      * @return the same name
      * @throws NullPointerException if {@code name} is {@code null}
-     * @throws IllegalArgumentException if the name is empty or has a control character
+     * @throws DiwanDatabaseException if the name is empty or has a control character
      */
     @Internal
     public static String check(String kind, String name) {
         Objects.requireNonNull(name, kind);
         if (name.isEmpty()) {
-            throw new IllegalArgumentException("The " + kind + " name is empty");
+            throw SchemaErrors.invalidSchemaName("The " + kind + " name is empty");
         }
         for (int i = 0; i < name.length(); i++) {
             if (Character.isISOControl(name.charAt(i))) {
-                throw new IllegalArgumentException("The " + kind + " name contains a control character");
+                throw SchemaErrors.invalidSchemaName("The " + kind + " name contains a control character");
             }
         }
         return name;

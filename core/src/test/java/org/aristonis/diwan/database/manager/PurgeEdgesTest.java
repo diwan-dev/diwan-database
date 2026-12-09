@@ -2,8 +2,10 @@ package org.aristonis.diwan.database.manager;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
+import java.io.IOException;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -11,6 +13,8 @@ import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 import javax.sql.DataSource;
 import org.aristonis.diwan.database.Connection;
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.aristonis.diwan.database.query.Processor;
 import org.aristonis.diwan.database.query.QueryFactory;
 import org.aristonis.diwan.database.query.QueryGrammar;
@@ -54,6 +58,21 @@ class PurgeEdgesTest {
         @Override
         public void close() {
             throw new IllegalStateException("the pool is dead");
+        }
+    }
+
+    /** A pool whose shutdown fails with a checked error. */
+    private static final class CheckedClosePool extends SQLiteDataSource implements AutoCloseable {
+        private final IOException failure;
+
+        CheckedClosePool(IOException failure) {
+            this.failure = failure;
+            setUrl("jdbc:sqlite::memory:");
+        }
+
+        @Override
+        public void close() throws IOException {
+            throw failure;
         }
     }
 
@@ -133,6 +152,33 @@ class PurgeEdgesTest {
 
         assertEquals(0, failure.getSuppressed().length);
         manager.close();
+    }
+
+    @Test
+    void aDataSourceThatFailsToCloseWithACheckedErrorIsReportedWithTheConnectionName() {
+        IOException cause = new IOException("socket gone");
+        DatabaseManager manager = DatabaseManager.builder().config(ManagerFixtures.config("main"))
+                .connector(new SourceConnector())
+                .dataSource("main", () -> new CheckedClosePool(cause)).build();
+        manager.connection();
+
+        DiwanDatabaseException failure = assertThrows(DiwanDatabaseException.class, () -> manager.purge("main"));
+
+        assertEquals(DiwanDatabaseErrorCode.DATA_SOURCE_CLOSE_FAILED, failure.errorCode());
+        assertEquals("main", failure.context().get("connection"));
+        assertSame(cause, failure.getCause());
+    }
+
+    @Test
+    void registeringASecondDataSourceForOneConnectionIsRefused() {
+        DatabaseManager.Builder builder = DatabaseManager.builder().config(ManagerFixtures.config("main"))
+                .dataSource("main", () -> file("first.db"));
+
+        DiwanDatabaseException failure = assertThrows(DiwanDatabaseException.class,
+                () -> builder.dataSource("main", () -> file("second.db")));
+
+        assertEquals(DiwanDatabaseErrorCode.DATA_SOURCE_ALREADY_REGISTERED, failure.errorCode());
+        assertEquals("main", failure.context().get("connection"));
     }
 
     private static DeadPool deadPool() {

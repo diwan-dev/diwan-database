@@ -19,6 +19,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.sqlite.SQLiteDataSource;
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 
 class SQLiteChunkingTest {
 
@@ -146,8 +148,10 @@ class SQLiteChunkingTest {
 
     @Test
     void chunkByIdWithoutTheKeyInTheRowsFails() {
-        assertThrows(IllegalStateException.class,
+        DiwanDatabaseException error = assertThrows(DiwanDatabaseException.class,
                 () -> db.table("users").select("name").chunkById(5, rows -> true));
+
+        assertEquals(DiwanDatabaseErrorCode.KEY_COLUMN_MISSING, error.errorCode());
     }
 
     @Test

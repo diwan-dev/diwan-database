@@ -72,7 +72,7 @@ final class DateCast implements Cast<Object>, CastComparator, CastSerializer<Obj
         }
         if (!(value instanceof LocalDate)) {
             throw new InvalidCastException(DiwanDatabaseErrorCode.CAST_FAILED, model.getClass(), key, name,
-                    new IllegalArgumentException("Not a LocalDate: " + value.getClass().getSimpleName()));
+                    "Not a LocalDate: " + value.getClass().getSimpleName(), null);
         }
         return format.format((LocalDate) value);
     }
@@ -92,7 +92,7 @@ final class DateCast implements Cast<Object>, CastComparator, CastSerializer<Obj
             if (!isStored) {
                 // A bare number given to set() has no agreed unit; refusing beats guessing.
                 throw new InvalidCastException(DiwanDatabaseErrorCode.CAST_FAILED, model.getClass(), key, name,
-                        new IllegalArgumentException("A number is ambiguous for a date"));
+                        "A number is ambiguous for a date", null);
             }
             return MomentCast.readStored(model, key, value, name).atOffset(ZoneOffset.UTC).toLocalDate();
         }

@@ -124,7 +124,7 @@ public final class ModelCollection<T extends Model> extends AbstractEnumerableLi
      * row is gone.
      *
      * @return a new collection of new instances, never {@code null}
-     * @throws IllegalStateException if the models have no connection
+     * @throws org.aristonis.diwan.database.exception.DiwanDatabaseException with code {@code NO_CONNECTION_FOR_MODEL} if the models have no connection
      */
     public ModelCollection<T> fresh() {
         if (models.isEmpty()) {
@@ -185,7 +185,7 @@ public final class ModelCollection<T extends Model> extends AbstractEnumerableLi
      * @param relations the relation paths, none {@code null}
      * @return this collection
      * @throws NullPointerException if a path is {@code null}
-     * @throws IllegalArgumentException if the models are of more than one class, or a
+     * @throws org.aristonis.diwan.database.exception.DiwanDatabaseException if the models are of more than one class, or a
      *     {@code name:columns} path lists an empty column
      * @throws org.aristonis.diwan.database.eloquent.exception.RelationNotFoundException if a path
      *     names no relation; checked before any query
@@ -203,7 +203,7 @@ public final class ModelCollection<T extends Model> extends AbstractEnumerableLi
      * @param constraint the constraint on the relation's query, never {@code null}
      * @return this collection
      * @throws NullPointerException if an argument is {@code null}
-     * @throws IllegalArgumentException if the models are of more than one class
+     * @throws org.aristonis.diwan.database.exception.DiwanDatabaseException with code {@code MODEL_CLASS_MISMATCH} if the models are of more than one class
      * @throws org.aristonis.diwan.database.eloquent.exception.RelationNotFoundException if the path
      *     names no relation
      */
@@ -219,7 +219,7 @@ public final class ModelCollection<T extends Model> extends AbstractEnumerableLi
      * @param relations the constraints by relation path, no key or value {@code null}
      * @return this collection
      * @throws NullPointerException if the map, a path or a constraint is {@code null}
-     * @throws IllegalArgumentException if the models are of more than one class
+     * @throws org.aristonis.diwan.database.exception.DiwanDatabaseException with code {@code MODEL_CLASS_MISMATCH} if the models are of more than one class
      * @throws org.aristonis.diwan.database.eloquent.exception.RelationNotFoundException if a path
      *     names no relation
      */
@@ -236,7 +236,7 @@ public final class ModelCollection<T extends Model> extends AbstractEnumerableLi
      * @param relations the relation paths, none {@code null}
      * @return this collection
      * @throws NullPointerException if a path is {@code null}
-     * @throws IllegalArgumentException if the models are of more than one class
+     * @throws org.aristonis.diwan.database.exception.DiwanDatabaseException with code {@code MODEL_CLASS_MISMATCH} if the models are of more than one class
      * @throws org.aristonis.diwan.database.eloquent.exception.RelationNotFoundException if a path
      *     names no relation
      */
@@ -293,7 +293,7 @@ public final class ModelCollection<T extends Model> extends AbstractEnumerableLi
      *     {@code null}; none, or an empty collection, runs nothing
      * @return this collection
      * @throws NullPointerException if a name is {@code null}
-     * @throws IllegalArgumentException if the models are of more than one class
+     * @throws org.aristonis.diwan.database.exception.DiwanDatabaseException with code {@code MODEL_CLASS_MISMATCH} if the models are of more than one class
      * @throws org.aristonis.diwan.database.eloquent.exception.RelationNotFoundException if a name is
      *     not a relation of the model or is a dotted path; checked before any query
      */
@@ -308,10 +308,10 @@ public final class ModelCollection<T extends Model> extends AbstractEnumerableLi
      *     {@code "name as alias"}, no key or value {@code null}; an empty map runs nothing
      * @return this collection
      * @throws NullPointerException if the map, a name or a constraint is {@code null}
-     * @throws IllegalArgumentException if the models are of more than one class
+     * @throws org.aristonis.diwan.database.exception.DiwanDatabaseException with code {@code MODEL_CLASS_MISMATCH} if the models are of more than one class
      * @throws org.aristonis.diwan.database.eloquent.exception.RelationNotFoundException if a name is
      *     not a relation of the model or is a dotted path; checked before any query
-     * @throws IllegalStateException if a constraint uses a clause other than where, limit, offset
+     * @throws org.aristonis.diwan.database.exception.DiwanDatabaseException with code {@code UNSUPPORTED_RELATION_CONSTRAINT} if a constraint uses a clause other than where, limit, offset
      *     or groupBy
      */
     public ModelCollection<T> loadCount(Map<String, Consumer<EloquentBuilder<?>>> relations) {
@@ -327,7 +327,7 @@ public final class ModelCollection<T extends Model> extends AbstractEnumerableLi
      *     never {@code null}
      * @return this collection
      * @throws NullPointerException if an argument is {@code null}
-     * @throws IllegalArgumentException if the models are of more than one class
+     * @throws org.aristonis.diwan.database.exception.DiwanDatabaseException with code {@code MODEL_CLASS_MISMATCH} if the models are of more than one class
      * @throws org.aristonis.diwan.database.eloquent.exception.RelationNotFoundException if a name is
      *     not a relation of the model or is a dotted path; checked before any query
      */
@@ -343,10 +343,10 @@ public final class ModelCollection<T extends Model> extends AbstractEnumerableLi
      * @param column the related column, never {@code null}
      * @return this collection
      * @throws NullPointerException if an argument, a name or a constraint is {@code null}
-     * @throws IllegalArgumentException if the models are of more than one class
+     * @throws org.aristonis.diwan.database.exception.DiwanDatabaseException with code {@code MODEL_CLASS_MISMATCH} if the models are of more than one class
      * @throws org.aristonis.diwan.database.eloquent.exception.RelationNotFoundException if a name is
      *     not a relation of the model or is a dotted path; checked before any query
-     * @throws IllegalStateException if a constraint uses a clause other than where, limit, offset
+     * @throws org.aristonis.diwan.database.exception.DiwanDatabaseException with code {@code UNSUPPORTED_RELATION_CONSTRAINT} if a constraint uses a clause other than where, limit, offset
      *     or groupBy
      */
     public ModelCollection<T> loadMax(Map<String, Consumer<EloquentBuilder<?>>> relations, String column) {
@@ -362,7 +362,7 @@ public final class ModelCollection<T extends Model> extends AbstractEnumerableLi
      *     never {@code null}
      * @return this collection
      * @throws NullPointerException if an argument is {@code null}
-     * @throws IllegalArgumentException if the models are of more than one class
+     * @throws org.aristonis.diwan.database.exception.DiwanDatabaseException with code {@code MODEL_CLASS_MISMATCH} if the models are of more than one class
      * @throws org.aristonis.diwan.database.eloquent.exception.RelationNotFoundException if a name is
      *     not a relation of the model or is a dotted path; checked before any query
      */
@@ -378,10 +378,10 @@ public final class ModelCollection<T extends Model> extends AbstractEnumerableLi
      * @param column the related column, never {@code null}
      * @return this collection
      * @throws NullPointerException if an argument, a name or a constraint is {@code null}
-     * @throws IllegalArgumentException if the models are of more than one class
+     * @throws org.aristonis.diwan.database.exception.DiwanDatabaseException with code {@code MODEL_CLASS_MISMATCH} if the models are of more than one class
      * @throws org.aristonis.diwan.database.eloquent.exception.RelationNotFoundException if a name is
      *     not a relation of the model or is a dotted path; checked before any query
-     * @throws IllegalStateException if a constraint uses a clause other than where, limit, offset
+     * @throws org.aristonis.diwan.database.exception.DiwanDatabaseException with code {@code UNSUPPORTED_RELATION_CONSTRAINT} if a constraint uses a clause other than where, limit, offset
      *     or groupBy
      */
     public ModelCollection<T> loadMin(Map<String, Consumer<EloquentBuilder<?>>> relations, String column) {
@@ -397,7 +397,7 @@ public final class ModelCollection<T extends Model> extends AbstractEnumerableLi
      *     never {@code null}
      * @return this collection
      * @throws NullPointerException if an argument is {@code null}
-     * @throws IllegalArgumentException if the models are of more than one class
+     * @throws org.aristonis.diwan.database.exception.DiwanDatabaseException with code {@code MODEL_CLASS_MISMATCH} if the models are of more than one class
      * @throws org.aristonis.diwan.database.eloquent.exception.RelationNotFoundException if a name is
      *     not a relation of the model or is a dotted path; checked before any query
      */
@@ -413,10 +413,10 @@ public final class ModelCollection<T extends Model> extends AbstractEnumerableLi
      * @param column the related column, never {@code null}
      * @return this collection
      * @throws NullPointerException if an argument, a name or a constraint is {@code null}
-     * @throws IllegalArgumentException if the models are of more than one class
+     * @throws org.aristonis.diwan.database.exception.DiwanDatabaseException with code {@code MODEL_CLASS_MISMATCH} if the models are of more than one class
      * @throws org.aristonis.diwan.database.eloquent.exception.RelationNotFoundException if a name is
      *     not a relation of the model or is a dotted path; checked before any query
-     * @throws IllegalStateException if a constraint uses a clause other than where, limit, offset
+     * @throws org.aristonis.diwan.database.exception.DiwanDatabaseException with code {@code UNSUPPORTED_RELATION_CONSTRAINT} if a constraint uses a clause other than where, limit, offset
      *     or groupBy
      */
     public ModelCollection<T> loadSum(Map<String, Consumer<EloquentBuilder<?>>> relations, String column) {
@@ -432,7 +432,7 @@ public final class ModelCollection<T extends Model> extends AbstractEnumerableLi
      *     never {@code null}
      * @return this collection
      * @throws NullPointerException if an argument is {@code null}
-     * @throws IllegalArgumentException if the models are of more than one class
+     * @throws org.aristonis.diwan.database.exception.DiwanDatabaseException with code {@code MODEL_CLASS_MISMATCH} if the models are of more than one class
      * @throws org.aristonis.diwan.database.eloquent.exception.RelationNotFoundException if a name is
      *     not a relation of the model or is a dotted path; checked before any query
      */
@@ -448,10 +448,10 @@ public final class ModelCollection<T extends Model> extends AbstractEnumerableLi
      * @param column the related column, never {@code null}
      * @return this collection
      * @throws NullPointerException if an argument, a name or a constraint is {@code null}
-     * @throws IllegalArgumentException if the models are of more than one class
+     * @throws org.aristonis.diwan.database.exception.DiwanDatabaseException with code {@code MODEL_CLASS_MISMATCH} if the models are of more than one class
      * @throws org.aristonis.diwan.database.eloquent.exception.RelationNotFoundException if a name is
      *     not a relation of the model or is a dotted path; checked before any query
-     * @throws IllegalStateException if a constraint uses a clause other than where, limit, offset
+     * @throws org.aristonis.diwan.database.exception.DiwanDatabaseException with code {@code UNSUPPORTED_RELATION_CONSTRAINT} if a constraint uses a clause other than where, limit, offset
      *     or groupBy
      */
     public ModelCollection<T> loadAvg(Map<String, Consumer<EloquentBuilder<?>>> relations, String column) {
@@ -466,7 +466,7 @@ public final class ModelCollection<T extends Model> extends AbstractEnumerableLi
      *     {@code null}; none, or an empty collection, runs nothing
      * @return this collection
      * @throws NullPointerException if a name is {@code null}
-     * @throws IllegalArgumentException if the models are of more than one class
+     * @throws org.aristonis.diwan.database.exception.DiwanDatabaseException with code {@code MODEL_CLASS_MISMATCH} if the models are of more than one class
      * @throws org.aristonis.diwan.database.eloquent.exception.RelationNotFoundException if a name is
      *     not a relation of the model or is a dotted path; checked before any query
      */
@@ -482,10 +482,10 @@ public final class ModelCollection<T extends Model> extends AbstractEnumerableLi
      *     {@code "name as alias"}, no key or value {@code null}; an empty map runs nothing
      * @return this collection
      * @throws NullPointerException if the map, a name or a constraint is {@code null}
-     * @throws IllegalArgumentException if the models are of more than one class
+     * @throws org.aristonis.diwan.database.exception.DiwanDatabaseException with code {@code MODEL_CLASS_MISMATCH} if the models are of more than one class
      * @throws org.aristonis.diwan.database.eloquent.exception.RelationNotFoundException if a name is
      *     not a relation of the model or is a dotted path; checked before any query
-     * @throws IllegalStateException if a constraint uses a clause other than where, limit, offset
+     * @throws org.aristonis.diwan.database.exception.DiwanDatabaseException with code {@code UNSUPPORTED_RELATION_CONSTRAINT} if a constraint uses a clause other than where, limit, offset
      *     or groupBy
      */
     public ModelCollection<T> loadExists(Map<String, Consumer<EloquentBuilder<?>>> relations) {
@@ -503,7 +503,7 @@ public final class ModelCollection<T extends Model> extends AbstractEnumerableLi
      *     related row
      * @return this collection
      * @throws NullPointerException if {@code relation} or {@code column} is {@code null}
-     * @throws IllegalArgumentException if {@code function} is not one of those, or the models are
+     * @throws org.aristonis.diwan.database.exception.DiwanDatabaseException if {@code function} is not one of those, or the models are
      *     of more than one class
      * @throws org.aristonis.diwan.database.eloquent.exception.RelationNotFoundException if a name is
      *     not a relation of the model or is a dotted path; checked before any query
@@ -522,11 +522,11 @@ public final class ModelCollection<T extends Model> extends AbstractEnumerableLi
      *     {@code null} for the column of one related row
      * @return this collection
      * @throws NullPointerException if the map, the column, a name or a constraint is {@code null}
-     * @throws IllegalArgumentException if {@code function} is not a supported function, or the
+     * @throws org.aristonis.diwan.database.exception.DiwanDatabaseException if {@code function} is not a supported function, or the
      *     models are of more than one class
      * @throws org.aristonis.diwan.database.eloquent.exception.RelationNotFoundException if a name is
      *     not a relation of the model or is a dotted path; checked before any query
-     * @throws IllegalStateException if a constraint uses a clause other than where, limit, offset
+     * @throws org.aristonis.diwan.database.exception.DiwanDatabaseException with code {@code UNSUPPORTED_RELATION_CONSTRAINT} if a constraint uses a clause other than where, limit, offset
      *     or groupBy
      */
     public ModelCollection<T> loadAggregate(Map<String, Consumer<EloquentBuilder<?>>> relations,
@@ -542,7 +542,7 @@ public final class ModelCollection<T extends Model> extends AbstractEnumerableLi
      * @param column the related column, never {@code null}
      * @return this collection
      * @throws NullPointerException if an argument is {@code null}
-     * @throws IllegalArgumentException if the models are of more than one class
+     * @throws org.aristonis.diwan.database.exception.DiwanDatabaseException with code {@code MODEL_CLASS_MISMATCH} if the models are of more than one class
      * @throws org.aristonis.diwan.database.eloquent.exception.RelationNotFoundException if a name is
      *     not a relation of the model or is a dotted path; checked before any query
      */

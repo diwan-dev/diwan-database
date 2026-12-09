@@ -1,5 +1,6 @@
 package org.aristonis.diwan.database.schema;
 
+import static org.aristonis.diwan.database.schema.ErrorAsserts.assertCode;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -10,6 +11,7 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import org.aristonis.diwan.database.Connection;
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -128,10 +130,10 @@ class SchemaInspectionTest {
 
     @Test
     void hasIndexRejectsAnEmptyIndexOrColumnName() {
-        assertThrows(IllegalArgumentException.class, () -> schema.hasIndex("users", ""));
-        assertThrows(IllegalArgumentException.class, () -> schema.hasIndex("users", "", IndexType.UNIQUE));
-        assertThrows(IllegalArgumentException.class, () -> schema.hasIndex("users", Arrays.asList("")));
-        assertThrows(IllegalArgumentException.class,
+        assertCode(DiwanDatabaseErrorCode.INVALID_SCHEMA_NAME, () -> schema.hasIndex("users", ""));
+        assertCode(DiwanDatabaseErrorCode.INVALID_SCHEMA_NAME, () -> schema.hasIndex("users", "", IndexType.UNIQUE));
+        assertCode(DiwanDatabaseErrorCode.INVALID_SCHEMA_NAME, () -> schema.hasIndex("users", Arrays.asList("")));
+        assertCode(DiwanDatabaseErrorCode.INVALID_SCHEMA_NAME,
                 () -> schema.hasIndex("users", Arrays.asList(""), IndexType.UNIQUE));
     }
 
@@ -154,7 +156,7 @@ class SchemaInspectionTest {
     void baseGrammarRefusesColumnListing() {
         Schema plain = Schema.of(connectionOf(), new SchemaTest.TestGrammar());
 
-        assertThrows(UnsupportedOperationException.class, () -> plain.getColumns("users"));
+        assertCode(DiwanDatabaseErrorCode.UNSUPPORTED_BY_DRIVER, () -> plain.getColumns("users"));
     }
 
     private Connection connectionOf() {

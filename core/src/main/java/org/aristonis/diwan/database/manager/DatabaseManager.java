@@ -16,6 +16,9 @@ import java.util.function.Supplier;
 import javax.sql.DataSource;
 import org.aristonis.diwan.database.Connection;
 import org.aristonis.diwan.database.event.ConnectionListener;
+import org.aristonis.diwan.database.exception.internal.ConnectionErrors;
+import org.aristonis.diwan.database.exception.DatabaseConfigException;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.aristonis.diwan.database.migrations.event.MigrationListener;
 import org.aristonis.diwan.database.migrations.MigrationLock;
 import org.aristonis.diwan.database.migrations.Migrator;
@@ -79,7 +82,7 @@ public final class DatabaseManager implements AutoCloseable {
      * Returns the default connection, built on first use.
      *
      * @return the connection, never {@code null}
-     * @throws IllegalStateException if the manager is closed
+     * @throws DiwanDatabaseException with code {@code MANAGER_CLOSED} if the manager is closed
      */
     public Connection connection() {
         return connection(getDefaultConnection());
@@ -91,8 +94,9 @@ public final class DatabaseManager implements AutoCloseable {
      * @param name the connection name, never {@code null}
      * @return the connection, never {@code null}; the same instance until the name is purged
      * @throws NullPointerException if {@code name} is {@code null}
-     * @throws IllegalArgumentException if no connection or no connector matches, listing the known ones
-     * @throws IllegalStateException if the manager is closed
+     * @throws DiwanDatabaseException with code {@code UNKNOWN_CONNECTION} if no connection has that name, or
+     *     {@code NO_CONNECTOR_REGISTERED} if no connector matches its driver
+     * @throws DiwanDatabaseException with code {@code MANAGER_CLOSED} if the manager is closed
      */
     public Connection connection(String name) {
         return parts(name).connection();
@@ -102,7 +106,7 @@ public final class DatabaseManager implements AutoCloseable {
      * Returns the query factory of the default connection.
      *
      * @return the factory, never {@code null}
-     * @throws IllegalStateException if the manager is closed
+     * @throws DiwanDatabaseException with code {@code MANAGER_CLOSED} if the manager is closed
      */
     public QueryFactory query() {
         return query(getDefaultConnection());
@@ -114,8 +118,9 @@ public final class DatabaseManager implements AutoCloseable {
      * @param name the connection name, never {@code null}
      * @return the factory, never {@code null}
      * @throws NullPointerException if {@code name} is {@code null}
-     * @throws IllegalArgumentException if no connection or no connector matches
-     * @throws IllegalStateException if the manager is closed
+     * @throws DiwanDatabaseException with code {@code UNKNOWN_CONNECTION} if no connection has that name,
+     *     {@code NO_CONNECTOR_REGISTERED} if no connector matches its driver, or {@code MANAGER_CLOSED} if the
+     *     manager is closed
      */
     public QueryFactory query(String name) {
         return parts(name).query();
@@ -125,7 +130,7 @@ public final class DatabaseManager implements AutoCloseable {
      * Returns the schema builder of the default connection.
      *
      * @return the schema builder, never {@code null}
-     * @throws IllegalStateException if the manager is closed
+     * @throws DiwanDatabaseException with code {@code MANAGER_CLOSED} if the manager is closed
      */
     public Schema schema() {
         return schema(getDefaultConnection());
@@ -137,8 +142,9 @@ public final class DatabaseManager implements AutoCloseable {
      * @param name the connection name, never {@code null}
      * @return the schema builder, never {@code null}
      * @throws NullPointerException if {@code name} is {@code null}
-     * @throws IllegalArgumentException if no connection or no connector matches
-     * @throws IllegalStateException if the manager is closed
+     * @throws DiwanDatabaseException with code {@code UNKNOWN_CONNECTION} if no connection has that name,
+     *     {@code NO_CONNECTOR_REGISTERED} if no connector matches its driver, or {@code MANAGER_CLOSED} if the
+     *     manager is closed
      */
     public Schema schema(String name) {
         return parts(name).schema();
@@ -154,8 +160,9 @@ public final class DatabaseManager implements AutoCloseable {
      * @return a migrator builder to add migrations to, already carrying the manager's migration
      *     listeners, never {@code null}
      * @throws NullPointerException if {@code name} is {@code null}
-     * @throws IllegalArgumentException if no connection or no connector matches
-     * @throws IllegalStateException if the manager is closed
+     * @throws DiwanDatabaseException with code {@code UNKNOWN_CONNECTION} if no connection has that name,
+     *     {@code NO_CONNECTOR_REGISTERED} if no connector matches its driver, or {@code MANAGER_CLOSED} if the
+     *     manager is closed
      */
     public Migrator.Builder migrator(String name) {
         ManagedConnection.Parts parts = parts(name);
@@ -170,7 +177,7 @@ public final class DatabaseManager implements AutoCloseable {
      *
      * @return the innermost {@link #usingConnection(String, Supplier)} name of this thread, else
      *     the default name
-     * @throws IllegalStateException if the manager is closed
+     * @throws DiwanDatabaseException with code {@code MANAGER_CLOSED} if the manager is closed
      */
     public String getDefaultConnection() {
         ensureOpen();
@@ -183,8 +190,8 @@ public final class DatabaseManager implements AutoCloseable {
      *
      * @param name the name of a configured connection, never {@code null}
      * @throws NullPointerException if {@code name} is {@code null}
-     * @throws IllegalArgumentException if no connection has that name
-     * @throws IllegalStateException if the manager is closed
+     * @throws DiwanDatabaseException with code {@code UNKNOWN_CONNECTION} if no connection has that name, or
+     *     {@code MANAGER_CLOSED} if the manager is closed
      */
     public void setDefaultConnection(String name) {
         ensureOpen();
@@ -202,8 +209,8 @@ public final class DatabaseManager implements AutoCloseable {
      * @param work the work, never {@code null}
      * @return the result of {@code work}, may be {@code null}
      * @throws NullPointerException if an argument is {@code null}
-     * @throws IllegalArgumentException if no connection has that name
-     * @throws IllegalStateException if the manager is closed
+     * @throws DiwanDatabaseException with code {@code UNKNOWN_CONNECTION} if no connection has that name, or
+     *     {@code MANAGER_CLOSED} if the manager is closed
      */
     public <R> R usingConnection(String name, Supplier<R> work) {
         Objects.requireNonNull(work, "work");
@@ -230,8 +237,8 @@ public final class DatabaseManager implements AutoCloseable {
      * @param name the name of a configured connection, never {@code null}
      * @param work the work, never {@code null}
      * @throws NullPointerException if an argument is {@code null}
-     * @throws IllegalArgumentException if no connection has that name
-     * @throws IllegalStateException if the manager is closed
+     * @throws DiwanDatabaseException with code {@code UNKNOWN_CONNECTION} if no connection has that name, or
+     *     {@code MANAGER_CLOSED} if the manager is closed
      * @see #usingConnection(String, Supplier)
      */
     public void usingConnection(String name, Runnable work) {
@@ -275,9 +282,10 @@ public final class DatabaseManager implements AutoCloseable {
      *
      * @param name the connection name, never {@code null}
      * @throws NullPointerException if {@code name} is {@code null}
-     * @throws IllegalArgumentException if no connection has that name
-     * @throws IllegalStateException if the manager is closed, or the connector or a registered data
-     *     source failed to close
+     * @throws DiwanDatabaseException with code {@code UNKNOWN_CONNECTION} if no connection has that name,
+     *     {@code MANAGER_CLOSED} if the manager is closed, or {@code DATA_SOURCE_CLOSE_FAILED} if a registered
+     *     data source failed to close
+     * @throws RuntimeException the failure of the connector when it failed to close
      */
     public void purge(String name) {
         ensureOpen();
@@ -296,8 +304,10 @@ public final class DatabaseManager implements AutoCloseable {
      *
      * @param name the connection name, never {@code null}
      * @throws NullPointerException if {@code name} is {@code null}
-     * @throws IllegalArgumentException if no connection has that name
-     * @throws IllegalStateException if the manager is closed, or closing failed
+     * @throws DiwanDatabaseException with code {@code UNKNOWN_CONNECTION} if no connection has that name,
+     *     {@code MANAGER_CLOSED} if the manager is closed, or {@code DATA_SOURCE_CLOSE_FAILED} if a registered
+     *     data source failed to close
+     * @throws RuntimeException the failure of the connector when it failed to close
      */
     public void disconnect(String name) {
         purge(name);
@@ -309,8 +319,10 @@ public final class DatabaseManager implements AutoCloseable {
      * @param name the connection name, never {@code null}
      * @return the new connection, never {@code null}
      * @throws NullPointerException if {@code name} is {@code null}
-     * @throws IllegalArgumentException if no connection or no connector matches
-     * @throws IllegalStateException if the manager is closed, or closing failed
+     * @throws DiwanDatabaseException with code {@code UNKNOWN_CONNECTION} if no connection has that name,
+     *     {@code NO_CONNECTOR_REGISTERED} if no connector matches its driver, {@code MANAGER_CLOSED} if the
+     *     manager is closed, or {@code DATA_SOURCE_CLOSE_FAILED} if a registered data source failed to close
+     * @throws RuntimeException the failure of the connector when it failed to close
      */
     public Connection reconnect(String name) {
         purge(name);
@@ -322,7 +334,8 @@ public final class DatabaseManager implements AutoCloseable {
      *
      * @param root creates the first seeder, never {@code null}
      * @throws NullPointerException if {@code root} is {@code null}
-     * @throws IllegalStateException if the manager is closed or a seeder cycle is found
+     * @throws DiwanDatabaseException with code {@code MANAGER_CLOSED} if the manager is closed, or
+     *     {@code SEEDER_CYCLE} if a seeder cycle is found
      */
     public void seed(Supplier<? extends Seeder> root) {
         seed(root, SeedOptions.defaults());
@@ -335,8 +348,10 @@ public final class DatabaseManager implements AutoCloseable {
      * @param options which connection, whether to use a transaction, and the listener, never
      *     {@code null}
      * @throws NullPointerException if an argument is {@code null}
-     * @throws IllegalArgumentException if the connection named in the options is unknown
-     * @throws IllegalStateException if the manager is closed or a seeder cycle is found
+     * @throws DiwanDatabaseException with code {@code UNKNOWN_CONNECTION} if the connection named in the options
+     *     is unknown
+     * @throws DiwanDatabaseException with code {@code MANAGER_CLOSED} if the manager is closed, or
+     *     {@code SEEDER_CYCLE} if a seeder cycle is found
      * @throws RuntimeException any failure of a seeder, rethrown after the transaction rolled back
      */
     public void seed(Supplier<? extends Seeder> root, SeedOptions options) {
@@ -352,9 +367,11 @@ public final class DatabaseManager implements AutoCloseable {
      *
      * <p>Every holder is closed even when one fails; the first failure is thrown after the rest,
      * with later ones attached as suppressed. Afterwards every other method throws
-     * {@link IllegalStateException}.
+     * {@link DiwanDatabaseException} with code {@code MANAGER_CLOSED}.
      *
-     * @throws IllegalStateException if a connector or a registered data source failed to close
+     * @throws DiwanDatabaseException with code {@code DATA_SOURCE_CLOSE_FAILED} if a registered data source failed
+     *     to close
+     * @throws RuntimeException the failure of the connector when it failed to close
      */
     @Override
     public void close() {
@@ -397,7 +414,7 @@ public final class DatabaseManager implements AutoCloseable {
             }
             if (isClosed.get()) {
                 holders.remove(connectionConfig.name(), holder);
-                IllegalStateException closed = closedFailure();
+                DiwanDatabaseException closed = closedFailure();
                 try {
                     holder.retire();
                 } catch (RuntimeException e) {
@@ -412,16 +429,16 @@ public final class DatabaseManager implements AutoCloseable {
     private ConnectionConfig configOf(String name) {
         Objects.requireNonNull(name, "name");
         ensureOpen();
-        return config.connection(name).orElseThrow(() -> new IllegalArgumentException(
-                "Connection [" + name + "] is not configured. Known connections: " + config.names()));
+        return config.connection(name).orElseThrow(() -> ConnectionErrors.unknownConnection(
+                "Connection [" + name + "] is not configured. Known connections: " + config.names(), name));
     }
 
     private Connector connectorOf(ConnectionConfig connectionConfig) {
         Connector connector = connectors.get(connectionConfig.driver());
         if (connector == null) {
-            throw new IllegalArgumentException("No connector is registered for driver ["
+            throw ManagerErrors.noConnectorRegistered("No connector is registered for driver ["
                     + connectionConfig.driver() + "] of connection [" + connectionConfig.name()
-                    + "]. Known drivers: " + new TreeSet<>(connectors.keySet()));
+                    + "]. Known drivers: " + new TreeSet<>(connectors.keySet()), connectionConfig.name());
         }
         return connector;
     }
@@ -432,8 +449,8 @@ public final class DatabaseManager implements AutoCloseable {
         }
     }
 
-    private static IllegalStateException closedFailure() {
-        return new IllegalStateException("The database manager is closed");
+    private static DiwanDatabaseException closedFailure() {
+        return ManagerErrors.managerClosed("The database manager is closed");
     }
 
     /**
@@ -469,14 +486,16 @@ public final class DatabaseManager implements AutoCloseable {
          * @param connectors the connectors, never {@code null}, without {@code null} elements
          * @return this builder
          * @throws NullPointerException if the array or an element is {@code null}
-         * @throws IllegalArgumentException if a driver name is registered twice
+         * @throws DiwanDatabaseException with code {@code DRIVER_ALREADY_REGISTERED} if a driver name is registered
+         *     twice
          */
         public Builder connector(Connector... connectors) {
             for (Connector connector : Objects.requireNonNull(connectors, "connectors")) {
                 Objects.requireNonNull(connector, "connector");
                 String driver = connector.driver();
                 if (this.connectors.putIfAbsent(driver, connector) != null) {
-                    throw new IllegalArgumentException("The driver [" + driver + "] is registered twice");
+                    throw ManagerErrors.driverAlreadyRegistered(
+                            "The driver [" + driver + "] is registered twice", driver);
                 }
             }
             return this;
@@ -494,13 +513,15 @@ public final class DatabaseManager implements AutoCloseable {
          * @param supplier creates the data source, never {@code null}; must not return {@code null}
          * @return this builder
          * @throws NullPointerException if an argument is {@code null}
-         * @throws IllegalArgumentException if a supplier is already registered for the name
+         * @throws DiwanDatabaseException with code {@code DATA_SOURCE_ALREADY_REGISTERED} if a supplier is already
+         *     registered for the name
          */
         public Builder dataSource(String name, Supplier<? extends DataSource> supplier) {
             Objects.requireNonNull(name, "name");
             Objects.requireNonNull(supplier, "supplier");
             if (dataSources.putIfAbsent(name, supplier) != null) {
-                throw new IllegalArgumentException("A data source is already registered for [" + name + "]");
+                throw ManagerErrors.dataSourceAlreadyRegistered(
+                        "A data source is already registered for [" + name + "]", name);
             }
             return this;
         }
@@ -545,17 +566,18 @@ public final class DatabaseManager implements AutoCloseable {
          * Checks the parts and builds the manager. No connection is opened yet.
          *
          * @return the manager, never {@code null}
-         * @throws IllegalStateException if no config was set
-         * @throws IllegalArgumentException if a data source names a connection that is not configured
+         * @throws DatabaseConfigException with code {@code INVALID_CONFIG} if no config was set
+         * @throws DiwanDatabaseException with code {@code UNKNOWN_CONNECTION} if a data source names a connection
+         *     that is not configured
          */
         public DatabaseManager build() {
             if (config == null) {
-                throw new IllegalStateException("A database config is required");
+                throw new DatabaseConfigException("A database config is required", null, null);
             }
             for (String name : dataSources.keySet()) {
                 if (!config.connection(name).isPresent()) {
-                    throw new IllegalArgumentException("A data source is registered for [" + name
-                            + "], which is not configured. Known connections: " + config.names());
+                    throw ConnectionErrors.unknownConnection("A data source is registered for [" + name
+                            + "], which is not configured. Known connections: " + config.names(), name);
                 }
             }
             return new DatabaseManager(this);

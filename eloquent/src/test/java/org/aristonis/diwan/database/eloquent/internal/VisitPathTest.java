@@ -1,5 +1,6 @@
 package org.aristonis.diwan.database.eloquent.internal;
 
+import static org.aristonis.diwan.database.eloquent.ErrorAsserts.assertCode;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertSame;
@@ -10,6 +11,8 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import org.aristonis.diwan.database.eloquent.Model;
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.junit.jupiter.api.Test;
 
 class VisitPathTest {
@@ -207,10 +210,12 @@ class VisitPathTest {
 
     @Test
     void modelsOfAnotherValueThrows() {
-        IllegalArgumentException e = assertThrows(IllegalArgumentException.class,
+        DiwanDatabaseException e = assertThrows(DiwanDatabaseException.class,
                 () -> VisitPath.modelsOf("text"));
+        assertEquals(DiwanDatabaseErrorCode.INVALID_RELATION_VALUE, e.errorCode());
 
-        assertEquals("A relation value must be a model, a collection of models or null, not "
+        assertEquals("diwan.database.INVALID_RELATION_VALUE: A relation value must be a model, a collection of models"
+                + " or null, not "
                 + "[java.lang.String]", e.getMessage());
     }
 
@@ -218,10 +223,11 @@ class VisitPathTest {
     void modelsOfACollectionWithANonModelThrows() {
         List<Object> items = new ArrayList<>(Arrays.asList(new AlwaysEqual(), 7));
 
-        IllegalArgumentException e = assertThrows(IllegalArgumentException.class,
+        DiwanDatabaseException e = assertCode(DiwanDatabaseErrorCode.INVALID_RELATION_VALUE,
                 () -> VisitPath.modelsOf(items));
 
-        assertEquals("A relation collection must hold models only, not [java.lang.Integer]",
+        assertEquals("diwan.database.INVALID_RELATION_VALUE: A relation collection must hold models only, not"
+                + " [java.lang.Integer]",
                 e.getMessage());
     }
 }

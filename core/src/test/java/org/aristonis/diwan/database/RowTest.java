@@ -15,7 +15,10 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import org.aristonis.diwan.contracts.support.Arrayable;
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.function.Executable;
 
 /** Typed, name-based access to one result row: lookup, conversions, error messages and value semantics. */
 class RowTest {
@@ -26,6 +29,28 @@ class RowTest {
             map.put((String) pairs[i], pairs[i + 1]);
         }
         return Row.of(map);
+    }
+
+    private static void assertOutOfRange(Executable read, String expectedType) {
+        DiwanDatabaseException failure = assertThrows(DiwanDatabaseException.class, read);
+
+        assertEquals(DiwanDatabaseErrorCode.ROW_VALUE_OUT_OF_RANGE, failure.errorCode());
+        assertEquals(expectedType, failure.context().get("expectedType"));
+        assertTrue(failure.getCause() instanceof ArithmeticException, String.valueOf(failure.getCause()));
+    }
+
+    private static void assertMissingColumn(Executable read) {
+        DiwanDatabaseException failure = assertThrows(DiwanDatabaseException.class, read);
+
+        assertEquals(DiwanDatabaseErrorCode.COLUMN_NOT_IN_ROW, failure.errorCode());
+        assertEquals("x", failure.context().get("column"));
+    }
+
+    private static DiwanDatabaseException assertTypeMismatch(Executable read) {
+        DiwanDatabaseException failure = assertThrows(DiwanDatabaseException.class, read);
+
+        assertEquals(DiwanDatabaseErrorCode.ROW_VALUE_TYPE_MISMATCH, failure.errorCode());
+        return failure;
     }
 
     @Test
@@ -40,23 +65,26 @@ class RowTest {
     void getOnAMissingColumnNamesTheColumnAndListsThePresentOnes() {
         Row row = row("a", "secret-value", "b", 2);
 
-        IllegalArgumentException e = assertThrows(IllegalArgumentException.class, () -> row.get("x"));
+        DiwanDatabaseException e = assertThrows(DiwanDatabaseException.class, () -> row.get("x"));
 
-        assertEquals("Column \"x\" is not in this row; columns: [a, b]", e.getMessage());
+        assertEquals(DiwanDatabaseErrorCode.COLUMN_NOT_IN_ROW, e.errorCode());
+        assertEquals("x", e.context().get("column"));
+        assertEquals("diwan.database.COLUMN_NOT_IN_ROW: Column \"x\" is not in this row; columns: [a, b]",
+                e.getMessage());
         assertFalse(e.getMessage().contains("secret-value"));
     }
 
     @Test
-    void everyGetterOnAMissingColumnThrowsIllegalArgument() {
+    void everyGetterOnAMissingColumnThrowsColumnNotInRow() {
         Row row = row("a", 1);
 
-        assertThrows(IllegalArgumentException.class, () -> row.getString("x"));
-        assertThrows(IllegalArgumentException.class, () -> row.getInt("x"));
-        assertThrows(IllegalArgumentException.class, () -> row.getLong("x"));
-        assertThrows(IllegalArgumentException.class, () -> row.getDouble("x"));
-        assertThrows(IllegalArgumentException.class, () -> row.getBigDecimal("x"));
-        assertThrows(IllegalArgumentException.class, () -> row.getBoolean("x"));
-        assertThrows(IllegalArgumentException.class, () -> row.get("x", String.class));
+        assertMissingColumn(() -> row.getString("x"));
+        assertMissingColumn(() -> row.getInt("x"));
+        assertMissingColumn(() -> row.getLong("x"));
+        assertMissingColumn(() -> row.getDouble("x"));
+        assertMissingColumn(() -> row.getBigDecimal("x"));
+        assertMissingColumn(() -> row.getBoolean("x"));
+        assertMissingColumn(() -> row.get("x", String.class));
     }
 
     @Test
@@ -83,9 +111,9 @@ class RowTest {
     void getStringOnAnotherTypeNamesTheTypesAndNotTheValue() {
         Row row = row("n", 123456789L);
 
-        IllegalArgumentException e = assertThrows(IllegalArgumentException.class, () -> row.getString("n"));
+        DiwanDatabaseException e = assertTypeMismatch(() -> row.getString("n"));
 
-        assertEquals("Column \"n\" holds java.lang.Long, not java.lang.String", e.getMessage());
+        assertEquals("diwan.database.ROW_VALUE_TYPE_MISMATCH: Column \"n\" holds java.lang.Long, not java.lang.String", e.getMessage());
         assertFalse(e.getMessage().contains("123456789"));
     }
 
@@ -104,17 +132,17 @@ class RowTest {
     }
 
     @Test
-    void getLongFromABigDecimalWithAFractionThrowsArithmetic() {
+    void getLongFromABigDecimalWithAFractionIsOutOfRange() {
         Row row = row("d", new BigDecimal("1.5"));
 
-        assertThrows(ArithmeticException.class, () -> row.getLong("d"));
+        assertOutOfRange(() -> row.getLong("d"), "Long");
     }
 
     @Test
-    void getLongFromABigIntegerBeyondLongRangeThrowsArithmetic() {
+    void getLongFromABigIntegerBeyondLongRangeIsOutOfRange() {
         Row row = row("big", BigInteger.valueOf(Long.MAX_VALUE).add(BigInteger.ONE));
 
-        assertThrows(ArithmeticException.class, () -> row.getLong("big"));
+        assertOutOfRange(() -> row.getLong("big"), "Long");
     }
 
     @Test
@@ -126,26 +154,26 @@ class RowTest {
     }
 
     @Test
-    void getLongFromABigIntegerBelowLongRangeThrowsArithmetic() {
+    void getLongFromABigIntegerBelowLongRangeIsOutOfRange() {
         Row row = row("small", BigInteger.valueOf(Long.MIN_VALUE).subtract(BigInteger.ONE));
 
-        assertThrows(ArithmeticException.class, () -> row.getLong("small"));
+        assertOutOfRange(() -> row.getLong("small"), "Long");
     }
 
     @Test
-    void getLongFromADoubleThrowsIllegalArgument() {
+    void getLongFromADoubleThrowsTypeMismatch() {
         Row row = row("d", 1.0d);
 
-        IllegalArgumentException e = assertThrows(IllegalArgumentException.class, () -> row.getLong("d"));
+        DiwanDatabaseException e = assertTypeMismatch(() -> row.getLong("d"));
 
-        assertEquals("Column \"d\" holds java.lang.Double, not java.lang.Long", e.getMessage());
+        assertEquals("diwan.database.ROW_VALUE_TYPE_MISMATCH: Column \"d\" holds java.lang.Double, not java.lang.Long", e.getMessage());
     }
 
     @Test
-    void getLongFromAStringThrowsIllegalArgument() {
+    void getLongFromAStringThrowsTypeMismatch() {
         Row row = row("s", "12");
 
-        assertThrows(IllegalArgumentException.class, () -> row.getLong("s"));
+        assertTypeMismatch(() -> row.getLong("s"));
     }
 
     @Test
@@ -154,10 +182,10 @@ class RowTest {
     }
 
     @Test
-    void getIntOnAValueBeyondIntRangeThrowsArithmetic() {
+    void getIntOnAValueBeyondIntRangeIsOutOfRange() {
         Row row = row("l", Integer.MAX_VALUE + 1L);
 
-        assertThrows(ArithmeticException.class, () -> row.getInt("l"));
+        assertOutOfRange(() -> row.getInt("l"), "Integer");
     }
 
     @Test
@@ -170,8 +198,8 @@ class RowTest {
     }
 
     @Test
-    void getDoubleOnANonNumberThrowsIllegalArgument() {
-        assertThrows(IllegalArgumentException.class, () -> row("s", "1.5").getDouble("s"));
+    void getDoubleOnANonNumberThrowsTypeMismatch() {
+        assertTypeMismatch(() -> row("s", "1.5").getDouble("s"));
     }
 
     @Test
@@ -186,15 +214,15 @@ class RowTest {
     }
 
     @Test
-    void getBigDecimalOnNaNThrowsIllegalArgument() {
+    void getBigDecimalOnNaNThrowsTypeMismatch() {
         Row row = row("d", Double.NaN);
 
-        assertThrows(IllegalArgumentException.class, () -> row.getBigDecimal("d"));
+        assertTypeMismatch(() -> row.getBigDecimal("d"));
     }
 
     @Test
-    void getBigDecimalOnAStringThrowsIllegalArgument() {
-        assertThrows(IllegalArgumentException.class, () -> row("s", "1").getBigDecimal("s"));
+    void getBigDecimalOnAStringThrowsTypeMismatch() {
+        assertTypeMismatch(() -> row("s", "1").getBigDecimal("s"));
     }
 
     @Test
@@ -208,17 +236,17 @@ class RowTest {
     }
 
     @Test
-    void getBooleanOnTwoThrowsIllegalArgument() {
+    void getBooleanOnTwoThrowsTypeMismatch() {
         Row row = row("two", 2);
 
-        assertThrows(IllegalArgumentException.class, () -> row.getBoolean("two"));
+        assertTypeMismatch(() -> row.getBoolean("two"));
     }
 
     @Test
-    void getBooleanOnAStringThrowsIllegalArgument() {
+    void getBooleanOnAStringThrowsTypeMismatch() {
         Row row = row("s", "true");
 
-        assertThrows(IllegalArgumentException.class, () -> row.getBoolean("s"));
+        assertTypeMismatch(() -> row.getBoolean("s"));
     }
 
     @Test
@@ -240,11 +268,10 @@ class RowTest {
     }
 
     @Test
-    void getWithTheWrongClassThrowsIllegalArgument() {
+    void getWithTheWrongClassThrowsTypeMismatch() {
         Row row = row("s", "secret-value");
 
-        IllegalArgumentException e =
-                assertThrows(IllegalArgumentException.class, () -> row.get("s", LocalDate.class));
+        DiwanDatabaseException e = assertTypeMismatch(() -> row.get("s", LocalDate.class));
 
         assertFalse(e.getMessage().contains("secret-value"));
     }
@@ -346,25 +373,25 @@ class RowTest {
     void getIntOnADoubleNamesTheTypesNotTheValue() {
         Row row = row("x", 12345.678);
 
-        IllegalArgumentException failure = assertThrows(IllegalArgumentException.class, () -> row.getInt("x"));
+        DiwanDatabaseException failure = assertTypeMismatch(() -> row.getInt("x"));
 
-        assertEquals("Column \"x\" holds java.lang.Double, not java.lang.Integer", failure.getMessage());
+        assertEquals("diwan.database.ROW_VALUE_TYPE_MISMATCH: Column \"x\" holds java.lang.Double, not java.lang.Integer", failure.getMessage());
         assertFalse(failure.getMessage().contains("12345.678"));
     }
 
     @Test
-    void getIntOnABigDecimalWithAFractionThrowsArithmeticException() {
+    void getIntOnABigDecimalWithAFractionIsOutOfRange() {
         Row row = row("x", new BigDecimal("1.5"));
 
-        assertThrows(ArithmeticException.class, () -> row.getInt("x"));
+        assertOutOfRange(() -> row.getInt("x"), "Integer");
     }
 
     @Test
     void getBooleanAcceptsOnlyZeroAndOneIntegers() {
         Row row = row("two", 2, "bigTwo", BigInteger.valueOf(2), "bigOne", BigInteger.ONE);
 
-        assertThrows(IllegalArgumentException.class, () -> row.getBoolean("two"));
-        assertThrows(IllegalArgumentException.class, () -> row.getBoolean("bigTwo"));
+        assertTypeMismatch(() -> row.getBoolean("two"));
+        assertTypeMismatch(() -> row.getBoolean("bigTwo"));
         assertTrue(row.getBoolean("bigOne"));
     }
 
@@ -379,9 +406,9 @@ class RowTest {
     void getBigDecimalRejectsAnUnsupportedNumberWithoutTheValue() {
         Row row = row("x", new java.util.concurrent.atomic.AtomicInteger(987654));
 
-        IllegalArgumentException failure = assertThrows(IllegalArgumentException.class, () -> row.getBigDecimal("x"));
+        DiwanDatabaseException failure = assertTypeMismatch(() -> row.getBigDecimal("x"));
 
-        assertEquals("Column \"x\" holds java.util.concurrent.atomic.AtomicInteger, not java.math.BigDecimal",
+        assertEquals("diwan.database.ROW_VALUE_TYPE_MISMATCH: Column \"x\" holds java.util.concurrent.atomic.AtomicInteger, not java.math.BigDecimal",
                 failure.getMessage());
         assertFalse(failure.getMessage().contains("987654"));
     }
@@ -390,11 +417,11 @@ class RowTest {
     void typeErrorMessagesNeverContainTheValue() {
         Row row = row("s", "secret-text", "n", 424242, "b", 77);
 
-        assertFalse(assertThrows(IllegalArgumentException.class, () -> row.getInt("s")).getMessage()
+        assertFalse(assertTypeMismatch(() -> row.getInt("s")).getMessage()
                 .contains("secret-text"));
-        assertFalse(assertThrows(IllegalArgumentException.class, () -> row.getString("n")).getMessage()
+        assertFalse(assertTypeMismatch(() -> row.getString("n")).getMessage()
                 .contains("424242"));
-        assertFalse(assertThrows(IllegalArgumentException.class, () -> row.getBoolean("b")).getMessage()
+        assertFalse(assertTypeMismatch(() -> row.getBoolean("b")).getMessage()
                 .contains("77"));
     }
 

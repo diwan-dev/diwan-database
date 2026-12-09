@@ -10,6 +10,8 @@ import java.util.Collections;
 import java.util.List;
 import java.util.regex.Pattern;
 import org.aristonis.diwan.database.eloquent.casts.CastValues;
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 
 /** Conversions and comparisons of raw attribute values, shared by the model layers. */
 final class AttributeValues {
@@ -162,6 +164,11 @@ final class AttributeValues {
             return CastValues.toInstant(value, dateFormat);
         } catch (IllegalArgumentException | DateTimeParseException e) {
             // A value that is not a moment never equals one: the attribute counts as dirty.
+            return null;
+        } catch (DiwanDatabaseException e) {
+            if (e.errorCode() != DiwanDatabaseErrorCode.VALUE_NOT_CONVERTIBLE) {
+                throw e;
+            }
             return null;
         }
     }

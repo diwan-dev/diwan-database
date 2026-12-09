@@ -13,6 +13,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.aristonis.diwan.database.LoggedQuery;
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -163,9 +165,10 @@ class CompositeKeyInsertTest {
         model.setAttribute("product_id", 7);
         model.setAttribute("price", 25);
 
-        IllegalStateException refused = assertThrows(IllegalStateException.class, model::save);
+        DiwanDatabaseException refused = assertThrows(DiwanDatabaseException.class, model::save);
+        assertEquals(DiwanDatabaseErrorCode.COMPOSITE_KEY_VALUE_MISSING, refused.errorCode());
 
-        assertEquals("Cannot insert model [" + ProductLevelPrice.class.getName()
+        assertEquals("diwan.database.COMPOSITE_KEY_VALUE_MISSING: Cannot insert model [" + ProductLevelPrice.class.getName()
                 + "]: no value for key column(s) [level_id]", refused.getMessage());
         assertTrue(database.connection.events().getQueryLog().isEmpty());
         assertEquals(1, ProductLevelPrice.CREATING.get());
@@ -192,9 +195,10 @@ class CompositeKeyInsertTest {
         model.setAttribute("product_id", 7);
         model.setAttribute("level_id", 3);
 
-        IllegalStateException refused = assertThrows(IllegalStateException.class, model::save);
+        DiwanDatabaseException refused = assertThrows(DiwanDatabaseException.class, model::save);
+        assertEquals(DiwanDatabaseErrorCode.COMPOSITE_KEY_VALUE_MISSING, refused.errorCode());
 
-        assertEquals("Cannot insert model [" + ClearingPrice.class.getName()
+        assertEquals("diwan.database.COMPOSITE_KEY_VALUE_MISSING: Cannot insert model [" + ClearingPrice.class.getName()
                 + "]: no value for key column(s) [level_id]", refused.getMessage());
         assertTrue(database.connection.events().getQueryLog().isEmpty());
         assertFalse(model.exists());

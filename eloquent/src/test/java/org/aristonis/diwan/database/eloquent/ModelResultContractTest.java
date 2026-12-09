@@ -16,6 +16,8 @@ import org.aristonis.diwan.collection.Enumerable;
 import org.aristonis.diwan.collection.EnumerableList;
 import org.aristonis.diwan.database.eloquent.casts.Cast;
 import org.aristonis.diwan.database.eloquent.casts.Casts;
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.aristonis.diwan.database.query.QueryCursor;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -267,6 +269,8 @@ class ModelResultContractTest {
         QueryCursor<Thing> cursor = things.query().orderBy("id").cursor();
         cursor.findFirst();
 
-        assertThrows(IllegalStateException.class, cursor::toList);
+        DiwanDatabaseException refused = assertThrows(DiwanDatabaseException.class, cursor::toList);
+
+        assertEquals(DiwanDatabaseErrorCode.CURSOR_ALREADY_ITERATED, refused.errorCode());
     }
 }

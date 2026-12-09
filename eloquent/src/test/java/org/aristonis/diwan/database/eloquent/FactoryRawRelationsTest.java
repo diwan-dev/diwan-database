@@ -12,6 +12,8 @@ import java.util.Map;
 import org.aristonis.diwan.database.eloquent.factory.Factory;
 import org.aristonis.diwan.database.eloquent.relations.BelongsTo;
 import org.aristonis.diwan.database.eloquent.relations.RelationMap;
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -99,8 +101,9 @@ class FactoryRawRelationsTest {
     }
 
     @Test
-    void rawWithAFactoryValueThrowsIllegalState() {
-        IllegalStateException thrown = assertThrows(IllegalStateException.class, () -> posts(authors()).raw());
+    void rawWithAFactoryValueThrowsRawCannotCreateRelated() {
+        DiwanDatabaseException thrown = assertThrows(DiwanDatabaseException.class, () -> posts(authors()).raw());
+        assertEquals(DiwanDatabaseErrorCode.RAW_CANNOT_CREATE_RELATED, thrown.errorCode());
 
         assertTrue(thrown.getMessage().contains(Post.class.getName()), thrown.getMessage());
         assertTrue(thrown.getMessage().contains(Author.class.getName()), thrown.getMessage());
@@ -109,9 +112,10 @@ class FactoryRawRelationsTest {
     }
 
     @Test
-    void rawWithAForParentFactoryThrowsIllegalState() {
-        IllegalStateException thrown = assertThrows(IllegalStateException.class,
+    void rawWithAForParentFactoryThrowsRawCannotCreateRelated() {
+        DiwanDatabaseException thrown = assertThrows(DiwanDatabaseException.class,
                 () -> posts(null).forParent(authors(), "author").raw());
+        assertEquals(DiwanDatabaseErrorCode.RAW_CANNOT_CREATE_RELATED, thrown.errorCode());
 
         assertTrue(thrown.getMessage().contains(Post.class.getName()), thrown.getMessage());
         assertTrue(thrown.getMessage().contains(Author.class.getName()), thrown.getMessage());
@@ -120,9 +124,11 @@ class FactoryRawRelationsTest {
 
     @Test
     void rawManyThrowsTheSameWay() {
-        IllegalStateException nested = assertThrows(IllegalStateException.class, () -> posts(authors()).rawMany(2));
-        IllegalStateException parent = assertThrows(IllegalStateException.class,
+        DiwanDatabaseException nested = assertThrows(DiwanDatabaseException.class, () -> posts(authors()).rawMany(2));
+        assertEquals(DiwanDatabaseErrorCode.RAW_CANNOT_CREATE_RELATED, nested.errorCode());
+        DiwanDatabaseException parent = assertThrows(DiwanDatabaseException.class,
                 () -> posts(null).forParent(authors(), "author").rawMany(2));
+        assertEquals(DiwanDatabaseErrorCode.RAW_CANNOT_CREATE_RELATED, parent.errorCode());
 
         assertTrue(nested.getMessage().contains(Author.class.getName()), nested.getMessage());
         assertTrue(parent.getMessage().contains(Author.class.getName()), parent.getMessage());
@@ -130,11 +136,12 @@ class FactoryRawRelationsTest {
     }
 
     @Test
-    void rawWithAnUnsavedForParentModelThrowsIllegalState() {
+    void rawWithAnUnsavedForParentModelThrowsModelNotPersisted() {
         Author unsaved = Author.QUERY.on(fake.db).newModel();
 
-        IllegalStateException thrown = assertThrows(IllegalStateException.class,
+        DiwanDatabaseException thrown = assertThrows(DiwanDatabaseException.class,
                 () -> posts(null).forParent(unsaved, "author").raw());
+        assertEquals(DiwanDatabaseErrorCode.MODEL_NOT_PERSISTED, thrown.errorCode());
 
         assertTrue(thrown.getMessage().contains(Author.class.getName()), thrown.getMessage());
         assertTrue(fake.calls.isEmpty(), fake.calls.toString());
@@ -144,8 +151,10 @@ class FactoryRawRelationsTest {
     void rawThrowsEvenWhenTheRecyclePoolHasTheModel() {
         Factory<Post> recycled = posts(authors()).recycle(saved);
 
-        assertThrows(IllegalStateException.class, recycled::raw);
-        assertThrows(IllegalStateException.class, () -> recycled.rawMany(2));
+        assertEquals(DiwanDatabaseErrorCode.RAW_CANNOT_CREATE_RELATED,
+                assertThrows(DiwanDatabaseException.class, recycled::raw).errorCode());
+        assertEquals(DiwanDatabaseErrorCode.RAW_CANNOT_CREATE_RELATED,
+                assertThrows(DiwanDatabaseException.class, () -> recycled.rawMany(2)).errorCode());
         assertTrue(fake.calls.isEmpty(), fake.calls.toString());
     }
 }

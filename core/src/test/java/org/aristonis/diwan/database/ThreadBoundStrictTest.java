@@ -9,6 +9,8 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
 import java.util.Arrays;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicReference;
@@ -41,9 +43,10 @@ class ThreadBoundStrictTest {
         Connection connection = Connection.builder().name("main").driver(driver)
                 .threadBoundTransactions(false).strictTransactions(true).build();
 
-        IllegalStateException error = assertThrows(IllegalStateException.class, () ->
+        DiwanDatabaseException error = assertThrows(DiwanDatabaseException.class, () ->
                 connection.transaction(tx -> connection.insert(AUDIT_SQL)));
 
+        assertEquals(DiwanDatabaseErrorCode.ROOT_CONNECTION_IN_TRANSACTION, error.errorCode());
         assertTrue(error.getMessage().contains("transaction"));
         assertEquals(1, driver.sessionsOpened());
         assertEquals(0, driver.openSessions());
@@ -85,7 +88,8 @@ class ThreadBoundStrictTest {
         assertSame(rollback, caught);
         RuntimeException refused = listener.thrown();
         assertNotNull(refused);
-        assertInstanceOf(IllegalStateException.class, refused);
+        assertInstanceOf(DiwanDatabaseException.class, refused);
+        assertEquals(DiwanDatabaseErrorCode.ROOT_CONNECTION_IN_TRANSACTION, ((DiwanDatabaseException) refused).errorCode());
         assertEquals(1, driver.sessionsOpened());
         assertEquals(0, driver.openSessions());
     }
@@ -116,7 +120,9 @@ class ThreadBoundStrictTest {
 
         connection.transaction(tx -> tx.insert("insert into t values (1)"));
 
-        assertInstanceOf(IllegalStateException.class, listener.thrown());
+        assertInstanceOf(DiwanDatabaseException.class, listener.thrown());
+        assertEquals(DiwanDatabaseErrorCode.ROOT_CONNECTION_IN_TRANSACTION,
+                ((DiwanDatabaseException) listener.thrown()).errorCode());
         assertEquals(1, driver.sessionsOpened());
         assertEquals(0, driver.openSessions());
     }

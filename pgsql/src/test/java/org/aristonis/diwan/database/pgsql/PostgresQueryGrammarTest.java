@@ -16,6 +16,8 @@ import java.util.Map;
 import java.util.Optional;
 import org.aristonis.diwan.database.Connection;
 import org.aristonis.diwan.database.Rows;
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.aristonis.diwan.database.query.Builder;
 import org.aristonis.diwan.database.query.LockStrength;
 import org.aristonis.diwan.database.query.LockWait;
@@ -107,10 +109,12 @@ class PostgresQueryGrammarTest {
     void restartIdentitiesBelowVersion10IsRefusedBeforeAnyCatalogQuery() {
         List<String> log = new ArrayList<>();
 
-        UnsupportedOperationException error = assertThrows(UnsupportedOperationException.class,
+        DiwanDatabaseException error = assertThrows(DiwanDatabaseException.class,
                 () -> PostgresQuery.of(recording("", "9.6.24", log)).restartIdentities(List.of("users")));
+        assertEquals(DiwanDatabaseErrorCode.UNSUPPORTED_SERVER_VERSION, error.errorCode());
 
-        assertEquals("restartIdentities needs PostgreSQL 10 or later, found 9.6.24", error.getMessage());
+        assertEquals("diwan.database.UNSUPPORTED_SERVER_VERSION: restartIdentities needs PostgreSQL 10 or later,"
+                + " found 9.6.24", error.getMessage());
         assertEquals(List.of("show server_version"), log);
     }
 
@@ -368,9 +372,9 @@ class PostgresQueryGrammarTest {
 
     @Test
     void aUnionWithALockIsRefused() {
-        assertThrows(IllegalArgumentException.class,
-                () -> db().table("a").lockForUpdate().union(db().table("b")).toSql());
-        assertThrows(IllegalArgumentException.class,
-                () -> db().table("a").union(db().table("b").sharedLock()).toSql());
+        assertEquals(DiwanDatabaseErrorCode.ROW_LOCK_IN_UNION, assertThrows(DiwanDatabaseException.class,
+                () -> db().table("a").lockForUpdate().union(db().table("b")).toSql()).errorCode());
+        assertEquals(DiwanDatabaseErrorCode.ROW_LOCK_IN_UNION, assertThrows(DiwanDatabaseException.class,
+                () -> db().table("a").union(db().table("b").sharedLock()).toSql()).errorCode());
     }
 }

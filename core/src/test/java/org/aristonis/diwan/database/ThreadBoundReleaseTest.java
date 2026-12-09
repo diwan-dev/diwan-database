@@ -6,6 +6,8 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
 import java.util.concurrent.atomic.AtomicReference;
 import org.aristonis.diwan.database.event.ConnectionListener;
 import org.aristonis.diwan.database.event.TransactionEvent;
@@ -187,7 +189,7 @@ class ThreadBoundReleaseTest {
             }
             try {
                 db.insert(ROOT_SQL);
-            } catch (IllegalStateException e) {
+            } catch (DiwanDatabaseException e) {
                 ownFailure.set(e);
             }
             return null;
@@ -195,5 +197,7 @@ class ThreadBoundReleaseTest {
 
         assertEquals(null, otherFailure.get());
         assertNotNull(ownFailure.get());
+        assertEquals(DiwanDatabaseErrorCode.ROOT_CONNECTION_IN_TRANSACTION,
+                ((DiwanDatabaseException) ownFailure.get()).errorCode());
     }
 }

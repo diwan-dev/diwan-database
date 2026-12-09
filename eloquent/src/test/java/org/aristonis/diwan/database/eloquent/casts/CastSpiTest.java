@@ -1,6 +1,7 @@
 package org.aristonis.diwan.database.eloquent.casts;
 
 import org.aristonis.diwan.database.eloquent.exception.InvalidCastException;
+import static org.aristonis.diwan.database.eloquent.ErrorAsserts.assertCode;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -71,7 +72,7 @@ class CastSpiTest {
 
     @Test
     void castColumnsRejectsEmptyMap() {
-        assertThrows(IllegalArgumentException.class, () -> CastColumns.of(new HashMap<String, Object>()));
+        assertCode(DiwanDatabaseErrorCode.INVALID_CAST_COLUMNS, () -> CastColumns.of(new HashMap<String, Object>()));
     }
 
     @Test
@@ -79,7 +80,7 @@ class CastSpiTest {
         Map<String, Object> source = new HashMap<>();
         source.put(null, 1);
 
-        assertThrows(IllegalArgumentException.class, () -> CastColumns.of(source));
+        assertCode(DiwanDatabaseErrorCode.INVALID_CAST_COLUMNS, () -> CastColumns.of(source));
     }
 
     @Test
@@ -87,7 +88,7 @@ class CastSpiTest {
         Map<String, Object> source = new HashMap<>();
         source.put("", 1);
 
-        assertThrows(IllegalArgumentException.class, () -> CastColumns.of(source));
+        assertCode(DiwanDatabaseErrorCode.INVALID_CAST_COLUMNS, () -> CastColumns.of(source));
     }
 
     @Test

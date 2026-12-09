@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.nio.file.Path;
 import java.sql.SQLException;
 import java.util.concurrent.atomic.AtomicInteger;
+import org.aristonis.diwan.database.exception.DriverException;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.sqlite.SQLiteDataSource;
@@ -42,7 +43,7 @@ class RunConnectionTest {
     }
 
     @Test
-    void anOpenFailureIsReportedAsAnIllegalState() {
+    void anOpenFailureIsReportedAsADriverError() {
         SQLiteDataSource root = new SQLiteDataSource() {
             @Override
             public java.sql.Connection getConnection() throws SQLException {
@@ -50,9 +51,9 @@ class RunConnectionTest {
             }
         };
 
-        IllegalStateException error = assertThrows(IllegalStateException.class, () -> RunConnection.open(root));
+        DriverException error = assertThrows(DriverException.class, () -> RunConnection.open(root));
 
-        assertTrue(error.getMessage().contains("no server"), error.getMessage());
+        assertTrue(error.getCause().getMessage().contains("no server"), error.getCause().getMessage());
     }
 
     @Test

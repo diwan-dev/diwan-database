@@ -1,5 +1,6 @@
 package org.aristonis.diwan.database.eloquent.relations;
 
+import static org.aristonis.diwan.database.eloquent.ErrorAsserts.assertCode;
 import static org.aristonis.diwan.database.eloquent.relations.MorphToManyModels.ids;
 import static org.aristonis.diwan.database.eloquent.relations.MorphToManyModels.linkCount;
 import static org.aristonis.diwan.database.eloquent.relations.MorphToManyModels.sortedKeys;
@@ -27,9 +28,11 @@ import org.aristonis.diwan.database.eloquent.relations.MorphToManyModels.Tag;
 import org.aristonis.diwan.database.eloquent.relations.MorphToManyModels.TaggablePivot;
 import org.aristonis.diwan.database.eloquent.relations.MorphToManyModels.TouchingPost;
 import org.aristonis.diwan.database.eloquent.relations.MorphToManyModels.Video;
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 
 /**
  * Reads, pivot access and pivot writes of a morphToMany relation: the type filter on the lazy query,
@@ -254,7 +257,7 @@ class MorphToManyTest {
     void usingMustBeMorphPivot() {
         Post first = post(1);
 
-        IllegalStateException thrown = assertThrows(IllegalStateException.class,
+        DiwanDatabaseException thrown = assertCode(DiwanDatabaseErrorCode.INVALID_PIVOT_CLASS,
                 () -> first.tags().using(PlainPivot.class));
         ModelCollection<Tag> viaMorphPivot = first.tags().using(TaggablePivot.class).get();
 

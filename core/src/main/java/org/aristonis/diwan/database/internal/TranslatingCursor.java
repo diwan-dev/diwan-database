@@ -1,5 +1,9 @@
 package org.aristonis.diwan.database.internal;
 
+import org.aristonis.diwan.contracts.error.ErrorCode;
+import org.aristonis.diwan.database.exception.internal.ConnectionErrors;
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.aristonis.diwan.database.exception.QueryException;
 import java.util.Collections;
 import java.util.Iterator;
@@ -49,7 +53,7 @@ final class TranslatingCursor implements RowCursor {
     @Override
     public Iterator<Map<String, Object>> iterator() {
         if (isIterated) {
-            throw new IllegalStateException("A cursor can be iterated only once");
+            throw ConnectionErrors.cursorAlreadyIterated("A cursor can be iterated only once");
         }
         isIterated = true;
         return this;
@@ -63,8 +67,11 @@ final class TranslatingCursor implements RowCursor {
         boolean hasRow;
         try {
             hasRow = delegate.hasNext();
-        } catch (IllegalStateException refusal) {
-            throw refusal;
+        } catch (DiwanDatabaseException failure) {
+            if (isRefusal(failure)) {
+                throw failure;
+            }
+            throw closeAfterFailure(failure);
         } catch (DriverException failure) {
             throw closeAfterFailure(translate.apply(failure));
         } catch (RuntimeException failure) {
@@ -82,7 +89,7 @@ final class TranslatingCursor implements RowCursor {
     @Override
     public Map<String, Object> next() {
         if (isClosed && !isConsumed) {
-            throw new IllegalStateException("The cursor is closed");
+            throw ConnectionErrors.cursorClosed("The cursor is closed");
         }
         if (!hasNext()) {
             throw new NoSuchElementException("The cursor has no more rows");
@@ -90,8 +97,11 @@ final class TranslatingCursor implements RowCursor {
         try {
             // Copied because the driver contract lets drivers return mutable maps.
             return Collections.unmodifiableMap(new LinkedHashMap<>(delegate.next()));
-        } catch (IllegalStateException refusal) {
-            throw refusal;
+        } catch (DiwanDatabaseException failure) {
+            if (isRefusal(failure)) {
+                throw failure;
+            }
+            throw closeAfterFailure(failure);
         } catch (DriverException failure) {
             throw closeAfterFailure(translate.apply(failure));
         } catch (RuntimeException failure) {
@@ -102,9 +112,9 @@ final class TranslatingCursor implements RowCursor {
     }
 
     // The statement is released before the session, and the session even when the statement fails.
-    // An IllegalStateException is the driver refusing the call (Android's cursor refuses any thread
-    // but its owner), not a failed close: the cursor stays open so the owner can still close it, and
-    // the session is not handed back from a thread that does not own it.
+    // A refusal is the driver declining the call (Android's cursor refuses any thread but its owner),
+    // not a failed close: the cursor stays open so the owner can still close it, and the session is
+    // not handed back from a thread that does not own it.
     @Override
     public void close() {
         if (isClosed) {
@@ -113,8 +123,11 @@ final class TranslatingCursor implements RowCursor {
         Throwable failure = null;
         try {
             delegate.close();
-        } catch (IllegalStateException refusal) {
-            throw refusal;
+        } catch (DiwanDatabaseException closeFailure) {
+            if (isRefusal(closeFailure)) {
+                throw closeFailure;
+            }
+            failure = closeFailure;
         } catch (DriverException closeFailure) {
             failure = translate.apply(closeFailure);
         } catch (RuntimeException | Error closeFailure) {
@@ -132,6 +145,15 @@ final class TranslatingCursor implements RowCursor {
     @Override
     public boolean isClosed() {
         return isClosed;
+    }
+
+    // A cursor's own state refusal passes through untouched; any other Diwan error is a failure that
+    // closes the cursor like every other.
+    private static boolean isRefusal(DiwanDatabaseException failure) {
+        ErrorCode code = failure.errorCode();
+        return code == DiwanDatabaseErrorCode.CURSOR_CLOSED
+                || code == DiwanDatabaseErrorCode.CURSOR_ALREADY_ITERATED
+                || code == DiwanDatabaseErrorCode.CURSOR_WRONG_THREAD;
     }
 
     private <T extends Throwable> T closeAfterFailure(T failure) {

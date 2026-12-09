@@ -1,6 +1,7 @@
 package org.aristonis.diwan.database.query;
 
 import org.aristonis.diwan.database.Expression;
+import static org.aristonis.diwan.database.query.ErrorAsserts.assertCode;
 import static org.aristonis.diwan.database.query.TestQueries.db;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -14,6 +15,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.OptionalInt;
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
 import org.junit.jupiter.api.Test;
 
 class BuilderStateTest {
@@ -97,9 +99,9 @@ class BuilderStateTest {
     void nullWithAComparisonOperatorIsRejected() {
         Builder query = db().table("t");
 
-        assertThrows(IllegalArgumentException.class, () -> query.where("a", ">", null));
-        assertThrows(IllegalArgumentException.class, () -> query.having("a", "<", null));
-        assertThrows(IllegalArgumentException.class, () -> query.whereDate("a", ">", null));
+        assertCode(DiwanDatabaseErrorCode.INVALID_WHERE_OPERATOR, () -> query.where("a", ">", null));
+        assertCode(DiwanDatabaseErrorCode.INVALID_WHERE_OPERATOR, () -> query.having("a", "<", null));
+        assertCode(DiwanDatabaseErrorCode.INVALID_WHERE_OPERATOR, () -> query.whereDate("a", ">", null));
         assertTrue(query.getWheres().isEmpty());
     }
 
@@ -174,23 +176,23 @@ class BuilderStateTest {
 
     @Test
     void listValuesAreRejectedOutsideWhereIn() {
-        assertThrows(IllegalArgumentException.class, () -> db().table("t").where("a", List.of(1, 2)));
+        assertCode(DiwanDatabaseErrorCode.WHERE_VALUE_NOT_SCALAR, () -> db().table("t").where("a", List.of(1, 2)));
     }
 
     @Test
     void subqueryValuesAreRejectedWhereNoSubqueryIsTaken() {
         Builder other = db().table("o");
 
-        assertThrows(IllegalArgumentException.class, () -> db().table("t").having("a", other));
-        assertThrows(IllegalArgumentException.class, () -> db().table("t").whereIn("a", List.of(other)));
-        assertThrows(IllegalArgumentException.class, () -> db().table("t").whereBetween("a", List.of(other, 1)));
+        assertCode(DiwanDatabaseErrorCode.WHERE_VALUE_NOT_SCALAR, () -> db().table("t").having("a", other));
+        assertCode(DiwanDatabaseErrorCode.WHERE_VALUE_NOT_SCALAR, () -> db().table("t").whereIn("a", List.of(other)));
+        assertCode(DiwanDatabaseErrorCode.WHERE_VALUE_NOT_SCALAR, () -> db().table("t").whereBetween("a", List.of(other, 1)));
     }
 
     @Test
     void betweenNeedsExactlyTwoValues() {
-        assertThrows(IllegalArgumentException.class, () -> db().table("t").whereBetween("a", List.of(1)));
-        assertThrows(IllegalArgumentException.class, () -> db().table("t").whereBetween("a", List.of(1, 2, 3)));
-        assertThrows(IllegalArgumentException.class,
+        assertCode(DiwanDatabaseErrorCode.INVALID_BETWEEN_VALUES, () -> db().table("t").whereBetween("a", List.of(1)));
+        assertCode(DiwanDatabaseErrorCode.INVALID_BETWEEN_VALUES, () -> db().table("t").whereBetween("a", List.of(1, 2, 3)));
+        assertCode(DiwanDatabaseErrorCode.INVALID_BETWEEN_VALUES,
                 () -> db().table("t").whereBetweenColumns("a", List.of("b")));
     }
 
@@ -224,7 +226,7 @@ class BuilderStateTest {
 
     @Test
     void invalidSortDirectionIsRejected() {
-        assertThrows(IllegalArgumentException.class, () -> db().table("t").orderBy("a", "asc; drop table t"));
+        assertCode(DiwanDatabaseErrorCode.INVALID_ORDER_DIRECTION, () -> db().table("t").orderBy("a", "asc; drop table t"));
     }
 
     @Test
@@ -277,7 +279,7 @@ class BuilderStateTest {
 
     @Test
     void selectRejectsColumnsThatAreNeitherNamesNorExpressions() {
-        assertThrows(IllegalArgumentException.class, () -> db().table("t").select(1));
+        assertCode(DiwanDatabaseErrorCode.UNSUPPORTED_COLUMN_TYPE, () -> db().table("t").select(1));
     }
 
     @Test
@@ -326,7 +328,7 @@ class BuilderStateTest {
 
     @Test
     void factoryRefusesAGrammarWithAnotherPrefix() {
-        assertThrows(IllegalArgumentException.class, () -> QueryFactory.of(TestQueries.connection("app_"),
+        assertCode(DiwanDatabaseErrorCode.TABLE_PREFIX_MISMATCH, () -> QueryFactory.of(TestQueries.connection("app_"),
                 new TestQueries.TestGrammar(""), new Processor()));
     }
 
@@ -388,8 +390,8 @@ class BuilderStateTest {
 
     @Test
     void forPageRejectsNonPositiveArgumentsAndOverflow() {
-        assertThrows(IllegalArgumentException.class, () -> db().table("t").forPage(0, 10));
-        assertThrows(IllegalArgumentException.class, () -> db().table("t").forPage(1, 0));
+        assertCode(DiwanDatabaseErrorCode.INVALID_PAGE, () -> db().table("t").forPage(0, 10));
+        assertCode(DiwanDatabaseErrorCode.INVALID_PAGE, () -> db().table("t").forPage(1, 0));
         assertThrows(ArithmeticException.class, () -> db().table("t").forPage(Integer.MAX_VALUE, 10));
     }
 

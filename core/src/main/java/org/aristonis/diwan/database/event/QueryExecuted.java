@@ -1,5 +1,7 @@
 package org.aristonis.diwan.database.event;
 
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
+import org.aristonis.diwan.database.exception.internal.ConnectionErrors;
 import org.aristonis.diwan.database.Internal;
 import org.aristonis.diwan.database.QueryKind;
 import org.aristonis.diwan.database.internal.Bindings;
@@ -33,6 +35,8 @@ public final class QueryExecuted {
      * @param bindings the binding values, never {@code null}
      * @param time how long the statement took, never {@code null}
      * @param transactionLevel the transaction depth, 0 outside a transaction
+     * @throws DiwanDatabaseException with code {@code INVALID_DURATION} if {@code time} is negative, or
+     *     {@code INVALID_TRANSACTION_LEVEL} if {@code transactionLevel} is negative
      */
     @Internal
     public QueryExecuted(String connectionName, QueryKind kind, String sql, List<?> bindings, Duration time,
@@ -43,10 +47,10 @@ public final class QueryExecuted {
         this.bindings = Collections.unmodifiableList(Bindings.copyArrays(Objects.requireNonNull(bindings, "bindings")));
         this.time = Objects.requireNonNull(time, "time");
         if (time.isNegative()) {
-            throw new IllegalArgumentException("time must not be negative");
+            throw ConnectionErrors.invalidDuration("time must not be negative");
         }
         if (transactionLevel < 0) {
-            throw new IllegalArgumentException("transactionLevel must not be negative");
+            throw ConnectionErrors.invalidTransactionLevel("transactionLevel must not be negative");
         }
         this.transactionLevel = transactionLevel;
     }

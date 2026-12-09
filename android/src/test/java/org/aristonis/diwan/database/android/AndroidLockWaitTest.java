@@ -10,6 +10,8 @@ import java.time.Duration;
 import org.aristonis.diwan.database.Connection;
 import org.aristonis.diwan.database.TransactionOptions;
 import org.aristonis.diwan.database.exception.DatabaseConfigException;
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.aristonis.diwan.database.manager.ConnectionConfig;
 import org.aristonis.diwan.database.sqlite.SQLiteQuery;
 import org.aristonis.diwan.database.sqlite.SQLiteSchema;
@@ -76,8 +78,9 @@ public class AndroidLockWaitTest {
     @Test
     public void statementLockWaitIsRefusedWithTheSqliteMessage() {
         Connection db = connect(null);
-        UnsupportedOperationException e = assertThrows(UnsupportedOperationException.class,
+        DiwanDatabaseException e = assertThrows(DiwanDatabaseException.class,
                 () -> AndroidSqliteDriver.of(memoryHelper()).open().statementLockWait(100));
+        assertEquals(DiwanDatabaseErrorCode.UNSUPPORTED_BY_DRIVER, e.errorCode());
 
         assertTrue(e.getMessage(), e.getMessage().contains("not supported by SQLite"));
         assertEquals("the connection still works", 1L, ((Number) db.scalar("select 1").get()).longValue());

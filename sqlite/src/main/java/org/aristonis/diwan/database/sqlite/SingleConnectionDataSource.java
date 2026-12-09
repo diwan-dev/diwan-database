@@ -1,6 +1,7 @@
 package org.aristonis.diwan.database.sqlite;
 
 import org.aristonis.diwan.database.Internal;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import java.io.PrintWriter;
 import java.sql.Array;
 import java.sql.Blob;
@@ -51,12 +52,13 @@ final class SingleConnectionDataSource implements DataSource, AutoCloseable {
      * @param name the connection name, used in the busy message
      * @param real the open connection, owned by this data source from now on
      * @param timeoutMillis how long a session waits for the connection, zero or more
+     * @throws DiwanDatabaseException with code {@code INVALID_TIMEOUT} if {@code timeoutMillis} is negative
      */
     SingleConnectionDataSource(String name, Connection real, long timeoutMillis) {
         this.name = Objects.requireNonNull(name, "name");
         this.real = Objects.requireNonNull(real, "real");
         if (timeoutMillis < 0) {
-            throw new IllegalArgumentException("timeoutMillis must not be negative");
+            throw SqliteErrors.invalidTimeout("timeoutMillis must not be negative");
         }
         this.timeoutMillis = timeoutMillis;
     }

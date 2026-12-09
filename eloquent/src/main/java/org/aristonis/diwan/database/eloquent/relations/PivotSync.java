@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Map;
 import org.aristonis.diwan.database.eloquent.EloquentBuilder;
 import org.aristonis.diwan.database.eloquent.Model;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 
 /**
  * The sync and toggle writes of a many-to-many relation: they compare the ids given with the keys
@@ -54,7 +55,7 @@ abstract class PivotSync<R extends Model> extends PivotWrites<R> {
      *     attributes
      * @return the attached, detached and updated keys, each cast to the related key type
      * @throws NullPointerException if {@code ids} is {@code null}
-     * @throws IllegalArgumentException if an element is {@code null} or a model has no related key
+     * @throws DiwanDatabaseException if an element is {@code null} or a model has no related key
      */
     public SyncResult sync(Object ids) {
         return sync(ids, true);
@@ -71,7 +72,7 @@ abstract class PivotSync<R extends Model> extends PivotWrites<R> {
      * @param detaching whether current keys absent from {@code ids} are detached
      * @return the attached, detached and updated keys, each cast to the related key type
      * @throws NullPointerException if {@code ids} is {@code null}
-     * @throws IllegalArgumentException if an element is {@code null} or a model has no related key
+     * @throws DiwanDatabaseException if an element is {@code null} or a model has no related key
      */
     public SyncResult sync(Object ids, boolean detaching) {
         return syncSet(PivotRecords.parse(ids, getRelatedKeyName()), detaching);
@@ -85,7 +86,7 @@ abstract class PivotSync<R extends Model> extends PivotWrites<R> {
      * @return the attached and updated keys, each cast to the related key type; the detached list is
      *     empty
      * @throws NullPointerException if {@code ids} is {@code null}
-     * @throws IllegalArgumentException if an element is {@code null} or a model has no related key
+     * @throws DiwanDatabaseException if an element is {@code null} or a model has no related key
      */
     public SyncResult syncWithoutDetaching(Object ids) {
         return sync(ids, false);
@@ -100,7 +101,7 @@ abstract class PivotSync<R extends Model> extends PivotWrites<R> {
      * @param values the pivot attributes written for every id
      * @return the attached, detached and updated keys, each cast to the related key type
      * @throws NullPointerException if {@code ids} or {@code values} is {@code null}
-     * @throws IllegalArgumentException if an element is {@code null} or a model has no related key
+     * @throws DiwanDatabaseException if an element is {@code null} or a model has no related key
      */
     public SyncResult syncWithPivotValues(Object ids, Map<String, ?> values) {
         return syncWithPivotValues(ids, values, true);
@@ -115,7 +116,7 @@ abstract class PivotSync<R extends Model> extends PivotWrites<R> {
      * @param detaching whether current keys absent from {@code ids} are detached
      * @return the attached, detached and updated keys, each cast to the related key type
      * @throws NullPointerException if {@code ids} or {@code values} is {@code null}
-     * @throws IllegalArgumentException if an element is {@code null} or a model has no related key
+     * @throws DiwanDatabaseException if an element is {@code null} or a model has no related key
      */
     public SyncResult syncWithPivotValues(Object ids, Map<String, ?> values, boolean detaching) {
         PivotRecords.IdSet set = PivotRecords.parse(ids, getRelatedKeyName());
@@ -133,7 +134,7 @@ abstract class PivotSync<R extends Model> extends PivotWrites<R> {
      * @return the attached and detached keys, each cast to the related key type; the updated list is
      *     always empty
      * @throws NullPointerException if {@code ids} is {@code null}
-     * @throws IllegalArgumentException if an element is {@code null} or a model has no related key
+     * @throws DiwanDatabaseException if an element is {@code null} or a model has no related key
      */
     public SyncResult toggle(Object ids) {
         PivotRecords.IdSet set = PivotRecords.parse(ids, getRelatedKeyName());

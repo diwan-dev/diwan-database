@@ -1,8 +1,8 @@
 package org.aristonis.diwan.database.eloquent.relations;
 
+import static org.aristonis.diwan.database.eloquent.ErrorAsserts.assertCode;
 import static org.aristonis.diwan.database.eloquent.relations.MorphToManyModels.linkCount;
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.sql.SQLException;
@@ -16,6 +16,7 @@ import org.aristonis.diwan.database.eloquent.relations.MorphToManyModels.Post;
 import org.aristonis.diwan.database.eloquent.relations.MorphToManyModels.Tag;
 import org.aristonis.diwan.database.eloquent.relations.MorphToManyModels.TaggablePivot;
 import org.aristonis.diwan.database.eloquent.ModelQuery;
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -77,7 +78,7 @@ class MorphToManyCustomPivotTest {
         MorphToMany<Tag> tags = post(1).tags().using(EventTaggablePivot.class);
 
         // Act
-        assertThrows(IllegalArgumentException.class, () -> tags.attach(3, attrs("taggable_type", "video")));
+        assertCode(DiwanDatabaseErrorCode.PIVOT_MORPH_TYPE_CONFLICT, () -> tags.attach(3, attrs("taggable_type", "video")));
 
         // Assert
         assertTrue(EventTaggablePivot.EVENTS.isEmpty());
@@ -92,7 +93,7 @@ class MorphToManyCustomPivotTest {
         List<Map<String, Object>> pivots = Arrays.asList(attrs("weight", 1), attrs("taggable_type", "video"));
 
         // Act
-        assertThrows(IllegalArgumentException.class, () -> tags.createMany(records, pivots));
+        assertCode(DiwanDatabaseErrorCode.PIVOT_MORPH_TYPE_CONFLICT, () -> tags.createMany(records, pivots));
 
         // Assert: the first tag and its link are gone with the second
         assertEquals(3, ((Number) db.real.scalar("select count(*) from mm_tags").orElseThrow()).intValue());
@@ -106,7 +107,7 @@ class MorphToManyCustomPivotTest {
         MorphToMany<Tag> tags = post(1).tags().using(TaggablePivot.class);
 
         // Act
-        assertThrows(IllegalArgumentException.class,
+        assertCode(DiwanDatabaseErrorCode.PIVOT_MORPH_TYPE_CONFLICT,
                 () -> tags.updateExistingPivot(1, attrs("taggable_type", "video")));
         int updated = tags.updateExistingPivot(1, attrs("weight", 50));
 
@@ -125,7 +126,7 @@ class MorphToManyCustomPivotTest {
         pivot.setAttribute("taggable_type", "video");
 
         // Act
-        assertThrows(IllegalArgumentException.class, pivot::save);
+        assertCode(DiwanDatabaseErrorCode.PIVOT_MORPH_TYPE_CONFLICT, pivot::save);
 
         // Assert
         assertEquals(1, linkCount(db, "tag_id = 1 and taggable_id = 1 and taggable_type = 'post' and weight = 5"));
@@ -141,7 +142,7 @@ class MorphToManyCustomPivotTest {
         pivot.setAttribute("taggable_type", "video");
 
         // Act
-        assertThrows(IllegalArgumentException.class, pivot::save);
+        assertCode(DiwanDatabaseErrorCode.PIVOT_MORPH_TYPE_CONFLICT, pivot::save);
 
         // Assert
         assertEquals(1, linkCount(db, "tag_id = 1 and taggable_id = 1 and taggable_type = 'post' and weight = 5"));
@@ -159,7 +160,7 @@ class MorphToManyCustomPivotTest {
 
         try {
             // Act
-            assertThrows(IllegalArgumentException.class, () -> tags.attach(3));
+            assertCode(DiwanDatabaseErrorCode.PIVOT_MORPH_TYPE_CONFLICT, () -> tags.attach(3));
         } finally {
             TaggablePivot.QUERY.events().forget();
         }
@@ -178,7 +179,7 @@ class MorphToManyCustomPivotTest {
         pivot.setAttribute("taggable_type", "video");
 
         // Act
-        assertThrows(IllegalArgumentException.class, pivot::save);
+        assertCode(DiwanDatabaseErrorCode.PIVOT_MORPH_TYPE_CONFLICT, pivot::save);
 
         // Assert
         assertEquals(1, linkCount(db, "tag_id = 1 and taggable_id = 1 and taggable_type = 'post' and weight = 5"));
@@ -193,7 +194,7 @@ class MorphToManyCustomPivotTest {
         ids.put(3, attrs("taggable_type", "video"));
 
         // Act
-        assertThrows(IllegalArgumentException.class, () -> tags.sync(ids));
+        assertCode(DiwanDatabaseErrorCode.PIVOT_MORPH_TYPE_CONFLICT, () -> tags.sync(ids));
 
         // Assert: nothing written, the video rows are as seeded
         assertEquals(ALL_LINKS, linkCount(db, "1 = 1"));
@@ -209,7 +210,7 @@ class MorphToManyCustomPivotTest {
         ids.put(3, attrs("taggable_type", "video"));
 
         // Act
-        assertThrows(IllegalArgumentException.class, () -> tags.toggle(ids));
+        assertCode(DiwanDatabaseErrorCode.PIVOT_MORPH_TYPE_CONFLICT, () -> tags.toggle(ids));
 
         // Assert
         assertEquals(ALL_LINKS, linkCount(db, "1 = 1"));
@@ -225,7 +226,7 @@ class MorphToManyCustomPivotTest {
         pivot.setAttribute("TAGGABLE_TYPE", "post");
 
         // Act
-        assertThrows(IllegalArgumentException.class, pivot::save);
+        assertCode(DiwanDatabaseErrorCode.PIVOT_MORPH_TYPE_CONFLICT, pivot::save);
 
         // Assert
         assertEquals(1, linkCount(db, "tag_id = 1 and taggable_id = 1 and taggable_type = 'post' and weight = 5"));

@@ -14,6 +14,9 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import org.aristonis.diwan.database.Connection;
 import org.aristonis.diwan.database.Row;
+import org.aristonis.diwan.database.exception.internal.ConnectionErrors;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
+import org.aristonis.diwan.database.exception.internal.QueryErrors;
 import org.aristonis.diwan.database.query.Builder;
 import org.aristonis.diwan.database.query.LockWait;
 import org.aristonis.diwan.database.query.QueryGrammar;
@@ -41,7 +44,7 @@ import org.aristonis.diwan.database.values.Instants;
  *
  * <p>This grammar writes no lock clause for
  * every lock strength with {@link LockWait#WAIT}: SQLite has no row locks, so a locked select takes
- * no lock early. A wait that changes behaviour is refused with {@code UnsupportedOperationException}.
+ * no lock early. A wait that changes behaviour is refused with the code {@code UNSUPPORTED_BY_DRIVER}.
  *
  * <p>Instances are immutable and safe to share between threads.
  */
@@ -311,8 +314,12 @@ public class SQLiteQueryGrammar extends QueryGrammar {
      */
     @Override
     protected String compileInsertOrIgnore(Builder query, List<? extends Map<String, ?>> rows) {
-        return "insert or ignore" + compileInsert(query, rows).orElseThrow(IllegalStateException::new)
-                .substring("insert".length());
+        return "insert or ignore" + compiledInsert(query, rows).substring("insert".length());
+    }
+
+    private String compiledInsert(Builder query, List<? extends Map<String, ?>> rows) {
+        return compileInsert(query, rows).orElseThrow(() -> QueryErrors.insertNotCompiled(
+                "The insert of the SQLite statement compiled to no SQL for rows that are not empty"));
     }
 
     /**
@@ -329,7 +336,7 @@ public class SQLiteQueryGrammar extends QueryGrammar {
     @Override
     protected String compileUpsert(Builder query, List<? extends Map<String, ?>> rows, List<String> uniqueBy,
             List<String> excluded, Map<String, ?> values) {
-        return compileInsert(query, rows).orElseThrow(IllegalStateException::new) + " "
+        return compiledInsert(query, rows) + " "
                 + compileOnConflict(uniqueBy, excluded, values);
     }
 
@@ -338,16 +345,17 @@ public class SQLiteQueryGrammar extends QueryGrammar {
      * Android before API 30 ships such a SQLite. A version that cannot be read is refused with its own message.
      *
      * @param databaseVersion the version the driver reports, never {@code null}
-     * @throws UnsupportedOperationException if the version is older than 3.24 or unreadable
+     * @throws DiwanDatabaseException with code {@code UNSUPPORTED_SERVER_VERSION} if the version is older
+     *     than 3.24 or unreadable
      */
     @Override
     protected void checkUpsert(String databaseVersion) {
         if (!SQLiteVersion.isReadable(databaseVersion)) {
-            throw new UnsupportedOperationException("Cannot read the SQLite version '" + databaseVersion
+            throw ConnectionErrors.unsupportedServerVersion("Cannot read the SQLite version '" + databaseVersion
                     + "'; upsert needs SQLite 3.24 or later");
         }
         if (!SQLiteVersion.atLeast(databaseVersion, UPSERT_MAJOR, UPSERT_MINOR, 0)) {
-            throw new UnsupportedOperationException("Upsert needs SQLite 3.24 or later (Android API 30+); "
+            throw ConnectionErrors.unsupportedServerVersion("Upsert needs SQLite 3.24 or later (Android API 30+); "
                     + "this database is " + databaseVersion);
         }
     }
@@ -394,8 +402,8 @@ public class SQLiteQueryGrammar extends QueryGrammar {
      * @param query the query, never {@code null}
      * @param lock the lock, never {@code null}
      * @return the empty string, never {@code null}
-     * @throws IllegalArgumentException if the query has unions
-     * @throws UnsupportedOperationException if the wait is not {@link LockWait#WAIT}
+     * @throws DiwanDatabaseException with code {@code ROW_LOCK_IN_UNION} if the query has unions, or
+     *     {@code UNSUPPORTED_BY_DRIVER} if the wait is not {@link LockWait#WAIT}
      */
     @Override
     protected String compileLock(Builder query, RowLock lock) {
@@ -417,7 +425,7 @@ public class SQLiteQueryGrammar extends QueryGrammar {
      * @param values the columns and their new values, never {@code null} or empty
      * @return the SQL, never {@code null}
      * @throws NullPointerException if an argument is {@code null}
-     * @throws IllegalArgumentException if {@code values} is empty
+     * @throws DiwanDatabaseException with code {@code EMPTY_UPDATE} if {@code values} is empty
      */
     @Override
     public String compileUpdate(Builder query, Map<String, ?> values) {
@@ -426,7 +434,7 @@ public class SQLiteQueryGrammar extends QueryGrammar {
             return super.compileUpdate(query, values);
         }
         if (Objects.requireNonNull(values, "values").isEmpty()) {
-            throw new IllegalArgumentException("An update needs at least one column");
+            throw QueryErrors.emptyUpdate("An update needs at least one column");
         }
         return "update " + wrapTable(query.getFrom()) + " set " + compileUpdateColumns(query, values) + " where "
                 + rowidIn(query);
@@ -714,8 +722,8 @@ public class SQLiteQueryGrammar extends QueryGrammar {
      * @param bindings the bindings, never {@code null}, may contain {@code null}
      * @return the converted bindings, unmodifiable, never {@code null}
      * @throws NullPointerException if {@code bindings} is {@code null}
-     * @throws IllegalArgumentException if an {@code Instant} is finer than a microsecond or too far
-     *     from the epoch
+     * @throws DiwanDatabaseException with code {@code INSTANT_NOT_REPRESENTABLE} if an {@code Instant} is
+     *     finer than a microsecond or too far from the epoch
      */
     @Override
     public List<Object> prepareBindings(List<?> bindings) {

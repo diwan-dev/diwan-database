@@ -11,6 +11,8 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.junit.jupiter.api.Test;
 
 class WithParserAggregatesTest {
@@ -57,7 +59,8 @@ class WithParserAggregatesTest {
 
     @Test
     void emptyColumnListIsRefused() {
-        assertThrows(IllegalArgumentException.class, () -> WithParser.parseAggregates("posts:"));
+        assertEquals(DiwanDatabaseErrorCode.INVALID_EAGER_LOAD_PATH,
+                assertThrows(DiwanDatabaseException.class, () -> WithParser.parseAggregates("posts:")).errorCode());
     }
 
     @Test

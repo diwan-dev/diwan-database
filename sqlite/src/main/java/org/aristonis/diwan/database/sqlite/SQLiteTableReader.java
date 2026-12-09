@@ -11,6 +11,7 @@ import java.util.regex.Pattern;
 import org.aristonis.diwan.database.Connection;
 import org.aristonis.diwan.database.Row;
 import org.aristonis.diwan.database.Rows;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.aristonis.diwan.database.sqlite.SQLiteTableState.Column;
 import org.aristonis.diwan.database.sqlite.SQLiteTableState.Index;
 import org.aristonis.diwan.database.sqlite.SQLiteTableState.Key;
@@ -42,8 +43,8 @@ final class SQLiteTableReader {
 
     static SQLiteTableState load(Connection connection, String table, SQLiteSchemaGrammar grammar) {
         Object sql = connection.scalar("select sql from sqlite_master where type = 'table' and name = ?", table)
-                .orElseThrow(() -> new IllegalArgumentException("Table " + table + " does not exist; in pretend"
-                        + " mode a table made earlier in the same run does not exist yet"));
+                .orElseThrow(() -> SqliteErrors.tableNotFound("Table " + table + " does not exist; in pretend"
+                        + " mode a table made earlier in the same run does not exist yet", table));
         String tableSql = sql.toString();
         refuseUnsupported(connection, table);
         List<SQLiteSqlTokens.Token> tokens = SQLiteSqlTokens.tokenize(tableSql);
@@ -97,9 +98,9 @@ final class SQLiteTableReader {
         }
     }
 
-    private static UnsupportedOperationException cannotCarry(String table, String reason) {
-        return new UnsupportedOperationException("Table " + table + " has " + reason
-                + ", which a SQLite table rebuild cannot carry over");
+    private static DiwanDatabaseException cannotCarry(String table, String reason) {
+        return SqliteErrors.unsupportedSchemaChange("Table " + table + " has " + reason
+                + ", which a SQLite table rebuild cannot carry over", table);
     }
 
     // Reads the table's own SQL, outside string literals. An enum check that belongs to its column and
@@ -249,7 +250,7 @@ final class SQLiteTableReader {
                 return i;
             }
         }
-        throw new IllegalArgumentException("The table definition has an unclosed parenthesis");
+        throw SqliteErrors.malformedTableDefinition("The table definition has an unclosed parenthesis");
     }
 
     // The index of the closing parenthesis of check (<column> in (...)), or -1 when the shape differs.
@@ -358,9 +359,9 @@ final class SQLiteTableReader {
             from.add(text(row.get("from")));
             Object target = row.get("to");
             if (target == null) {
-                throw new UnsupportedOperationException("A foreign key of table " + state.table
+                throw SqliteErrors.unsupportedSchemaChange("A foreign key of table " + state.table
                         + " references the other table's primary key without naming its columns, which a SQLite"
-                        + " table rebuild cannot carry over");
+                        + " table rebuild cannot carry over", state.table);
             }
             to.add(target.toString());
         }
@@ -376,8 +377,8 @@ final class SQLiteTableReader {
                 continue;
             }
             if (entry.hasExpression()) {
-                throw new UnsupportedOperationException("Index " + entry.name + " of table " + state.table
-                        + " is on an expression, which a SQLite table rebuild cannot carry over");
+                throw SqliteErrors.unsupportedSchemaChange("Index " + entry.name + " of table " + state.table
+                        + " is on an expression, which a SQLite table rebuild cannot carry over", state.table);
             }
             if ("u".equals(entry.origin)) {
                 state.uniqueConstraints.add(entry.columns);

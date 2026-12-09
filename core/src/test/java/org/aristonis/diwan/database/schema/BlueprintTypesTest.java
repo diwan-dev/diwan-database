@@ -1,7 +1,9 @@
 package org.aristonis.diwan.database.schema;
 
 import org.aristonis.diwan.database.Expression;
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
 import org.aristonis.diwan.database.schema.grammar.Command;
+import static org.aristonis.diwan.database.schema.ErrorAsserts.assertCode;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -99,7 +101,7 @@ class BlueprintTypesTest {
         assertTrue(year.usesCurrent());
         assertFalse(year.defaultValue().isPresent());
         assertFalse(t.year("z").useCurrent().defaultValue(2000).usesCurrent());
-        assertThrows(IllegalStateException.class, () -> t.binary("bin").useCurrent());
+        assertCode(DiwanDatabaseErrorCode.INVALID_COLUMN_DEFINITION, () -> t.binary("bin").useCurrent());
     }
 
     @Test
@@ -114,15 +116,15 @@ class BlueprintTypesTest {
     @Test
     void invalidValuesAndRangesAreRefused() {
         Blueprint t = creating();
-        assertThrows(IllegalArgumentException.class, () -> t.enumColumn("a", Collections.<String>emptyList()));
-        assertThrows(IllegalArgumentException.class, () -> t.enumColumn("a", Arrays.asList("x", null)));
-        assertThrows(IllegalArgumentException.class, () -> t.set("a", Arrays.asList("x", "x")));
+        assertCode(DiwanDatabaseErrorCode.INVALID_COLUMN_DEFINITION, () -> t.enumColumn("a", Collections.<String>emptyList()));
+        assertCode(DiwanDatabaseErrorCode.INVALID_COLUMN_DEFINITION, () -> t.enumColumn("a", Arrays.asList("x", null)));
+        assertCode(DiwanDatabaseErrorCode.INVALID_COLUMN_DEFINITION, () -> t.set("a", Arrays.asList("x", "x")));
         assertThrows(NullPointerException.class, () -> t.enumColumn("a", null));
-        assertThrows(IllegalArgumentException.class, () -> t.charColumn("a", 0));
-        assertThrows(IllegalArgumentException.class, () -> t.floatColumn("a", 0));
-        assertThrows(IllegalArgumentException.class, () -> t.floatColumn("a", 54));
-        assertThrows(IllegalArgumentException.class, () -> t.time("a", 7));
-        assertThrows(IllegalArgumentException.class, () -> t.timestamp("a", -1));
+        assertCode(DiwanDatabaseErrorCode.INVALID_COLUMN_DEFINITION, () -> t.charColumn("a", 0));
+        assertCode(DiwanDatabaseErrorCode.INVALID_COLUMN_DEFINITION, () -> t.floatColumn("a", 0));
+        assertCode(DiwanDatabaseErrorCode.INVALID_COLUMN_DEFINITION, () -> t.floatColumn("a", 54));
+        assertCode(DiwanDatabaseErrorCode.INVALID_COLUMN_DEFINITION, () -> t.time("a", 7));
+        assertCode(DiwanDatabaseErrorCode.INVALID_COLUMN_DEFINITION, () -> t.timestamp("a", -1));
         assertTrue(t.columns().isEmpty());
     }
 

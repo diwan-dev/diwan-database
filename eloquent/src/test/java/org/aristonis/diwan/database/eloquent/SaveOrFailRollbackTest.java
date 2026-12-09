@@ -16,6 +16,8 @@ import java.util.Map;
 import org.aristonis.diwan.database.Connection;
 import org.aristonis.diwan.database.eloquent.casts.Cast;
 import org.aristonis.diwan.database.eloquent.casts.Casts;
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.aristonis.diwan.database.query.QueryFactory;
 import org.aristonis.diwan.database.sqlite.SQLiteQuery;
 import org.aristonis.diwan.database.sqlite.SQLiteSchema;
@@ -209,9 +211,10 @@ class SaveOrFailRollbackTest {
         Account outer = unboundAccounts.make(row("name", "Outer"));
         outer.onCreated = inner::saveOrFail;
 
-        IllegalStateException e = assertThrows(IllegalStateException.class, outer::saveOrFail);
+        DiwanDatabaseException e = assertThrows(DiwanDatabaseException.class, outer::saveOrFail);
 
-        assertTrue(e.getMessage().startsWith("This thread is inside a transaction on connection 'sqlite'"));
+        assertEquals(DiwanDatabaseErrorCode.ROOT_CONNECTION_IN_TRANSACTION, e.errorCode());
+        assertTrue(e.getMessage().startsWith("diwan.database.ROOT_CONNECTION_IN_TRANSACTION: This thread is inside a transaction on connection 'sqlite'"));
         assertFalse(outer.exists());
         assertNull(outer.getKey());
         assertFalse(inner.exists());

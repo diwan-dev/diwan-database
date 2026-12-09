@@ -10,6 +10,8 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicReference;
 import org.aristonis.diwan.database.eloquent.internal.ClassCache;
+import org.aristonis.diwan.database.eloquent.exception.internal.ModelErrors;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.aristonis.diwan.database.query.Builder;
 
 /**
@@ -37,9 +39,9 @@ final class CompositeKeys {
      *
      * @param model the model, never {@code null}
      * @return the key columns in declared order, unmodifiable, never {@code null}
-     * @throws IllegalArgumentException if the declaration has fewer than two columns, a blank or
-     *     {@code null} name, or a duplicate
-     * @throws IllegalStateException if the model also overrides {@code primaryKey()}
+     * @throws DiwanDatabaseException with code {@code INVALID_KEY_DECLARATION} if the declaration has
+     *     fewer than two columns, a blank or {@code null} name, or a duplicate, or if the model also
+     *     overrides {@code primaryKey()}
      */
     static List<String> declared(ModelConfig model) {
         AtomicReference<List<String>> slot = DECLARED.get(model.getClass());
@@ -56,14 +58,14 @@ final class CompositeKeys {
      *
      * @param model the composite model, never {@code null}
      * @return the exception to throw, never {@code null}
-     * @throws IllegalArgumentException if the declaration has fewer than two columns, a blank or
-     *     {@code null} name, or a duplicate
-     * @throws IllegalStateException if the model also overrides {@code primaryKey()}
+     * @throws DiwanDatabaseException with code {@code INVALID_KEY_DECLARATION} if the declaration has
+     *     fewer than two columns, a blank or {@code null} name, or a duplicate, or if the model also
+     *     overrides {@code primaryKey()}
      */
-    static IllegalStateException keyNameRefusal(ModelConfig model) {
+    static DiwanDatabaseException keyNameRefusal(ModelConfig model) {
         declared(model);
-        return new IllegalStateException("Model [" + model.getClass().getName()
-                + "] has a composite key; use getKeyNames()");
+        return ModelErrors.modelHasCompositeKey("Model [" + model.getClass().getName()
+                + "] has a composite key; use getKeyNames()", model.getClass().getName());
     }
 
     /**
@@ -103,7 +105,8 @@ final class CompositeKeys {
      *
      * @param model the composite model, never {@code null}
      * @param attributes the raw row the insert writes, never {@code null}
-     * @throws IllegalStateException if a key column has no value; the message names the columns
+     * @throws DiwanDatabaseException with code {@code COMPOSITE_KEY_VALUE_MISSING} if a key column has
+     *     no value; the message names the columns
      */
     static void requireInsertValues(Model model, Map<String, Object> attributes) {
         List<String> missing = new ArrayList<>();
@@ -113,8 +116,9 @@ final class CompositeKeys {
             }
         }
         if (!missing.isEmpty()) {
-            throw new IllegalStateException("Cannot insert model [" + model.getClass().getName()
-                    + "]: no value for key column(s) [" + String.join(COLUMN_SEPARATOR, missing) + "]");
+            throw ModelErrors.compositeKeyValueMissing("Cannot insert model [" + model.getClass().getName()
+                    + "]: no value for key column(s) [" + String.join(COLUMN_SEPARATOR, missing) + "]",
+                    model.getClass().getName());
         }
     }
 
@@ -122,7 +126,8 @@ final class CompositeKeys {
      * Checks that every key column has an original or current value before a keyed write.
      *
      * @param model the composite model, never {@code null}
-     * @throws IllegalStateException if a key column has neither; the message names the columns
+     * @throws DiwanDatabaseException with code {@code COMPOSITE_KEY_VALUE_MISSING} if a key column has
+     *     neither; the message names the columns
      */
     static void requireSaveValues(Model model) {
         saveValues(model);
@@ -134,7 +139,8 @@ final class CompositeKeys {
      * @param model the composite model, never {@code null}
      * @param query the query to narrow, never {@code null}
      * @return {@code query}, never {@code null}
-     * @throws IllegalStateException if a key column has neither an original nor a current value
+     * @throws DiwanDatabaseException with code {@code COMPOSITE_KEY_VALUE_MISSING} if a key column has
+     *     neither an original nor a current value
      */
     static Builder matchOriginal(Model model, Builder query) {
         List<String> columns = model.keyColumns();
@@ -151,7 +157,7 @@ final class CompositeKeys {
      * @param model the composite model, never {@code null}
      * @param value a {@link CompositeKey}, or a model whose key is one, may be {@code null}
      * @return the key, never {@code null}
-     * @throws IllegalArgumentException if the value is not a {@link CompositeKey} with one value
+     * @throws DiwanDatabaseException with code {@code KEY_SHAPE_MISMATCH} if the value is not a {@link CompositeKey} with one value
      *     per key column
      */
     static CompositeKey require(Model model, Object value) {
@@ -160,9 +166,10 @@ final class CompositeKeys {
         if (unwrapped instanceof CompositeKey && ((CompositeKey) unwrapped).size() == size) {
             return (CompositeKey) unwrapped;
         }
-        throw new IllegalArgumentException("Model [" + model.getClass().getName()
+        throw ModelErrors.keyShapeMismatch("Model [" + model.getClass().getName()
                 + "] has composite key [" + String.join(COLUMN_SEPARATOR, model.keyColumns())
-                + "]: expected CompositeKey.of(" + size + " values), got " + describe(unwrapped));
+                + "]: expected CompositeKey.of(" + size + " values), got " + describe(unwrapped),
+                model.getClass().getName());
     }
 
     /**
@@ -173,7 +180,7 @@ final class CompositeKeys {
      * @param model the composite model, never {@code null}
      * @param values the finder arguments, never {@code null}
      * @return the distinct keys in input order, mutable and owned by the caller, never {@code null}
-     * @throws IllegalArgumentException if an element is not a {@link CompositeKey} with one value
+     * @throws DiwanDatabaseException with code {@code KEY_SHAPE_MISMATCH} if an element is not a {@link CompositeKey} with one value
      *     per key column
      */
     static List<CompositeKey> distinct(Model model, Collection<?> values) {
@@ -190,10 +197,10 @@ final class CompositeKeys {
      * @param model the single-key or keyless model, never {@code null}
      * @return the exception to throw, never {@code null}
      */
-    static IllegalArgumentException refusedOnSingleKey(Model model) {
-        return new IllegalArgumentException("Model [" + model.getClass().getName()
+    static DiwanDatabaseException refusedOnSingleKey(Model model) {
+        return ModelErrors.keyShapeMismatch("Model [" + model.getClass().getName()
                 + "] has key columns [" + String.join(COLUMN_SEPARATOR, model.keyColumns())
-                + "]; a CompositeKey is accepted only by a composite-key model");
+                + "]; a CompositeKey is accepted only by a composite-key model", model.getClass().getName());
     }
 
     private static List<String> validate(ModelConfig model) {
@@ -204,14 +211,15 @@ final class CompositeKeys {
             isValid = isValid && name != null && !name.trim().isEmpty() && seen.add(name);
         }
         if (!isValid) {
-            throw new IllegalArgumentException("Model [" + model.getClass().getName()
+            throw ModelErrors.invalidKeyDeclaration("Model [" + model.getClass().getName()
                     + "] declares composite key [" + joinNames(names)
-                    + "]: compositeKey() needs at least 2 distinct, non-blank column names");
+                    + "]: compositeKey() needs at least 2 distinct, non-blank column names",
+                    model.getClass().getName());
         }
         if (!ModelConfig.DEFAULT_KEY.equals(model.primaryKey())) {
-            throw new IllegalStateException("Model [" + model.getClass().getName()
+            throw ModelErrors.invalidKeyDeclaration("Model [" + model.getClass().getName()
                     + "] overrides primaryKey() and compositeKey(); "
-                    + "declare only compositeKey() for a composite key");
+                    + "declare only compositeKey() for a composite key", model.getClass().getName());
         }
         return Collections.unmodifiableList(new ArrayList<>(names));
     }
@@ -236,8 +244,9 @@ final class CompositeKeys {
             }
         }
         if (!missing.isEmpty()) {
-            throw new IllegalStateException("Model [" + model.getClass().getName()
-                    + "] has no value for key column(s) [" + String.join(COLUMN_SEPARATOR, missing) + "]");
+            throw ModelErrors.compositeKeyValueMissing("Model [" + model.getClass().getName()
+                    + "] has no value for key column(s) [" + String.join(COLUMN_SEPARATOR, missing) + "]",
+                    model.getClass().getName());
         }
         return values;
     }

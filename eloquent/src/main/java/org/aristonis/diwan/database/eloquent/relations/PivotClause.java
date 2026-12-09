@@ -5,6 +5,8 @@ import java.util.Collection;
 import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
+import org.aristonis.diwan.database.eloquent.exception.internal.RelationErrors;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.aristonis.diwan.database.query.Builder;
 
 /**
@@ -102,7 +104,7 @@ final class PivotClause {
      *
      * @param query the query that receives the condition, never {@code null}
      * @throws NullPointerException if {@code query} is {@code null}
-     * @throws IllegalArgumentException if the clause is a between and the core rejects its list
+     * @throws DiwanDatabaseException if the clause is a between and the core rejects its list
      */
     void applyTo(Builder query) {
         Objects.requireNonNull(query, "query");
@@ -120,7 +122,7 @@ final class PivotClause {
                 applyNull(query);
                 break;
             default:
-                throw new IllegalStateException("unknown pivot clause kind " + kind);
+                throw RelationErrors.unhandledPivotClause("unknown pivot clause kind " + kind);
         }
     }
 

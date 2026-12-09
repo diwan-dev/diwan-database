@@ -10,6 +10,9 @@ import java.util.Locale;
 import java.util.Objects;
 import java.util.Optional;
 import org.aristonis.diwan.database.Connection;
+import org.aristonis.diwan.database.exception.internal.ConnectionErrors;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
+import org.aristonis.diwan.database.exception.internal.QueryErrors;
 
 /**
  * The aggregate layer of {@link Builder}: count, min, max, sum and average, each run on a copy so
@@ -77,7 +80,7 @@ abstract class AggregateQueries extends ReadQueries {
      * @return the sum: a number as the driver returned it; text without a dot as a {@code Long},
      *     with one as a {@code BigDecimal}; {@code 0L} when no row matches
      * @throws NullPointerException if {@code column} is {@code null}
-     * @throws IllegalStateException if the database returns text that is not a number
+     * @throws DiwanDatabaseException if the database returns text that is not a number
      * @throws org.aristonis.diwan.database.exception.QueryException if the database refuses the query
      */
     public final Number sum(String column) {
@@ -90,7 +93,7 @@ abstract class AggregateQueries extends ReadQueries {
      * @param column the column name, never {@code null}
      * @return the average, converted as for {@link Builder#sum(String)}; empty if no row matches
      * @throws NullPointerException if {@code column} is {@code null}
-     * @throws IllegalStateException if the database returns text that is not a number
+     * @throws DiwanDatabaseException if the database returns text that is not a number
      * @throws org.aristonis.diwan.database.exception.QueryException if the database refuses the query
      */
     public final Optional<Number> avg(String column) {
@@ -103,7 +106,7 @@ abstract class AggregateQueries extends ReadQueries {
      * @param column the column name, never {@code null}
      * @return the average, empty if no row matches
      * @throws NullPointerException if {@code column} is {@code null}
-     * @throws IllegalStateException if the database returns text that is not a number
+     * @throws DiwanDatabaseException if the database returns text that is not a number
      * @throws org.aristonis.diwan.database.exception.QueryException if the database refuses the query
      */
     public final Optional<Number> average(String column) {
@@ -138,13 +141,13 @@ abstract class AggregateQueries extends ReadQueries {
      * @param columns the columns to count, never {@code null} or empty; {@code ["*"]} counts rows
      * @return the count, never negative
      * @throws NullPointerException if {@code columns} or a column is {@code null}
-     * @throws IllegalArgumentException if {@code columns} is empty
+     * @throws DiwanDatabaseException if {@code columns} is empty
      * @throws org.aristonis.diwan.database.exception.QueryException if the database refuses the query
      */
     public final long getCountForPagination(List<String> columns) {
         Objects.requireNonNull(columns, "columns");
         if (columns.isEmpty()) {
-            throw new IllegalArgumentException("columns must not be empty");
+            throw QueryErrors.invalidColumnList("columns must not be empty");
         }
         List<Object> counted = new ArrayList<>();
         for (String column : columns) {
@@ -212,7 +215,7 @@ abstract class AggregateQueries extends ReadQueries {
      * @param scale the digits after the point, 0 or more
      * @return the sum at {@code scale}, never {@code null}
      * @throws NullPointerException if {@code column} is {@code null}
-     * @throws IllegalArgumentException if {@code scale} is negative or the sum is text that is not a number
+     * @throws DiwanDatabaseException if {@code scale} is negative or the sum is text that is not a number
      * @throws org.aristonis.diwan.database.exception.QueryException if the database refuses the query
      */
     public final BigDecimal sumDecimal(String column, int scale) {
@@ -228,7 +231,7 @@ abstract class AggregateQueries extends ReadQueries {
      * @param mode how the sum is rounded to the scale, never {@code null}
      * @return the sum at {@code scale}, never {@code null}
      * @throws NullPointerException if {@code column} or {@code mode} is {@code null}
-     * @throws IllegalArgumentException if {@code scale} is negative or the sum is text that is not a number
+     * @throws DiwanDatabaseException if {@code scale} is negative or the sum is text that is not a number
      * @throws ArithmeticException if {@code mode} is {@code UNNECESSARY} and the sum needs rounding
      * @throws org.aristonis.diwan.database.exception.QueryException if the database refuses the query
      */
@@ -236,7 +239,7 @@ abstract class AggregateQueries extends ReadQueries {
         Objects.requireNonNull(column, "column");
         Objects.requireNonNull(mode, "mode");
         if (scale < 0) {
-            throw new IllegalArgumentException("Decimal scale must not be negative, got " + scale);
+            throw QueryErrors.invalidDecimalScale("Decimal scale must not be negative, got " + scale, scale);
         }
         return aggregate("sum", column).map(AggregateQueries::toBigDecimal).orElse(BigDecimal.ZERO).setScale(scale, mode);
     }
@@ -257,7 +260,7 @@ abstract class AggregateQueries extends ReadQueries {
         try {
             return new BigDecimal(value.toString().trim());
         } catch (NumberFormatException e) {
-            throw new IllegalArgumentException("The sum is not a number", e);
+            throw ConnectionErrors.unexpectedDriverResult("The sum is not a number", e);
         }
     }
 

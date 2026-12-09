@@ -5,6 +5,7 @@ import java.util.Iterator;
 import java.util.NoSuchElementException;
 import org.aristonis.diwan.database.Row;
 import org.aristonis.diwan.database.Rows;
+import org.aristonis.diwan.database.exception.internal.QueryErrors;
 import org.aristonis.diwan.database.internal.ResultRows;
 
 /**
@@ -23,14 +24,14 @@ final class ChunkSupport {
 
     static void requirePositive(int count) {
         if (count < 1) {
-            throw new IllegalArgumentException("The chunk size should be at least 1");
+            throw QueryErrors.invalidChunkSize("The chunk size should be at least 1");
         }
     }
 
     /** Refuses a query without an order, since pages of an unordered query may overlap. */
     static void enforceOrderBy(BuilderState query) {
         if (query.orders.isEmpty() && query.unionOrders.isEmpty()) {
-            throw new IllegalStateException(ORDER_MESSAGE);
+            throw QueryErrors.orderByRequired(ORDER_MESSAGE);
         }
     }
 
@@ -143,8 +144,8 @@ final class ChunkSupport {
             Row last = rows.get(rows.size() - 1);
             Object id = last.has(alias) ? last.get(alias) : null;
             if (id == null) {
-                throw new IllegalStateException("The " + operation + " operation was aborted because the ["
-                        + alias + "] column is not present in the query result.");
+                throw QueryErrors.keyColumnMissing("The " + operation + " operation was aborted because the ["
+                        + alias + "] column is not present in the query result.", alias);
             }
             return id;
         }

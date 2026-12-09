@@ -6,6 +6,8 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.junit.jupiter.api.Test;
 
 class SecretMaskingTest {
@@ -110,8 +112,10 @@ class SecretMaskingTest {
                 .config(DatabaseConfig.builder().defaultConnection("main").connection(secret).build())
                 .connector(new FakeConnector("fake")).build();
 
-        IllegalArgumentException driver = assertThrows(IllegalArgumentException.class, manager::connection);
-        IllegalArgumentException name = assertThrows(IllegalArgumentException.class, () -> manager.connection("nope"));
+        DiwanDatabaseException driver = assertThrows(DiwanDatabaseException.class, manager::connection);
+        assertEquals(DiwanDatabaseErrorCode.NO_CONNECTOR_REGISTERED, driver.errorCode());
+        DiwanDatabaseException name = assertThrows(DiwanDatabaseException.class, () -> manager.connection("nope"));
+        assertEquals(DiwanDatabaseErrorCode.UNKNOWN_CONNECTION, name.errorCode());
 
         assertFalse(driver.getMessage().contains("hunter2"));
         assertFalse(name.getMessage().contains("hunter2"));

@@ -9,6 +9,8 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import org.aristonis.diwan.database.eloquent.Model;
+import org.aristonis.diwan.database.eloquent.exception.internal.RelationErrors;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 
 /**
  * Turns the ids a pivot write is given into keys, and builds the join table rows written for them.
@@ -104,7 +106,7 @@ final class PivotRecords {
      * @param relatedKeyName the related key attribute read from a model
      * @return the ids, in the order given
      * @throws NullPointerException if {@code ids} is {@code null}
-     * @throws IllegalArgumentException if an element is {@code null} or a model has no related key
+     * @throws DiwanDatabaseException if an element is {@code null} or a model has no related key
      */
     static IdSet parse(Object ids, String relatedKeyName) {
         Objects.requireNonNull(ids, "ids");
@@ -130,7 +132,7 @@ final class PivotRecords {
      * @param relatedKeyName the related key attribute read from a model
      * @return the ids, in the order given
      * @throws NullPointerException if {@code ids} is {@code null}
-     * @throws IllegalArgumentException if an element is {@code null} or a model has no related key
+     * @throws DiwanDatabaseException if an element is {@code null} or a model has no related key
      */
     static List<Object> parseIds(Object ids, String relatedKeyName) {
         Objects.requireNonNull(ids, "ids");
@@ -193,7 +195,7 @@ final class PivotRecords {
      * Refuses rows of one insert that do not share one column set, before anything is written.
      *
      * @param rows the rows of one insert
-     * @throws IllegalArgumentException if two rows name different columns
+     * @throws DiwanDatabaseException if two rows name different columns
      */
     static void requireSameColumns(List<Map<String, Object>> rows) {
         if (rows.isEmpty()) {
@@ -202,7 +204,7 @@ final class PivotRecords {
         Set<String> first = rows.get(0).keySet();
         for (Map<String, Object> row : rows) {
             if (!row.keySet().equals(first)) {
-                throw new IllegalArgumentException("Every attached row must have the same columns: "
+                throw RelationErrors.invalidPivotAttributes("Every attached row must have the same columns: "
                         + first + " and " + row.keySet());
             }
         }
@@ -241,7 +243,7 @@ final class PivotRecords {
      * @param idOrModel the id or related model
      * @param relatedKeyName the related key attribute read from a model
      * @return the key
-     * @throws IllegalArgumentException if a model has no related key
+     * @throws DiwanDatabaseException if a model has no related key
      */
     static Object findKey(Object idOrModel, String relatedKeyName) {
         return idOrModel instanceof Model ? modelKey((Model) idOrModel, relatedKeyName) : idOrModel;
@@ -253,7 +255,7 @@ final class PivotRecords {
      * @param idsOrModels the ids and related models
      * @param relatedKeyName the related key attribute read from a model
      * @return the keys, a new list
-     * @throws IllegalArgumentException if a model has no related key
+     * @throws DiwanDatabaseException if a model has no related key
      */
     static List<Object> findKeys(Collection<?> idsOrModels, String relatedKeyName) {
         List<Object> keys = new ArrayList<>(idsOrModels.size());
@@ -274,7 +276,7 @@ final class PivotRecords {
 
     private static Object keyOf(Object id, String relatedKeyName) {
         if (id == null) {
-            throw new IllegalArgumentException("A pivot id may not be null");
+            throw RelationErrors.invalidPivotId("A pivot id may not be null");
         }
         return id instanceof Model ? modelKey((Model) id, relatedKeyName) : id;
     }
@@ -282,8 +284,8 @@ final class PivotRecords {
     private static Object modelKey(Model model, String relatedKeyName) {
         Object key = model.getAttribute(relatedKeyName);
         if (key == null) {
-            throw new IllegalArgumentException("Model [" + model.getClass().getName() + "] has no value for ["
-                    + relatedKeyName + "]");
+            throw RelationErrors.modelKeyMissing("Model [" + model.getClass().getName() + "] has no value for ["
+                    + relatedKeyName + "]", model.getClass().getName());
         }
         return key;
     }
@@ -293,7 +295,7 @@ final class PivotRecords {
             return Collections.emptyMap();
         }
         if (!(value instanceof Map)) {
-            throw new IllegalArgumentException("Pivot attributes of an id must be a map: "
+            throw RelationErrors.invalidPivotAttributes("Pivot attributes of an id must be a map: "
                     + value.getClass().getName());
         }
         Map<String, Object> copy = new LinkedHashMap<>();

@@ -1,5 +1,7 @@
 package org.aristonis.diwan.database.config;
 
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -74,8 +76,9 @@ class MapConfigSourceTest {
         MapConfigSource source = MapConfigSource.of(sample());
 
         assertEquals("3", source.require("a.c"));
-        IllegalArgumentException e = assertThrows(IllegalArgumentException.class, () -> source.require("nope"));
-        assertEquals("Missing config key [nope]", e.getMessage());
+        DiwanDatabaseException e = assertThrows(DiwanDatabaseException.class, () -> source.require("nope"));
+        assertEquals(DiwanDatabaseErrorCode.MISSING_CONFIG_KEY, e.errorCode());
+        assertEquals("diwan.database.MISSING_CONFIG_KEY: Missing config key [nope]", e.getMessage());
     }
 
     @Test

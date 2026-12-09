@@ -12,6 +12,8 @@ import org.aristonis.diwan.collection.EnumerableList;
 import org.aristonis.diwan.database.Connection;
 import org.aristonis.diwan.database.Row;
 import org.aristonis.diwan.database.Rows;
+import org.aristonis.diwan.database.exception.internal.ConnectionErrors;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 
 /**
  * The read layer of {@link Builder}: running the query and reading rows, single values and
@@ -28,7 +30,7 @@ abstract class ReadQueries extends SubqueryClauses {
      * @return the rows as {@link Processor#processSelect} returns them, read-only (rows a processor
      *     returns in a new list are copied), never {@code null}
      * @throws org.aristonis.diwan.database.exception.QueryException if the database refuses the query
-     * @throws UnsupportedOperationException if the grammar does not support a clause
+     * @throws DiwanDatabaseException with code {@code UNSUPPORTED_BY_DRIVER} if the grammar does not support a clause
      */
     public final Rows get() {
         Rows rows = runSelect();
@@ -53,7 +55,7 @@ abstract class ReadQueries extends SubqueryClauses {
      * @param id the key, never {@code null}
      * @return the row, empty if there is none
      * @throws NullPointerException if {@code id} is {@code null}
-     * @throws IllegalArgumentException if {@code id} is a list, map, array or builder
+     * @throws DiwanDatabaseException if {@code id} is a list, map, array or builder
      * @throws org.aristonis.diwan.database.exception.QueryException if the database refuses the query
      */
     public final Optional<Row> find(Object id) {
@@ -161,7 +163,7 @@ abstract class ReadQueries extends SubqueryClauses {
             return runWithLockTimeout(lock.timeoutMillis().getAsLong(), statement);
         }
         if (lock != null && grammar.locksNeedTransaction() && connection.transactionLevel() == 0) {
-            throw new IllegalStateException(
+            throw ConnectionErrors.transactionRequired(
                     "A row lock outside a transaction is released at once; run the query inside transaction(...)");
         }
         return statement.get();
@@ -171,7 +173,7 @@ abstract class ReadQueries extends SubqueryClauses {
     private <T> T runWithLockTimeout(long millis, Supplier<T> statement) {
         toSql();
         if (connection.transactionLevel() == 0) {
-            throw new IllegalStateException(
+            throw ConnectionErrors.transactionRequired(
                     "A lock wait timeout on a statement needs an open transaction");
         }
         return connection.withStatementLockWait(millis, statement);

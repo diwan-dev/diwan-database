@@ -9,7 +9,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 - Automatic eager loading: `ModelQuery.automaticallyEagerLoadRelationships(true)` groups the models of a multi-model result, so the first read of a relation that is not loaded loads it for the whole result in one query, and nested reads batch too. `ModelCollection.withRelationshipAutoloading()` turns it on for one result.
-- `DiwanDatabaseErrorCode`, the error-code enum of the package (namespace `diwan.database`, 28 codes); a driver code carries its `DWN-...` code through `driverCode()`.
+- `DiwanDatabaseErrorCode`, the error-code enum of the package (namespace `diwan.database`, 276 codes); every error Diwan raises carries a code; a driver code carries its `DWN-...` code through `driverCode()`.
 - `DiwanDatabaseException` (package errors) and `DiwanDatabaseDriverException` (driver failures: `DriverException`, `QueryException`, `UniqueConstraintViolationException`, `ForeignKeyViolationException`) are the two roots of every public exception, both under `DiwanException` from `diwan-contracts`.
 - Every exception has `errorCode()` and `context()`.
 - `QueryException.error()` returns the driver error directly, so a caller no longer casts the cause.
@@ -17,6 +17,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ### Changed
 - **BREAKING**: `DatabaseException` and `EloquentException` are removed. Catch `DiwanDatabaseException` or `DiwanDatabaseDriverException`, or `DiwanException` for both.
 - **BREAKING**: `DatabaseConfigException`, `InvalidCastException`, `MigrationChecksumException`, `MissingMigrationsException`, `ForeignKeysOffRequiredException`, `InvalidRelationException` and `UnregisteredModelException` no longer extend `IllegalArgumentException` or `IllegalStateException`; a `catch` of the JDK type no longer sees them.
+- **BREAKING**: errors for misuse, configuration, state and environment are now `DiwanDatabaseException` with an error code, where they were `IllegalArgumentException`, `IllegalStateException` or `UnsupportedOperationException`; a `catch` of those JDK types no longer sees them. Null arguments still throw `NullPointerException`; `Iterator.remove` and read-only results still throw `UnsupportedOperationException`.
+- **BREAKING**: a `Row` read outside the range of the requested type throws `ROW_VALUE_OUT_OF_RANGE` instead of `ArithmeticException`; an unreadable configuration file throws `CONFIG_READ_FAILED` and a SQLite file failure `DATABASE_FILE_FAILED`, instead of `UncheckedIOException`; a relation of the wrong type throws `RELATION_TYPE_MISMATCH` instead of `ClassCastException`.
 - **BREAKING**: every exception message starts with its error code. Code that matches message text must branch on `errorCode()` instead.
 - **BREAKING**: the message of `ModelNotFoundException` no longer lists the ids; it carries the model and the count.
 - **BREAKING**: the constructors of `ForeignKeysOffRequiredException` and `MassAssignmentException` changed.

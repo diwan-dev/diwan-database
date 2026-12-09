@@ -18,6 +18,8 @@ import java.util.concurrent.atomic.AtomicInteger;
 import javax.sql.DataSource;
 import org.aristonis.diwan.database.Connection;
 import org.aristonis.diwan.database.Row;
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.aristonis.diwan.database.exception.QueryException;
 import org.aristonis.diwan.database.pgsql.fixtures.PostgresServer;
 import org.aristonis.diwan.database.query.Builder;
@@ -184,9 +186,11 @@ class PostgresCursorIntegrationTest {
         f.db().transaction(c -> {
             try (QueryCursor<Row> cursor = c.cursor(SERIES)) {
                 cursor.iterator().next();
-                IllegalStateException error = assertThrows(IllegalStateException.class,
+                DiwanDatabaseException error = assertThrows(DiwanDatabaseException.class,
                         () -> c.select("select 1"));
-                assertEquals("A cursor is open on this connection; close it first", error.getMessage());
+                assertEquals(DiwanDatabaseErrorCode.CURSOR_ALREADY_OPEN, error.errorCode());
+                assertEquals("diwan.database.CURSOR_ALREADY_OPEN: A cursor is open on this connection; close it first",
+                        error.getMessage());
             }
             assertEquals(1, ((Number) c.selectOne("select 1 as one").orElseThrow().get("one")).intValue());
             return null;

@@ -1,15 +1,16 @@
 package org.aristonis.diwan.database.eloquent.relations;
 
+import static org.aristonis.diwan.database.eloquent.ErrorAsserts.assertCode;
 import static org.aristonis.diwan.database.eloquent.relations.MorphToManyModels.ids;
 import static org.aristonis.diwan.database.eloquent.relations.MorphToManyModels.sortedKeys;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.sql.SQLException;
 import org.aristonis.diwan.database.eloquent.relations.MorphToManyModels.Post;
 import org.aristonis.diwan.database.eloquent.relations.MorphToManyModels.Tag;
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -103,6 +104,6 @@ class MorphToManyDefaultsTest {
     void emptyNameIsRefused() {
         Post first = post(1);
 
-        assertThrows(IllegalArgumentException.class, () -> first.tagsNamed(""));
+        assertCode(DiwanDatabaseErrorCode.INVALID_MORPH_ALIAS, () -> first.tagsNamed(""));
     }
 }

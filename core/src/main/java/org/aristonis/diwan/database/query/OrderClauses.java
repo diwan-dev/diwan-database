@@ -15,6 +15,8 @@ import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.function.Consumer;
 import org.aristonis.diwan.database.Connection;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
+import org.aristonis.diwan.database.exception.internal.QueryErrors;
 
 
 /**
@@ -47,7 +49,7 @@ abstract class OrderClauses extends SelectClauses {
      * @param direction {@code asc} or {@code desc} in any case, never {@code null}
      * @return this builder
      * @throws NullPointerException if an argument is {@code null}
-     * @throws IllegalArgumentException if the direction is neither {@code asc} nor {@code desc}
+     * @throws DiwanDatabaseException if the direction is neither {@code asc} nor {@code desc}
      */
     public final Builder orderBy(String column, String direction) {
         Objects.requireNonNull(column, "column");
@@ -76,7 +78,7 @@ abstract class OrderClauses extends SelectClauses {
      * @param direction {@code asc} or {@code desc} in any case, never {@code null}
      * @return this builder
      * @throws NullPointerException if an argument is {@code null}
-     * @throws IllegalArgumentException if the direction is neither {@code asc} nor {@code desc}
+     * @throws DiwanDatabaseException if the direction is neither {@code asc} nor {@code desc}
      */
     public final Builder orderBy(Builder query, String direction) {
         return addOrderSub(SubQuery.of(query), direction);
@@ -100,7 +102,7 @@ abstract class OrderClauses extends SelectClauses {
      * @param direction {@code asc} or {@code desc} in any case, never {@code null}
      * @return this builder
      * @throws NullPointerException if an argument is {@code null}
-     * @throws IllegalArgumentException if the direction is neither {@code asc} nor {@code desc}
+     * @throws DiwanDatabaseException if the direction is neither {@code asc} nor {@code desc}
      */
     public final Builder orderBy(Consumer<Builder> query, String direction) {
         return addOrderSub(SubQuery.of(subQuery(query)), direction);
@@ -234,7 +236,7 @@ abstract class OrderClauses extends SelectClauses {
      * @param direction {@code asc} or {@code desc}, never {@code null}
      * @return this builder
      * @throws NullPointerException if an argument is {@code null}
-     * @throws IllegalArgumentException if the direction is neither {@code asc} nor {@code desc}
+     * @throws DiwanDatabaseException if the direction is neither {@code asc} nor {@code desc}
      */
     public final Builder reorder(String column, String direction) {
         Objects.requireNonNull(column, "column");
@@ -338,7 +340,7 @@ abstract class OrderClauses extends SelectClauses {
      *
      * @param page the page number, at least 1
      * @return this builder
-     * @throws IllegalArgumentException if {@code page} is below 1
+     * @throws DiwanDatabaseException if {@code page} is below 1
      */
     public final Builder forPage(int page) {
         return forPage(page, DEFAULT_PER_PAGE);
@@ -350,12 +352,12 @@ abstract class OrderClauses extends SelectClauses {
      * @param page the page number, at least 1
      * @param perPage the rows per page, at least 1
      * @return this builder
-     * @throws IllegalArgumentException if {@code page} or {@code perPage} is below 1
+     * @throws DiwanDatabaseException with code {@code INVALID_PAGE} if {@code page} or {@code perPage} is below 1
      * @throws ArithmeticException if the page's offset does not fit in an {@code int}
      */
     public final Builder forPage(int page, int perPage) {
         if (page < 1 || perPage < 1) {
-            throw new IllegalArgumentException("The page and the rows per page must be at least 1");
+            throw QueryErrors.invalidPage("The page and the rows per page must be at least 1");
         }
         return offset(Math.multiplyExact(page - 1, perPage)).limit(perPage);
     }
@@ -390,7 +392,7 @@ abstract class OrderClauses extends SelectClauses {
      * @param column the key column, never {@code null}
      * @return this builder
      * @throws NullPointerException if {@code column} is {@code null}
-     * @throws IllegalArgumentException if {@code lastId} is a list, map, array or builder
+     * @throws DiwanDatabaseException if {@code lastId} is a list, map, array or builder
      */
     public final Builder forPageBeforeId(int perPage, Object lastId, String column) {
         return forPageById(perPage, lastId, column, "<", DESC);
@@ -426,7 +428,7 @@ abstract class OrderClauses extends SelectClauses {
      * @param column the key column, never {@code null}
      * @return this builder
      * @throws NullPointerException if {@code column} is {@code null}
-     * @throws IllegalArgumentException if {@code lastId} is a list, map, array or builder
+     * @throws DiwanDatabaseException if {@code lastId} is a list, map, array or builder
      */
     public final Builder forPageAfterId(int perPage, Object lastId, String column) {
         return forPageById(perPage, lastId, column, ">", ASC);
@@ -444,7 +446,7 @@ abstract class OrderClauses extends SelectClauses {
     private static String checkedDirection(String direction) {
         String lower = Objects.requireNonNull(direction, "direction").toLowerCase(Locale.ROOT);
         if (!ASC.equals(lower) && !DESC.equals(lower)) {
-            throw new IllegalArgumentException("Order direction must be \"asc\" or \"desc\"");
+            throw QueryErrors.invalidOrderDirection("Order direction must be \"asc\" or \"desc\"");
         }
         return lower;
     }

@@ -1,7 +1,9 @@
 package org.aristonis.diwan.database.schema;
 
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
 import org.aristonis.diwan.database.schema.grammar.Command;
 import org.aristonis.diwan.database.schema.grammar.SchemaGrammar;
+import static org.aristonis.diwan.database.schema.ErrorAsserts.assertCode;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -94,8 +96,8 @@ class ChecksBlueprintTest {
         Blueprint table = existing();
 
         assertThrows(NullPointerException.class, () -> table.check(null));
-        assertThrows(IllegalArgumentException.class, () -> table.check(""));
-        assertThrows(IllegalArgumentException.class, () -> table.check("  "));
+        assertCode(DiwanDatabaseErrorCode.INVALID_SCHEMA_NAME, () -> table.check(""));
+        assertCode(DiwanDatabaseErrorCode.INVALID_SCHEMA_NAME, () -> table.check("  "));
     }
 
     @Test
@@ -103,8 +105,8 @@ class ChecksBlueprintTest {
         Blueprint table = existing();
 
         assertThrows(NullPointerException.class, () -> table.check("c1").column(null));
-        assertThrows(IllegalArgumentException.class, () -> table.check("c2").column(""));
-        assertThrows(IllegalArgumentException.class, () -> table.check("c3").column(" "));
+        assertCode(DiwanDatabaseErrorCode.INVALID_SCHEMA_NAME, () -> table.check("c2").column(""));
+        assertCode(DiwanDatabaseErrorCode.INVALID_SCHEMA_NAME, () -> table.check("c3").column(" "));
     }
 
     @Test
@@ -113,23 +115,23 @@ class ChecksBlueprintTest {
         Blueprint other = existing();
         Blueprint third = existing();
 
-        assertThrows(IllegalStateException.class, () -> table.check("a").column("x").greaterThan(0).notBlank());
-        assertThrows(IllegalStateException.class, () -> other.check("b").column("x").notBlank().between(1, 2));
-        assertThrows(IllegalStateException.class, () -> third.check("c").column("x").in("A").length(1, 2));
+        assertCode(DiwanDatabaseErrorCode.INVALID_CHECK_DEFINITION, () -> table.check("a").column("x").greaterThan(0).notBlank());
+        assertCode(DiwanDatabaseErrorCode.INVALID_CHECK_DEFINITION, () -> other.check("b").column("x").notBlank().between(1, 2));
+        assertCode(DiwanDatabaseErrorCode.INVALID_CHECK_DEFINITION, () -> third.check("c").column("x").in("A").length(1, 2));
     }
 
     @Test
     void aRuleBeforeTheColumnIsRefused() {
         Blueprint table = existing();
 
-        assertThrows(IllegalStateException.class, () -> table.check("a").greaterThan(0));
+        assertCode(DiwanDatabaseErrorCode.INVALID_CHECK_DEFINITION, () -> table.check("a").greaterThan(0));
     }
 
     @Test
     void aSetRuleNeedsValuesAndNoNullValue() {
         Blueprint table = existing();
 
-        assertThrows(IllegalArgumentException.class, () -> table.check("a").column("x").in());
+        assertCode(DiwanDatabaseErrorCode.INVALID_CHECK_DEFINITION, () -> table.check("a").column("x").in());
         assertThrows(NullPointerException.class, () -> table.check("b").column("x").in("A", null));
         assertThrows(NullPointerException.class, () -> table.check("c").column("x").in((String[]) null));
     }
@@ -138,44 +140,44 @@ class ChecksBlueprintTest {
     void badLengthBoundsAreRefused() {
         Blueprint table = existing();
 
-        assertThrows(IllegalArgumentException.class, () -> table.check("a").column("x").length(-1, 5));
-        assertThrows(IllegalArgumentException.class, () -> table.check("b").column("x").length(6, 5));
+        assertCode(DiwanDatabaseErrorCode.INVALID_CHECK_DEFINITION, () -> table.check("a").column("x").length(-1, 5));
+        assertCode(DiwanDatabaseErrorCode.INVALID_CHECK_DEFINITION, () -> table.check("b").column("x").length(6, 5));
     }
 
     @Test
     void aReversedBetweenRangeIsRefused() {
         Blueprint table = existing();
 
-        assertThrows(IllegalArgumentException.class, () -> table.check("a").column("x").between(10, 1));
+        assertCode(DiwanDatabaseErrorCode.INVALID_CHECK_DEFINITION, () -> table.check("a").column("x").between(10, 1));
     }
 
     @Test
     void notANumberAndInfiniteBoundsAreRefused() {
         Blueprint table = existing();
 
-        assertThrows(IllegalArgumentException.class, () -> table.check("a").column("x").greaterThan(Double.NaN));
-        assertThrows(IllegalArgumentException.class,
+        assertCode(DiwanDatabaseErrorCode.INVALID_CHECK_DEFINITION, () -> table.check("a").column("x").greaterThan(Double.NaN));
+        assertCode(DiwanDatabaseErrorCode.INVALID_CHECK_DEFINITION,
                 () -> table.check("b").column("x").greaterThan(Double.POSITIVE_INFINITY));
-        assertThrows(IllegalArgumentException.class,
+        assertCode(DiwanDatabaseErrorCode.INVALID_CHECK_DEFINITION,
                 () -> table.check("c").column("x").between(0, Double.POSITIVE_INFINITY));
-        assertThrows(IllegalArgumentException.class,
+        assertCode(DiwanDatabaseErrorCode.INVALID_CHECK_DEFINITION,
                 () -> table.check("d").column("x").between(Float.NEGATIVE_INFINITY, 1));
-        assertThrows(IllegalArgumentException.class, () -> table.check("e").column("x").between(Double.NaN, 1));
+        assertCode(DiwanDatabaseErrorCode.INVALID_CHECK_DEFINITION, () -> table.check("e").column("x").between(Double.NaN, 1));
     }
 
     @Test
     void textHoldingNulIsRefused() {
         Blueprint table = existing();
 
-        assertThrows(IllegalArgumentException.class, () -> table.check("a\u0000b"));
-        assertThrows(IllegalArgumentException.class, () -> table.check("c").column("x\u0000"));
-        assertThrows(IllegalArgumentException.class, () -> table.check("d").column("x").in("A", "B\u0000"));
+        assertCode(DiwanDatabaseErrorCode.INVALID_SCHEMA_NAME, () -> table.check("a\u0000b"));
+        assertCode(DiwanDatabaseErrorCode.INVALID_SCHEMA_NAME, () -> table.check("c").column("x\u0000"));
+        assertCode(DiwanDatabaseErrorCode.INVALID_CHECK_DEFINITION, () -> table.check("d").column("x").in("A", "B\u0000"));
     }
 
     @Test
     void aRefusedRuleLeavesNoCommandBehind() {
         Blueprint table = existing();
-        assertThrows(IllegalArgumentException.class, () -> table.check("a").column("x").between(10, 1));
+        assertCode(DiwanDatabaseErrorCode.INVALID_CHECK_DEFINITION, () -> table.check("a").column("x").between(10, 1));
 
         table.prepare(63);
 
@@ -206,7 +208,7 @@ class ChecksBlueprintTest {
         withPrimary.integer("a").primary().storedAs("1");
 
         for (Blueprint table : Arrays.asList(both, withDefault, withCurrent, withIncrement, withPrimary)) {
-            assertThrows(IllegalArgumentException.class, () -> table.prepare(63));
+            assertCode(DiwanDatabaseErrorCode.INVALID_COLUMN_DEFINITION, () -> table.prepare(63));
         }
     }
 
@@ -214,9 +216,9 @@ class ChecksBlueprintTest {
     void blankSqlIsRefused() {
         Blueprint table = creating();
 
-        assertThrows(IllegalArgumentException.class, () -> table.integer("a").check(" "));
-        assertThrows(IllegalArgumentException.class, () -> table.integer("b").storedAs(""));
-        assertThrows(IllegalArgumentException.class, () -> table.check("c", "\t"));
+        assertCode(DiwanDatabaseErrorCode.INVALID_COLUMN_DEFINITION, () -> table.integer("a").check(" "));
+        assertCode(DiwanDatabaseErrorCode.INVALID_COLUMN_DEFINITION, () -> table.integer("b").storedAs(""));
+        assertCode(DiwanDatabaseErrorCode.INVALID_COLUMN_DEFINITION, () -> table.check("c", "\t"));
         assertThrows(NullPointerException.class, () -> table.rawColumn("d", null));
     }
 
@@ -228,7 +230,7 @@ class ChecksBlueprintTest {
         table.integer("a").check("a > 0");
         table.prepare(63);
 
-        assertThrows(UnsupportedOperationException.class, () -> grammar.compile(table, unusedConnection()));
+        assertCode(DiwanDatabaseErrorCode.UNSUPPORTED_BY_DRIVER, () -> grammar.compile(table, unusedConnection()));
     }
 
     private static Connection unusedConnection() {
@@ -243,14 +245,14 @@ class ChecksBlueprintTest {
         SchemaGrammar grammar = new SchemaGrammar() {
         };
 
-        assertThrows(UnsupportedOperationException.class, grammar::driverName);
+        assertCode(DiwanDatabaseErrorCode.UNSUPPORTED_BY_DRIVER, grammar::driverName);
     }
 
     @Test
     void aCheckNumberWithAHugeScaleIsRefused() {
         Blueprint table = creating();
 
-        assertThrows(IllegalArgumentException.class,
+        assertCode(DiwanDatabaseErrorCode.INVALID_CHECK_DEFINITION,
                 () -> table.check("huge_check").column("amount").greaterThan(new java.math.BigDecimal("1E+999999999")));
     }
 }

@@ -1,5 +1,7 @@
 package org.aristonis.diwan.database.migrations;
 
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.aristonis.diwan.database.exception.MigrationFailedException;
 import org.aristonis.diwan.database.exception.MissingMigrationsException;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -420,7 +422,7 @@ class MigratorSqliteTest {
         migrator(createTable("a", "a")).run();
         db.insert("insert into migrations (migration, batch) values (?, ?)", "evil\nline", 1);
 
-        assertThrows(IllegalArgumentException.class, () -> migrator(createTable("a", "a")).rollback());
+        assertEquals(DiwanDatabaseErrorCode.INVALID_MIGRATION_NAME, assertThrows(DiwanDatabaseException.class, () -> migrator(createTable("a", "a")).rollback()).errorCode());
         assertTrue(schema.hasTable("a"));
     }
 }

@@ -6,6 +6,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.function.Consumer;
 import org.aristonis.diwan.database.Connection;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 
 /**
  * The conditions of one join, a {@link Builder} whose
@@ -186,7 +187,7 @@ public final class JoinClause extends Builder {
      * @param value the value, as for {@link Builder#where(String, Object)}
      * @return this clause
      * @throws NullPointerException if {@code column} is {@code null}
-     * @throws IllegalArgumentException if the value is a list, map or array
+     * @throws DiwanDatabaseException if the value is a list, map or array
      */
     @Override
     public JoinClause where(String column, Object value) {
@@ -202,7 +203,7 @@ public final class JoinClause extends Builder {
      * @param value the value, as for {@link Builder#where(String, String, Object)}
      * @return this clause
      * @throws NullPointerException if {@code column} or {@code operator} is {@code null}
-     * @throws IllegalArgumentException if the value is {@code null} with an operator that cannot
+     * @throws DiwanDatabaseException if the value is {@code null} with an operator that cannot
      *     compare with {@code null}, or is a list, map or array
      */
     @Override
@@ -217,7 +218,7 @@ public final class JoinClause extends Builder {
      * @param conditions the columns and values, never {@code null}
      * @return this clause
      * @throws NullPointerException if {@code conditions} or a key is {@code null}
-     * @throws IllegalArgumentException if a value is a list, map or array
+     * @throws DiwanDatabaseException if a value is a list, map or array
      */
     @Override
     public JoinClause where(Map<String, ?> conditions) {
@@ -245,7 +246,7 @@ public final class JoinClause extends Builder {
      * @param value the value, as for {@link Builder#where(String, Object)}
      * @return this clause
      * @throws NullPointerException if {@code column} is {@code null}
-     * @throws IllegalArgumentException if the value is a list, map or array
+     * @throws DiwanDatabaseException if the value is a list, map or array
      */
     @Override
     public JoinClause orWhere(String column, Object value) {
@@ -261,7 +262,7 @@ public final class JoinClause extends Builder {
      * @param value the value, as for {@link Builder#where(String, String, Object)}
      * @return this clause
      * @throws NullPointerException if {@code column} or {@code operator} is {@code null}
-     * @throws IllegalArgumentException if the value is {@code null} with an operator that cannot
+     * @throws DiwanDatabaseException if the value is {@code null} with an operator that cannot
      *     compare with {@code null}, or is a list, map or array
      */
     @Override
@@ -276,7 +277,7 @@ public final class JoinClause extends Builder {
      * @param conditions the columns and values, never {@code null}
      * @return this clause
      * @throws NullPointerException if {@code conditions} or a key is {@code null}
-     * @throws IllegalArgumentException if a value is a list, map or array
+     * @throws DiwanDatabaseException if a value is a list, map or array
      */
     @Override
     public JoinClause orWhere(Map<String, ?> conditions) {

@@ -3,8 +3,11 @@ package org.aristonis.diwan.database.schema;
 import org.aristonis.diwan.database.Expression;
 import org.aristonis.diwan.database.Row;
 import org.aristonis.diwan.database.Rows;
+import org.aristonis.diwan.database.exception.internal.ConnectionErrors;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.aristonis.diwan.database.exception.ForeignKeyCheckException;
 import org.aristonis.diwan.database.exception.ForeignKeysOffRequiredException;
+import org.aristonis.diwan.database.exception.internal.QueryErrors;
 import org.aristonis.diwan.database.schema.grammar.Command;
 import org.aristonis.diwan.database.schema.grammar.SchemaGrammar;
 import org.aristonis.diwan.database.schema.grammar.SchemaQuery;
@@ -85,15 +88,15 @@ public final class Schema {
      * @param other the connection to run on, never {@code null}
      * @return a schema builder bound to {@code other}, never {@code null}
      * @throws NullPointerException if {@code other} is {@code null}
-     * @throws IllegalArgumentException if {@code other} talks to a different kind of database
+     * @throws DiwanDatabaseException if {@code other} talks to a different kind of database
      */
     public Schema on(Connection other) {
         Objects.requireNonNull(other, "other");
         String expected = connection.getDriverInfo().databaseName();
         String actual = other.getDriverInfo().databaseName();
         if (!expected.equals(actual)) {
-            throw new IllegalArgumentException("The connection is to " + actual
-                    + ", but this schema builder writes SQL for " + expected);
+            throw QueryErrors.driverMismatch("The connection is to " + actual
+                    + ", but this schema builder writes SQL for " + expected, expected, actual);
         }
         Connection writes = other.writeSide();
         return new Schema(writes, grammar, writes);
@@ -127,9 +130,9 @@ public final class Schema {
      * @param table the table name without prefix, never {@code null}
      * @param callback adds the columns, never {@code null}
      * @throws NullPointerException if an argument is {@code null}
-     * @throws IllegalArgumentException if a name is invalid, the table has no column, a column is
-     *     added twice or a generated index name is too long
-     * @throws UnsupportedOperationException if the grammar does not support a command or type
+     * @throws DiwanDatabaseException if a name is invalid, the table has no column, a column is added twice
+     *     or a generated index name is too long, or with code {@code UNSUPPORTED_BY_DRIVER} if the grammar
+     *     does not support a command or type
      * @throws org.aristonis.diwan.database.exception.QueryException if a statement fails
      */
     public void create(String table, Consumer<Blueprint> callback) {
@@ -145,9 +148,9 @@ public final class Schema {
      * @param table the table name without prefix, never {@code null}
      * @param callback adds the columns, never {@code null}
      * @throws NullPointerException if an argument is {@code null}
-     * @throws IllegalArgumentException if a name is invalid, a column is added twice or a
-     *     generated index name is too long
-     * @throws UnsupportedOperationException if the grammar does not support a command or type
+     * @throws DiwanDatabaseException if a name is invalid, a column is added twice or a generated index
+     *     name is too long, or with code {@code UNSUPPORTED_BY_DRIVER} if the grammar does not support a
+     *     command or type
      * @throws org.aristonis.diwan.database.exception.QueryException if a statement fails
      */
     public void table(String table, Consumer<Blueprint> callback) {
@@ -161,7 +164,7 @@ public final class Schema {
      *
      * @param table the table name without prefix, never {@code null}
      * @throws NullPointerException if {@code table} is {@code null}
-     * @throws IllegalArgumentException if the name is invalid
+     * @throws DiwanDatabaseException if the name is invalid
      * @throws org.aristonis.diwan.database.exception.QueryException if the table does not exist or the
      *     statement fails
      */
@@ -174,7 +177,7 @@ public final class Schema {
      *
      * @param table the table name without prefix, never {@code null}
      * @throws NullPointerException if {@code table} is {@code null}
-     * @throws IllegalArgumentException if the name is invalid
+     * @throws DiwanDatabaseException if the name is invalid
      * @throws org.aristonis.diwan.database.exception.QueryException if the statement fails
      */
     public void dropIfExists(String table) {
@@ -187,8 +190,8 @@ public final class Schema {
      * @param from the current name without prefix, never {@code null}
      * @param to the new name without prefix, never {@code null}
      * @throws NullPointerException if an argument is {@code null}
-     * @throws IllegalArgumentException if a name is invalid
-     * @throws UnsupportedOperationException if the grammar does not support renaming
+     * @throws DiwanDatabaseException if a name is invalid, or with code {@code UNSUPPORTED_BY_DRIVER} if
+     *     the grammar does not support renaming
      * @throws org.aristonis.diwan.database.exception.QueryException if the statement fails
      */
     public void rename(String from, String to) {
@@ -202,8 +205,8 @@ public final class Schema {
      * @param table the table name without prefix, never {@code null}
      * @return the indexes, unmodifiable, never {@code null}; empty if the table does not exist
      * @throws NullPointerException if {@code table} is {@code null}
-     * @throws IllegalArgumentException if the name is empty or has a control character
-     * @throws UnsupportedOperationException if the grammar cannot list indexes
+     * @throws DiwanDatabaseException if the name is empty or has a control character, or with code {@code
+     *     UNSUPPORTED_BY_DRIVER} if the grammar cannot list indexes
      */
     public List<IndexInfo> indexes(String table) {
         return grammar.indexes(reader, prefixed(table));
@@ -215,8 +218,8 @@ public final class Schema {
      * @param table the table name without prefix, never {@code null}
      * @return the foreign keys, unmodifiable, never {@code null}; empty if the table does not exist
      * @throws NullPointerException if {@code table} is {@code null}
-     * @throws IllegalArgumentException if the name is empty or has a control character
-     * @throws UnsupportedOperationException if the grammar cannot list foreign keys
+     * @throws DiwanDatabaseException if the name is empty or has a control character, or with code {@code
+     *     UNSUPPORTED_BY_DRIVER} if the grammar cannot list foreign keys
      */
     public List<ForeignKeyInfo> foreignKeys(String table) {
         return grammar.foreignKeys(reader, prefixed(table));
@@ -230,8 +233,8 @@ public final class Schema {
      * @return the columns in column order, unmodifiable, never {@code null}; empty if the table does
      *     not exist
      * @throws NullPointerException if {@code table} is {@code null}
-     * @throws IllegalArgumentException if the name is empty or has a control character
-     * @throws UnsupportedOperationException if the grammar cannot list columns
+     * @throws DiwanDatabaseException if the name is empty or has a control character, or with code {@code
+     *     UNSUPPORTED_BY_DRIVER} if the grammar cannot list columns
      */
     public List<ColumnInfo> getColumns(String table) {
         return grammar.columns(reader, prefixed(table));
@@ -243,8 +246,8 @@ public final class Schema {
      * @param table the table name without prefix, never {@code null}
      * @return the names in column order, never {@code null}; empty if the table does not exist
      * @throws NullPointerException if {@code table} is {@code null}
-     * @throws IllegalArgumentException if the name is empty or has a control character
-     * @throws UnsupportedOperationException if the grammar cannot list columns
+     * @throws DiwanDatabaseException if the name is empty or has a control character, or with code {@code
+     *     UNSUPPORTED_BY_DRIVER} if the grammar cannot list columns
      */
     public List<String> getColumnListing(String table) {
         List<String> names = new ArrayList<>();
@@ -262,8 +265,8 @@ public final class Schema {
      * @param columns the column names, never {@code null}; an empty list gives {@code true}
      * @return {@code true} if every column exists
      * @throws NullPointerException if an argument or a name in the list is {@code null}
-     * @throws IllegalArgumentException if a name is invalid
-     * @throws UnsupportedOperationException if the grammar cannot list columns
+     * @throws DiwanDatabaseException if a name is invalid, or with code {@code UNSUPPORTED_BY_DRIVER} if
+     *     the grammar cannot list columns
      */
     public boolean hasColumns(String table, List<String> columns) {
         checkColumns(columns);
@@ -282,8 +285,8 @@ public final class Schema {
      * @param table the table name without prefix, never {@code null}
      * @return the names in lower case, never {@code null}; empty if the table does not exist
      * @throws NullPointerException if {@code table} is {@code null}
-     * @throws IllegalArgumentException if the name is empty or has a control character
-     * @throws UnsupportedOperationException if the grammar cannot list indexes
+     * @throws DiwanDatabaseException if the name is empty or has a control character, or with code {@code
+     *     UNSUPPORTED_BY_DRIVER} if the grammar cannot list indexes
      */
     public List<String> getIndexListing(String table) {
         List<String> names = new ArrayList<>();
@@ -300,8 +303,8 @@ public final class Schema {
      * @param name the index name, never {@code null}
      * @return {@code true} if the index exists; {@code false} for an unknown table
      * @throws NullPointerException if an argument is {@code null}
-     * @throws IllegalArgumentException if a name is invalid
-     * @throws UnsupportedOperationException if the grammar cannot list indexes
+     * @throws DiwanDatabaseException if a name is invalid, or with code {@code UNSUPPORTED_BY_DRIVER} if
+     *     the grammar cannot list indexes
      */
     public boolean hasIndex(String table, String name) {
         String wanted = SchemaNames.check("index", name);
@@ -317,8 +320,8 @@ public final class Schema {
      * @param type the kind the index must have, never {@code null}
      * @return {@code true} if such an index exists; {@code false} for an unknown table
      * @throws NullPointerException if an argument is {@code null}
-     * @throws IllegalArgumentException if a name is invalid
-     * @throws UnsupportedOperationException if the grammar cannot list indexes
+     * @throws DiwanDatabaseException if a name is invalid, or with code {@code UNSUPPORTED_BY_DRIVER} if
+     *     the grammar cannot list indexes
      */
     public boolean hasIndex(String table, String name, IndexType type) {
         String wanted = SchemaNames.check("index", name);
@@ -334,8 +337,8 @@ public final class Schema {
      * @param columns the indexed columns in index order, never {@code null}
      * @return {@code true} if such an index exists; {@code false} for an unknown table
      * @throws NullPointerException if an argument or a name in the list is {@code null}
-     * @throws IllegalArgumentException if a name is invalid
-     * @throws UnsupportedOperationException if the grammar cannot list indexes
+     * @throws DiwanDatabaseException if a name is invalid, or with code {@code UNSUPPORTED_BY_DRIVER} if
+     *     the grammar cannot list indexes
      */
     public boolean hasIndex(String table, List<String> columns) {
         checkColumns(columns);
@@ -351,8 +354,8 @@ public final class Schema {
      * @param type the kind the index must have, never {@code null}
      * @return {@code true} if such an index exists; {@code false} for an unknown table
      * @throws NullPointerException if an argument or a name in the list is {@code null}
-     * @throws IllegalArgumentException if a name is invalid
-     * @throws UnsupportedOperationException if the grammar cannot list indexes
+     * @throws DiwanDatabaseException if a name is invalid, or with code {@code UNSUPPORTED_BY_DRIVER} if
+     *     the grammar cannot list indexes
      */
     public boolean hasIndex(String table, List<String> columns, IndexType type) {
         checkColumns(columns);
@@ -371,7 +374,7 @@ public final class Schema {
      * @param work the work, given a schema builder for the switched-off connection, never
      *     {@code null}
      * @throws NullPointerException if {@code work} is {@code null}
-     * @throws IllegalStateException if the connection is inside a transaction
+     * @throws DiwanDatabaseException if the connection is inside a transaction
      * @throws RuntimeException any failure of the work, after the transaction is undone
      */
     public void withoutForeignKeyConstraints(Consumer<Schema> work) {
@@ -411,7 +414,8 @@ public final class Schema {
      *
      * @return the tables ordered by schema, then name, unmodifiable, never {@code null}; empty in
      *     pretend mode
-     * @throws UnsupportedOperationException if the grammar does not support the listing
+     * @throws DiwanDatabaseException with code {@code UNSUPPORTED_BY_DRIVER} if the grammar does not
+     *     support the listing
      * @throws org.aristonis.diwan.database.exception.QueryException if the query fails
      */
     public List<TableInfo> getTables() {
@@ -428,7 +432,8 @@ public final class Schema {
      * @return the bare names, without the schema, in the order of {@link #getTables()}; the table
      *     prefix is included, as the database holds it, and a name repeats if two schemas hold it;
      *     unmodifiable, never {@code null}
-     * @throws UnsupportedOperationException if the grammar does not support the listing
+     * @throws DiwanDatabaseException with code {@code UNSUPPORTED_BY_DRIVER} if the grammar does not
+     *     support the listing
      * @throws org.aristonis.diwan.database.exception.QueryException if the query fails
      */
     public List<String> getTableListing() {
@@ -444,7 +449,8 @@ public final class Schema {
      *
      * @return the views ordered by schema, then name, unmodifiable, never {@code null}; empty in
      *     pretend mode
-     * @throws UnsupportedOperationException if the grammar does not support the listing
+     * @throws DiwanDatabaseException with code {@code UNSUPPORTED_BY_DRIVER} if the grammar does not
+     *     support the listing
      * @throws org.aristonis.diwan.database.exception.QueryException if the query fails
      */
     public List<ViewInfo> getViews() {
@@ -464,7 +470,8 @@ public final class Schema {
      * failure leaves every table in place. Internal tables, such as PostGIS's
      * {@code spatial_ref_sys}, stay. Names are the real names, so the table prefix is not added again.
      *
-     * @throws UnsupportedOperationException if the grammar cannot list or drop tables
+     * @throws DiwanDatabaseException with code {@code UNSUPPORTED_BY_DRIVER} if the grammar cannot list or
+     *     drop tables
      * @throws org.aristonis.diwan.database.exception.QueryException if a statement fails
      */
     public void dropAllTables() {
@@ -483,7 +490,8 @@ public final class Schema {
      *
      * <p>Statements run as in {@link #dropAllTables()}.
      *
-     * @throws UnsupportedOperationException if the grammar cannot list or drop views
+     * @throws DiwanDatabaseException with code {@code UNSUPPORTED_BY_DRIVER} if the grammar cannot list or
+     *     drop views
      * @throws org.aristonis.diwan.database.exception.QueryException if a statement fails
      */
     public void dropAllViews() {
@@ -496,9 +504,9 @@ public final class Schema {
      * <p>No encoding clause is sent: the new database takes the server's default.
      *
      * @param name the database name, never {@code null} or blank
-     * @throws IllegalArgumentException if {@code name} is {@code null} or blank
-     * @throws UnsupportedOperationException if the grammar does not support the command; in pretend
-     *     mode this includes SQLite, which has no statement to log
+     * @throws DiwanDatabaseException if {@code name} is {@code null} or blank, or with code {@code
+     *     UNSUPPORTED_BY_DRIVER} if the grammar does not support the command; in pretend mode this includes
+     *     SQLite, which has no statement to log
      * @throws org.aristonis.diwan.database.exception.QueryException if the statement fails
      */
     public void createDatabase(String name) {
@@ -513,9 +521,8 @@ public final class Schema {
      *
      * @param name the database name, never {@code null} or blank
      * @param template the database to copy, or {@code null} for an empty one; never blank
-     * @throws IllegalArgumentException if {@code name} is {@code null} or blank, or {@code template}
-     *     is blank
-     * @throws UnsupportedOperationException if the grammar does not support the command
+     * @throws DiwanDatabaseException if {@code name} is {@code null} or blank, or {@code template} is
+     *     blank, or with code {@code UNSUPPORTED_BY_DRIVER} if the grammar does not support the command
      * @throws org.aristonis.diwan.database.exception.QueryException if the statement fails
      */
     public void createDatabase(String name, String template) {
@@ -530,10 +537,9 @@ public final class Schema {
      * @param name the database name, never {@code null} or blank
      * @param template the database to copy, or {@code null} for an empty one; never blank
      * @param strategy how to copy the template, or {@code null} for the server's default
-     * @throws IllegalArgumentException if {@code name} is {@code null} or blank, or {@code template}
-     *     is blank
-     * @throws UnsupportedOperationException if the grammar does not support the command, or the
-     *     server is too old for {@code strategy}
+     * @throws DiwanDatabaseException if {@code name} is {@code null} or blank, or {@code template} is
+     *     blank, or with code {@code UNSUPPORTED_BY_DRIVER} if the grammar does not support the command, or
+     *     the server is too old for {@code strategy}
      * @throws org.aristonis.diwan.database.exception.QueryException if the statement fails
      */
     public void createDatabase(String name, String template, CopyStrategy strategy) {
@@ -545,8 +551,8 @@ public final class Schema {
      *
      * @param name the database name, never {@code null} or blank
      * @return {@code true} if the database existed; {@code false} in pretend mode
-     * @throws IllegalArgumentException if {@code name} is {@code null} or blank
-     * @throws UnsupportedOperationException if the grammar does not support the command
+     * @throws DiwanDatabaseException if {@code name} is {@code null} or blank, or with code {@code
+     *     UNSUPPORTED_BY_DRIVER} if the grammar does not support the command
      * @throws org.aristonis.diwan.database.exception.QueryException if a statement fails
      */
     public boolean dropDatabaseIfExists(String name) {
@@ -562,9 +568,9 @@ public final class Schema {
      * @param name the database name, never {@code null} or blank
      * @param force {@code true} to close the sessions that use the database first
      * @return {@code true} if the database existed; {@code false} in pretend mode
-     * @throws IllegalArgumentException if {@code name} is {@code null} or blank
-     * @throws UnsupportedOperationException if the grammar does not support the command, or the
-     *     server is too old for {@code force}
+     * @throws DiwanDatabaseException if {@code name} is {@code null} or blank, or with code {@code
+     *     UNSUPPORTED_BY_DRIVER} if the grammar does not support the command, or the server is too old for
+     *     {@code force}
      * @throws org.aristonis.diwan.database.exception.QueryException if a statement fails
      */
     public boolean dropDatabaseIfExists(String name, boolean force) {
@@ -577,9 +583,8 @@ public final class Schema {
      * @param table the table name without prefix, never {@code null}
      * @return {@code true} if the table exists; {@code false} in pretend mode
      * @throws NullPointerException if {@code table} is {@code null}
-     * @throws IllegalArgumentException if the name is invalid
-     * @throws UnsupportedOperationException if the grammar does not support the check
-     * @throws IllegalStateException if the query does not return a count
+     * @throws DiwanDatabaseException if the name is invalid, or with code {@code UNSUPPORTED_BY_DRIVER} if
+     *     the grammar does not support the check, or the query does not return a count
      * @throws org.aristonis.diwan.database.exception.QueryException if the query fails
      */
     public boolean hasTable(String table) {
@@ -591,7 +596,7 @@ public final class Schema {
         try {
             return Long.parseLong(count.toString().trim()) > 0;
         } catch (NumberFormatException e) {
-            throw new IllegalStateException("The table check returned a value that is not a count", e);
+            throw ConnectionErrors.unexpectedDriverResult("The table check returned a value that is not a count", e);
         }
     }
 
@@ -602,8 +607,8 @@ public final class Schema {
      * @param column the column name, never {@code null}
      * @return {@code true} if the column exists; {@code false} in pretend mode
      * @throws NullPointerException if an argument is {@code null}
-     * @throws IllegalArgumentException if a name is invalid
-     * @throws UnsupportedOperationException if the grammar does not support the listing
+     * @throws DiwanDatabaseException if a name is invalid, or with code {@code UNSUPPORTED_BY_DRIVER} if
+     *     the grammar does not support the listing
      * @throws org.aristonis.diwan.database.exception.QueryException if the query fails
      */
     public boolean hasColumn(String table, String column) {
@@ -696,7 +701,7 @@ public final class Schema {
      *
      * @param sql the statement, never {@code null} or blank
      * @throws NullPointerException if {@code sql} is {@code null}
-     * @throws IllegalArgumentException if {@code sql} is blank
+     * @throws DiwanDatabaseException if {@code sql} is blank
      * @throws org.aristonis.diwan.database.exception.QueryException if the statement fails
      */
     public void statement(String sql) {
@@ -708,7 +713,8 @@ public final class Schema {
      * {@code "pgsql"}.
      *
      * @return the name, never {@code null}
-     * @throws UnsupportedOperationException if the grammar does not name its database
+     * @throws DiwanDatabaseException with code {@code UNSUPPORTED_BY_DRIVER} if the grammar does not name
+     *     its database
      */
     public String driverName() {
         return grammar.driverName();

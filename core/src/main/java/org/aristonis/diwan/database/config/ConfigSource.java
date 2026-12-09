@@ -1,5 +1,8 @@
 package org.aristonis.diwan.database.config;
 
+import java.util.Objects;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
+import org.aristonis.diwan.database.exception.internal.CoreErrors;
 import java.util.Optional;
 import java.util.Set;
 
@@ -42,10 +45,11 @@ public interface ConfigSource {
      *
      * @param key the full key, never {@code null}
      * @return the value, never {@code null}
-     * @throws IllegalArgumentException if the key is not set
+     * @throws DiwanDatabaseException with code {@code MISSING_CONFIG_KEY} if the key is not set
      * @throws NullPointerException if {@code key} is {@code null}
      */
     default String require(String key) {
-        return get(key).orElseThrow(() -> new IllegalArgumentException("Missing config key [" + key + "]"));
+        Objects.requireNonNull(key, "key");
+        return get(key).orElseThrow(() -> CoreErrors.missingConfigKey("Missing config key [" + key + "]", key));
     }
 }

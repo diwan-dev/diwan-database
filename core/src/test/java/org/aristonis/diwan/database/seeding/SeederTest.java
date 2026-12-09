@@ -1,5 +1,7 @@
 package org.aristonis.diwan.database.seeding;
 
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertSame;
@@ -170,18 +172,20 @@ class SeederTest {
     void aCycleIsDetectedAndNamesTheChain() {
         DatabaseManager manager = plainManager();
 
-        IllegalStateException failure = assertThrows(IllegalStateException.class, () -> manager.seed(CycleA::new));
+        DiwanDatabaseException failure = assertThrows(DiwanDatabaseException.class, () -> manager.seed(CycleA::new));
+        assertEquals(DiwanDatabaseErrorCode.SEEDER_CYCLE, failure.errorCode());
 
-        assertEquals("Seeder cycle: CycleA -> CycleB -> CycleA", failure.getMessage());
+        assertEquals("diwan.database.SEEDER_CYCLE: Seeder cycle: CycleA -> CycleB -> CycleA", failure.getMessage());
     }
 
     @Test
     void aSeederCallingItselfIsACycle() {
         DatabaseManager manager = plainManager();
 
-        IllegalStateException failure = assertThrows(IllegalStateException.class, () -> manager.seed(SelfCall::new));
+        DiwanDatabaseException failure = assertThrows(DiwanDatabaseException.class, () -> manager.seed(SelfCall::new));
+        assertEquals(DiwanDatabaseErrorCode.SEEDER_CYCLE, failure.errorCode());
 
-        assertEquals("Seeder cycle: SelfCall -> SelfCall", failure.getMessage());
+        assertEquals("diwan.database.SEEDER_CYCLE: Seeder cycle: SelfCall -> SelfCall", failure.getMessage());
     }
 
     @Test

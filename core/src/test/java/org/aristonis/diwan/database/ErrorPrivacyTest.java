@@ -1,5 +1,7 @@
 package org.aristonis.diwan.database;
 
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.aristonis.diwan.database.exception.QueryException;
 import static org.aristonis.diwan.database.FakeDriver.failure;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -92,6 +94,6 @@ class ErrorPrivacyTest {
 
     @Test
     void refusesATablePrefixThatIsNotAPlainIdentifier() {
-        assertThrows(IllegalArgumentException.class, () -> Connection.builder().tablePrefix("app; drop table x"));
+        assertEquals(DiwanDatabaseErrorCode.INVALID_TABLE_PREFIX, assertThrows(DiwanDatabaseException.class, () -> Connection.builder().tablePrefix("app; drop table x")).errorCode());
     }
 }

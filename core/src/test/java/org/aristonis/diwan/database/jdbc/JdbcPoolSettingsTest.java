@@ -5,6 +5,8 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.nio.file.Path;
 import org.aristonis.diwan.database.Connection;
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -52,9 +54,12 @@ class JdbcPoolSettingsTest {
         };
         JdbcSession session = (JdbcSession) new JdbcDriver(external).open();
 
-        assertThrows(IllegalStateException.class, session::begin);
-        assertThrows(IllegalStateException.class, session::commit);
-        assertThrows(IllegalStateException.class, session::rollback);
+        assertEquals(DiwanDatabaseErrorCode.EXTERNAL_TRANSACTION_ACTIVE,
+                assertThrows(DiwanDatabaseException.class, session::begin).errorCode());
+        assertEquals(DiwanDatabaseErrorCode.EXTERNAL_TRANSACTION_ACTIVE,
+                assertThrows(DiwanDatabaseException.class, session::commit).errorCode());
+        assertEquals(DiwanDatabaseErrorCode.EXTERNAL_TRANSACTION_ACTIVE,
+                assertThrows(DiwanDatabaseException.class, session::rollback).errorCode());
         session.close();
         outer.rollback();
         outer.setAutoCommit(true);

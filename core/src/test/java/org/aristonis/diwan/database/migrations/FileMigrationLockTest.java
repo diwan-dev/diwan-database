@@ -1,5 +1,7 @@
 package org.aristonis.diwan.database.migrations;
 
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -42,7 +44,8 @@ class FileMigrationLockTest {
         FileMigrationLock second = lockOn(database, SHORT_WAIT_MILLIS);
         first.acquire();
         try {
-            IllegalStateException failure = assertThrows(IllegalStateException.class, second::acquire);
+            DiwanDatabaseException failure = assertThrows(DiwanDatabaseException.class, second::acquire);
+            assertEquals(DiwanDatabaseErrorCode.MIGRATION_LOCK_TIMEOUT, failure.errorCode());
 
             assertTrue(failure.getMessage().contains("main.db.migrate.lock"), failure.getMessage());
             assertTrue(failure.getMessage().contains("is held by another process; waited 100 ms"),
@@ -88,7 +91,7 @@ class FileMigrationLockTest {
         Thread waiter = new Thread(() -> {
             try {
                 waiting.acquire();
-            } catch (IllegalStateException e) {
+            } catch (DiwanDatabaseException e) {
                 problem.set(e);
                 isFlagKept.set(Thread.currentThread().isInterrupted());
             }
@@ -100,7 +103,9 @@ class FileMigrationLockTest {
         holder.release();
 
         assertNotNull(problem.get());
-        assertEquals("Interrupted while waiting for the migration lock", problem.get().getMessage());
+        assertEquals("diwan.database.MIGRATION_LOCK_INTERRUPTED: Interrupted while waiting for the migration lock",
+                problem.get().getMessage());
+        assertEquals(DiwanDatabaseErrorCode.MIGRATION_LOCK_INTERRUPTED, ((DiwanDatabaseException) problem.get()).errorCode());
         assertTrue(isFlagKept.get(), "the interrupt flag is kept");
         FileMigrationLock after = lockOn(database, SHORT_WAIT_MILLIS);
         after.acquire();
@@ -114,7 +119,8 @@ class FileMigrationLockTest {
         FileMigrationLock nested = lockOn(database, SHORT_WAIT_MILLIS);
         first.acquire();
         try {
-            IllegalStateException failure = assertThrows(IllegalStateException.class, nested::acquire);
+            DiwanDatabaseException failure = assertThrows(DiwanDatabaseException.class, nested::acquire);
+            assertEquals(DiwanDatabaseErrorCode.MIGRATION_LOCK_TIMEOUT, failure.errorCode());
 
             assertTrue(failure.getMessage().contains("is held by another process"), failure.getMessage());
         } finally {
@@ -136,7 +142,7 @@ class FileMigrationLockTest {
         FileMigrationLock viaLink = lockOn(new File(link, "main.db"), SHORT_WAIT_MILLIS);
         direct.acquire();
         try {
-            assertThrows(IllegalStateException.class, viaLink::acquire);
+            assertEquals(DiwanDatabaseErrorCode.MIGRATION_LOCK_TIMEOUT, assertThrows(DiwanDatabaseException.class, viaLink::acquire).errorCode());
         } finally {
             direct.release();
         }
@@ -146,10 +152,12 @@ class FileMigrationLockTest {
     void aMissingFolderFailsNamingTheLockFileWithTheCause() {
         File database = new File(new File(folder, "absent"), "main.db");
 
-        IllegalStateException failure = assertThrows(IllegalStateException.class,
+        DiwanDatabaseException failure = assertThrows(DiwanDatabaseException.class,
                 () -> lockOn(database, SHORT_WAIT_MILLIS).acquire());
+        assertEquals(DiwanDatabaseErrorCode.MIGRATION_LOCK_FAILED, failure.errorCode());
 
-        assertTrue(failure.getMessage().startsWith("The migration lock "), failure.getMessage());
+        assertTrue(failure.getMessage().startsWith("diwan.database.MIGRATION_LOCK_FAILED: The migration lock "),
+                failure.getMessage());
         assertTrue(failure.getMessage().endsWith("main.db.migrate.lock could not be taken"), failure.getMessage());
         assertNotNull(failure.getCause());
     }
@@ -163,8 +171,9 @@ class FileMigrationLockTest {
         try {
             assumeFalse(readOnly.canWrite(), "folder permissions are not enforced here, for example as root");
 
-            IllegalStateException failure = assertThrows(IllegalStateException.class,
+            DiwanDatabaseException failure = assertThrows(DiwanDatabaseException.class,
                     () -> lockOn(database, SHORT_WAIT_MILLIS).acquire());
+            assertEquals(DiwanDatabaseErrorCode.MIGRATION_LOCK_FAILED, failure.errorCode());
             assertTrue(failure.getMessage().contains("could not be taken"), failure.getMessage());
             assertNotNull(failure.getCause());
 
@@ -182,9 +191,11 @@ class FileMigrationLockTest {
         FileMigrationLock lock = lockOn(new File(folder, "main.db"), SHORT_WAIT_MILLIS);
         lock.acquire();
         try {
-            IllegalStateException failure = assertThrows(IllegalStateException.class, lock::acquire);
+            DiwanDatabaseException failure = assertThrows(DiwanDatabaseException.class, lock::acquire);
+            assertEquals(DiwanDatabaseErrorCode.MIGRATION_LOCK_ALREADY_HELD, failure.errorCode());
 
-            assertEquals("The migration lock is already held", failure.getMessage());
+            assertEquals("diwan.database.MIGRATION_LOCK_ALREADY_HELD: The migration lock is already held",
+                    failure.getMessage());
         } finally {
             lock.release();
         }
@@ -213,7 +224,7 @@ class FileMigrationLockTest {
 
     @Test
     void aNegativeWaitIsRefused() {
-        assertThrows(IllegalArgumentException.class,
-                () -> new FileMigrationLock(() -> new File(folder, "main.db"), -1, TimeUnit.SECONDS));
+        assertEquals(DiwanDatabaseErrorCode.INVALID_LOCK_WAIT, assertThrows(DiwanDatabaseException.class,
+                () -> new FileMigrationLock(() -> new File(folder, "main.db"), -1, TimeUnit.SECONDS)).errorCode());
     }
 }

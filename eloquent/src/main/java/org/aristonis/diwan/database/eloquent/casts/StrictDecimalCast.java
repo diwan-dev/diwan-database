@@ -5,10 +5,12 @@ import java.math.RoundingMode;
 import java.util.Map;
 import java.util.Objects;
 import java.util.OptionalInt;
-import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
-import org.aristonis.diwan.database.exception.DriverException;
 import org.aristonis.diwan.database.eloquent.Model;
 import org.aristonis.diwan.database.eloquent.exception.InvalidCastException;
+import org.aristonis.diwan.database.eloquent.exception.internal.CastErrors;
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
+import org.aristonis.diwan.database.exception.DriverException;
 
 /**
  * The strict {@code decimal:P,S[,MODE]} cast: reads a {@code BigDecimal} of scale S and refuses a
@@ -39,7 +41,8 @@ final class StrictDecimalCast implements Cast<Object>, CastComparator, CastSeria
      * @param precision the total number of digits, 1 to {@link #MAX_PRECISION}
      * @param scale the digits after the point, 0 to the precision and at most {@link DecimalCast#MAX_SCALE}
      * @param mode how extra decimals are rounded
-     * @throws IllegalArgumentException if a number is out of range or {@code mode} is null
+     * @throws DiwanDatabaseException with code {@code INVALID_CAST_DEFINITION} if a number is out of
+     *     range or {@code mode} is null
      */
     StrictDecimalCast(int precision, int scale, RoundingMode mode) {
         this(precision, scale, mode, false);
@@ -52,18 +55,19 @@ final class StrictDecimalCast implements Cast<Object>, CastComparator, CastSeria
      * @param scale the digits after the point, 0 to the precision and at most {@link DecimalCast#MAX_SCALE}
      * @param mode how extra decimals are rounded
      * @param isText whether the column is text, which keeps every digit, so no database digit limit applies
-     * @throws IllegalArgumentException if a number is out of range or {@code mode} is null
+     * @throws DiwanDatabaseException with code {@code INVALID_CAST_DEFINITION} if a number is out of
+     *     range or {@code mode} is null
      */
     StrictDecimalCast(int precision, int scale, RoundingMode mode, boolean isText) {
         if (precision < 1 || precision > MAX_PRECISION) {
-            throw new IllegalArgumentException("Decimal precision must be 1 to " + MAX_PRECISION + ", got " + precision);
+            throw CastErrors.invalidCastDefinition("Decimal precision must be 1 to " + MAX_PRECISION + ", got " + precision);
         }
         if (scale < 0 || scale > precision || scale > DecimalCast.MAX_SCALE) {
-            throw new IllegalArgumentException("Decimal scale must be 0 to " + Math.min(precision, DecimalCast.MAX_SCALE)
+            throw CastErrors.invalidCastDefinition("Decimal scale must be 0 to " + Math.min(precision, DecimalCast.MAX_SCALE)
                     + ", got " + scale);
         }
         if (mode == null) {
-            throw new IllegalArgumentException("Decimal rounding mode must not be null");
+            throw CastErrors.invalidCastDefinition("Decimal rounding mode must not be null");
         }
         this.precision = precision;
         this.scale = scale;
@@ -116,8 +120,8 @@ final class StrictDecimalCast implements Cast<Object>, CastComparator, CastSeria
         BigDecimal decimal;
         try {
             decimal = CastValues.toBigDecimal(Objects.requireNonNull(raw, "raw"));
-        } catch (IllegalArgumentException e) {
-            throw PrimitiveCasts.invalid(code, model, key, name, e);
+        } catch (DiwanDatabaseException e) {
+            throw PrimitiveCasts.rewrapNotConvertible(e, code, model, key, name);
         }
         long wholeLimit = (long) precision - scale;
         String tooWide = "more than " + wholeLimit + " integer digits";
@@ -165,8 +169,16 @@ final class StrictDecimalCast implements Cast<Object>, CastComparator, CastSeria
         }
         try {
             return model.getConnection().exactDecimalDigits();
-        } catch (IllegalStateException | DriverException e) {
-            // No connection, or the database cannot be reached: a setter must not fail for that.
+        } catch (DiwanDatabaseException e) {
+            // Only the two codes that mean the model has no usable connection: any other failure
+            // is a real error and must not be hidden as "no limit".
+            if (e.errorCode() == DiwanDatabaseErrorCode.NO_CONNECTION_FOR_MODEL
+                    || e.errorCode() == DiwanDatabaseErrorCode.UNKNOWN_CONNECTION) {
+                return OptionalInt.empty();
+            }
+            throw e;
+        } catch (DriverException e) {
+            // The database cannot be reached: a setter must not fail for that.
             return OptionalInt.empty();
         }
     }

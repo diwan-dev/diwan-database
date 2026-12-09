@@ -9,6 +9,8 @@ import java.math.BigDecimal;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.function.Consumer;
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.aristonis.diwan.database.schema.Blueprint;
 import org.aristonis.diwan.database.Connection;
 import org.aristonis.diwan.database.LoggedQuery;
@@ -69,8 +71,9 @@ class SQLiteChecksTest {
     void droppingAMissingCheckIsRefusedByName() {
         schema.create("entries", table -> table.id());
 
-        IllegalArgumentException error = assertThrows(IllegalArgumentException.class,
+        DiwanDatabaseException error = assertThrows(DiwanDatabaseException.class,
                 () -> schema.table("entries", table -> table.dropCheck("nope")));
+        assertEquals(DiwanDatabaseErrorCode.CHECK_NOT_FOUND, error.errorCode());
         assertTrue(error.getMessage().contains("nope"));
     }
 
@@ -117,14 +120,17 @@ class SQLiteChecksTest {
 
     @Test
     void aRawColumnTheRebuildCouldNotCarryIsRefused() {
-        assertThrows(UnsupportedOperationException.class,
-                () -> schema.create("raw_t", table -> table.rawColumn("name", "text collate nocase")));
+        assertEquals(DiwanDatabaseErrorCode.UNSUPPORTED_SCHEMA_CHANGE,
+                assertThrows(DiwanDatabaseException.class,
+                () -> schema.create("raw_t", table -> table.rawColumn("name", "text collate nocase"))).errorCode());
         schema.create("raw_t", table -> table.id());
 
-        assertThrows(UnsupportedOperationException.class,
-                () -> schema.table("raw_t", table -> table.rawColumn("total", "integer as (id * 2) stored")));
-        assertThrows(UnsupportedOperationException.class,
-                () -> schema.table("raw_t", table -> table.rawColumn("n", "integer check (n > 0)")));
+        assertEquals(DiwanDatabaseErrorCode.UNSUPPORTED_SCHEMA_CHANGE,
+                assertThrows(DiwanDatabaseException.class,
+                () -> schema.table("raw_t", table -> table.rawColumn("total", "integer as (id * 2) stored"))).errorCode());
+        assertEquals(DiwanDatabaseErrorCode.UNSUPPORTED_SCHEMA_CHANGE,
+                assertThrows(DiwanDatabaseException.class,
+                () -> schema.table("raw_t", table -> table.rawColumn("n", "integer check (n > 0)"))).errorCode());
     }
 
     @Test
@@ -147,10 +153,11 @@ class SQLiteChecksTest {
     void generatedColumnsOnAnOldSqliteAreRefused() {
         Schema old = Schema.of(db, new SQLiteSchemaGrammar("3.22.0"));
 
-        assertThrows(UnsupportedOperationException.class, () -> old.create("lines", table -> {
+        assertEquals(DiwanDatabaseErrorCode.UNSUPPORTED_SERVER_VERSION,
+                assertThrows(DiwanDatabaseException.class, () -> old.create("lines", table -> {
             table.integer("qty");
             table.integer("twice").virtualAs("qty * 2");
-        }));
+        })).errorCode());
         assertFalse(schema.hasTable("lines"));
     }
 

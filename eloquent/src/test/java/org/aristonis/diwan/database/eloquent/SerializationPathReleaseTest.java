@@ -1,6 +1,7 @@
 package org.aristonis.diwan.database.eloquent;
 
 import static org.aristonis.diwan.database.eloquent.FakeDb.row;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
@@ -8,6 +9,8 @@ import java.util.List;
 import org.aristonis.diwan.database.eloquent.TestModels.BlogPost;
 import org.aristonis.diwan.database.eloquent.TestModels.User;
 import org.aristonis.diwan.database.eloquent.internal.VisitPath;
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.junit.jupiter.api.Test;
 
 /** One shared {@link VisitPath} is left empty when serialisation throws part way down. */
@@ -24,7 +27,8 @@ class SerializationPathReleaseTest {
         user.append("no_such_accessor");
         VisitPath path = new VisitPath();
 
-        assertThrows(IllegalStateException.class, () -> post.toMap(path));
+        assertEquals(DiwanDatabaseErrorCode.APPEND_ACCESSOR_MISSING,
+                assertThrows(DiwanDatabaseException.class, () -> post.toMap(path)).errorCode());
 
         assertFalse(path.contains(post));
         assertFalse(path.contains(user));

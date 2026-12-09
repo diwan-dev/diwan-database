@@ -13,6 +13,7 @@ import org.aristonis.diwan.database.eloquent.Model;
 import org.aristonis.diwan.database.eloquent.ModelCollection;
 import org.aristonis.diwan.database.eloquent.casts.Cast;
 import org.aristonis.diwan.database.eloquent.relations.RelationMap;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.aristonis.diwan.database.query.QueryFactory;
 
 /**
@@ -102,7 +103,8 @@ public interface EloquentAccess {
      * @param relations the paths, none {@code null}
      * @return the constraints by path, parents before children, in call order, modifiable
      * @throws NullPointerException if a path is {@code null}
-     * @throws IllegalArgumentException if a {@code name:} path lists no column
+     * @throws DiwanDatabaseException with code {@code INVALID_EAGER_LOAD_PATH} if a {@code name:} path lists
+     *     no column
      */
     Map<String, Consumer<EloquentBuilder<?>>> parseWith(String... relations);
 
@@ -124,7 +126,7 @@ public interface EloquentAccess {
      * @param model a model of the class, never {@code null}
      * @return the slot, never {@code null}; holds {@code null} until the first check
      * @throws NullPointerException if {@code model} is {@code null}
-     * @throws IllegalStateException if the model's class has no {@code ModelQuery} entry
+     * @throws UnregisteredModelException if the model's class has no {@code ModelQuery} entry
      */
     AtomicReference<Object> relationRegistrySlot(Model model);
 
@@ -145,7 +147,7 @@ public interface EloquentAccess {
      * @param model the model whose class and connection the query takes, never {@code null}
      * @return a new builder, never {@code null}
      * @throws NullPointerException if {@code model} is {@code null}
-     * @throws IllegalStateException if the model's class has no {@code ModelQuery} entry
+     * @throws UnregisteredModelException if the model's class has no {@code ModelQuery} entry
      */
     <T extends Model> EloquentBuilder<T> newQueryOn(T model);
 
@@ -167,7 +169,7 @@ public interface EloquentAccess {
      * @param model a model of the class, never {@code null}
      * @return the slot, never {@code null}; holds {@code null} until the first check
      * @throws NullPointerException if {@code model} is {@code null}
-     * @throws IllegalStateException if the model's class has no {@code ModelQuery} entry
+     * @throws UnregisteredModelException if the model's class has no {@code ModelQuery} entry
      */
     AtomicReference<Object> touchesSlot(Model model);
 
@@ -255,8 +257,9 @@ public interface EloquentAccess {
      * @param keys the keys to split, never {@code null}
      * @return the key lists in order, never {@code null}
      * @throws NullPointerException if an argument is {@code null}
-     * @throws IllegalArgumentException if the query leaves no room for one key, or has a limit or
-     *     offset and the keys need more than one query
+     * @throws DiwanDatabaseException with code {@code QUERY_BINDING_LIMIT_EXCEEDED} if the query leaves no
+     *     room for one key, or with code {@code LIMIT_SPANS_QUERIES} if it has a limit or offset and
+     *     the keys need more than one query
      */
     <T extends Model> List<List<CompositeKey>> compositeKeyChunks(EloquentBuilder<T> builder,
             List<CompositeKey> keys);

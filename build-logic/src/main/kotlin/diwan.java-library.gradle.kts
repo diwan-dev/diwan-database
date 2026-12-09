@@ -61,7 +61,9 @@ tasks.javadoc {
         // The doc check skips the internal packages read through the source path.
         addBooleanOption("Xdoclint/package:-org.aristonis.diwan.database.internal,"
             + "-org.aristonis.diwan.database.query.internal,-org.aristonis.diwan.database.schema.internal,"
-            + "-org.aristonis.diwan.database.migrations.internal,-org.aristonis.diwan.database.eloquent.internal", true)
+            + "-org.aristonis.diwan.database.migrations.internal,-org.aristonis.diwan.database.eloquent.internal,"
+            + "-org.aristonis.diwan.database.exception.internal,"
+            + "-org.aristonis.diwan.database.eloquent.exception.internal", true)
         addBooleanOption("Werror", true)
         // The JDK's own contract tags; the documentation standard relies on all three.
         tags("apiNote:a:API Note:", "implSpec:a:Implementation Requirements:", "implNote:a:Implementation Note:")

@@ -1,5 +1,7 @@
 package org.aristonis.diwan.database.migrations;
 
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -163,8 +165,9 @@ class DatabaseMigrationRepositoryGroupTest {
         billing.createRepository();
         billing.log("shared_name", 1, null);
 
-        IllegalStateException failure = assertThrows(IllegalStateException.class,
+        DiwanDatabaseException failure = assertThrows(DiwanDatabaseException.class,
                 () -> stock.log("shared_name", 1, null));
+        assertEquals(DiwanDatabaseErrorCode.MIGRATION_ALREADY_RECORDED, failure.errorCode());
 
         String message = failure.getMessage();
         assertTrue(message.contains("shared_name"), message);

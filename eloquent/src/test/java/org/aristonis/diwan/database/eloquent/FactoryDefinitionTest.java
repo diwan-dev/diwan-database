@@ -17,6 +17,8 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Function;
 import java.util.function.Supplier;
 import org.aristonis.diwan.database.eloquent.factory.Factory;
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.junit.jupiter.api.Test;
 
 /** A factory builds unsaved models from a definition, states, values and a count, and touches no database. */
@@ -169,11 +171,12 @@ class FactoryDefinitionTest {
     }
 
     @Test
-    void aClassCastExceptionFromAFunctionIsRethrownAsIllegalArgument() {
+    void aClassCastExceptionFromAFunctionIsRethrownAsInvalidFactoryAttribute() {
         Function<Object, Object> wrong = attributes -> (String) attributes;
 
-        IllegalArgumentException thrown = assertThrows(IllegalArgumentException.class,
+        DiwanDatabaseException thrown = assertThrows(DiwanDatabaseException.class,
                 () -> factory("title", "secret-value", "body", wrong).make());
+        assertEquals(DiwanDatabaseErrorCode.INVALID_FACTORY_ATTRIBUTE, thrown.errorCode());
 
         assertTrue(thrown.getMessage().contains("body"), thrown.getMessage());
         assertTrue(thrown.getMessage().contains(Post.class.getName()), thrown.getMessage());
@@ -188,8 +191,9 @@ class FactoryDefinitionTest {
             return (String) number;
         };
 
-        IllegalArgumentException thrown = assertThrows(IllegalArgumentException.class,
+        DiwanDatabaseException thrown = assertThrows(DiwanDatabaseException.class,
                 () -> factory("title", "secret-value", "body", wrong).make());
+        assertEquals(DiwanDatabaseErrorCode.INVALID_FACTORY_ATTRIBUTE, thrown.errorCode());
 
         assertTrue(thrown.getMessage().contains("body"), thrown.getMessage());
         assertTrue(thrown.getMessage().contains(Post.class.getName()), thrown.getMessage());

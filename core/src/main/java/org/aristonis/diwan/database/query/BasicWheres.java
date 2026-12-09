@@ -15,6 +15,8 @@ import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.function.Consumer;
 import org.aristonis.diwan.database.Connection;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
+import org.aristonis.diwan.database.exception.internal.QueryErrors;
 
 
 /**
@@ -37,7 +39,7 @@ abstract class BasicWheres extends BuilderState {
      *     a private copy taken now
      * @return this builder
      * @throws NullPointerException if {@code column} is {@code null}
-     * @throws IllegalArgumentException if the value is a list, map or array
+     * @throws DiwanDatabaseException if the value is a list, map or array
      */
     public Builder where(String column, Object value) {
         return addWhere(column, "=", value, AND);
@@ -53,7 +55,7 @@ abstract class BasicWheres extends BuilderState {
      *     {@link Builder#where(String, Object)}
      * @return this builder
      * @throws NullPointerException if {@code column} or {@code operator} is {@code null}
-     * @throws IllegalArgumentException if the value is {@code null} with another known operator,
+     * @throws DiwanDatabaseException if the value is {@code null} with another known operator,
      *     or is a list, map or array
      */
     public Builder where(String column, String operator, Object value) {
@@ -67,7 +69,7 @@ abstract class BasicWheres extends BuilderState {
      * @param conditions the columns and values, never {@code null}
      * @return this builder
      * @throws NullPointerException if {@code conditions} or a key is {@code null}
-     * @throws IllegalArgumentException if a value is a list, map or array
+     * @throws DiwanDatabaseException if a value is a list, map or array
      */
     public Builder where(Map<String, ?> conditions) {
         return addArrayOfWheres(conditions, AND);
@@ -91,7 +93,7 @@ abstract class BasicWheres extends BuilderState {
      * @param value the value, as for {@link Builder#where(String, Object)}
      * @return this builder
      * @throws NullPointerException if {@code column} is {@code null}
-     * @throws IllegalArgumentException if the value is a list, map or array
+     * @throws DiwanDatabaseException if the value is a list, map or array
      */
     public Builder orWhere(String column, Object value) {
         return addWhere(column, "=", value, OR);
@@ -105,7 +107,7 @@ abstract class BasicWheres extends BuilderState {
      * @param value the value, as for {@link Builder#where(String, String, Object)}
      * @return this builder
      * @throws NullPointerException if {@code column} or {@code operator} is {@code null}
-     * @throws IllegalArgumentException as for {@link Builder#where(String, String, Object)}
+     * @throws DiwanDatabaseException as for {@link Builder#where(String, String, Object)}
      */
     public Builder orWhere(String column, String operator, Object value) {
         return addWhere(column, operator, value, OR);
@@ -118,7 +120,7 @@ abstract class BasicWheres extends BuilderState {
      * @param conditions the columns and values, never {@code null}
      * @return this builder
      * @throws NullPointerException if {@code conditions} or a key is {@code null}
-     * @throws IllegalArgumentException if a value is a list, map or array
+     * @throws DiwanDatabaseException if a value is a list, map or array
      */
     public Builder orWhere(Map<String, ?> conditions) {
         return addArrayOfWheres(conditions, OR);
@@ -142,7 +144,7 @@ abstract class BasicWheres extends BuilderState {
      * @param value the value, as for {@link Builder#where(String, Object)}
      * @return this builder
      * @throws NullPointerException if {@code column} is {@code null}
-     * @throws IllegalArgumentException if the value is a list, map or array
+     * @throws DiwanDatabaseException if the value is a list, map or array
      */
     public final Builder whereNot(String column, Object value) {
         return addWhere(column, "=", value, AND + NOT);
@@ -156,7 +158,7 @@ abstract class BasicWheres extends BuilderState {
      * @param value the value, as for {@link Builder#where(String, String, Object)}
      * @return this builder
      * @throws NullPointerException if {@code column} or {@code operator} is {@code null}
-     * @throws IllegalArgumentException as for {@link Builder#where(String, String, Object)}
+     * @throws DiwanDatabaseException as for {@link Builder#where(String, String, Object)}
      */
     public final Builder whereNot(String column, String operator, Object value) {
         return addWhere(column, operator, value, AND + NOT);
@@ -168,7 +170,7 @@ abstract class BasicWheres extends BuilderState {
      * @param conditions the columns and values, never {@code null}
      * @return this builder
      * @throws NullPointerException if {@code conditions} or a key is {@code null}
-     * @throws IllegalArgumentException if a value is a list, map or array
+     * @throws DiwanDatabaseException if a value is a list, map or array
      */
     public final Builder whereNot(Map<String, ?> conditions) {
         Objects.requireNonNull(conditions, "conditions");
@@ -193,7 +195,7 @@ abstract class BasicWheres extends BuilderState {
      * @param value the value, as for {@link Builder#where(String, Object)}
      * @return this builder
      * @throws NullPointerException if {@code column} is {@code null}
-     * @throws IllegalArgumentException if the value is a list, map or array
+     * @throws DiwanDatabaseException if the value is a list, map or array
      */
     public final Builder orWhereNot(String column, Object value) {
         return addWhere(column, "=", value, OR + NOT);
@@ -207,7 +209,7 @@ abstract class BasicWheres extends BuilderState {
      * @param value the value, as for {@link Builder#where(String, String, Object)}
      * @return this builder
      * @throws NullPointerException if {@code column} or {@code operator} is {@code null}
-     * @throws IllegalArgumentException as for {@link Builder#where(String, String, Object)}
+     * @throws DiwanDatabaseException as for {@link Builder#where(String, String, Object)}
      */
     public final Builder orWhereNot(String column, String operator, Object value) {
         return addWhere(column, operator, value, OR + NOT);
@@ -219,7 +221,7 @@ abstract class BasicWheres extends BuilderState {
      * @param conditions the columns and values, never {@code null}
      * @return this builder
      * @throws NullPointerException if {@code conditions} or a key is {@code null}
-     * @throws IllegalArgumentException if a value is a list, map or array
+     * @throws DiwanDatabaseException if a value is a list, map or array
      */
     public final Builder orWhereNot(Map<String, ?> conditions) {
         Objects.requireNonNull(conditions, "conditions");
@@ -443,7 +445,7 @@ abstract class BasicWheres extends BuilderState {
      * @param value the value, may be {@code null}, or an {@link Expression}
      * @return this builder
      * @throws NullPointerException if {@code column} is {@code null}
-     * @throws IllegalArgumentException if the value is a list, map, array or builder
+     * @throws DiwanDatabaseException if the value is a list, map, array or builder
      */
     public final Builder whereNullSafeEquals(String column, Object value) {
         return addNullSafeEquals(column, value, AND);
@@ -456,7 +458,7 @@ abstract class BasicWheres extends BuilderState {
      * @param value the value, as for {@link Builder#whereNullSafeEquals}
      * @return this builder
      * @throws NullPointerException if {@code column} is {@code null}
-     * @throws IllegalArgumentException if the value is a list, map, array or builder
+     * @throws DiwanDatabaseException if the value is a list, map, array or builder
      */
     public final Builder orWhereNullSafeEquals(String column, Object value) {
         return addNullSafeEquals(column, value, OR);
@@ -530,13 +532,13 @@ abstract class BasicWheres extends BuilderState {
      * @param newSliceJoinsWithAnd whether the second slice, when grouped, joins the first with
      *     {@code and} instead of its own first conjunction
      * @return this builder
-     * @throws IllegalArgumentException if {@code index} is below {@code 0} or above the number
+     * @throws DiwanDatabaseException if {@code index} is below {@code 0} or above the number
      *     of wheres
      */
     public Builder groupWheresAt(int index, boolean newSliceJoinsWithAnd) {
         if (index < 0 || index > wheres.size()) {
-            throw new IllegalArgumentException(
-                    "index must be between 0 and " + wheres.size() + ", got " + index);
+            throw QueryErrors.invalidWhereGroupIndex(
+                    "index must be between 0 and " + wheres.size() + ", got " + index, wheres.size());
         }
         if (index == wheres.size()) {
             return self();

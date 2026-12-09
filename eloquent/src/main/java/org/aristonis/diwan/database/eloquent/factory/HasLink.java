@@ -8,6 +8,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.function.Function;
 import org.aristonis.diwan.database.eloquent.Model;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 
 /**
  * One request to create children under each created model: a has link, or a has-attached link that
@@ -103,13 +104,13 @@ final class HasLink {
      * @param relation the many-to-many relation name on the parent, never {@code null}
      * @return the link, never {@code null}
      * @throws NullPointerException if an argument is {@code null}
-     * @throws IllegalArgumentException if {@code pivots} is empty
+     * @throws DiwanDatabaseException if {@code pivots} is empty
      */
     static HasLink attachedFactory(
             Factory<? extends Model> factory, List<Map<String, Object>> pivots, String relation) {
         Objects.requireNonNull(pivots, "pivots");
         if (pivots.isEmpty()) {
-            throw new IllegalArgumentException("hasAttached needs at least one pivot entry");
+            throw FactoryErrors.emptyFactoryInput("hasAttached needs at least one pivot entry");
         }
         List<Map<String, Object>> copies = new ArrayList<>();
         for (Map<String, Object> entry : pivots) {

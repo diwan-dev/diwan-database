@@ -3,6 +3,8 @@ package org.aristonis.diwan.database.eloquent.relations;
 import java.util.Map;
 import java.util.Objects;
 import org.aristonis.diwan.database.eloquent.ModelQuery;
+import org.aristonis.diwan.database.eloquent.exception.internal.RelationErrors;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.aristonis.diwan.database.query.Builder;
 
 /**
@@ -86,7 +88,7 @@ public class MorphPivot extends Pivot {
      * right value, since the row would carry the column twice. A pivot not built by a morph
      * relation, with no morph type set, is not checked.
      *
-     * @throws IllegalArgumentException if the type column holds another value; the message names the
+     * @throws DiwanDatabaseException if the type column holds another value; the message names the
      *     column, the value and the expected type
      */
     @Override
@@ -102,7 +104,7 @@ public class MorphPivot extends Pivot {
             String column = entry.getKey();
             if (morphType.equalsIgnoreCase(column)
                     && (!morphType.equals(column) || !Objects.equals(morphClass, entry.getValue()))) {
-                throw new IllegalArgumentException("Cannot save a pivot of class [" + getClass().getName()
+                throw RelationErrors.pivotMorphTypeConflict("Cannot save a pivot of class [" + getClass().getName()
                         + "] with [" + column + "] set to [" + entry.getValue() + "]; the type of its"
                         + " relation is [" + morphClass + "]");
             }

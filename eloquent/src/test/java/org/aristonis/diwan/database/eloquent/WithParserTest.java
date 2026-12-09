@@ -13,6 +13,8 @@ import java.util.Map;
 import java.util.function.Consumer;
 import org.aristonis.diwan.database.eloquent.TestModels.User;
 import org.aristonis.diwan.database.eloquent.internal.Access;
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.junit.jupiter.api.Test;
 
 class WithParserTest {
@@ -61,9 +63,12 @@ class WithParserTest {
 
     @Test
     void emptyColumnListIsRefused() {
-        assertThrows(IllegalArgumentException.class, () -> WithParser.parse("author:"));
-        assertThrows(IllegalArgumentException.class, () -> WithParser.parse("author: , "));
-        assertThrows(IllegalArgumentException.class, () -> WithParser.parse("author:id,,name"));
+        assertEquals(DiwanDatabaseErrorCode.INVALID_EAGER_LOAD_PATH,
+                assertThrows(DiwanDatabaseException.class, () -> WithParser.parse("author:")).errorCode());
+        assertEquals(DiwanDatabaseErrorCode.INVALID_EAGER_LOAD_PATH,
+                assertThrows(DiwanDatabaseException.class, () -> WithParser.parse("author: , ")).errorCode());
+        assertEquals(DiwanDatabaseErrorCode.INVALID_EAGER_LOAD_PATH,
+                assertThrows(DiwanDatabaseException.class, () -> WithParser.parse("author:id,,name")).errorCode());
     }
 
     @Test

@@ -1,5 +1,6 @@
 package org.aristonis.diwan.database.eloquent.relations;
 
+import static org.aristonis.diwan.database.eloquent.ErrorAsserts.assertCode;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -15,6 +16,7 @@ import org.aristonis.diwan.database.eloquent.exception.UnregisteredModelExceptio
 import org.aristonis.diwan.database.eloquent.relations.BtmModels.Membership;
 import org.aristonis.diwan.database.eloquent.relations.BtmModels.Role;
 import org.aristonis.diwan.database.eloquent.relations.BtmModels.User;
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -141,7 +143,7 @@ class PivotAccessorTest {
 
     @Test
     void emptyAccessorRejected() {
-        assertThrows(IllegalArgumentException.class, () -> user.roles().as(""));
+        assertCode(DiwanDatabaseErrorCode.INVALID_PIVOT_ACCESSOR, () -> user.roles().as(""));
     }
 
     @Test

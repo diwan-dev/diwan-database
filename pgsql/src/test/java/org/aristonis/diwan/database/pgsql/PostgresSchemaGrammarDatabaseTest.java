@@ -8,6 +8,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.lang.reflect.Proxy;
 import java.util.Optional;
 import org.aristonis.diwan.database.Connection;
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.aristonis.diwan.database.schema.CopyStrategy;
 import org.aristonis.diwan.database.schema.grammar.SchemaQuery;
 import org.junit.jupiter.api.Test;
@@ -75,8 +77,9 @@ class PostgresSchemaGrammarDatabaseTest {
 
     @Test
     void strategyBelow15IsRefused() {
-        UnsupportedOperationException e = assertThrows(UnsupportedOperationException.class,
+        DiwanDatabaseException e = assertThrows(DiwanDatabaseException.class,
                 () -> grammar.compileCreateDatabase(serverVersion("14.11"), "a", "t", CopyStrategy.WAL_LOG));
+        assertEquals(DiwanDatabaseErrorCode.UNSUPPORTED_SERVER_VERSION, e.errorCode());
 
         assertTrue(e.getMessage().contains("14.11"), e.getMessage());
     }
@@ -106,8 +109,9 @@ class PostgresSchemaGrammarDatabaseTest {
 
     @Test
     void forceBelow13IsRefused() {
-        UnsupportedOperationException e = assertThrows(UnsupportedOperationException.class,
+        DiwanDatabaseException e = assertThrows(DiwanDatabaseException.class,
                 () -> grammar.compileDropDatabaseIfExists(serverVersion("12.18"), "a", true));
+        assertEquals(DiwanDatabaseErrorCode.UNSUPPORTED_SERVER_VERSION, e.errorCode());
 
         assertTrue(e.getMessage().contains("12.18"), e.getMessage());
     }

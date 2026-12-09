@@ -1,0 +1,38 @@
+package org.aristonis.diwan.database.pgsql;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertSame;
+
+import java.util.LinkedHashMap;
+import java.util.Map;
+import org.aristonis.diwan.contracts.error.ErrorKind;
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
+import org.junit.jupiter.api.Test;
+
+class PostgresErrorsTest {
+
+    private static void assertError(DiwanDatabaseException error, DiwanDatabaseErrorCode code, ErrorKind kind,
+            Map<String, Object> context) {
+        assertEquals(code, error.errorCode());
+        assertEquals(kind, error.errorCode().kind());
+        assertEquals(context, error.context());
+        assertEquals("diwan.database." + code.name() + ": boom", error.getMessage());
+    }
+
+    @Test
+    void searchPathEmptyBuildsTheMatchingError() {
+        Map<String, Object> context = new LinkedHashMap<>();
+        DiwanDatabaseException error = PostgresErrors.searchPathEmpty("boom");
+
+        assertError(error, DiwanDatabaseErrorCode.SEARCH_PATH_EMPTY, ErrorKind.CONFIG, context);
+    }
+
+    @Test
+    void insertReturningMissingBuildsTheMatchingError() {
+        Map<String, Object> context = new LinkedHashMap<>();
+        DiwanDatabaseException error = PostgresErrors.insertReturningMissing("boom");
+
+        assertError(error, DiwanDatabaseErrorCode.INSERT_RETURNING_MISSING, ErrorKind.INTERNAL, context);
+    }
+}

@@ -3,6 +3,7 @@ package org.aristonis.diwan.database.eloquent;
 import org.aristonis.diwan.database.eloquent.ModelEvents;
 import org.aristonis.diwan.database.eloquent.exception.MassAssignmentException;
 import org.aristonis.diwan.database.eloquent.exception.ModelNotFoundException;
+import org.aristonis.diwan.database.eloquent.exception.internal.ModelErrors;
 import org.aristonis.diwan.database.eloquent.scope.SoftDeletingScope;
 import java.util.Arrays;
 import java.util.Collection;
@@ -18,6 +19,7 @@ import org.aristonis.diwan.database.Rows;
 import org.aristonis.diwan.database.eloquent.internal.Access;
 import org.aristonis.diwan.database.eloquent.internal.ClassCache;
 import org.aristonis.diwan.database.eloquent.exception.UnregisteredModelException;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.aristonis.diwan.database.query.QueryFactory;
 
 /**
@@ -287,7 +289,7 @@ public final class ModelQuery<T extends Model> extends ModelQueryScopes<T> {
      * @param connection the connection, never {@code null}
      * @return a new entry, never {@code null}
      * @throws NullPointerException if {@code connection} is {@code null}
-     * @throws IllegalStateException if this entry's models have no factory to take the grammar from
+     * @throws DiwanDatabaseException if this entry's models have no factory to take the grammar from
      */
     public ModelQuery<T> on(Connection connection) {
         Objects.requireNonNull(connection, "connection");
@@ -331,8 +333,8 @@ public final class ModelQuery<T extends Model> extends ModelQueryScopes<T> {
     T newBareModel() {
         T model = constructor.get();
         if (!type.isInstance(model)) {
-            throw new IllegalStateException("The constructor of " + type.getName() + " made "
-                    + (model == null ? "null" : model.getClass().getName()));
+            throw ModelErrors.modelFactoryMismatch("The constructor of " + type.getName() + " made "
+                    + (model == null ? "null" : model.getClass().getName()), type.getName());
         }
         return model;
     }
@@ -341,7 +343,8 @@ public final class ModelQuery<T extends Model> extends ModelQueryScopes<T> {
      * Returns a new, empty model bound to this entry's connection and clock.
      *
      * @return the model, never {@code null}
-     * @throws IllegalStateException if the constructor returns {@code null} or another class
+     * @throws DiwanDatabaseException with code {@code MODEL_FACTORY_MISMATCH} if the constructor returns
+     *     {@code null} or another class
      */
     public T newModel() {
         T model = newBareModel();
@@ -365,7 +368,8 @@ public final class ModelQuery<T extends Model> extends ModelQueryScopes<T> {
      * Starts a query on the model's table.
      *
      * @return the builder, never {@code null}
-     * @throws IllegalStateException if the model has no connection
+     * @throws DiwanDatabaseException with code {@code NO_CONNECTION_FOR_MODEL} if the model has no
+     *     connection
      */
     public EloquentBuilder<T> query() {
         return new EloquentBuilder<>(this, newModel());
@@ -376,7 +380,8 @@ public final class ModelQuery<T extends Model> extends ModelQueryScopes<T> {
      *
      * @param rows the rows, never {@code null}
      * @return the models, never {@code null}
-     * @throws IllegalStateException if the model has no connection
+     * @throws DiwanDatabaseException with code {@code NO_CONNECTION_FOR_MODEL} if the model has no
+     *     connection
      */
     public ModelCollection<T> hydrate(List<? extends Map<String, ?>> rows) {
         return query().hydrate(rows);
@@ -387,7 +392,8 @@ public final class ModelQuery<T extends Model> extends ModelQueryScopes<T> {
      *
      * @param rows the rows, never {@code null}
      * @return the models, never {@code null}
-     * @throws IllegalStateException if the model has no connection
+     * @throws DiwanDatabaseException with code {@code NO_CONNECTION_FOR_MODEL} if the model has no
+     *     connection
      */
     public ModelCollection<T> hydrate(Rows rows) {
         return query().hydrate(rows);
@@ -407,7 +413,8 @@ public final class ModelQuery<T extends Model> extends ModelQueryScopes<T> {
      *
      * @param id the key, a model, or a {@link CompositeKey} on a composite key model, never {@code null}
      * @return the model, or empty
-     * @throws IllegalArgumentException if {@code id} is a {@link Collection}
+     * @throws DiwanDatabaseException with code {@code SINGLE_KEY_REQUIRED} if {@code id} is a
+     *     {@link Collection}
      */
     public Optional<T> find(Object id) {
         return query().find(id);
@@ -428,7 +435,8 @@ public final class ModelQuery<T extends Model> extends ModelQueryScopes<T> {
      *
      * @param ids the keys, models, or {@link CompositeKey} values on a composite key model, never {@code null}
      * @return the models found, never {@code null}
-     * @throws IllegalArgumentException if a key is not a {@link CompositeKey} of the key size
+     * @throws DiwanDatabaseException with code {@code KEY_SHAPE_MISMATCH} if a key is not a
+     *     {@link CompositeKey} of the key size
      */
     public ModelCollection<T> findMany(Collection<?> ids) {
         return query().findMany(ids);
@@ -474,7 +482,8 @@ public final class ModelQuery<T extends Model> extends ModelQueryScopes<T> {
      * @param relations the relation paths, none {@code null}
      * @return the builder, never {@code null}
      * @throws NullPointerException if a path is {@code null}
-     * @throws IllegalArgumentException if a {@code name:columns} path lists an empty column
+     * @throws DiwanDatabaseException with code {@code INVALID_EAGER_LOAD_PATH} if a {@code name:columns} path
+     *     lists an empty column
      */
     public EloquentBuilder<T> with(String... relations) {
         return query().with(relations);
@@ -589,7 +598,8 @@ public final class ModelQuery<T extends Model> extends ModelQueryScopes<T> {
      *
      * @param ids the keys, each a {@link CompositeKey} on a composite key model, never {@code null}
      * @return the number of models deleted
-     * @throws IllegalArgumentException if a key is not a {@link CompositeKey} of the key size
+     * @throws DiwanDatabaseException with code {@code KEY_SHAPE_MISMATCH} if a key is not a
+     *     {@link CompositeKey} of the key size
      */
     public int destroy(Collection<?> ids) {
         if (ids.isEmpty()) {
@@ -609,7 +619,8 @@ public final class ModelQuery<T extends Model> extends ModelQueryScopes<T> {
      *
      * @param ids the keys
      * @return the number of models deleted
-     * @throws IllegalStateException if the model does not use soft deletes
+     * @throws DiwanDatabaseException with code {@code SOFT_DELETES_NOT_ENABLED} if the model does not use
+     *     soft deletes
      */
     public int forceDestroy(Object... ids) {
         return forceDestroy(Arrays.asList(ids));
@@ -620,8 +631,10 @@ public final class ModelQuery<T extends Model> extends ModelQueryScopes<T> {
      *
      * @param ids the keys, each a {@link CompositeKey} on a composite key model, never {@code null}
      * @return the number of models deleted
-     * @throws IllegalStateException if the model does not use soft deletes
-     * @throws IllegalArgumentException if a key is not a {@link CompositeKey} of the key size
+     * @throws DiwanDatabaseException with code {@code SOFT_DELETES_NOT_ENABLED} if the model does not use
+     *     soft deletes
+     *     or with code {@code KEY_SHAPE_MISMATCH} if a key is not a
+     *     {@link CompositeKey} of the key size
      */
     public int forceDestroy(Collection<?> ids) {
         if (ids.isEmpty()) {

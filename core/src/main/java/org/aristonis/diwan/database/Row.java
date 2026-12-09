@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import org.aristonis.diwan.contracts.support.Arrayable;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.aristonis.diwan.database.internal.ResultRows;
 
 /**
@@ -13,13 +14,13 @@ import org.aristonis.diwan.database.internal.ResultRows;
  *
  * <p>A value is {@code null} when the database holds SQL NULL, and every typed getter then returns
  * {@code null} as well. A column that is not in the row is a different case: every getter throws
- * {@link IllegalArgumentException}, so a misspelled column name fails at once instead of looking
+ * {@link DiwanDatabaseException} with code {@code COLUMN_NOT_IN_ROW}, so a misspelled column name fails at once instead of looking
  * like NULL. Use {@link #has(String)} to ask first.
  *
  * <p>The typed getters read the value the driver produced and never parse text. A value of the wrong
- * type throws {@link IllegalArgumentException} whose message names the column and the two Java types,
+ * type throws {@link DiwanDatabaseException} with code {@code ROW_VALUE_TYPE_MISMATCH} whose message names the column and the two Java types,
  * never the value, because values may be personal data. Numbers widen only as listed on each getter;
- * a lossy conversion throws {@link ArithmeticException}.
+ * a lossy conversion throws {@link DiwanDatabaseException} with code {@code ROW_VALUE_OUT_OF_RANGE}.
  *
  * <p>A row is an {@link Arrayable}, so code that accepts any value with a map form also accepts a row.
  *
@@ -39,7 +40,8 @@ public interface Row extends Arrayable<String, Object> {
      *
      * @param column the column name, as selected
      * @return the value, or {@code null} for SQL NULL
-     * @throws IllegalArgumentException if the row has no such column
+     * @throws DiwanDatabaseException with code {@code COLUMN_NOT_IN_ROW} if the row has no such column
+     * @throws NullPointerException if {@code column} is {@code null}
      */
     Object get(String column);
 
@@ -56,9 +58,9 @@ public interface Row extends Arrayable<String, Object> {
      * @param <T> the wanted type
      * @return the value, or {@code null} for SQL NULL
      * @throws NullPointerException if {@code type} is {@code null}
-     * @throws IllegalArgumentException if the row has no such column or the value cannot be read as
-     *         the type
-     * @throws ArithmeticException if a numeric conversion would lose a fraction or overflow
+     * @throws DiwanDatabaseException with code {@code COLUMN_NOT_IN_ROW} if the row has no such column,
+     *         {@code ROW_VALUE_TYPE_MISMATCH} if the value cannot be read as the type, or
+     *         {@code ROW_VALUE_OUT_OF_RANGE} if a numeric conversion would lose a fraction or overflow
      */
     <T> T get(String column, Class<T> type);
 
@@ -67,8 +69,8 @@ public interface Row extends Arrayable<String, Object> {
      *
      * @param column the column name, as selected
      * @return the text, or {@code null} for SQL NULL
-     * @throws IllegalArgumentException if the row has no such column or the value is not a
-     *         {@code String}
+     * @throws DiwanDatabaseException with code {@code COLUMN_NOT_IN_ROW} if the row has no such column,
+     *         or {@code ROW_VALUE_TYPE_MISMATCH} if the value is not a {@code String}
      */
     String getString(String column);
 
@@ -81,8 +83,10 @@ public interface Row extends Arrayable<String, Object> {
      *
      * @param column the column name, as selected
      * @return the number, or {@code null} for SQL NULL
-     * @throws IllegalArgumentException if the row has no such column or the type is not accepted
-     * @throws ArithmeticException if the value has a fraction or does not fit in an {@code int}
+     * @throws DiwanDatabaseException with code {@code COLUMN_NOT_IN_ROW} if the row has no such column,
+     *         or {@code ROW_VALUE_TYPE_MISMATCH} if the type is not accepted
+     * @throws DiwanDatabaseException with code {@code ROW_VALUE_OUT_OF_RANGE} if the value has a fraction or does
+     *         not fit in an {@code int}
      */
     Integer getInt(String column);
 
@@ -95,8 +99,10 @@ public interface Row extends Arrayable<String, Object> {
      *
      * @param column the column name, as selected
      * @return the number, or {@code null} for SQL NULL
-     * @throws IllegalArgumentException if the row has no such column or the type is not accepted
-     * @throws ArithmeticException if the value has a fraction or does not fit in a {@code long}
+     * @throws DiwanDatabaseException with code {@code COLUMN_NOT_IN_ROW} if the row has no such column,
+     *         or {@code ROW_VALUE_TYPE_MISMATCH} if the type is not accepted
+     * @throws DiwanDatabaseException with code {@code ROW_VALUE_OUT_OF_RANGE} if the value has a fraction or does
+     *         not fit in a {@code long}
      */
     Long getLong(String column);
 
@@ -105,8 +111,8 @@ public interface Row extends Arrayable<String, Object> {
      *
      * @param column the column name, as selected
      * @return the number, or {@code null} for SQL NULL
-     * @throws IllegalArgumentException if the row has no such column or the value is not a
-     *         {@code Number}
+     * @throws DiwanDatabaseException with code {@code COLUMN_NOT_IN_ROW} if the row has no such column,
+     *         or {@code ROW_VALUE_TYPE_MISMATCH} if the value is not a {@code Number}
      */
     Double getDouble(String column);
 
@@ -120,7 +126,8 @@ public interface Row extends Arrayable<String, Object> {
      *
      * @param column the column name, as selected
      * @return the number, or {@code null} for SQL NULL
-     * @throws IllegalArgumentException if the row has no such column or the type is not accepted
+     * @throws DiwanDatabaseException with code {@code COLUMN_NOT_IN_ROW} if the row has no such column,
+     *         or {@code ROW_VALUE_TYPE_MISMATCH} if the type is not accepted
      */
     BigDecimal getBigDecimal(String column);
 
@@ -133,7 +140,8 @@ public interface Row extends Arrayable<String, Object> {
      *
      * @param column the column name, as selected
      * @return the flag, or {@code null} for SQL NULL
-     * @throws IllegalArgumentException if the row has no such column or the value is not accepted
+     * @throws DiwanDatabaseException with code {@code COLUMN_NOT_IN_ROW} if the row has no such column,
+     *         or {@code ROW_VALUE_TYPE_MISMATCH} if the value is not accepted
      */
     Boolean getBoolean(String column);
 

@@ -1,9 +1,14 @@
 package org.aristonis.diwan.database.testing;
 
 import java.sql.SQLException;
+import java.util.Collections;
 import java.util.Objects;
+import java.util.Set;
 import javax.sql.DataSource;
 import org.aristonis.diwan.database.Connection;
+import org.aristonis.diwan.database.driver.DriverFailureKind;
+import org.aristonis.diwan.database.exception.DriverException;
+import org.aristonis.diwan.database.jdbc.JdbcFailures;
 import org.aristonis.diwan.database.jdbc.JdbcConnectionProvider;
 import org.junit.jupiter.api.extension.ExtensionContext.Store.CloseableResource;
 
@@ -40,7 +45,7 @@ final class RunConnection implements CloseableResource {
      * @param root the data source of the server that holds the databases, never {@code null}
      * @return the open run connection, never {@code null}
      * @throws NullPointerException if {@code root} is {@code null}
-     * @throws IllegalStateException if the data source cannot give a connection
+     * @throws DriverException if the data source cannot give a connection or the connection cannot be set up
      */
     static RunConnection open(DataSource root) {
         Objects.requireNonNull(root, "root");
@@ -48,15 +53,26 @@ final class RunConnection implements CloseableResource {
         try {
             jdbc = root.getConnection();
         } catch (SQLException e) {
-            throw new IllegalStateException("Template mode cannot open its root connection: " + e.getMessage(), e);
+            throw failure("Template mode cannot open its root connection", e);
         }
         try {
             jdbc.setAutoCommit(true);
             return new RunConnection(jdbc);
         } catch (SQLException | RuntimeException e) {
             closeAfterFailure(jdbc, e);
-            throw new IllegalStateException("Template mode cannot set up its root connection: " + e.getMessage(), e);
+            if (e instanceof DriverException) {
+                throw (DriverException) e;
+            }
+            throw failure("Template mode cannot set up its root connection", e);
         }
+    }
+
+    // The database's own text stays in the cause; the message names only what failed.
+    private static DriverException failure(String message, Exception cause) {
+        Set<DriverFailureKind> kinds = cause instanceof SQLException
+                ? JdbcFailures.translate((SQLException) cause, null).kinds()
+                : Collections.<DriverFailureKind>emptySet();
+        return new DriverException(message, kinds, cause);
     }
 
     /**
@@ -81,14 +97,14 @@ final class RunConnection implements CloseableResource {
     /**
      * Closes the JDBC connection, which frees every lock held on it.
      *
-     * @throws IllegalStateException if the close fails
+     * @throws DriverException if the close fails
      */
     @Override
     public void close() {
         try {
             jdbc.close();
         } catch (SQLException e) {
-            throw new IllegalStateException("Template mode cannot close its root connection: " + e.getMessage(), e);
+            throw failure("Template mode cannot close its root connection", e);
         }
     }
 

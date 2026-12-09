@@ -5,6 +5,8 @@ import static org.junit.Assert.assertThrows;
 
 import android.database.sqlite.SQLiteDatabase;
 import org.aristonis.diwan.database.Connection;
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.aristonis.diwan.database.schema.Schema;
 import org.aristonis.diwan.database.sqlite.SQLiteSchema;
 import org.junit.After;
@@ -62,10 +64,12 @@ public class AndroidRawIndexTest {
                 t.temporary();
             });
 
-            IllegalStateException error = assertThrows(IllegalStateException.class,
+            DiwanDatabaseException error = assertThrows(DiwanDatabaseException.class,
                     () -> inTransaction.table("scratch", t -> t.string("label", 100).change()));
+            assertEquals(DiwanDatabaseErrorCode.UNSUPPORTED_SCHEMA_CHANGE, error.errorCode());
 
-            assertEquals("Changing a temporary table is not supported on SQLite", error.getMessage());
+            assertEquals("diwan.database.UNSUPPORTED_SCHEMA_CHANGE: Changing a temporary table is not supported on SQLite",
+                    error.getMessage());
             return null;
         });
     }

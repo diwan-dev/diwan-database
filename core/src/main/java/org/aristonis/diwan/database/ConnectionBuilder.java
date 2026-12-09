@@ -1,5 +1,7 @@
 package org.aristonis.diwan.database;
 
+import org.aristonis.diwan.database.exception.internal.ConnectionErrors;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.aristonis.diwan.database.event.ConnectionEvents;
 import org.aristonis.diwan.database.event.ConnectionListener;
 import org.aristonis.diwan.database.exception.DriverException;
@@ -63,13 +65,14 @@ public final class ConnectionBuilder {
      * @param name the name, never {@code null} or blank
      * @return this builder
      * @throws NullPointerException if {@code name} is {@code null}
-     * @throws IllegalArgumentException if {@code name} is empty or only whitespace
+     * @throws DiwanDatabaseException with code {@code INVALID_CONNECTION_NAME} if {@code name} is empty or
+     *     only whitespace
      */
     public ConnectionBuilder name(String name) {
         Objects.requireNonNull(name, "name");
         // trim() rather than isBlank(): isBlank is missing on Android 9.
         if (name.trim().isEmpty()) {
-            throw new IllegalArgumentException("name must not be blank");
+            throw ConnectionErrors.invalidConnectionName("name must not be blank");
         }
         this.name = name;
         return this;
@@ -81,12 +84,13 @@ public final class ConnectionBuilder {
      * @param driver the driver, never {@code null}
      * @return this builder
      * @throws NullPointerException if {@code driver} is {@code null}
-     * @throws IllegalStateException if a driver source was already set
+     * @throws DiwanDatabaseException with code {@code DRIVER_SOURCE_ALREADY_SET} if a driver source was
+     *     already set
      */
     public ConnectionBuilder driver(Driver driver) {
         Objects.requireNonNull(driver, "driver");
         if (this.driver != null) {
-            throw new IllegalStateException("a driver source is already set");
+            throw ConnectionErrors.driverSourceAlreadySet("a driver source is already set");
         }
         this.driver = driver;
         return this;
@@ -99,7 +103,8 @@ public final class ConnectionBuilder {
      * @param dataSource the data source, never {@code null}
      * @return this builder
      * @throws NullPointerException if {@code dataSource} is {@code null}
-     * @throws IllegalStateException if a driver source was already set
+     * @throws DiwanDatabaseException with code {@code DRIVER_SOURCE_ALREADY_SET} if a driver source was
+     *     already set
      */
     public ConnectionBuilder dataSource(DataSource dataSource) {
         Objects.requireNonNull(dataSource, "dataSource");
@@ -112,12 +117,13 @@ public final class ConnectionBuilder {
      * @param driver the read driver, never {@code null}
      * @return this builder
      * @throws NullPointerException if {@code driver} is {@code null}
-     * @throws IllegalStateException if a read driver source was already set
+     * @throws DiwanDatabaseException with code {@code DRIVER_SOURCE_ALREADY_SET} if a read driver source
+     *     was already set
      */
     public ConnectionBuilder readDriver(Driver driver) {
         Objects.requireNonNull(driver, "driver");
         if (this.readDriver != null) {
-            throw new IllegalStateException("a read driver source is already set");
+            throw ConnectionErrors.driverSourceAlreadySet("a read driver source is already set");
         }
         this.readDriver = driver;
         return this;
@@ -130,7 +136,8 @@ public final class ConnectionBuilder {
      * @param dataSource the data source, never {@code null}
      * @return this builder
      * @throws NullPointerException if {@code dataSource} is {@code null}
-     * @throws IllegalStateException if a read driver source was already set
+     * @throws DiwanDatabaseException with code {@code DRIVER_SOURCE_ALREADY_SET} if a read driver source
+     *     was already set
      */
     public ConnectionBuilder readDataSource(DataSource dataSource) {
         Objects.requireNonNull(dataSource, "dataSource");
@@ -145,7 +152,8 @@ public final class ConnectionBuilder {
      * @param provider the provider, never {@code null}
      * @return this builder
      * @throws NullPointerException if {@code provider} is {@code null}
-     * @throws IllegalStateException if a driver source was already set
+     * @throws DiwanDatabaseException with code {@code DRIVER_SOURCE_ALREADY_SET} if a driver source was
+     *     already set
      */
     public ConnectionBuilder connectionProvider(JdbcConnectionProvider provider) {
         Objects.requireNonNull(provider, "provider");
@@ -159,12 +167,14 @@ public final class ConnectionBuilder {
      *     underscores; the default is empty
      * @return this builder
      * @throws NullPointerException if {@code tablePrefix} is {@code null}
-     * @throws IllegalArgumentException if {@code tablePrefix} holds any other character
+     * @throws DiwanDatabaseException with code {@code INVALID_TABLE_PREFIX} if {@code tablePrefix} holds any
+     *     other character
      */
     public ConnectionBuilder tablePrefix(String tablePrefix) {
         Objects.requireNonNull(tablePrefix, "tablePrefix");
         if (!TABLE_PREFIX.matcher(tablePrefix).matches()) {
-            throw new IllegalArgumentException("tablePrefix may hold only ASCII letters, digits and underscores");
+            throw ConnectionErrors.invalidTablePrefix(
+                    "tablePrefix may hold only ASCII letters, digits and underscores");
         }
         this.tablePrefix = tablePrefix;
         return this;
@@ -289,11 +299,12 @@ public final class ConnectionBuilder {
      *     the oldest entry is dropped for each new one.
      * @param queryLogLimit the most entries kept, greater than 0; the default is 1000
      * @return this builder
-     * @throws IllegalArgumentException if {@code queryLogLimit} is 0 or negative
+     * @throws DiwanDatabaseException with code {@code INVALID_QUERY_LOG_LIMIT} if {@code queryLogLimit} is 0
+     *     or negative
      */
     public ConnectionBuilder queryLogLimit(int queryLogLimit) {
         if (queryLogLimit < 1) {
-            throw new IllegalArgumentException("queryLogLimit must be greater than 0");
+            throw ConnectionErrors.invalidQueryLogLimit("queryLogLimit must be greater than 0");
         }
         this.queryLogLimit = queryLogLimit;
         return this;
@@ -307,14 +318,15 @@ public final class ConnectionBuilder {
      *     request or loop step and never closed keeps its connections open until the database
      *     reaches its connection limit. Close the data source at shutdown.
      * @return a new connection, safe to share between threads, never {@code null}
-     * @throws IllegalStateException if no name or no driver source was set
+     * @throws DiwanDatabaseException with code {@code CONNECTION_NAME_REQUIRED} if no name was set, or
+     *     {@code DRIVER_SOURCE_REQUIRED} if no driver source was set
      */
     public Connection build() {
         if (name == null) {
-            throw new IllegalStateException("a connection name is required");
+            throw ConnectionErrors.connectionNameRequired("a connection name is required");
         }
         if (driver == null) {
-            throw new IllegalStateException("a driver source is required");
+            throw ConnectionErrors.driverSourceRequired("a driver source is required");
         }
         return new RootConnection(driver, readDriver, new ConnectionSettings(
                 name, tablePrefix, showBindingsInErrors, strictTransactions, threadBoundTransactions,

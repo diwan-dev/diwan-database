@@ -1,14 +1,15 @@
 package org.aristonis.diwan.database.query;
 
 import org.aristonis.diwan.database.Expression;
+import static org.aristonis.diwan.database.query.ErrorAsserts.assertCode;
 import static org.aristonis.diwan.database.query.RecordingConnection.row;
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
 import org.junit.jupiter.api.Test;
 
 /** The SQL and bindings of insertOrIgnore, over a grammar that writes {@code on conflict do nothing}. */
@@ -45,7 +46,7 @@ class InsertOrIgnoreTest {
 
     @Test
     void rowsWithDifferentColumnsAreRefused() {
-        assertThrows(IllegalArgumentException.class, () -> factory.table("users")
+        assertCode(DiwanDatabaseErrorCode.INVALID_INSERT_ROWS, () -> factory.table("users")
                 .insertOrIgnore(List.of(row("email", "a"), row("name", "b"))));
         assertTrue(db.calls.isEmpty());
     }
@@ -61,7 +62,7 @@ class InsertOrIgnoreTest {
 
     @Test
     void theBaseGrammarRefusesBeforeAnySql() {
-        assertThrows(UnsupportedOperationException.class,
+        assertCode(DiwanDatabaseErrorCode.UNSUPPORTED_BY_DRIVER,
                 () -> db.db().table("users").insertOrIgnore(row("email", "a")));
         assertTrue(db.calls.isEmpty());
     }

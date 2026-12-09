@@ -6,11 +6,12 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import org.aristonis.diwan.database.Connection;
 import org.aristonis.diwan.database.Row;
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.aristonis.diwan.database.schema.Schema;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -102,8 +103,10 @@ class SQLiteCreateDatabaseTest {
 
     @Test
     void memoryNameIsRejected() {
-        assertThrows(IllegalArgumentException.class, () -> schema.createDatabase(":memory:"));
-        assertThrows(IllegalArgumentException.class, () -> schema.createDatabase("file::memory:"));
+        assertEquals(DiwanDatabaseErrorCode.IN_MEMORY_DATABASE_HAS_NO_FILE,
+                assertThrows(DiwanDatabaseException.class, () -> schema.createDatabase(":memory:")).errorCode());
+        assertEquals(DiwanDatabaseErrorCode.IN_MEMORY_DATABASE_HAS_NO_FILE,
+                assertThrows(DiwanDatabaseException.class, () -> schema.createDatabase("file::memory:")).errorCode());
     }
 
     @Test
@@ -140,8 +143,9 @@ class SQLiteCreateDatabaseTest {
     void missingTemplateNamed() {
         String template = folder.resolve("absent.db").toString();
 
-        IllegalArgumentException error = assertThrows(IllegalArgumentException.class,
+        DiwanDatabaseException error = assertThrows(DiwanDatabaseException.class,
                 () -> schema.createDatabase(folder.resolve("x.db").toString(), template));
+        assertEquals(DiwanDatabaseErrorCode.TEMPLATE_FILE_NOT_FOUND, error.errorCode());
 
         assertTrue(error.getMessage().contains(template));
     }
@@ -151,6 +155,9 @@ class SQLiteCreateDatabaseTest {
         Path file = folder.resolve("there.db");
         Files.createFile(file);
 
-        assertThrows(UncheckedIOException.class, () -> schema.createDatabase(file.toString()));
+        DiwanDatabaseException error = assertThrows(DiwanDatabaseException.class,
+                () -> schema.createDatabase(file.toString()));
+
+        assertEquals(DiwanDatabaseErrorCode.DATABASE_FILE_FAILED, error.errorCode());
     }
 }

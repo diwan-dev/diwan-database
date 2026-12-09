@@ -1,6 +1,5 @@
 package org.aristonis.diwan.database.eloquent.relations;
 
-import org.aristonis.diwan.database.eloquent.exception.InvalidRelationException;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -9,8 +8,11 @@ import java.util.Objects;
 import java.util.function.BiConsumer;
 import org.aristonis.diwan.database.eloquent.EloquentBuilder;
 import org.aristonis.diwan.database.eloquent.Model;
+import org.aristonis.diwan.database.eloquent.exception.InvalidRelationException;
+import org.aristonis.diwan.database.eloquent.exception.internal.RelationErrors;
 import org.aristonis.diwan.database.eloquent.internal.AliasCounter;
 import org.aristonis.diwan.database.eloquent.internal.KeyPairs;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 
 /**
  * The inverse of a has-one or has-many relation: the model this relation is built on, the
@@ -73,7 +75,7 @@ public final class BelongsTo<R extends Model> extends Relation<R, BelongsTo<R>> 
         super(query, child, relationName);
         this.pairs = Objects.requireNonNull(pairs, "pairs");
         if (!pairs.isMultiPair()) {
-            throw new IllegalArgumentException("A relation over key lists needs at least 2 column pairs");
+            throw RelationErrors.relationKeyListTooShort("A relation over key lists needs at least 2 column pairs");
         }
         this.foreignKey = null;
         this.ownerKey = null;
@@ -107,7 +109,7 @@ public final class BelongsTo<R extends Model> extends Relation<R, BelongsTo<R>> 
         return false;
     }
 
-    private IllegalStateException refuse(String what) {
+    private DiwanDatabaseException refuse(String what) {
         return pairs.refusal(getRelationName(), getChild(), what);
     }
 
@@ -154,7 +156,7 @@ public final class BelongsTo<R extends Model> extends Relation<R, BelongsTo<R>> 
      * Returns the child's column pointing at the owner.
      *
      * @return the foreign key, never {@code null}
-     * @throws IllegalStateException if the relation matches several key columns
+     * @throws DiwanDatabaseException if the relation matches several key columns
      */
     public String getForeignKeyName() {
         if (pairs != null) {
@@ -168,7 +170,7 @@ public final class BelongsTo<R extends Model> extends Relation<R, BelongsTo<R>> 
      * {@code posts.author_id}.
      *
      * @return the qualified foreign key, never {@code null}
-     * @throws IllegalStateException if the relation matches several key columns
+     * @throws DiwanDatabaseException if the relation matches several key columns
      */
     public String getQualifiedForeignKeyName() {
         if (pairs != null) {
@@ -181,7 +183,7 @@ public final class BelongsTo<R extends Model> extends Relation<R, BelongsTo<R>> 
      * Returns the owner's column the foreign key holds.
      *
      * @return the owner key, never {@code null}
-     * @throws IllegalStateException if the relation matches several key columns
+     * @throws DiwanDatabaseException if the relation matches several key columns
      */
     public String getOwnerKeyName() {
         if (pairs != null) {
@@ -194,7 +196,7 @@ public final class BelongsTo<R extends Model> extends Relation<R, BelongsTo<R>> 
      * Returns the owner key qualified by the owner's table, such as {@code users.id}.
      *
      * @return the qualified owner key, never {@code null}
-     * @throws IllegalStateException if the relation matches several key columns
+     * @throws DiwanDatabaseException if the relation matches several key columns
      */
     public String getQualifiedOwnerKeyName() {
         if (pairs != null) {
@@ -253,7 +255,7 @@ public final class BelongsTo<R extends Model> extends Relation<R, BelongsTo<R>> 
      * @throws InvalidRelationException if the name is looked up and the child's
      *     {@code relations()} map fails its check
      * @throws NullPointerException if {@code model} is {@code null}
-     * @throws IllegalStateException if the owner has no owner key value, such as before it is
+     * @throws DiwanDatabaseException if the owner has no owner key value, such as before it is
      *     saved
      */
     public Model associate(R model) {
@@ -263,9 +265,9 @@ public final class BelongsTo<R extends Model> extends Relation<R, BelongsTo<R>> 
         }
         Object ownerValue = model.getAttribute(ownerKey);
         if (ownerValue == null) {
-            throw new IllegalStateException("Cannot associate [" + model.getClass().getName() + "] with ["
+            throw RelationErrors.modelKeyMissing("Cannot associate [" + model.getClass().getName() + "] with ["
                     + getChild().getClass().getName() + "]: the owner has no [" + ownerKey
-                    + "] value; save the owner first");
+                    + "] value; save the owner first", model.getClass().getName());
         }
         Model child = getChild();
         child.setAttribute(foreignKey, ownerValue);
@@ -284,16 +286,16 @@ public final class BelongsTo<R extends Model> extends Relation<R, BelongsTo<R>> 
      * @return the child
      * @throws InvalidRelationException if the name is looked up and the child's
      *     {@code relations()} map fails its check
-     * @throws IllegalArgumentException if {@code id} is a model; pass it typed as the owner
+     * @throws DiwanDatabaseException if {@code id} is a model; pass it typed as the owner
      *     class to use {@link #associate(Model)}
-     * @throws IllegalStateException if the relation matches several key columns
+     * @throws DiwanDatabaseException if the relation matches several key columns
      */
     public Model associate(Object id) {
         if (pairs != null) {
             throw refuse("associate(Object)");
         }
         if (id instanceof Model) {
-            throw new IllegalArgumentException("associate(Object) takes a key, got a model ["
+            throw RelationErrors.associateKeyExpected("associate(Object) takes a key, got a model ["
                     + id.getClass().getName() + "]; pass it as the owner class");
         }
         Model child = getChild();
@@ -334,9 +336,9 @@ public final class BelongsTo<R extends Model> extends Relation<R, BelongsTo<R>> 
         for (String column : ownerKeys) {
             Object value = model.getAttribute(column);
             if (value == null) {
-                throw new IllegalStateException("Cannot associate [" + model.getClass().getName() + "] with ["
+                throw RelationErrors.modelKeyMissing("Cannot associate [" + model.getClass().getName() + "] with ["
                         + getChild().getClass().getName() + "]: the owner has no [" + column
-                        + "] value; save the owner first");
+                        + "] value; save the owner first", model.getClass().getName());
             }
             values.add(value);
         }

@@ -1,8 +1,8 @@
 package org.aristonis.diwan.database.eloquent.relations;
 
+import static org.aristonis.diwan.database.eloquent.ErrorAsserts.assertCode;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.sql.SQLException;
@@ -17,6 +17,7 @@ import org.aristonis.diwan.database.eloquent.ModelCollection;
 import org.aristonis.diwan.database.eloquent.ModelQuery;
 import org.aristonis.diwan.database.eloquent.relations.BtmModels.Role;
 import org.aristonis.diwan.database.eloquent.relations.BtmModels.User;
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
 import org.aristonis.diwan.database.pgsql.PostgresQuery;
 import org.aristonis.diwan.database.pgsql.fixtures.PostgresServer;
 import org.aristonis.diwan.database.query.QueryFactory;
@@ -24,6 +25,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 
 /**
  * The {@code wherePivot} family, {@code orderByPivot} and {@code withPivotValue} on the SQL the
@@ -150,7 +152,7 @@ class WherePivotTest {
     void betweenBadList() {
         BelongsToMany<Role> roles = user.roles().wherePivotBetween("weight", Collections.singletonList(1));
 
-        assertThrows(IllegalArgumentException.class, () -> roles.getQuery());
+        assertCode(DiwanDatabaseErrorCode.INVALID_BETWEEN_VALUES, () -> roles.getQuery());
     }
 
     @Test
@@ -179,7 +181,7 @@ class WherePivotTest {
     void badDirection() {
         BelongsToMany<Role> roles = user.roles().orderByPivot("weight", "sideways");
 
-        assertThrows(IllegalArgumentException.class, () -> roles.getQuery());
+        assertCode(DiwanDatabaseErrorCode.INVALID_ORDER_DIRECTION, () -> roles.getQuery());
     }
 
     @Test
@@ -194,8 +196,8 @@ class WherePivotTest {
     void pivotValueNull() {
         BelongsToMany<Role> roles = user.roles();
 
-        IllegalArgumentException error =
-                assertThrows(IllegalArgumentException.class, () -> roles.withPivotValue("status", null));
+        DiwanDatabaseException error =
+                assertCode(DiwanDatabaseErrorCode.INVALID_PIVOT_VALUE, () -> roles.withPivotValue("status", null));
 
         assertTrue(error.getMessage().contains("The provided value may not be null"));
         assertTrue(error.getMessage().contains("status"));
@@ -210,7 +212,7 @@ class WherePivotTest {
         values.put("status", "active");
         values.put("weight", null);
 
-        assertThrows(IllegalArgumentException.class, () -> roles.withPivotValue(values));
+        assertCode(DiwanDatabaseErrorCode.INVALID_PIVOT_VALUE, () -> roles.withPivotValue(values));
 
         assertTrue(roles.pivotValues().isEmpty());
         assertTrue(roles.pivotClauses().isEmpty());

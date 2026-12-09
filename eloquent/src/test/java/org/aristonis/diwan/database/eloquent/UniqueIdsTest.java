@@ -2,12 +2,15 @@ package org.aristonis.diwan.database.eloquent;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.Random;
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.junit.jupiter.api.Test;
 
 class UniqueIdsTest {
@@ -52,6 +55,20 @@ class UniqueIdsTest {
         assertTrue(ulid.matches("[0-9a-hjkmnp-tv-z]{26}"), ulid);
         assertNotEquals(uuid, ids.uuid7());
         assertNotEquals(ulid, ids.ulid());
+    }
+
+    @Test
+    void aModelThatGeneratesNoUniqueIdsRefusesToMakeOne() {
+        Model plain = new Model() {
+            @Override
+            protected String table() {
+                return "things";
+            }
+        };
+
+        DiwanDatabaseException refused = assertThrows(DiwanDatabaseException.class, plain::newUniqueId);
+
+        assertEquals(DiwanDatabaseErrorCode.UNIQUE_ID_NOT_ENABLED, refused.errorCode());
     }
 
     @Test

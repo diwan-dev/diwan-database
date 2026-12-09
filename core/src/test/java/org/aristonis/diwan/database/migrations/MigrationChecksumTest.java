@@ -1,5 +1,7 @@
 package org.aristonis.diwan.database.migrations;
 
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.aristonis.diwan.database.exception.MigrationChecksumException;
 import org.aristonis.diwan.database.migrations.event.MigrationEvent;
 import org.aristonis.diwan.database.migrations.event.MigrationListener;
@@ -234,8 +236,8 @@ class MigrationChecksumTest {
         Migrator tooLong = migrator(migration("a", "ta", new String(new char[65]).replace('\0', 'x')));
         Migrator blank = migrator(migration("a", "ta", "  "));
 
-        assertThrows(IllegalStateException.class, tooLong::run);
-        assertThrows(IllegalStateException.class, blank::run);
+        assertEquals(DiwanDatabaseErrorCode.INVALID_MIGRATION_CHECKSUM, assertThrows(DiwanDatabaseException.class, tooLong::run).errorCode());
+        assertEquals(DiwanDatabaseErrorCode.INVALID_MIGRATION_CHECKSUM, assertThrows(DiwanDatabaseException.class, blank::run).errorCode());
         assertFalse(schema.hasTable("ta"));
     }
 
@@ -246,15 +248,16 @@ class MigrationChecksumTest {
         db.insert("insert into migrations (migration, batch) values ('a', 1)");
         Migrator migrator = migrator(migration("a", "ta", "v1"), migration("b", "tb", null));
 
-        IllegalStateException failure = assertThrows(IllegalStateException.class, migrator::run);
+        DiwanDatabaseException failure = assertThrows(DiwanDatabaseException.class, migrator::run);
+        assertEquals(DiwanDatabaseErrorCode.MIGRATIONS_TABLE_OUTDATED, failure.errorCode());
 
         assertTrue(failure.getMessage().contains("alter table migrations add column checksum varchar(64)"),
                 failure.getMessage());
-        assertThrows(IllegalStateException.class, migrator::pretendRun);
-        assertThrows(IllegalStateException.class, migrator::clearChecksums);
-        assertThrows(IllegalStateException.class, () -> migrator.repository().getLast());
-        assertThrows(IllegalStateException.class,
-                () -> migrator.repository().log("z", 2, null));
+        assertEquals(DiwanDatabaseErrorCode.MIGRATIONS_TABLE_OUTDATED, assertThrows(DiwanDatabaseException.class, migrator::pretendRun).errorCode());
+        assertEquals(DiwanDatabaseErrorCode.MIGRATIONS_TABLE_OUTDATED, assertThrows(DiwanDatabaseException.class, migrator::clearChecksums).errorCode());
+        assertEquals(DiwanDatabaseErrorCode.MIGRATIONS_TABLE_OUTDATED, assertThrows(DiwanDatabaseException.class, () -> migrator.repository().getLast()).errorCode());
+        assertEquals(DiwanDatabaseErrorCode.MIGRATIONS_TABLE_OUTDATED, assertThrows(DiwanDatabaseException.class,
+                () -> migrator.repository().log("z", 2, null)).errorCode());
         assertEquals(Collections.singletonList("a"), migrator.repository().getRan());
     }
 
@@ -268,7 +271,8 @@ class MigrationChecksumTest {
 
         for (Runnable call : Arrays.<Runnable>asList(migrator::rollback, () -> migrator.rollbackSteps(1),
                 () -> migrator.rollbackBatch(1), migrator::reset, migrator::status)) {
-            IllegalStateException failure = assertThrows(IllegalStateException.class, call::run);
+            DiwanDatabaseException failure = assertThrows(DiwanDatabaseException.class, call::run);
+            assertEquals(DiwanDatabaseErrorCode.MIGRATIONS_TABLE_OUTDATED, failure.errorCode());
             assertTrue(failure.getMessage().contains(statement), failure.getMessage());
         }
     }
@@ -322,7 +326,7 @@ class MigrationChecksumTest {
             public void deleteRepository() { }
         };
 
-        assertThrows(UnsupportedOperationException.class, bare::checksums);
-        assertThrows(UnsupportedOperationException.class, () -> bare.setChecksum("a", Optional.empty()));
+        assertEquals(DiwanDatabaseErrorCode.CHECKSUMS_UNSUPPORTED, assertThrows(DiwanDatabaseException.class, bare::checksums).errorCode());
+        assertEquals(DiwanDatabaseErrorCode.CHECKSUMS_UNSUPPORTED, assertThrows(DiwanDatabaseException.class, () -> bare.setChecksum("a", Optional.empty())).errorCode());
     }
 }

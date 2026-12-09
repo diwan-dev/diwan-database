@@ -1,5 +1,6 @@
 package org.aristonis.diwan.database.schema;
 
+import org.aristonis.diwan.database.exception.internal.SchemaErrors;
 import org.aristonis.diwan.database.schema.grammar.Command;
 
 import java.util.ArrayList;
@@ -114,7 +115,7 @@ abstract class BlueprintState {
 
     static int checkTimePrecision(int precision) {
         if (precision < 0 || precision > MAX_TIME_PRECISION) {
-            throw new IllegalArgumentException("Time precision must be from 0 to " + MAX_TIME_PRECISION);
+            throw SchemaErrors.invalidColumnDefinition("Time precision must be from 0 to " + MAX_TIME_PRECISION);
         }
         return precision;
     }
@@ -122,15 +123,15 @@ abstract class BlueprintState {
     static List<String> checkAllowed(List<String> values) {
         List<String> allowed = new ArrayList<>(Objects.requireNonNull(values, "allowed"));
         if (allowed.isEmpty()) {
-            throw new IllegalArgumentException("At least one allowed value is needed");
+            throw SchemaErrors.invalidColumnDefinition("At least one allowed value is needed");
         }
         Set<String> seen = new HashSet<>();
         for (String value : allowed) {
             if (value == null) {
-                throw new IllegalArgumentException("An allowed value is null");
+                throw SchemaErrors.invalidColumnDefinition("An allowed value is null");
             }
             if (!seen.add(value)) {
-                throw new IllegalArgumentException("An allowed value is listed twice");
+                throw SchemaErrors.invalidColumnDefinition("An allowed value is listed twice");
             }
         }
         return allowed;
@@ -156,7 +157,7 @@ abstract class BlueprintState {
 
     void ensureOpen() {
         if (isPrepared) {
-            throw new IllegalStateException("The blueprint can no longer be changed");
+            throw SchemaErrors.definitionFrozen("The blueprint can no longer be changed");
         }
     }
 }

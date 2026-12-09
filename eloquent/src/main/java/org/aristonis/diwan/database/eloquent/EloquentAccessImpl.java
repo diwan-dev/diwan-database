@@ -7,6 +7,7 @@ import java.util.Set;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 import org.aristonis.diwan.database.eloquent.casts.Cast;
+import org.aristonis.diwan.database.eloquent.exception.UnregisteredModelException;
 import org.aristonis.diwan.database.eloquent.internal.AliasCounter;
 import org.aristonis.diwan.database.eloquent.internal.EloquentAccess;
 import org.aristonis.diwan.database.eloquent.relations.RelationMap;
@@ -170,8 +171,7 @@ final class EloquentAccessImpl implements EloquentAccess {
         Class<?> type = Objects.requireNonNull(model, "model").getClass();
         ModelQuery<?> entry = ModelQuery.registered(type);
         if (entry == null) {
-            throw new IllegalStateException("Model [" + type.getName()
-                    + "] has no ModelQuery.of(...) entry to create instances with");
+            throw new UnregisteredModelException(type);
         }
         return entry;
     }

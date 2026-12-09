@@ -14,10 +14,13 @@ import java.util.concurrent.atomic.AtomicReference;
 import org.aristonis.diwan.database.eloquent.casts.Cast;
 import org.aristonis.diwan.database.eloquent.casts.CastColumns;
 import org.aristonis.diwan.database.eloquent.casts.CastComparator;
+import org.aristonis.diwan.database.eloquent.exception.internal.CastErrors;
 import org.aristonis.diwan.database.eloquent.casts.Casts;
 import org.aristonis.diwan.database.eloquent.exception.InvalidCastException;
+import org.aristonis.diwan.database.eloquent.exception.JsonException;
 import org.aristonis.diwan.database.eloquent.internal.ClassCache;
 import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 
 /**
  * The cast layer of {@link Model}: applies the casts from {@link #casts()} when attributes are
@@ -32,7 +35,8 @@ import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
  *
  * <p>A {@code null} stored value reads as {@code null} and a {@code null} value stores
  * {@code null}, unless the cast's {@link Cast#handlesNull()} says otherwise. A failure inside a
- * cast is reported as an {@link InvalidCastException} naming the model, key and cast.
+ * cast is reported as an {@link InvalidCastException} naming the model, key and cast, except a
+ * Diwan exception such as a missing hook, which keeps its own code.
  *
  * <p>An instance can hold extra casts on top of its class casts through
  * {@link #mergeCasts(Map)}. The overlay wins over a class cast of the same key, belongs to that
@@ -194,7 +198,8 @@ abstract class ModelCasts extends ModelAttributes {
      * @param casts the casts by attribute name, never {@code null}
      * @return this model
      * @throws NullPointerException if {@code casts} or a key in it is {@code null}
-     * @throws IllegalArgumentException if a value is {@code null} or neither a cast nor a string
+     * @throws DiwanDatabaseException with code {@code INVALID_CAST_DEFINITION} if a value is {@code null}
+     *     or neither a cast nor a string
      * @throws InvalidCastException if a cast string cannot be resolved
      */
     public Model mergeCasts(Map<String, ?> casts) {
@@ -215,8 +220,8 @@ abstract class ModelCasts extends ModelAttributes {
      * @param resolved resolved casts by attribute name, unmodifiable, never {@code null}
      * @return this model
      * @throws NullPointerException if {@code resolved} is {@code null}
-     * @throws IllegalStateException if a timestamp column the framework writes gets the instant cast on a
-     *     model whose timestamps are text
+     * @throws DiwanDatabaseException with code {@code INVALID_CAST_DEFINITION} if a timestamp column the
+     *     framework writes gets the instant cast on a model whose timestamps are text
      */
     final Model mergeResolvedCasts(Map<String, Cast<?>> resolved) {
         Objects.requireNonNull(resolved, "resolved");
@@ -359,12 +364,29 @@ abstract class ModelCasts extends ModelAttributes {
         }
         try {
             return cast.get(self(), key, raw, rawAttributesView());
-        } catch (InvalidCastException e) {
-            throw e;
         } catch (RuntimeException e) {
-            throw new InvalidCastException(DiwanDatabaseErrorCode.CAST_FAILED, getClass(), key,
-                    Casts.typeName(cast), e);
+            throw wrapCastFailure(e, key, cast);
         }
+    }
+
+    /**
+     * Decides what a failure inside a cast becomes for the model user.
+     *
+     * <p>A Diwan exception keeps its own code, so a missing hook or a bad definition is not hidden
+     * behind {@code CAST_FAILED}. A JSON codec failure is the exception: it describes the value
+     * the user gave, so it is wrapped with the cast and key, as the cast documentation promises.
+     *
+     * @param failure the failure the cast raised
+     * @param key the attribute key
+     * @param cast the cast that failed
+     * @return {@code failure} itself for a Diwan exception, otherwise the cast failure wrapping it
+     */
+    RuntimeException wrapCastFailure(RuntimeException failure, String key, Cast<?> cast) {
+        if (failure instanceof DiwanDatabaseException && !(failure instanceof JsonException)) {
+            return failure;
+        }
+        return new InvalidCastException(DiwanDatabaseErrorCode.CAST_FAILED, getClass(), key,
+                Casts.typeName(cast), failure);
     }
 
     @SuppressWarnings("unchecked")
@@ -373,11 +395,8 @@ abstract class ModelCasts extends ModelAttributes {
         Cast<Object> typed = (Cast<Object>) cast;
         try {
             return typed.set(self(), key, value, rawAttributesView());
-        } catch (InvalidCastException e) {
-            throw e;
         } catch (RuntimeException e) {
-            throw new InvalidCastException(DiwanDatabaseErrorCode.CAST_FAILED, getClass(), key,
-                    Casts.typeName(cast), e);
+            throw wrapCastFailure(e, key, cast);
         }
     }
 
@@ -402,12 +421,16 @@ abstract class ModelCasts extends ModelAttributes {
             cast = Casts.of((String) value);
         } else {
             String type = value == null ? "null" : value.getClass().getName();
-            throw new IllegalArgumentException("Cast for [" + key + "] must be a Cast or a String, got "
+            throw CastErrors.invalidCastDefinition("Cast for [" + key + "] must be a Cast or a String, got "
                     + type);
         }
         try {
             return Casts.resolve(cast);
-        } catch (IllegalArgumentException e) {
+        } catch (DiwanDatabaseException e) {
+            // Only a bad definition is wrapped; any other failure from a user cast reaches the caller as thrown.
+            if (e.errorCode() != DiwanDatabaseErrorCode.INVALID_CAST_DEFINITION) {
+                throw e;
+            }
             throw new InvalidCastException(DiwanDatabaseErrorCode.CAST_FAILED, getClass(), key,
                     specOf(cast), e);
         }
@@ -437,7 +460,10 @@ abstract class ModelCasts extends ModelAttributes {
             Cast<?> cast = Objects.requireNonNull(entry.getValue(), "cast");
             try {
                 resolved.put(key, Casts.resolve(cast));
-            } catch (IllegalArgumentException e) {
+            } catch (DiwanDatabaseException e) {
+                if (e.errorCode() != DiwanDatabaseErrorCode.INVALID_CAST_DEFINITION) {
+                    throw e;
+                }
                 throw new InvalidCastException(DiwanDatabaseErrorCode.CAST_FAILED, getClass(), key,
                     specOf(cast), e);
             }
@@ -457,7 +483,8 @@ abstract class ModelCasts extends ModelAttributes {
      * soft-deletes.
      *
      * @param resolved the resolved casts to check, never {@code null}
-     * @throws IllegalStateException if such a column carries the instant cast
+     * @throws DiwanDatabaseException with code {@code INVALID_CAST_DEFINITION} if such a column carries
+     *     the instant cast
      */
     private void rejectInstantTimestamps(Map<String, Cast<?>> resolved) {
         if (getTimestampFormat() == TimestampFormat.INSTANT) {
@@ -474,7 +501,7 @@ abstract class ModelCasts extends ModelAttributes {
         for (String column : columns) {
             Cast<?> cast = column == null ? null : resolved.get(column);
             if (cast != null && "instant".equals(Casts.typeName(cast))) {
-                throw new IllegalStateException("Model [" + getClass().getName() + "] column [" + column
+                throw CastErrors.invalidCastDefinition("Model [" + getClass().getName() + "] column [" + column
                         + "] carries Casts.instant() but timestampFormat() is TEXT; set timestampFormat()"
                         + " to TimestampFormat.INSTANT");
             }

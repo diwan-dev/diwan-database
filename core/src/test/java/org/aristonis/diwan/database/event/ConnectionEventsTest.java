@@ -1,5 +1,7 @@
 package org.aristonis.diwan.database.event;
 
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.aristonis.diwan.database.LoggedQuery;
 import org.aristonis.diwan.database.QueryKind;
 import org.aristonis.diwan.database.exception.ListenerFailedException;
@@ -295,10 +297,10 @@ class ConnectionEventsTest {
     void slowHandlersRefuseNegativeThresholdsAndNulls() {
         ConnectionEvents events = events(5);
 
-        assertThrows(IllegalArgumentException.class,
-                () -> events.whenQueryTakesLongerThan(Duration.ofMillis(-1), e -> { }));
-        assertThrows(IllegalArgumentException.class,
-                () -> events.whenQueryingForLongerThan(Duration.ofMillis(-1), (c, e) -> { }));
+        assertEquals(DiwanDatabaseErrorCode.INVALID_DURATION, assertThrows(DiwanDatabaseException.class,
+                () -> events.whenQueryTakesLongerThan(Duration.ofMillis(-1), e -> { })).errorCode());
+        assertEquals(DiwanDatabaseErrorCode.INVALID_DURATION, assertThrows(DiwanDatabaseException.class,
+                () -> events.whenQueryingForLongerThan(Duration.ofMillis(-1), (c, e) -> { })).errorCode());
         assertThrows(NullPointerException.class, () -> events.whenQueryTakesLongerThan(null, e -> { }));
         assertThrows(NullPointerException.class, () -> events.whenQueryTakesLongerThan(Duration.ZERO, null));
         assertThrows(NullPointerException.class, () -> events.addListener(null));
@@ -541,8 +543,8 @@ class ConnectionEventsTest {
 
     @Test
     void settingsValidationRefusesAZeroLimit() {
-        assertThrows(IllegalArgumentException.class, () -> events(0));
-        assertThrows(IllegalArgumentException.class, () -> events(-1));
+        assertEquals(DiwanDatabaseErrorCode.INVALID_QUERY_LOG_LIMIT, assertThrows(DiwanDatabaseException.class, () -> events(0)).errorCode());
+        assertEquals(DiwanDatabaseErrorCode.INVALID_QUERY_LOG_LIMIT, assertThrows(DiwanDatabaseException.class, () -> events(-1)).errorCode());
     }
 
     private static List<String> sqlOf(List<LoggedQuery> log) {

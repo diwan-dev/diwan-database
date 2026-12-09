@@ -24,7 +24,10 @@ import org.aristonis.diwan.database.schema.CopyStrategy;
 import org.aristonis.diwan.database.schema.grammar.Command;
 import org.aristonis.diwan.database.schema.DatabaseVersion;
 import org.aristonis.diwan.database.schema.ForeignKeyAction;
+import org.aristonis.diwan.database.exception.internal.ConnectionErrors;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.aristonis.diwan.database.exception.ForeignKeyCheckException;
+import org.aristonis.diwan.database.exception.internal.SchemaErrors;
 import org.aristonis.diwan.database.schema.ForeignKeyDefinition;
 import org.aristonis.diwan.database.schema.ForeignKeyInfo;
 import org.aristonis.diwan.database.schema.IndexInfo;
@@ -153,8 +156,8 @@ public class SQLiteSchemaGrammar extends SchemaGrammar {
         for (Command key : blueprint.commands()) {
             if (Command.PRIMARY.equals(key.name())) {
                 if (hasAutoIncrement) {
-                    throw new IllegalArgumentException("Table " + blueprint.table()
-                            + " has an auto-increment column, which is its primary key already");
+                    throw SqliteErrors.autoIncrementPrimaryKeyConflict("Table " + blueprint.table()
+                            + " has an auto-increment column, which is its primary key already", blueprint.table());
                 }
                 columns.append(", primary key (").append(columnize(key.strings(Command.COLUMNS))).append(')');
             }
@@ -271,7 +274,8 @@ public class SQLiteSchemaGrammar extends SchemaGrammar {
     public <T> T withoutForeignKeyConstraints(Connection connection, TransactionCallback<T> work) {
         Objects.requireNonNull(work, "work");
         if (connection.transactionLevel() > 0) {
-            throw new IllegalStateException("Foreign key enforcement can only be switched off outside a transaction");
+            throw SchemaErrors.foreignKeysToggleInTransaction(
+                    "Foreign key enforcement can only be switched off outside a transaction");
         }
         return connection.session(session -> {
             boolean wasOn = isForeignKeysOn(session);
@@ -295,8 +299,8 @@ public class SQLiteSchemaGrammar extends SchemaGrammar {
                 try {
                     session.statement("pragma foreign_keys = on");
                 } catch (RuntimeException failure) {
-                    throw new IllegalStateException("The work was committed, but foreign key enforcement could not"
-                            + " be switched back on; the database connection was discarded", failure);
+                    throw SqliteErrors.foreignKeysRestoreFailed("The work was committed, but foreign key enforcement"
+                            + " could not be switched back on; the database connection was discarded", failure);
                 }
             }
             return result;
@@ -532,7 +536,8 @@ public class SQLiteSchemaGrammar extends SchemaGrammar {
             case ENUM:
                 return "varchar " + checks().enumCheck(column.name(), column.allowed());
             case RAW:
-                return column.rawDefinition().orElseThrow(IllegalStateException::new);
+                return column.rawDefinition().orElseThrow(() -> SqliteErrors.rawColumnWithoutDefinition(
+                        "The raw column [" + column.name() + "] has no SQL definition"));
             case INSTANT:
                 return "integer";
             default:
@@ -614,13 +619,14 @@ public class SQLiteSchemaGrammar extends SchemaGrammar {
             }
             List<SQLiteSqlTokens.Token> tokens = SQLiteSqlTokens.tokenize(column.rawDefinition().orElse(""));
             if (SQLiteSqlTokens.hasWord(tokens, "collate")) {
-                throw new UnsupportedOperationException("Raw column " + column.name() + " has a COLLATE clause,"
-                        + " which a SQLite table rebuild cannot carry over");
+                throw SqliteErrors.unsupportedSchemaChange("Raw column " + column.name() + " has a COLLATE clause,"
+                        + " which a SQLite table rebuild cannot carry over", blueprint.table());
             }
             if (!blueprint.isCreating() && (SQLiteSqlTokens.hasWord(tokens, "as")
                     || SQLiteSqlTokens.hasWord(tokens, "check") || SQLiteSqlTokens.hasWord(tokens, "generated"))) {
-                throw new UnsupportedOperationException("Raw column " + column.name() + " on an existing table"
-                        + " cannot hold a check or generated expression; use check(), virtualAs() or storedAs()");
+                throw SqliteErrors.unsupportedSchemaChange("Raw column " + column.name() + " on an existing table"
+                        + " cannot hold a check or generated expression; use check(), virtualAs() or storedAs()",
+                        blueprint.table());
             }
         }
     }
@@ -632,8 +638,8 @@ public class SQLiteSchemaGrammar extends SchemaGrammar {
     private void refuseOldGenerated(Blueprint blueprint, Connection connection) {
         for (ColumnDefinition column : blueprint.columns()) {
             if (column.isGenerated() && !DatabaseVersion.atLeast(version(connection), GENERATED_COLUMNS_SINCE)) {
-                throw new UnsupportedOperationException("Generated columns need SQLite 3.31 or later; this database"
-                        + " runs " + version(connection));
+                throw ConnectionErrors.unsupportedServerVersion("Generated columns need SQLite 3.31 or later; this"
+                        + " database runs " + version(connection));
             }
         }
     }
@@ -751,7 +757,9 @@ public class SQLiteSchemaGrammar extends SchemaGrammar {
      * @param name the path of the new file
      * @param template the path of the file to copy, or {@code null} for an empty database
      * @param strategy ignored
-     * @throws IllegalArgumentException if the name is an in-memory spelling or the template is missing
+     * @throws DiwanDatabaseException with code {@code IN_MEMORY_DATABASE_HAS_NO_FILE} if the name is an
+     *     in-memory spelling, {@code INVALID_FILE_PATH} if it is not a path, or
+     *     {@code TEMPLATE_FILE_NOT_FOUND} if the template is missing
      */
     @Override
     public void createDatabase(Connection connection, String name, String template, CopyStrategy strategy) {

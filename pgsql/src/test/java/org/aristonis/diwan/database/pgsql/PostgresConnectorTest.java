@@ -14,6 +14,8 @@ import java.util.concurrent.TimeUnit;
 import javax.sql.DataSource;
 import org.aristonis.diwan.database.Connection;
 import org.aristonis.diwan.database.exception.DatabaseConfigException;
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.aristonis.diwan.database.manager.ConnectionConfig;
 import org.aristonis.diwan.database.manager.DatabaseConfig;
 import org.aristonis.diwan.database.manager.DatabaseManager;
@@ -49,7 +51,8 @@ class PostgresConnectorTest {
                 TimeUnit.MILLISECONDS);
         holder.acquire();
         try {
-            assertThrows(IllegalStateException.class, sameName::acquire);
+            assertEquals(DiwanDatabaseErrorCode.MIGRATION_LOCK_TIMEOUT,
+                    assertThrows(DiwanDatabaseException.class, sameName::acquire).errorCode());
         } finally {
             holder.release();
         }
@@ -77,7 +80,8 @@ class PostgresConnectorTest {
                 SHORT_WAIT_MILLIS, TimeUnit.MILLISECONDS);
         holder.acquire();
         try {
-            assertThrows(IllegalStateException.class, defaultName::acquire);
+            assertEquals(DiwanDatabaseErrorCode.MIGRATION_LOCK_TIMEOUT,
+                    assertThrows(DiwanDatabaseException.class, defaultName::acquire).errorCode());
         } finally {
             holder.release();
         }

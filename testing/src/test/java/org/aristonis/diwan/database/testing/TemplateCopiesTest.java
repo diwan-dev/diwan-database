@@ -7,6 +7,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -38,13 +40,15 @@ class TemplateCopiesTest {
             throw new IllegalArgumentException("bad migration");
         }));
 
-        assertThrows(IllegalStateException.class, () -> opened.get(0).query());
+        DiwanDatabaseException closed = assertThrows(DiwanDatabaseException.class, () -> opened.get(0).query());
+        assertEquals(DiwanDatabaseErrorCode.MANAGER_CLOSED, closed.errorCode());
     }
 
     @Test
     void migrateIntoRefusesANullManager() {
-        IllegalStateException error = assertThrows(IllegalStateException.class,
+        DiwanDatabaseException error = assertThrows(DiwanDatabaseException.class,
                 () -> TemplateCopies.migrateInto(name -> null, "nowhere", connection -> { }));
+        assertEquals(DiwanDatabaseErrorCode.PER_DATABASE_RETURNED_NULL, error.errorCode());
 
         assertTrue(error.getMessage().contains("nowhere"), error.getMessage());
     }

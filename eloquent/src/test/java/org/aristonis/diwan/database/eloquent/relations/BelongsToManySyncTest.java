@@ -1,5 +1,6 @@
 package org.aristonis.diwan.database.eloquent.relations;
 
+import static org.aristonis.diwan.database.eloquent.ErrorAsserts.assertCode;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -19,6 +20,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import org.aristonis.diwan.database.Connection;
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
 import org.aristonis.diwan.database.exception.QueryException;
 import org.aristonis.diwan.database.eloquent.relations.BtmWriteModels.TsRole;
 import org.aristonis.diwan.database.eloquent.relations.BtmWriteModels.TsUser;
@@ -213,7 +215,7 @@ class BelongsToManySyncTest {
         BelongsToMany<TsRole> roles = rolesOf(RACER_USER);
 
         // Act and Assert
-        assertThrows(IllegalArgumentException.class, () -> roles.sync(ids));
+        assertCode(DiwanDatabaseErrorCode.INVALID_PIVOT_COLUMN, () -> roles.sync(ids));
         assertTrue(linkedRoles(db.real, RACER_USER).isEmpty());
     }
 

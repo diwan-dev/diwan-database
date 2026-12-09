@@ -109,7 +109,7 @@ final class MomentCast implements Cast<Object>, CastComparator, CastSerializer<O
         }
         if (!(value instanceof Instant)) {
             throw new InvalidCastException(DiwanDatabaseErrorCode.CAST_FAILED, model.getClass(), key, name,
-                    new IllegalArgumentException("Not an Instant: " + value.getClass().getSimpleName()));
+                    "Not an Instant: " + value.getClass().getSimpleName(), null);
         }
         return (format != null ? format : ISO_MICROS).format((Instant) value);
     }
@@ -119,7 +119,7 @@ final class MomentCast implements Cast<Object>, CastComparator, CastSerializer<O
             if (!isTimestamp) {
                 // A bare number could be seconds, millis or micros; refusing beats guessing.
                 throw new InvalidCastException(DiwanDatabaseErrorCode.CAST_FAILED, model.getClass(), key, name,
-                        new IllegalArgumentException("A number is ambiguous for a datetime"));
+                        "A number is ambiguous for a datetime", null);
             }
             return Instant.ofEpochSecond(((Number) value).longValue());
         }
@@ -147,7 +147,7 @@ final class MomentCast implements Cast<Object>, CastComparator, CastSerializer<O
             return readMoment(DiwanDatabaseErrorCode.CAST_FAILED, model, key, value, castName);
         }
         throw new InvalidCastException(DiwanDatabaseErrorCode.CAST_FAILED, model.getClass(), key, castName,
-                new IllegalArgumentException("Not a moment: " + value.getClass().getSimpleName()));
+                "Not a moment: " + value.getClass().getSimpleName(), null);
     }
 
     /** Reads a stored value as a moment; a {@code Long} or {@code Integer} is microseconds. */

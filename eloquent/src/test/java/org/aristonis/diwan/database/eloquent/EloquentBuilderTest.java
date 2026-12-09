@@ -21,6 +21,8 @@ import java.util.List;
 import org.aristonis.diwan.database.eloquent.ScopeFixtures.Tag;
 import org.aristonis.diwan.database.eloquent.TestModels.Note;
 import org.aristonis.diwan.database.eloquent.TestModels.User;
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.aristonis.diwan.database.query.Builder;
 import org.aristonis.diwan.database.query.LockStrength;
 import org.aristonis.diwan.database.query.LockWait;
@@ -77,7 +79,9 @@ class EloquentBuilderTest {
         assertSame(query, query.lock(LockStrength.UPDATE));
         assertSame(query, query.lock(LockStrength.UPDATE, LockWait.WAIT));
         assertEquals("select * from \"users\"", query.toSql());
-        assertThrows(UnsupportedOperationException.class, () -> users.query().lock(LockStrength.KEY_SHARE).toSql());
+        DiwanDatabaseException unsupported = assertThrows(DiwanDatabaseException.class,
+                () -> users.query().lock(LockStrength.KEY_SHARE).toSql());
+        assertEquals(DiwanDatabaseErrorCode.UNSUPPORTED_BY_DRIVER, unsupported.errorCode());
         assertTrue(query.toBase().getLock().isPresent());
     }
 
@@ -391,7 +395,8 @@ class EloquentBuilderTest {
     void findOfAnObjectRefusesACollection() {
         Object ids = Arrays.asList(1, 2);
 
-        IllegalArgumentException e = assertThrows(IllegalArgumentException.class, () -> users.query().find(ids));
+        DiwanDatabaseException e = assertThrows(DiwanDatabaseException.class, () -> users.query().find(ids));
+        assertEquals(DiwanDatabaseErrorCode.SINGLE_KEY_REQUIRED, e.errorCode());
 
         assertTrue(e.getMessage().contains("findMany"));
         assertTrue(fake.calls.isEmpty());

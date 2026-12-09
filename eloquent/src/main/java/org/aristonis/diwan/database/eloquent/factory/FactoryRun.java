@@ -10,6 +10,8 @@ import java.util.Objects;
 import java.util.Random;
 import java.util.function.Supplier;
 import org.aristonis.diwan.database.eloquent.Model;
+import org.aristonis.diwan.database.eloquent.exception.internal.ModelErrors;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 
 /**
  * The context of one terminal call: one frame per level of nested creation, all sharing one recycle
@@ -54,12 +56,12 @@ final class FactoryRun {
      * @param newParent the model the nested models are created under, or {@code null} for none
      * @param modelClassName the class name of the models about to be created, for the error message
      * @return the frame, never {@code null}
-     * @throws IllegalStateException if the new depth is above {@link #MAX_DEPTH}
+     * @throws DiwanDatabaseException if the new depth is above {@link #MAX_DEPTH}
      */
     FactoryRun nested(Model newParent, String modelClassName) {
         if (depth + 1 > MAX_DEPTH) {
-            throw new IllegalStateException("Creating [" + modelClassName + "] is nested more than " + MAX_DEPTH
-                    + " levels deep; the factories create each other");
+            throw FactoryErrors.factoryRecursionLimit("Creating [" + modelClassName + "] is nested more than " + MAX_DEPTH
+                    + " levels deep; the factories create each other", MAX_DEPTH);
         }
         return new FactoryRun(shared, depth + 1, newParent);
     }
@@ -96,7 +98,7 @@ final class FactoryRun {
      *
      * @param modelClass the exact class wanted, never {@code null}
      * @return the model, or {@code null} when the pool has none of that class
-     * @throws IllegalStateException if the picked model is not saved
+     * @throws DiwanDatabaseException if the picked model is not saved
      */
     Model recycled(Class<?> modelClass) {
         List<Model> list = shared.pool.get(modelClass);
@@ -105,7 +107,8 @@ final class FactoryRun {
         }
         Model picked = shared.pick(modelClass, list);
         if (!picked.exists()) {
-            throw new IllegalStateException("A recycled model [" + modelClass.getName() + "] is not saved");
+            throw ModelErrors.modelNotPersisted(
+                    "A recycled model [" + modelClass.getName() + "] is not saved", modelClass.getName());
         }
         return picked;
     }

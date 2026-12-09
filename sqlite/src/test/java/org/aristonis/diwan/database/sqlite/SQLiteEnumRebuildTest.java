@@ -1,5 +1,7 @@
 package org.aristonis.diwan.database.sqlite;
 
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.aristonis.diwan.database.sqlite.SQLiteSqlTokens;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -140,9 +142,11 @@ class SQLiteEnumRebuildTest {
         db.statement("create table c2 (a integer, b integer as (a * 2))");
         db.statement("create table c3 (a integer primary key) without rowid");
 
-        assertThrows(UnsupportedOperationException.class, () -> schema.table("c1", t -> t.primary("s")));
+        assertEquals(DiwanDatabaseErrorCode.UNSUPPORTED_SCHEMA_CHANGE,
+                assertThrows(DiwanDatabaseException.class, () -> schema.table("c1", t -> t.primary("s"))).errorCode());
         schema.table("c2", t -> t.primary("a"));
-        assertThrows(UnsupportedOperationException.class, () -> schema.table("c3", t -> t.dropPrimary()));
+        assertEquals(DiwanDatabaseErrorCode.UNSUPPORTED_SCHEMA_CHANGE,
+                assertThrows(DiwanDatabaseException.class, () -> schema.table("c3", t -> t.dropPrimary())).errorCode());
         db.insert("insert into c2 (a) values (4)");
         assertEquals(8, ((Number) db.scalar("select b from c2").get()).intValue());
     }
@@ -156,9 +160,12 @@ class SQLiteEnumRebuildTest {
         assertEquals("c", tokens.get(4).text);
         assertEquals("it's", tokens.get(7).text);
         assertEquals("q\"r", tokens.get(8).text);
-        assertThrows(IllegalArgumentException.class, () -> SQLiteSqlTokens.tokenize("create table 'open"));
-        assertThrows(IllegalArgumentException.class,
-                () -> SQLiteSqlTokens.parts(SQLiteSqlTokens.tokenize("create table t")));
+        assertEquals(DiwanDatabaseErrorCode.MALFORMED_TABLE_DEFINITION,
+                assertThrows(DiwanDatabaseException.class,
+                        () -> SQLiteSqlTokens.tokenize("create table 'open")).errorCode());
+        assertEquals(DiwanDatabaseErrorCode.MALFORMED_TABLE_DEFINITION,
+                assertThrows(DiwanDatabaseException.class,
+                () -> SQLiteSqlTokens.parts(SQLiteSqlTokens.tokenize("create table t"))).errorCode());
     }
 
     @Test
@@ -182,7 +189,9 @@ class SQLiteEnumRebuildTest {
         db.statement("create table strict_t (a integer, b text) strict");
 
         schema.table("named", t -> t.primary("s"));
-        assertThrows(UnsupportedOperationException.class, () -> schema.table("strict_t", t -> t.primary("a")));
+        assertEquals(DiwanDatabaseErrorCode.UNSUPPORTED_SCHEMA_CHANGE,
+                assertThrows(DiwanDatabaseException.class,
+                        () -> schema.table("strict_t", t -> t.primary("a"))).errorCode());
         assertThrows(QueryException.class, () -> db.insert("insert into named (s) values ('y')"));
         assertTrue(db.scalar("select sql from sqlite_master where name = 'named'").get().toString()
                 .contains("constraint s_values check"));

@@ -1,6 +1,5 @@
 package org.aristonis.diwan.database.eloquent.relations;
 
-import org.aristonis.diwan.database.eloquent.exception.RelationNotFoundException;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
@@ -14,8 +13,12 @@ import java.util.function.Function;
 import org.aristonis.diwan.database.eloquent.EloquentBuilder;
 import org.aristonis.diwan.database.eloquent.Model;
 import org.aristonis.diwan.database.eloquent.casts.Cast;
+import org.aristonis.diwan.database.eloquent.exception.RelationNotFoundException;
+import org.aristonis.diwan.database.eloquent.exception.internal.ModelErrors;
+import org.aristonis.diwan.database.eloquent.exception.internal.RelationErrors;
 import org.aristonis.diwan.database.eloquent.internal.Access;
 import org.aristonis.diwan.database.eloquent.internal.EloquentAccess;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.aristonis.diwan.database.query.QueryGrammar;
 
 /**
@@ -55,12 +58,12 @@ final class AggregateLoader {
      * @param function the aggregate function, or {@code null} for one related row's column
      * @throws NullPointerException if {@code models}, a model, {@code relations} or {@code column}
      *     is {@code null}
-     * @throws IllegalArgumentException if the models are not all of one class, the function is not
+     * @throws DiwanDatabaseException if the models are not all of one class, the function is not
      *     allowed, an inlined key is not an integer, or the constraint bindings leave no room for a
      *     key; no query has run
      * @throws RelationNotFoundException if a name is unknown or is a dot path, even when no model
      *     has a key; no query has run
-     * @throws IllegalStateException if a constraint uses a clause the subselect cannot carry
+     * @throws DiwanDatabaseException if a constraint uses a clause the subselect cannot carry
      */
     static void load(List<? extends Model> models, Map<String, Consumer<EloquentBuilder<?>>> relations,
             Object column, String function) {
@@ -114,8 +117,9 @@ final class AggregateLoader {
         for (Model model : models) {
             Objects.requireNonNull(model, "model");
             if (model.getClass() != type) {
-                throw new IllegalArgumentException("Cannot load aggregates onto models of different classes: ["
-                        + type.getName() + "] and [" + model.getClass().getName() + "]");
+                throw RelationErrors.modelClassMismatch("Cannot load aggregates onto models of different classes: ["
+                        + type.getName() + "] and [" + model.getClass().getName() + "]",
+                        type.getName(), model.getClass().getName());
             }
         }
         return first;
@@ -128,7 +132,7 @@ final class AggregateLoader {
         }
         int size = grammar.eagerKeyChunkSize() - outer.getBindings().size();
         if (size < 1) {
-            throw new IllegalArgumentException("The constraint bindings of [" + names
+            throw ModelErrors.queryBindingLimitExceeded("The constraint bindings of [" + names
                     + "] leave no room for keys in one query");
         }
         return size;

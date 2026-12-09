@@ -1,5 +1,7 @@
 package org.aristonis.diwan.database.event;
 
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
+import org.aristonis.diwan.database.exception.internal.ConnectionErrors;
 import org.aristonis.diwan.database.Internal;
 import org.aristonis.diwan.database.Connection;
 import org.aristonis.diwan.database.ConnectionBuilder;
@@ -74,12 +76,13 @@ public final class ConnectionEvents {
      * @param queryLogLimit the most entries the query log keeps, at least 1
      * @param initialListeners the listeners registered from the start, never {@code null}
      * @param isKeepingBindings whether the log keeps binding values
-     * @throws IllegalArgumentException if {@code queryLogLimit} is less than 1
+     * @throws DiwanDatabaseException with code {@code INVALID_QUERY_LOG_LIMIT} if {@code queryLogLimit} is
+     *     less than 1
      */
     @Internal
     public ConnectionEvents(int queryLogLimit, List<ConnectionListener> initialListeners, boolean isKeepingBindings) {
         if (queryLogLimit < 1) {
-            throw new IllegalArgumentException("queryLogLimit must be greater than 0");
+            throw ConnectionErrors.invalidQueryLogLimit("queryLogLimit must be greater than 0");
         }
         this.queryLog = new QueryLog(queryLogLimit, isKeepingBindings);
         List<ConnectionListener> copy = new ArrayList<ConnectionListener>(initialListeners);
@@ -172,7 +175,7 @@ public final class ConnectionEvents {
      * @param handler the handler, never {@code null}; it runs on the thread that ran the statement
      * @return a handle that removes the handler, never {@code null}
      * @throws NullPointerException if an argument is {@code null}
-     * @throws IllegalArgumentException if {@code threshold} is negative
+     * @throws DiwanDatabaseException with code {@code INVALID_DURATION} if {@code threshold} is negative
      */
     public Registration whenQueryTakesLongerThan(Duration threshold, Consumer<QueryExecuted> handler) {
         long nanos = toNanos(threshold);
@@ -191,7 +194,7 @@ public final class ConnectionEvents {
      * @param handler the handler, never {@code null}; it runs on the thread that ran the statement
      * @return a handle that removes the handler, never {@code null}
      * @throws NullPointerException if an argument is {@code null}
-     * @throws IllegalArgumentException if {@code threshold} is negative
+     * @throws DiwanDatabaseException with code {@code INVALID_DURATION} if {@code threshold} is negative
      */
     public Registration whenQueryingForLongerThan(Duration threshold, BiConsumer<Connection, QueryExecuted> handler) {
         long nanos = toNanos(threshold);
@@ -395,7 +398,7 @@ public final class ConnectionEvents {
                 listener.transactionRolledBack(event);
                 break;
             default:
-                throw new IllegalStateException("Unknown phase " + phase);
+                throw ConnectionErrors.unhandledTransactionPhase("Unknown phase " + phase);
         }
     }
 
@@ -446,7 +449,7 @@ public final class ConnectionEvents {
     private static long toNanos(Duration duration) {
         Objects.requireNonNull(duration, "threshold");
         if (duration.isNegative()) {
-            throw new IllegalArgumentException("duration must not be negative");
+            throw ConnectionErrors.invalidDuration("duration must not be negative");
         }
         try {
             return duration.toNanos();

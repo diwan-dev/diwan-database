@@ -6,6 +6,8 @@ import org.aristonis.diwan.database.PretendCallback;
 import org.aristonis.diwan.database.TransactionCallback;
 import org.aristonis.diwan.database.TransactionOptions;
 import org.aristonis.diwan.database.TransactionScope;
+import org.aristonis.diwan.database.exception.internal.ConnectionErrors;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.aristonis.diwan.database.exception.QueryException;
 import java.util.Collections;
 import java.util.List;
@@ -52,7 +54,7 @@ class TransactionalConnection extends AbstractConnection {
     /** Fails when this connection may no longer be used at all. */
     void ensureOpen() {
         if (ended) {
-            throw new IllegalStateException(ENDED_MESSAGE);
+            throw ConnectionErrors.callbackConnectionEnded(ENDED_MESSAGE);
         }
     }
 
@@ -68,8 +70,8 @@ class TransactionalConnection extends AbstractConnection {
     }
 
     /** Builds the aborted-transaction refusal, caused by the first failure that aborted it. */
-    private IllegalStateException abortedFailure() {
-        return new IllegalStateException(TransactionState.ABORTED_MESSAGE, state.abortFailure());
+    private DiwanDatabaseException abortedFailure() {
+        return ConnectionErrors.transactionAborted(TransactionState.ABORTED_MESSAGE, state.abortFailure());
     }
 
     // Refuses to end a level that a failed statement aborted, before COMMIT or RELEASE is sent.
@@ -81,8 +83,9 @@ class TransactionalConnection extends AbstractConnection {
     }
 
     /** Builds the rollback-only refusal, caused by the recorded concurrency failure when there is one. */
-    final IllegalStateException rollbackOnlyFailure() {
-        return new IllegalStateException(TransactionState.ROLLBACK_ONLY_MESSAGE, state.concurrencyFailure());
+    final DiwanDatabaseException rollbackOnlyFailure() {
+        return ConnectionErrors.transactionRollbackOnly(
+                TransactionState.ROLLBACK_ONLY_MESSAGE, state.concurrencyFailure());
     }
 
     @Override
@@ -135,7 +138,7 @@ class TransactionalConnection extends AbstractConnection {
         Objects.requireNonNull(callback, "callback");
         ensureOpen();
         if (state.isExternal()) {
-            throw new IllegalStateException(EXTERNAL_MESSAGE);
+            throw ConnectionErrors.afterCommitInExternalTransaction(EXTERNAL_MESSAGE);
         }
         state.callbacks().onCommit(cursorLevel(), callback);
     }
@@ -374,8 +377,8 @@ class TransactionalConnection extends AbstractConnection {
     public final TransactionScope beginTransaction() {
         ensureOpen();
         if (openChild != null) {
-            throw new IllegalStateException("An inner transaction scope is still open; begin the next one on it,"
-                    + " or end it first");
+            throw ConnectionErrors.innerScopeStillOpen(
+                    "An inner transaction scope is still open; begin the next one on it, or end it first");
         }
         String savepoint = enterSavepoint();
         TransactionScopeConnection child = new TransactionScopeConnection(settings(), state, state.depth(),

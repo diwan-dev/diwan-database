@@ -4,6 +4,8 @@ import org.aristonis.diwan.collection.EnumerableList;
 import org.aristonis.diwan.collection.ItemNotFoundException;
 import org.aristonis.diwan.collection.MultipleItemsFoundException;
 import org.aristonis.diwan.database.internal.ResultRows;
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import java.util.ListIterator;
 import java.util.Iterator;
 import java.util.Collections;
@@ -119,10 +121,13 @@ class RowsTest {
     }
 
     @Test
-    void valuesOnAMissingColumnThrowsIllegalArgument() {
+    void valuesOnAMissingColumnThrowsColumnNotInRow() {
         Rows rows = sample();
 
-        assertThrows(IllegalArgumentException.class, () -> rows.values("nope"));
+        DiwanDatabaseException failure = assertThrows(DiwanDatabaseException.class, () -> rows.values("nope"));
+
+        assertEquals(DiwanDatabaseErrorCode.COLUMN_NOT_IN_ROW, failure.errorCode());
+        assertEquals("nope", failure.context().get("column"));
     }
 
     @Test
@@ -152,11 +157,18 @@ class RowsTest {
     }
 
     @Test
-    void keyedOnAMissingColumnThrowsIllegalArgument() {
+    void keyedOnAMissingColumnThrowsColumnNotInRow() {
         Rows rows = sample();
 
-        assertThrows(IllegalArgumentException.class, () -> rows.keyed("nope", "name"));
-        assertThrows(IllegalArgumentException.class, () -> rows.keyed("id", "nope"));
+        DiwanDatabaseException badKey =
+                assertThrows(DiwanDatabaseException.class, () -> rows.keyed("nope", "name"));
+        DiwanDatabaseException badValue =
+                assertThrows(DiwanDatabaseException.class, () -> rows.keyed("id", "nope"));
+
+        assertEquals(DiwanDatabaseErrorCode.COLUMN_NOT_IN_ROW, badKey.errorCode());
+        assertEquals("nope", badKey.context().get("column"));
+        assertEquals(DiwanDatabaseErrorCode.COLUMN_NOT_IN_ROW, badValue.errorCode());
+        assertEquals("nope", badValue.context().get("column"));
     }
 
     @Test

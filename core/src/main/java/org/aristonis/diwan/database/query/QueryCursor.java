@@ -5,6 +5,7 @@ import java.util.Optional;
 import java.util.function.Function;
 import java.util.stream.Stream;
 import org.aristonis.diwan.collection.Enumerable;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 
 /**
  * Streams the results of one read, one at a time, while its statement stays open.
@@ -12,7 +13,7 @@ import org.aristonis.diwan.collection.Enumerable;
  * <p>A cursor is read once: {@link #iterator()}, {@link #stream()} or any one {@link Enumerable}
  * method ({@code toList}, {@code toSet}, {@code toMap}, {@code groupBy}, {@code count},
  * {@link #isEmpty()}, {@link #findFirst()}) is that read, and a second one throws
- * {@link IllegalStateException}. {@code isEmpty()} and {@code findFirst()} close the cursor, so
+ * {@link DiwanDatabaseException}. {@code isEmpty()} and {@code findFirst()} close the cursor, so
  * {@code if (!cursor.isEmpty()) cursor.toList()} throws. Reading the last
  * element closes the cursor, so a loop that runs to the end releases everything by itself; a loop
  * left early must call {@link #close()}, best through try-with-resources. {@link #map(Function)}
@@ -38,7 +39,7 @@ public interface QueryCursor<T> extends Enumerable<T>, AutoCloseable {
      * Returns the iterator over the elements, once.
      *
      * @return the iterator, never {@code null}
-     * @throws IllegalStateException if the cursor, or a view of it, was already iterated or
+     * @throws DiwanDatabaseException if the cursor, or a view of it, was already iterated or
      *     streamed
      */
     @Override
@@ -52,7 +53,7 @@ public interface QueryCursor<T> extends Enumerable<T>, AutoCloseable {
      * that stops early leaves the cursor open.
      *
      * @return the stream, never {@code null}
-     * @throws IllegalStateException if the cursor, or a view of it, was already iterated or
+     * @throws DiwanDatabaseException if the cursor, or a view of it, was already iterated or
      *     streamed
      */
     Stream<T> stream();
@@ -90,7 +91,7 @@ public interface QueryCursor<T> extends Enumerable<T>, AutoCloseable {
      *
      * @apiNote It reads and closes the cursor, so call it only when the answer is all you need.
      * @return {@code true} when there is no element
-     * @throws IllegalStateException if the cursor, or a view of it, was already iterated or
+     * @throws DiwanDatabaseException if the cursor, or a view of it, was already iterated or
      *     streamed
      */
     @Override
@@ -107,7 +108,7 @@ public interface QueryCursor<T> extends Enumerable<T>, AutoCloseable {
      * Returns the first element and closes the cursor.
      *
      * @return the first element, or empty when there is none or the first element is {@code null}
-     * @throws IllegalStateException if the cursor, or a view of it, was already iterated or
+     * @throws DiwanDatabaseException if the cursor, or a view of it, was already iterated or
      *     streamed
      */
     @Override

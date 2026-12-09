@@ -16,6 +16,9 @@ import java.util.function.Supplier;
 import org.aristonis.diwan.contracts.support.Arrayable;
 import org.aristonis.diwan.database.Connection;
 import org.aristonis.diwan.database.Row;
+import org.aristonis.diwan.database.eloquent.exception.UnregisteredModelException;
+import org.aristonis.diwan.database.eloquent.exception.internal.ModelErrors;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.aristonis.diwan.database.query.Builder;
 import org.aristonis.diwan.database.query.QueryFactory;
 
@@ -99,8 +102,9 @@ public abstract class Model extends ModelSoftDeletes implements Arrayable<String
      * Returns the query factory this model uses.
      *
      * @return the factory, never {@code null}
-     * @throws IllegalStateException if the model is bound to no factory and no resolver and no
-     *     default resolver is installed, or the resolver has no connection of the model's name
+     * @throws DiwanDatabaseException with code {@code NO_CONNECTION_FOR_MODEL} if the model is bound to no
+     *     factory and no resolver and no default resolver is installed, or with code
+     *     {@code UNKNOWN_CONNECTION} if the resolver has no connection of the model's name
      */
     public QueryFactory getQueryFactory() {
         if (factory != null) {
@@ -111,8 +115,9 @@ public abstract class Model extends ModelSoftDeletes implements Arrayable<String
         }
         Optional<ConnectionResolver> fallback = ConnectionResolver.getDefault();
         if (!fallback.isPresent()) {
-            throw new IllegalStateException("No connection for model [" + getClass().getName()
-                    + "]: use ModelQuery.on(...) or ModelQuery.using(...), or install ConnectionResolver.setDefault(...)");
+            throw ModelErrors.noConnectionForModel("No connection for model [" + getClass().getName()
+                    + "]: use ModelQuery.on(...) or ModelQuery.using(...), or install ConnectionResolver.setDefault(...)",
+                    getClass().getName());
         }
         return fallback.get().resolve(getConnectionName());
     }
@@ -121,7 +126,7 @@ public abstract class Model extends ModelSoftDeletes implements Arrayable<String
      * Returns the connection this model uses.
      *
      * @return the connection, never {@code null}
-     * @throws IllegalStateException as {@link #getQueryFactory()}
+     * @throws DiwanDatabaseException as {@link #getQueryFactory()}
      */
     public Connection getConnection() {
         return getQueryFactory().connection();
@@ -131,7 +136,7 @@ public abstract class Model extends ModelSoftDeletes implements Arrayable<String
      * Returns a new query builder on this model's table, outside any model mapping.
      *
      * @return the builder, never {@code null}
-     * @throws IllegalStateException as {@link #getQueryFactory()}
+     * @throws DiwanDatabaseException as {@link #getQueryFactory()}
      */
     public Builder newBaseQuery() {
         return getQueryFactory().table(getTable());
@@ -227,7 +232,7 @@ public abstract class Model extends ModelSoftDeletes implements Arrayable<String
      * {@link #saveOrFail()} to have that case fail.
      *
      * @return {@code true} when saved or already clean, {@code false} when a hook vetoed it
-     * @throws IllegalStateException if the model has no connection
+     * @throws DiwanDatabaseException with code {@code NO_CONNECTION_FOR_MODEL} if the model has no connection
      * @throws org.aristonis.diwan.database.exception.QueryException if the database refuses the statement
      */
     public boolean save() {
@@ -253,8 +258,9 @@ public abstract class Model extends ModelSoftDeletes implements Arrayable<String
      * When the connection cannot report its commit, the failure is treated as a rollback.
      *
      * @return {@code true} when saved or already clean, {@code false} when a hook vetoed it
-     * @throws IllegalStateException if the model has no connection, or it is a new
-     *     non-incrementing model with no attributes and no key
+     * @throws DiwanDatabaseException with code {@code NO_CONNECTION_FOR_MODEL} if the model has no
+     *     connection, or with code {@code EMPTY_INSERT} if it is a new non-incrementing model with
+     *     no attributes and no key
      * @throws org.aristonis.diwan.database.exception.QueryException if the database refuses a statement
      */
     public boolean saveOrFail() {
@@ -359,8 +365,8 @@ public abstract class Model extends ModelSoftDeletes implements Arrayable<String
         } else {
             if (attributes.isEmpty()) {
                 if (strict) {
-                    throw new IllegalStateException("Cannot insert model [" + getClass().getName()
-                            + "]: it has no attributes and no key");
+                    throw ModelErrors.emptyInsert("Cannot insert model [" + getClass().getName()
+                            + "]: it has no attributes and no key", getClass().getName());
                 }
                 return true;
             }
@@ -385,7 +391,7 @@ public abstract class Model extends ModelSoftDeletes implements Arrayable<String
      * Returns a new unique id for the primary key, of the model's {@link UniqueIdKind}.
      *
      * @return the id, never {@code null}
-     * @throws IllegalStateException if the model's kind is {@link UniqueIdKind#NONE}
+     * @throws DiwanDatabaseException with code {@code UNIQUE_ID_NOT_ENABLED} if the kind is {@link UniqueIdKind#NONE}
      */
     protected String newUniqueId() {
         switch (getUniqueIdKind()) {
@@ -394,7 +400,7 @@ public abstract class Model extends ModelSoftDeletes implements Arrayable<String
             case ULID:
                 return uniqueIdGenerator().ulid();
             default:
-                throw new IllegalStateException("The model generates no unique ids");
+                throw ModelErrors.uniqueIdNotEnabled("The model generates no unique ids");
         }
     }
 
@@ -430,13 +436,13 @@ public abstract class Model extends ModelSoftDeletes implements Arrayable<String
      *
      * @return {@code true} when deleted; {@code false} when the model does not exist
      *     or a hook vetoed it
-     * @throws IllegalStateException if the model has no primary key: "No primary key defined on
-     *     model."; also if the model has a composite key and a key column has neither an original
-     *     nor a current value
+     * @throws DiwanDatabaseException with code {@code NO_PRIMARY_KEY} if the model has no primary key, or
+     *     with code {@code COMPOSITE_KEY_VALUE_MISSING} if the model has a composite key and a key
+     *     column has neither an original nor a current value
      */
     public boolean delete() {
         if (!isCompositeKey() && getKeyName() == null) {
-            throw new IllegalStateException("No primary key defined on model.");
+            throw ModelErrors.noPrimaryKey("No primary key defined on model.", getClass().getName());
         }
         if (!exists) {
             return false;
@@ -464,7 +470,7 @@ public abstract class Model extends ModelSoftDeletes implements Arrayable<String
      *
      * @param column the column, never {@code null}
      * @return the affected rows, 0 when a hook vetoed it
-     * @throws IllegalStateException if the model does not exist
+     * @throws DiwanDatabaseException with code {@code MODEL_NOT_PERSISTED} if the model does not exist
      */
     public int increment(String column) {
         return increment(column, 1, new LinkedHashMap<String, Object>());
@@ -476,7 +482,7 @@ public abstract class Model extends ModelSoftDeletes implements Arrayable<String
      * @param column the column, never {@code null}
      * @param amount the amount, never {@code null}
      * @return the affected rows, 0 when a hook vetoed it
-     * @throws IllegalStateException if the model does not exist
+     * @throws DiwanDatabaseException with code {@code MODEL_NOT_PERSISTED} if the model does not exist
      */
     public int increment(String column, Number amount) {
         return increment(column, amount, new LinkedHashMap<String, Object>());
@@ -494,7 +500,7 @@ public abstract class Model extends ModelSoftDeletes implements Arrayable<String
      * @param extra other columns to set, never {@code null}
      * @return the affected rows, 0 when the {@code updating()} hook vetoed it, in which case the
      *     attributes are put back
-     * @throws IllegalStateException if the model does not exist
+     * @throws DiwanDatabaseException with code {@code MODEL_NOT_PERSISTED} if the model does not exist
      */
     public int increment(String column, Number amount, Map<String, ?> extra) {
         return incrementOrDecrement(column, amount, extra, true);
@@ -505,7 +511,7 @@ public abstract class Model extends ModelSoftDeletes implements Arrayable<String
      *
      * @param column the column, never {@code null}
      * @return the affected rows, 0 when a hook vetoed it
-     * @throws IllegalStateException if the model does not exist
+     * @throws DiwanDatabaseException with code {@code MODEL_NOT_PERSISTED} if the model does not exist
      */
     public int decrement(String column) {
         return decrement(column, 1, new LinkedHashMap<String, Object>());
@@ -518,7 +524,7 @@ public abstract class Model extends ModelSoftDeletes implements Arrayable<String
      * @param column the column, never {@code null}
      * @param amount the amount, never {@code null}
      * @return the affected rows, 0 when a hook vetoed it
-     * @throws IllegalStateException if the model does not exist
+     * @throws DiwanDatabaseException with code {@code MODEL_NOT_PERSISTED} if the model does not exist
      */
     public int decrement(String column, Number amount) {
         return decrement(column, amount, new LinkedHashMap<String, Object>());
@@ -532,7 +538,7 @@ public abstract class Model extends ModelSoftDeletes implements Arrayable<String
      * @param amount the amount, never {@code null}
      * @param extra other columns to set, never {@code null}
      * @return the affected rows, 0 when a hook vetoed it
-     * @throws IllegalStateException if the model does not exist
+     * @throws DiwanDatabaseException with code {@code MODEL_NOT_PERSISTED} if the model does not exist
      */
     public int decrement(String column, Number amount, Map<String, ?> extra) {
         return incrementOrDecrement(column, amount, extra, false);
@@ -543,7 +549,8 @@ public abstract class Model extends ModelSoftDeletes implements Arrayable<String
         Objects.requireNonNull(amount, "amount");
         Objects.requireNonNull(extra, "extra");
         if (!exists) {
-            throw new IllegalStateException("Cannot increment or decrement a model that is not in the database");
+            throw ModelErrors.modelNotPersisted(
+                    "Cannot increment or decrement a model that is not in the database", getClass().getName());
         }
         requireDeferrable();
         Map<String, Object> before = getAttributes();
@@ -601,7 +608,7 @@ public abstract class Model extends ModelSoftDeletes implements Arrayable<String
      * @param <M> the model's own class, inferred from the assignment
      * @return the new instance, or empty when this model does not exist or its row is gone
      * @throws ClassCastException at the call site if {@code M} is not this model's class
-     * @throws IllegalStateException if the model class declares no {@link ModelQuery} entry
+     * @throws UnregisteredModelException if the model class declares no {@link ModelQuery} entry
      */
     @SuppressWarnings("unchecked")
     public <M extends Model> Optional<M> fresh() {
@@ -625,7 +632,7 @@ public abstract class Model extends ModelSoftDeletes implements Arrayable<String
      * @param except further attributes to leave out
      * @return the copy, bound to the same connection, never {@code null}
      * @throws ClassCastException at the call site if {@code M} is not this model's class
-     * @throws IllegalStateException if the model class declares no {@link ModelQuery} entry
+     * @throws UnregisteredModelException if the model class declares no {@link ModelQuery} entry
      */
     @SuppressWarnings("unchecked")
     public <M extends Model> M replicate(String... except) {
@@ -650,8 +657,7 @@ public abstract class Model extends ModelSoftDeletes implements Arrayable<String
     final Model newInstanceLike() {
         ModelQuery<?> query = source != null ? source : ModelQuery.registered(getClass());
         if (query == null) {
-            throw new IllegalStateException("Model [" + getClass().getName()
-                    + "] has no ModelQuery.of(...) entry to create instances with");
+            throw new UnregisteredModelException(getClass());
         }
         Model copy = query.newBareModel();
         copy.bind(factory, resolver, clock, query);

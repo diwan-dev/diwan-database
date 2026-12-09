@@ -56,7 +56,7 @@ val db = manager.query()
   `transaction(...)` callback on one thread: no coroutine context switch, no executor hand-off.
 - Diwan does not leave the main thread for you. Run database work on a background thread.
 - `upsert` needs SQLite 3.24, which is API 30. On API 28 and 29 it throws
-  `UnsupportedOperationException`. Use a read-then-write inside a transaction there.
+  a coded `DiwanDatabaseException`. Use a read-then-write inside a transaction there.
   Right joins need API 34.
 - Without write-ahead logging a long transaction blocks reads from other threads.
 - `transaction_mode` on Android: unset or `exclusive` uses `beginTransaction()`, `immediate` uses `beginTransactionNonExclusive()`, and `deferred` is refused at connect time.

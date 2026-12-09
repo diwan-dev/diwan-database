@@ -5,6 +5,7 @@ import java.util.Collections;
 import java.util.EnumSet;
 import java.util.IdentityHashMap;
 import java.util.Set;
+import org.aristonis.diwan.database.Internal;
 import org.aristonis.diwan.database.driver.ConstraintDetails;
 import org.aristonis.diwan.database.driver.DatabaseFamily;
 import org.aristonis.diwan.database.driver.DriverFailureKind;
@@ -13,8 +14,14 @@ import org.aristonis.diwan.database.driver.LostConnectionStates;
 import org.aristonis.diwan.database.exception.DiwanError;
 import org.aristonis.diwan.database.exception.DriverException;
 
-/** Translates JDBC failures into {@link DriverException}s without exposing database text. */
-final class JdbcFailures {
+/**
+ * Translates JDBC failures into {@link DriverException}s without exposing database text.
+ *
+ * <p>Public only so the driver modules of this library share one translation; not for application
+ * code.
+ */
+@Internal
+public final class JdbcFailures {
 
     private static final String UNIQUE_STATE = "23505";
     private static final String SERIALIZATION_STATE = "40001";
@@ -77,7 +84,8 @@ final class JdbcFailures {
      * @param productName the database product name, or {@code null} if unknown
      * @return the driver failure, never {@code null}
      */
-    static DriverException translate(SQLException failure, String productName) {
+    @Internal
+    public static DriverException translate(SQLException failure, String productName) {
         DatabaseFamily family = DatabaseFamily.of(productName);
         String state = null;
         int vendorCode = 0;

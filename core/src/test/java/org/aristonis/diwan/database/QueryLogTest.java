@@ -1,5 +1,7 @@
 package org.aristonis.diwan.database;
 
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
 import org.aristonis.diwan.database.Connection;
 import org.aristonis.diwan.database.FakeDriver;
 import org.aristonis.diwan.database.LoggedQuery;
@@ -62,8 +64,10 @@ class QueryLogTest {
 
     @Test
     void refusesALimitBelowOne() {
-        assertThrows(IllegalArgumentException.class, () -> Connection.builder().queryLogLimit(0));
-        assertThrows(IllegalArgumentException.class, () -> Connection.builder().queryLogLimit(-1));
+        assertEquals(DiwanDatabaseErrorCode.INVALID_QUERY_LOG_LIMIT,
+                assertThrows(DiwanDatabaseException.class, () -> Connection.builder().queryLogLimit(0)).errorCode());
+        assertEquals(DiwanDatabaseErrorCode.INVALID_QUERY_LOG_LIMIT,
+                assertThrows(DiwanDatabaseException.class, () -> Connection.builder().queryLogLimit(-1)).errorCode());
     }
 
     @Test

@@ -3,6 +3,7 @@ package org.aristonis.diwan.database.query;
 import org.aristonis.diwan.database.Expression;
 import java.util.List;
 import org.aristonis.diwan.database.Internal;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 
 /**
  * One condition of a where clause, as the {@link Builder} records it and a {@link QueryGrammar}
@@ -11,7 +12,7 @@ import org.aristonis.diwan.database.Internal;
  * <p>Each type is a class, so a grammar reads typed fields. The types are plain final
  * classes, not records or a sealed hierarchy, because the library runs on Android API 28, which
  * has neither; a grammar that meets a type it does not know fails with
- * {@link IllegalStateException}.
+ * {@link DiwanDatabaseException}.
  *
  * <p>Every condition carries its conjunction: {@code and}, {@code or}, {@code and not} or
  * {@code or not}. Values are the caller's values before binding; an {@link Expression} value is

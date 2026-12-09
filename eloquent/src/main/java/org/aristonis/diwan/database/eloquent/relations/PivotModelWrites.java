@@ -10,11 +10,13 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.function.Supplier;
 import org.aristonis.diwan.database.Connection;
-import org.aristonis.diwan.database.exception.UniqueConstraintViolationException;
 import org.aristonis.diwan.database.eloquent.EloquentBuilder;
 import org.aristonis.diwan.database.eloquent.Model;
+import org.aristonis.diwan.database.eloquent.exception.internal.RelationErrors;
 import org.aristonis.diwan.database.eloquent.internal.Access;
 import org.aristonis.diwan.database.eloquent.internal.EloquentAccess;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
+import org.aristonis.diwan.database.exception.UniqueConstraintViolationException;
 import org.aristonis.diwan.database.query.QueryFactory;
 
 /**
@@ -64,7 +66,7 @@ abstract class PivotModelWrites<R extends Model> extends PivotSync<R> {
      * @param model the related model, never {@code null}
      * @return the same model
      * @throws NullPointerException if {@code model} is {@code null}
-     * @throws IllegalStateException if the parent has no key
+     * @throws DiwanDatabaseException if the parent has no key
      * @throws org.aristonis.diwan.database.exception.QueryException if the database refuses a statement
      */
     public final R save(R model) {
@@ -78,7 +80,7 @@ abstract class PivotModelWrites<R extends Model> extends PivotSync<R> {
      * @param pivotAttributes the join-table attributes of the link, never {@code null}
      * @return the same model
      * @throws NullPointerException if an argument is {@code null}
-     * @throws IllegalStateException if the parent has no key
+     * @throws DiwanDatabaseException if the parent has no key
      * @throws org.aristonis.diwan.database.exception.QueryException if the database refuses a statement
      */
     public final R save(R model, Map<String, ?> pivotAttributes) {
@@ -95,7 +97,7 @@ abstract class PivotModelWrites<R extends Model> extends PivotSync<R> {
      * @param touch whether to touch the owners after the link
      * @return the same model
      * @throws NullPointerException if {@code model} or {@code pivotAttributes} is {@code null}
-     * @throws IllegalStateException if the parent has no key
+     * @throws DiwanDatabaseException if the parent has no key
      * @throws org.aristonis.diwan.database.exception.QueryException if the database refuses a statement
      */
     public final R save(R model, Map<String, ?> pivotAttributes, boolean touch) {
@@ -115,7 +117,7 @@ abstract class PivotModelWrites<R extends Model> extends PivotSync<R> {
      * @param models the related models, never {@code null}, no {@code null} element
      * @return the models, in order, unmodifiable, never {@code null}
      * @throws NullPointerException if {@code models} or an element is {@code null}
-     * @throws IllegalStateException if the parent has no key
+     * @throws DiwanDatabaseException if the parent has no key
      * @throws org.aristonis.diwan.database.exception.QueryException if the database refuses a statement
      */
     public final List<R> saveMany(Collection<? extends R> models) {
@@ -133,8 +135,8 @@ abstract class PivotModelWrites<R extends Model> extends PivotSync<R> {
      *     {@code null}
      * @return the models, in order, unmodifiable, never {@code null}
      * @throws NullPointerException if an argument or an element is {@code null}
-     * @throws IllegalArgumentException if the two collections differ in size
-     * @throws IllegalStateException if the parent has no key
+     * @throws DiwanDatabaseException if the two collections differ in size
+     * @throws DiwanDatabaseException if the parent has no key
      * @throws org.aristonis.diwan.database.exception.QueryException if the database refuses a statement
      */
     public final List<R> saveMany(Collection<? extends R> models, List<? extends Map<String, ?>> pivotAttributes) {
@@ -162,7 +164,7 @@ abstract class PivotModelWrites<R extends Model> extends PivotSync<R> {
      * @param attributes the related model's attributes, never {@code null}
      * @return the saved model, never {@code null}
      * @throws NullPointerException if {@code attributes} is {@code null}
-     * @throws IllegalStateException if the parent has no key
+     * @throws DiwanDatabaseException if the parent has no key
      * @throws org.aristonis.diwan.database.eloquent.exception.MassAssignmentException if the related
      *     model's guards refuse an attribute
      * @throws org.aristonis.diwan.database.exception.QueryException if the database refuses a statement
@@ -179,7 +181,7 @@ abstract class PivotModelWrites<R extends Model> extends PivotSync<R> {
      * @param pivotAttributes the join-table attributes of the link, never {@code null}
      * @return the saved model, never {@code null}
      * @throws NullPointerException if an argument is {@code null}
-     * @throws IllegalStateException if the parent has no key
+     * @throws DiwanDatabaseException if the parent has no key
      * @throws org.aristonis.diwan.database.eloquent.exception.MassAssignmentException if the related
      *     model's guards refuse an attribute
      * @throws org.aristonis.diwan.database.exception.QueryException if the database refuses a statement
@@ -197,7 +199,7 @@ abstract class PivotModelWrites<R extends Model> extends PivotSync<R> {
      * @param touch whether to touch the owners after the link
      * @return the saved model, never {@code null}
      * @throws NullPointerException if {@code attributes} or {@code pivotAttributes} is {@code null}
-     * @throws IllegalStateException if the parent has no key
+     * @throws DiwanDatabaseException if the parent has no key
      * @throws org.aristonis.diwan.database.eloquent.exception.MassAssignmentException if the related
      *     model's guards refuse an attribute
      * @throws org.aristonis.diwan.database.exception.QueryException if the database refuses a statement
@@ -215,7 +217,7 @@ abstract class PivotModelWrites<R extends Model> extends PivotSync<R> {
      * @param records the attribute maps, never {@code null}, no {@code null} element
      * @return the saved models, in order, unmodifiable, never {@code null}
      * @throws NullPointerException if {@code records} or an element is {@code null}
-     * @throws IllegalStateException if the parent has no key
+     * @throws DiwanDatabaseException if the parent has no key
      * @throws org.aristonis.diwan.database.eloquent.exception.MassAssignmentException if the related
      *     model's guards refuse an attribute
      * @throws org.aristonis.diwan.database.exception.QueryException if the database refuses a statement; every
@@ -235,8 +237,8 @@ abstract class PivotModelWrites<R extends Model> extends PivotSync<R> {
      *     {@code null}
      * @return the saved models, in order, unmodifiable, never {@code null}
      * @throws NullPointerException if an argument or an element is {@code null}
-     * @throws IllegalArgumentException if the two lists differ in size
-     * @throws IllegalStateException if the parent has no key
+     * @throws DiwanDatabaseException if the two lists differ in size
+     * @throws DiwanDatabaseException if the parent has no key
      * @throws org.aristonis.diwan.database.eloquent.exception.MassAssignmentException if the related
      *     model's guards refuse an attribute
      * @throws org.aristonis.diwan.database.exception.QueryException if the database refuses a statement; every
@@ -312,7 +314,7 @@ abstract class PivotModelWrites<R extends Model> extends PivotSync<R> {
      * @param attributes the columns to match, never {@code null}
      * @return the model, never {@code null}
      * @throws NullPointerException if {@code attributes} is {@code null}
-     * @throws IllegalStateException if the parent has no key
+     * @throws DiwanDatabaseException if the parent has no key
      * @throws org.aristonis.diwan.database.exception.QueryException if the database refuses a statement
      */
     public final R firstOrCreate(Map<String, ?> attributes) {
@@ -328,7 +330,7 @@ abstract class PivotModelWrites<R extends Model> extends PivotSync<R> {
      * @param values more attributes for a new model, never {@code null}
      * @return the model, never {@code null}
      * @throws NullPointerException if an argument is {@code null}
-     * @throws IllegalStateException if the parent has no key
+     * @throws DiwanDatabaseException if the parent has no key
      * @throws org.aristonis.diwan.database.exception.QueryException if the database refuses a statement
      */
     public final R firstOrCreate(Map<String, ?> attributes, Map<String, ?> values) {
@@ -346,7 +348,7 @@ abstract class PivotModelWrites<R extends Model> extends PivotSync<R> {
      * @param pivotAttributes the join-table attributes of a new link, never {@code null}
      * @return the model, never {@code null}
      * @throws NullPointerException if an argument is {@code null}
-     * @throws IllegalStateException if the parent has no key
+     * @throws DiwanDatabaseException if the parent has no key
      * @throws org.aristonis.diwan.database.exception.QueryException if the database refuses a statement
      */
     public final R firstOrCreate(Map<String, ?> attributes, Map<String, ?> values,
@@ -374,7 +376,7 @@ abstract class PivotModelWrites<R extends Model> extends PivotSync<R> {
      * @param attributes the columns to match, never {@code null}
      * @return the model, never {@code null}
      * @throws NullPointerException if {@code attributes} is {@code null}
-     * @throws IllegalStateException if the parent has no key
+     * @throws DiwanDatabaseException if the parent has no key
      * @throws UniqueConstraintViolationException if the insert is refused and no match is found
      */
     public final R createOrFirst(Map<String, ?> attributes) {
@@ -390,7 +392,7 @@ abstract class PivotModelWrites<R extends Model> extends PivotSync<R> {
      * @param values more attributes for the new model, never {@code null}
      * @return the model, never {@code null}
      * @throws NullPointerException if an argument is {@code null}
-     * @throws IllegalStateException if the parent has no key
+     * @throws DiwanDatabaseException if the parent has no key
      * @throws UniqueConstraintViolationException if the insert is refused and no match is found
      */
     public final R createOrFirst(Map<String, ?> attributes, Map<String, ?> values) {
@@ -408,7 +410,7 @@ abstract class PivotModelWrites<R extends Model> extends PivotSync<R> {
      * @param pivotAttributes the join-table attributes of a new link, never {@code null}
      * @return the model, never {@code null}
      * @throws NullPointerException if an argument is {@code null}
-     * @throws IllegalStateException if the parent has no key
+     * @throws DiwanDatabaseException if the parent has no key
      * @throws UniqueConstraintViolationException if the insert is refused and no match is found
      */
     public final R createOrFirst(Map<String, ?> attributes, Map<String, ?> values,
@@ -437,7 +439,7 @@ abstract class PivotModelWrites<R extends Model> extends PivotSync<R> {
      * @param values the attributes to set, never {@code null}
      * @return the model, never {@code null}
      * @throws NullPointerException if an argument is {@code null}
-     * @throws IllegalStateException if the parent has no key
+     * @throws DiwanDatabaseException if the parent has no key
      * @throws org.aristonis.diwan.database.eloquent.exception.MassAssignmentException if the related
      *     model's guards refuse an attribute
      * @throws org.aristonis.diwan.database.exception.QueryException if the database refuses a statement
@@ -456,7 +458,7 @@ abstract class PivotModelWrites<R extends Model> extends PivotSync<R> {
      * @param pivotAttributes the join-table attributes of a new link, never {@code null}
      * @return the model, never {@code null}
      * @throws NullPointerException if an argument is {@code null}
-     * @throws IllegalStateException if the parent has no key
+     * @throws DiwanDatabaseException if the parent has no key
      * @throws org.aristonis.diwan.database.eloquent.exception.MassAssignmentException if the related
      *     model's guards refuse an attribute
      * @throws org.aristonis.diwan.database.exception.QueryException if the database refuses a statement
@@ -495,7 +497,7 @@ abstract class PivotModelWrites<R extends Model> extends PivotSync<R> {
     private static void requireSameSize(int size, List<? extends Map<String, ?>> pivotAttributes) {
         Objects.requireNonNull(pivotAttributes, "pivotAttributes");
         if (pivotAttributes.size() != size) {
-            throw new IllegalArgumentException("pivotAttributes has " + pivotAttributes.size()
+            throw RelationErrors.invalidPivotAttributes("pivotAttributes has " + pivotAttributes.size()
                     + " entries for " + size + " records; they are matched by index");
         }
     }

@@ -1,6 +1,8 @@
 package org.aristonis.diwan.database.eloquent;
 
 import java.util.Objects;
+import org.aristonis.diwan.database.eloquent.exception.internal.ModelErrors;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.aristonis.diwan.database.schema.ForeignKeySource;
 
 /**
@@ -25,8 +27,8 @@ public final class ModelKeys implements ForeignKeySource {
         Objects.requireNonNull(model, "model");
         String name = model.getKeyName();
         if (name == null) {
-            throw new IllegalArgumentException(
-                    "Model " + model.getClass().getName() + " has no primary key");
+            throw ModelErrors.noPrimaryKey(
+                    "Model " + model.getClass().getName() + " has no primary key", model.getClass().getName());
         }
         this.foreignKey = model.getForeignKey();
         this.table = model.getTable();
@@ -45,8 +47,9 @@ public final class ModelKeys implements ForeignKeySource {
         if (unique == UniqueIdKind.ULID) {
             return KeyKind.ULID;
         }
-        throw new IllegalArgumentException("Model " + model.getClass().getName() + " has a "
-                + model.getKeyType() + " key; foreignIdFor supports integer, UUID and ULID keys");
+        throw ModelErrors.unsupportedKeyType("Model " + model.getClass().getName() + " has a "
+                + model.getKeyType() + " key; foreignIdFor supports integer, UUID and ULID keys",
+                model.getClass().getName());
     }
 
     /**
@@ -56,8 +59,8 @@ public final class ModelKeys implements ForeignKeySource {
      * @return the key description, never {@code null}
      * @throws NullPointerException if {@code type} is {@code null}
      * @throws org.aristonis.diwan.database.eloquent.exception.UnregisteredModelException if the class has no registered entry
-     * @throws IllegalArgumentException if the model has no primary key, or a key that is not an
-     *     integer, UUID or ULID
+     * @throws DiwanDatabaseException with code {@code NO_PRIMARY_KEY} if the model has no primary key, or
+     *     with code {@code UNSUPPORTED_KEY_TYPE} if its key is not an integer, UUID or ULID
      */
     public static ModelKeys of(Class<? extends Model> type) {
         Objects.requireNonNull(type, "type");
@@ -70,8 +73,8 @@ public final class ModelKeys implements ForeignKeySource {
      * @param model the model, never {@code null}
      * @return the key description, never {@code null}
      * @throws NullPointerException if {@code model} is {@code null}
-     * @throws IllegalArgumentException if the model has no primary key, or a key that is not an
-     *     integer, UUID or ULID
+     * @throws DiwanDatabaseException with code {@code NO_PRIMARY_KEY} if the model has no primary key, or
+     *     with code {@code UNSUPPORTED_KEY_TYPE} if its key is not an integer, UUID or ULID
      */
     public static ModelKeys of(Model model) {
         return new ModelKeys(model);

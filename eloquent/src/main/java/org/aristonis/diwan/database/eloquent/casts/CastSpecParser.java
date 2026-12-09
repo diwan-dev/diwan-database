@@ -10,6 +10,8 @@ import java.util.Locale;
 import java.util.Objects;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
+import org.aristonis.diwan.database.eloquent.exception.internal.CastErrors;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 
 /**
  * Turns a cast string such as {@code decimal:2} into a built-in {@link Cast}.
@@ -41,7 +43,8 @@ final class CastSpecParser {
      * @param spec the cast string, such as {@code int} or {@code datetime:uuuu-MM-dd}
      * @return the built-in cast
      * @throws NullPointerException if {@code spec} is null
-     * @throws IllegalArgumentException if the type is unknown or its argument is invalid
+     * @throws DiwanDatabaseException with code {@code INVALID_CAST_DEFINITION} if the type is unknown or
+     *     its argument is invalid
      */
     static Cast<?> parse(String spec) {
         Objects.requireNonNull(spec, "spec");
@@ -72,8 +75,8 @@ final class CastSpecParser {
      * @param pattern the {@link DateTimeFormatter} pattern
      * @return the cast
      * @throws NullPointerException if {@code pattern} is null
-     * @throws IllegalArgumentException if the pattern is empty, does not compile, or cannot format
-     *     a date
+     * @throws DiwanDatabaseException with code {@code INVALID_CAST_DEFINITION}
+     *     if the pattern is empty, does not compile, or cannot format a date
      */
     static DateCast date(String pattern) {
         Objects.requireNonNull(pattern, "pattern");
@@ -81,7 +84,7 @@ final class CastSpecParser {
         try {
             formatter.format(PROBE_DATE);
         } catch (DateTimeException e) {
-            throw new IllegalArgumentException("Format [" + pattern + "] cannot format a date", e);
+            throw CastErrors.invalidCastDefinition("Format [" + pattern + "] cannot format a date", e);
         }
         return new DateCast(pattern);
     }
@@ -92,8 +95,8 @@ final class CastSpecParser {
      * @param pattern the {@link DateTimeFormatter} pattern
      * @return the cast
      * @throws NullPointerException if {@code pattern} is null
-     * @throws IllegalArgumentException if the pattern is empty, does not compile, or cannot format
-     *     a moment
+     * @throws DiwanDatabaseException with code {@code INVALID_CAST_DEFINITION}
+     *     if the pattern is empty, does not compile, or cannot format a moment
      */
     static MomentCast datetime(String pattern) {
         Objects.requireNonNull(pattern, "pattern");
@@ -101,7 +104,7 @@ final class CastSpecParser {
         try {
             formatter.format(Instant.EPOCH);
         } catch (DateTimeException e) {
-            throw new IllegalArgumentException("Format [" + pattern + "] cannot format a moment", e);
+            throw CastErrors.invalidCastDefinition("Format [" + pattern + "] cannot format a moment", e);
         }
         return new MomentCast(pattern);
     }
@@ -111,7 +114,7 @@ final class CastSpecParser {
         String type = (colon < 0 ? spec : spec.substring(0, colon)).trim().toLowerCase(Locale.ROOT);
         String argument = colon < 0 ? null : spec.substring(colon + 1);
         if (type.isEmpty()) {
-            throw new IllegalArgumentException("Cast [" + spec + "] has no type");
+            throw CastErrors.invalidCastDefinition("Cast [" + spec + "] has no type");
         }
         if (argument == null) {
             return plain(type, spec);
@@ -155,10 +158,10 @@ final class CastSpecParser {
             case "hashed":
                 return Casts.hashed();
             case "decimal":
-                throw new IllegalArgumentException("Cast [" + spec + "] needs a scale, as in decimal:2");
+                throw CastErrors.invalidCastDefinition("Cast [" + spec + "] needs a scale, as in decimal:2");
             case "custom_datetime":
             case "immutable_custom_datetime":
-                throw new IllegalArgumentException("Cast [" + spec + "] needs a format");
+                throw CastErrors.invalidCastDefinition("Cast [" + spec + "] needs a format");
             default:
                 throw unknown(spec);
         }
@@ -180,7 +183,7 @@ final class CastSpecParser {
                 if ("unicode".equalsIgnoreCase(argument)) {
                     return new JsonCasts("json:unicode", true);
                 }
-                throw new IllegalArgumentException("Cast [" + spec + "] has an unknown JSON option");
+                throw CastErrors.invalidCastDefinition("Cast [" + spec + "] has an unknown JSON option");
             case "encrypted":
                 return encrypted(argument, spec);
             case "binary":
@@ -222,7 +225,7 @@ final class CastSpecParser {
         }
         String[] parts = argument.split(",", -1);
         if (parts.length < 2 || parts.length > 3) {
-            throw new IllegalArgumentException("Cast [" + spec + "] must be decimal:N, decimal:P,S or decimal:P,S,MODE");
+            throw CastErrors.invalidCastDefinition("Cast [" + spec + "] must be decimal:N, decimal:P,S or decimal:P,S,MODE");
         }
         try {
             int precision = Integer.parseInt(parts[0].trim());
@@ -231,8 +234,9 @@ final class CastSpecParser {
                     ? RoundingMode.valueOf(parts[2].trim().toUpperCase(Locale.ROOT))
                     : RoundingMode.UNNECESSARY;
             return new StrictDecimalCast(precision, scale, mode);
-        } catch (IllegalArgumentException e) {
-            throw new IllegalArgumentException("Cast [" + spec + "] must be decimal:P,S or decimal:P,S,MODE "
+        } catch (IllegalArgumentException | DiwanDatabaseException e) {
+            // Dropped on purpose: a bad number or mode and a bad range read as one fixed message.
+            throw CastErrors.invalidCastDefinition("Cast [" + spec + "] must be decimal:P,S or decimal:P,S,MODE "
                     + "with a valid precision, scale and rounding mode");
         }
     }
@@ -243,7 +247,7 @@ final class CastSpecParser {
             isDigits = Character.isDigit(argument.charAt(i)) && argument.charAt(i) < 0x80;
         }
         if (!isDigits) {
-            throw new IllegalArgumentException(
+            throw CastErrors.invalidCastDefinition(
                     "Cast [" + spec + "] needs a scale of 0 to " + DecimalCast.MAX_SCALE);
         }
         return Integer.parseInt(argument);
@@ -251,16 +255,16 @@ final class CastSpecParser {
 
     private static DateTimeFormatter compile(String type, String pattern) {
         if (pattern.isEmpty()) {
-            throw new IllegalArgumentException("Cast [" + type + ":] has an empty format");
+            throw CastErrors.invalidCastDefinition("Cast [" + type + ":] has an empty format");
         }
         try {
             return DateTimeFormatter.ofPattern(pattern, Locale.ROOT);
         } catch (IllegalArgumentException e) {
-            throw new IllegalArgumentException("Format [" + pattern + "] does not compile", e);
+            throw CastErrors.invalidCastDefinition("Format [" + pattern + "] does not compile", e);
         }
     }
 
-    private static IllegalArgumentException unknown(String spec) {
-        return new IllegalArgumentException("Unknown cast [" + spec + "]");
+    private static DiwanDatabaseException unknown(String spec) {
+        return CastErrors.invalidCastDefinition("Unknown cast [" + spec + "]");
     }
 }

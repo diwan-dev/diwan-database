@@ -22,6 +22,7 @@ final class MapRow implements Row {
 
     @Override
     public Object get(String column) {
+        Objects.requireNonNull(column, "column");
         Object value = values.get(column);
         if (value == null && !values.containsKey(column)) {
             throw RowValues.missing(column, values.keySet());

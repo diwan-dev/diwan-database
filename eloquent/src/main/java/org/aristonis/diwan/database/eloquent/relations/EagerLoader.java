@@ -1,6 +1,5 @@
 package org.aristonis.diwan.database.eloquent.relations;
 
-import org.aristonis.diwan.database.eloquent.exception.RelationNotFoundException;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
@@ -13,7 +12,10 @@ import java.util.Set;
 import java.util.function.Consumer;
 import org.aristonis.diwan.database.eloquent.EloquentBuilder;
 import org.aristonis.diwan.database.eloquent.Model;
+import org.aristonis.diwan.database.eloquent.exception.RelationNotFoundException;
+import org.aristonis.diwan.database.eloquent.exception.internal.RelationErrors;
 import org.aristonis.diwan.database.eloquent.internal.Access;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 
 /**
  * Eager loads relations onto parent models, plus {@code loadMissing}.
@@ -45,9 +47,9 @@ final class EagerLoader {
      *
      * @param parents the parent models, never {@code null}; empty does nothing
      * @param eager the constraints by dot path, never {@code null}; empty does nothing
-     * @throws IllegalArgumentException if the parents are not all of one class
+     * @throws DiwanDatabaseException if the parents are not all of one class
      * @throws RelationNotFoundException if a path names an unknown relation; no query has run
-     * @throws IllegalStateException if a constraint sets a limit or an offset
+     * @throws DiwanDatabaseException if a constraint sets a limit or an offset
      */
     static void load(List<? extends Model> parents, Map<String, Consumer<EloquentBuilder<?>>> eager) {
         Objects.requireNonNull(parents, "parents");
@@ -68,9 +70,9 @@ final class EagerLoader {
      *
      * @param parents the parent models, never {@code null}; empty does nothing
      * @param eager the constraints by dot path, never {@code null}; empty does nothing
-     * @throws IllegalArgumentException if the parents are not all of one class
+     * @throws DiwanDatabaseException if the parents are not all of one class
      * @throws RelationNotFoundException if a path names an unknown relation; no query has run
-     * @throws IllegalStateException if a constraint sets a limit or an offset
+     * @throws DiwanDatabaseException if a constraint sets a limit or an offset
      */
     static void loadMissing(List<? extends Model> parents, Map<String, Consumer<EloquentBuilder<?>>> eager) {
         Objects.requireNonNull(parents, "parents");
@@ -197,8 +199,9 @@ final class EagerLoader {
         for (Model parent : parents) {
             Objects.requireNonNull(parent, "parent");
             if (parent.getClass() != type) {
-                throw new IllegalArgumentException("Cannot eager load onto models of different classes: ["
-                        + type.getName() + "] and [" + parent.getClass().getName() + "]");
+                throw RelationErrors.modelClassMismatch("Cannot eager load onto models of different classes: ["
+                        + type.getName() + "] and [" + parent.getClass().getName() + "]",
+                        type.getName(), parent.getClass().getName());
             }
         }
         return sample;

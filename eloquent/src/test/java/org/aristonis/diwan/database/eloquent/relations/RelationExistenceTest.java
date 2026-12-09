@@ -1,6 +1,7 @@
 package org.aristonis.diwan.database.eloquent.relations;
 
 import org.aristonis.diwan.database.eloquent.exception.RelationNotFoundException;
+import static org.aristonis.diwan.database.eloquent.ErrorAsserts.assertCode;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -16,9 +17,11 @@ import org.aristonis.diwan.database.eloquent.ModelQuery;
 import org.aristonis.diwan.database.eloquent.internal.Access;
 import org.aristonis.diwan.database.eloquent.relations.RelationModels.Post;
 import org.aristonis.diwan.database.eloquent.relations.RelationModels.User;
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 
 class RelationExistenceTest {
 
@@ -223,7 +226,7 @@ class RelationExistenceTest {
     void badOperatorRejected() {
         EloquentBuilder<User> query = users();
 
-        IllegalArgumentException e = assertThrows(IllegalArgumentException.class, () -> query.has("posts", "~~", 1));
+        DiwanDatabaseException e = assertCode(DiwanDatabaseErrorCode.INVALID_WHERE_OPERATOR, () -> query.has("posts", "~~", 1));
 
         assertTrue(e.getMessage().contains("~~"));
         assertEquals("select * from \"users\"", query.toSql());

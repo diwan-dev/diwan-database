@@ -16,6 +16,8 @@ import java.util.concurrent.atomic.AtomicInteger;
 import org.aristonis.diwan.database.Connection;
 import org.aristonis.diwan.database.event.ConnectionListener;
 import org.aristonis.diwan.database.event.QueryExecuted;
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.aristonis.diwan.database.migrations.Migration;
 import org.aristonis.diwan.database.migrations.event.MigrationEvent;
 import org.aristonis.diwan.database.migrations.event.MigrationListener;
@@ -143,7 +145,8 @@ class ManagerListenerTest {
                 }).build();
         holder[0] = manager;
 
-        IllegalStateException failure = assertThrows(IllegalStateException.class, () -> manager.connection("main"));
+        DiwanDatabaseException failure = assertThrows(DiwanDatabaseException.class, () -> manager.connection("main"));
+        assertEquals(DiwanDatabaseErrorCode.CONNECTION_REQUESTED_WHILE_BUILDING, failure.errorCode());
 
         assertTrue(failure.getMessage().contains("[main]"), failure.getMessage());
         assertEquals(1, connector.connects());

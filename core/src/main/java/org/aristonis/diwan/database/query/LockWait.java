@@ -1,10 +1,12 @@
 package org.aristonis.diwan.database.query;
 
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
+
 /**
  * What a locked select does when another transaction already holds a conflicting lock.
  *
  * <p>PostgreSQL renders all three. SQLite accepts only {@link #WAIT} and refuses the others with
- * {@link UnsupportedOperationException}.
+ * {@link DiwanDatabaseException}.
  */
 public enum LockWait {
 

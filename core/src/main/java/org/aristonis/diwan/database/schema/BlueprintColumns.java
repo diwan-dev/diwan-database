@@ -6,6 +6,8 @@ import java.util.Collections;
 
 import java.util.List;
 
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
+import org.aristonis.diwan.database.exception.internal.SchemaErrors;
 import org.aristonis.diwan.database.values.Instants;
 
 /** The column types of a {@link Blueprint}. */
@@ -19,7 +21,7 @@ abstract class BlueprintColumns extends BlueprintKeys {
      * Adds the {@code id}: an auto-increment big integer primary key named {@code id}.
      *
      * @return the column definition, never {@code null}
-     * @throws IllegalStateException if the blueprint can no longer be changed
+     * @throws DiwanDatabaseException if the blueprint can no longer be changed
      */
     public ColumnDefinition id() {
         return id("id");
@@ -31,8 +33,8 @@ abstract class BlueprintColumns extends BlueprintKeys {
      * @param column the column name, never {@code null}
      * @return the column definition, never {@code null}
      * @throws NullPointerException if {@code column} is {@code null}
-     * @throws IllegalArgumentException if the name is empty or has a control character
-     * @throws IllegalStateException if the blueprint can no longer be changed
+     * @throws DiwanDatabaseException if the name is empty or has a control character, or the blueprint can
+     *     no longer be changed
      */
     public ColumnDefinition id(String column) {
         return bigInteger(column).unsigned().autoIncrement();
@@ -44,8 +46,8 @@ abstract class BlueprintColumns extends BlueprintKeys {
      * @param column the column name, never {@code null}
      * @return the column definition, never {@code null}
      * @throws NullPointerException if {@code column} is {@code null}
-     * @throws IllegalArgumentException if the name is empty or has a control character
-     * @throws IllegalStateException if the blueprint can no longer be changed
+     * @throws DiwanDatabaseException if the name is empty or has a control character, or the blueprint can
+     *     no longer be changed
      */
     public ColumnDefinition string(String column) {
         return string(column, DEFAULT_STRING_LENGTH);
@@ -58,12 +60,12 @@ abstract class BlueprintColumns extends BlueprintKeys {
      * @param length the maximum length, at least 1
      * @return the column definition, never {@code null}
      * @throws NullPointerException if {@code column} is {@code null}
-     * @throws IllegalArgumentException if the name is invalid or {@code length} is below 1
-     * @throws IllegalStateException if the blueprint can no longer be changed
+     * @throws DiwanDatabaseException if the name is invalid or {@code length} is below 1, or the blueprint
+     *     can no longer be changed
      */
     public ColumnDefinition string(String column, int length) {
         if (length < 1) {
-            throw new IllegalArgumentException("String length must be at least 1");
+            throw SchemaErrors.invalidColumnDefinition("String length must be at least 1");
         }
         return add(new ColumnDefinition(column, ColumnType.STRING, length, 0, 0));
     }
@@ -74,8 +76,8 @@ abstract class BlueprintColumns extends BlueprintKeys {
      * @param column the column name, never {@code null}
      * @return the column definition, never {@code null}
      * @throws NullPointerException if {@code column} is {@code null}
-     * @throws IllegalArgumentException if the name is empty or has a control character
-     * @throws IllegalStateException if the blueprint can no longer be changed
+     * @throws DiwanDatabaseException if the name is empty or has a control character, or the blueprint can
+     *     no longer be changed
      */
     public ColumnDefinition text(String column) {
         return simple(column, ColumnType.TEXT);
@@ -87,8 +89,8 @@ abstract class BlueprintColumns extends BlueprintKeys {
      * @param column the column name, never {@code null}
      * @return the column definition, never {@code null}
      * @throws NullPointerException if {@code column} is {@code null}
-     * @throws IllegalArgumentException if the name is empty or has a control character
-     * @throws IllegalStateException if the blueprint can no longer be changed
+     * @throws DiwanDatabaseException if the name is empty or has a control character, or the blueprint can
+     *     no longer be changed
      */
     public ColumnDefinition integer(String column) {
         return simple(column, ColumnType.INTEGER);
@@ -100,8 +102,8 @@ abstract class BlueprintColumns extends BlueprintKeys {
      * @param column the column name, never {@code null}
      * @return the column definition, never {@code null}
      * @throws NullPointerException if {@code column} is {@code null}
-     * @throws IllegalArgumentException if the name is empty or has a control character
-     * @throws IllegalStateException if the blueprint can no longer be changed
+     * @throws DiwanDatabaseException if the name is empty or has a control character, or the blueprint can
+     *     no longer be changed
      */
     public ColumnDefinition bigInteger(String column) {
         return simple(column, ColumnType.BIG_INTEGER);
@@ -113,8 +115,8 @@ abstract class BlueprintColumns extends BlueprintKeys {
      * @param column the column name, never {@code null}
      * @return the column definition, never {@code null}
      * @throws NullPointerException if {@code column} is {@code null}
-     * @throws IllegalArgumentException if the name is empty or has a control character
-     * @throws IllegalStateException if the blueprint can no longer be changed
+     * @throws DiwanDatabaseException if the name is empty or has a control character, or the blueprint can
+     *     no longer be changed
      */
     public ColumnDefinition booleanColumn(String column) {
         return simple(column, ColumnType.BOOLEAN);
@@ -127,8 +129,8 @@ abstract class BlueprintColumns extends BlueprintKeys {
      * @param column the column name, never {@code null}
      * @return the column definition, never {@code null}
      * @throws NullPointerException if {@code column} is {@code null}
-     * @throws IllegalArgumentException if the name is empty or has a control character
-     * @throws IllegalStateException if the blueprint can no longer be changed
+     * @throws DiwanDatabaseException if the name is empty or has a control character, or the blueprint can
+     *     no longer be changed
      */
     public ColumnDefinition decimal(String column) {
         return decimal(column, DEFAULT_DECIMAL_TOTAL, DEFAULT_DECIMAL_PLACES);
@@ -142,12 +144,12 @@ abstract class BlueprintColumns extends BlueprintKeys {
      * @param places the digits after the point, from 0 to {@code total}
      * @return the column definition, never {@code null}
      * @throws NullPointerException if {@code column} is {@code null}
-     * @throws IllegalArgumentException if the name is invalid or the digits are out of range
-     * @throws IllegalStateException if the blueprint can no longer be changed
+     * @throws DiwanDatabaseException if the name is invalid or the digits are out of range, or the
+     *     blueprint can no longer be changed
      */
     public ColumnDefinition decimal(String column, int total, int places) {
         if (total < 1 || places < 0 || places > total) {
-            throw new IllegalArgumentException("Decimal needs total >= 1 and 0 <= places <= total");
+            throw SchemaErrors.invalidColumnDefinition("Decimal needs total >= 1 and 0 <= places <= total");
         }
         return add(new ColumnDefinition(column, ColumnType.DECIMAL, 0, total, places));
     }
@@ -160,8 +162,7 @@ abstract class BlueprintColumns extends BlueprintKeys {
      * @param column the column name, never {@code null}
      * @return the column definition, never {@code null}
      * @throws NullPointerException if {@code column} is {@code null}
-     * @throws IllegalArgumentException if the name is invalid
-     * @throws IllegalStateException if the blueprint can no longer be changed
+     * @throws DiwanDatabaseException if the name is invalid, or the blueprint can no longer be changed
      */
     public ColumnDefinition instant(String column) {
         return simple(column, ColumnType.INSTANT);
@@ -173,8 +174,8 @@ abstract class BlueprintColumns extends BlueprintKeys {
      * @param column the column name, never {@code null}
      * @return the column definition, never {@code null}
      * @throws NullPointerException if {@code column} is {@code null}
-     * @throws IllegalArgumentException if the name is empty or has a control character
-     * @throws IllegalStateException if the blueprint can no longer be changed
+     * @throws DiwanDatabaseException if the name is empty or has a control character, or the blueprint can
+     *     no longer be changed
      */
     public ColumnDefinition date(String column) {
         return simple(column, ColumnType.DATE);
@@ -186,8 +187,8 @@ abstract class BlueprintColumns extends BlueprintKeys {
      * @param column the column name, never {@code null}
      * @return the column definition, never {@code null}
      * @throws NullPointerException if {@code column} is {@code null}
-     * @throws IllegalArgumentException if the name is empty or has a control character
-     * @throws IllegalStateException if the blueprint can no longer be changed
+     * @throws DiwanDatabaseException if the name is empty or has a control character, or the blueprint can
+     *     no longer be changed
      */
     public ColumnDefinition timestamp(String column) {
         return simple(column, ColumnType.TIMESTAMP);
@@ -199,8 +200,8 @@ abstract class BlueprintColumns extends BlueprintKeys {
      * @param column the column name, never {@code null}
      * @return the column definition, never {@code null}
      * @throws NullPointerException if {@code column} is {@code null}
-     * @throws IllegalArgumentException if the name is empty or has a control character
-     * @throws IllegalStateException if the blueprint can no longer be changed
+     * @throws DiwanDatabaseException if the name is empty or has a control character, or the blueprint can
+     *     no longer be changed
      */
     public ColumnDefinition json(String column) {
         return simple(column, ColumnType.JSON);
@@ -210,7 +211,7 @@ abstract class BlueprintColumns extends BlueprintKeys {
      * Adds nullable {@code created_at} and {@code updated_at} timestamp columns.
      *
      * @return the two definitions, in that order, as an unmodifiable list
-     * @throws IllegalStateException if the blueprint can no longer be changed
+     * @throws DiwanDatabaseException if the blueprint can no longer be changed
      */
     public List<ColumnDefinition> timestamps() {
         List<ColumnDefinition> added = new ArrayList<>(2);
@@ -225,8 +226,8 @@ abstract class BlueprintColumns extends BlueprintKeys {
      * @param column the column name, never {@code null}
      * @return the column definition, never {@code null}
      * @throws NullPointerException if {@code column} is {@code null}
-     * @throws IllegalArgumentException if the name is empty or has a control character
-     * @throws IllegalStateException if the blueprint can no longer be changed
+     * @throws DiwanDatabaseException if the name is empty or has a control character, or the blueprint can
+     *     no longer be changed
      */
     public ColumnDefinition tinyInteger(String column) {
         return simple(column, ColumnType.TINY_INTEGER);
@@ -238,8 +239,8 @@ abstract class BlueprintColumns extends BlueprintKeys {
      * @param column the column name, never {@code null}
      * @return the column definition, never {@code null}
      * @throws NullPointerException if {@code column} is {@code null}
-     * @throws IllegalArgumentException if the name is empty or has a control character
-     * @throws IllegalStateException if the blueprint can no longer be changed
+     * @throws DiwanDatabaseException if the name is empty or has a control character, or the blueprint can
+     *     no longer be changed
      */
     public ColumnDefinition smallInteger(String column) {
         return simple(column, ColumnType.SMALL_INTEGER);
@@ -251,8 +252,8 @@ abstract class BlueprintColumns extends BlueprintKeys {
      * @param column the column name, never {@code null}
      * @return the column definition, never {@code null}
      * @throws NullPointerException if {@code column} is {@code null}
-     * @throws IllegalArgumentException if the name is empty or has a control character
-     * @throws IllegalStateException if the blueprint can no longer be changed
+     * @throws DiwanDatabaseException if the name is empty or has a control character, or the blueprint can
+     *     no longer be changed
      */
     public ColumnDefinition mediumInteger(String column) {
         return simple(column, ColumnType.MEDIUM_INTEGER);
@@ -264,8 +265,8 @@ abstract class BlueprintColumns extends BlueprintKeys {
      * @param column the column name, never {@code null}
      * @return the column definition, never {@code null}
      * @throws NullPointerException if {@code column} is {@code null}
-     * @throws IllegalArgumentException if the name is empty or has a control character
-     * @throws IllegalStateException if the blueprint can no longer be changed
+     * @throws DiwanDatabaseException if the name is empty or has a control character, or the blueprint can
+     *     no longer be changed
      */
     public ColumnDefinition doubleColumn(String column) {
         return simple(column, ColumnType.DOUBLE);
@@ -277,8 +278,8 @@ abstract class BlueprintColumns extends BlueprintKeys {
      * @param column the column name, never {@code null}
      * @return the column definition, never {@code null}
      * @throws NullPointerException if {@code column} is {@code null}
-     * @throws IllegalArgumentException if the name is empty or has a control character
-     * @throws IllegalStateException if the blueprint can no longer be changed
+     * @throws DiwanDatabaseException if the name is empty or has a control character, or the blueprint can
+     *     no longer be changed
      */
     public ColumnDefinition tinyText(String column) {
         return simple(column, ColumnType.TINY_TEXT);
@@ -290,8 +291,8 @@ abstract class BlueprintColumns extends BlueprintKeys {
      * @param column the column name, never {@code null}
      * @return the column definition, never {@code null}
      * @throws NullPointerException if {@code column} is {@code null}
-     * @throws IllegalArgumentException if the name is empty or has a control character
-     * @throws IllegalStateException if the blueprint can no longer be changed
+     * @throws DiwanDatabaseException if the name is empty or has a control character, or the blueprint can
+     *     no longer be changed
      */
     public ColumnDefinition mediumText(String column) {
         return simple(column, ColumnType.MEDIUM_TEXT);
@@ -303,8 +304,8 @@ abstract class BlueprintColumns extends BlueprintKeys {
      * @param column the column name, never {@code null}
      * @return the column definition, never {@code null}
      * @throws NullPointerException if {@code column} is {@code null}
-     * @throws IllegalArgumentException if the name is empty or has a control character
-     * @throws IllegalStateException if the blueprint can no longer be changed
+     * @throws DiwanDatabaseException if the name is empty or has a control character, or the blueprint can
+     *     no longer be changed
      */
     public ColumnDefinition longText(String column) {
         return simple(column, ColumnType.LONG_TEXT);
@@ -316,8 +317,8 @@ abstract class BlueprintColumns extends BlueprintKeys {
      * @param column the column name, never {@code null}
      * @return the column definition, never {@code null}
      * @throws NullPointerException if {@code column} is {@code null}
-     * @throws IllegalArgumentException if the name is empty or has a control character
-     * @throws IllegalStateException if the blueprint can no longer be changed
+     * @throws DiwanDatabaseException if the name is empty or has a control character, or the blueprint can
+     *     no longer be changed
      */
     public ColumnDefinition year(String column) {
         return simple(column, ColumnType.YEAR);
@@ -329,8 +330,8 @@ abstract class BlueprintColumns extends BlueprintKeys {
      * @param column the column name, never {@code null}
      * @return the column definition, never {@code null}
      * @throws NullPointerException if {@code column} is {@code null}
-     * @throws IllegalArgumentException if the name is empty or has a control character
-     * @throws IllegalStateException if the blueprint can no longer be changed
+     * @throws DiwanDatabaseException if the name is empty or has a control character, or the blueprint can
+     *     no longer be changed
      */
     public ColumnDefinition binary(String column) {
         return simple(column, ColumnType.BINARY);
@@ -342,8 +343,8 @@ abstract class BlueprintColumns extends BlueprintKeys {
      * @param column the column name, never {@code null}
      * @return the column definition, never {@code null}
      * @throws NullPointerException if {@code column} is {@code null}
-     * @throws IllegalArgumentException if the name is empty or has a control character
-     * @throws IllegalStateException if the blueprint can no longer be changed
+     * @throws DiwanDatabaseException if the name is empty or has a control character, or the blueprint can
+     *     no longer be changed
      */
     public ColumnDefinition jsonb(String column) {
         return simple(column, ColumnType.JSONB);
@@ -355,8 +356,8 @@ abstract class BlueprintColumns extends BlueprintKeys {
      * @param column the column name, never {@code null}
      * @return the column definition, never {@code null}
      * @throws NullPointerException if {@code column} is {@code null}
-     * @throws IllegalArgumentException if the name is empty or has a control character
-     * @throws IllegalStateException if the blueprint can no longer be changed
+     * @throws DiwanDatabaseException if the name is empty or has a control character, or the blueprint can
+     *     no longer be changed
      */
     public ColumnDefinition unsignedTinyInteger(String column) {
         return tinyInteger(column).unsigned();
@@ -368,8 +369,8 @@ abstract class BlueprintColumns extends BlueprintKeys {
      * @param column the column name, never {@code null}
      * @return the column definition, never {@code null}
      * @throws NullPointerException if {@code column} is {@code null}
-     * @throws IllegalArgumentException if the name is empty or has a control character
-     * @throws IllegalStateException if the blueprint can no longer be changed
+     * @throws DiwanDatabaseException if the name is empty or has a control character, or the blueprint can
+     *     no longer be changed
      */
     public ColumnDefinition unsignedSmallInteger(String column) {
         return smallInteger(column).unsigned();
@@ -381,8 +382,8 @@ abstract class BlueprintColumns extends BlueprintKeys {
      * @param column the column name, never {@code null}
      * @return the column definition, never {@code null}
      * @throws NullPointerException if {@code column} is {@code null}
-     * @throws IllegalArgumentException if the name is empty or has a control character
-     * @throws IllegalStateException if the blueprint can no longer be changed
+     * @throws DiwanDatabaseException if the name is empty or has a control character, or the blueprint can
+     *     no longer be changed
      */
     public ColumnDefinition unsignedMediumInteger(String column) {
         return mediumInteger(column).unsigned();
@@ -394,8 +395,8 @@ abstract class BlueprintColumns extends BlueprintKeys {
      * @param column the column name, never {@code null}
      * @return the column definition, never {@code null}
      * @throws NullPointerException if {@code column} is {@code null}
-     * @throws IllegalArgumentException if the name is empty or has a control character
-     * @throws IllegalStateException if the blueprint can no longer be changed
+     * @throws DiwanDatabaseException if the name is empty or has a control character, or the blueprint can
+     *     no longer be changed
      */
     public ColumnDefinition unsignedInteger(String column) {
         return integer(column).unsigned();
@@ -407,8 +408,8 @@ abstract class BlueprintColumns extends BlueprintKeys {
      * @param column the column name, never {@code null}
      * @return the column definition, never {@code null}
      * @throws NullPointerException if {@code column} is {@code null}
-     * @throws IllegalArgumentException if the name is empty or has a control character
-     * @throws IllegalStateException if the blueprint can no longer be changed
+     * @throws DiwanDatabaseException if the name is empty or has a control character, or the blueprint can
+     *     no longer be changed
      */
     public ColumnDefinition unsignedBigInteger(String column) {
         return bigInteger(column).unsigned();
@@ -420,8 +421,8 @@ abstract class BlueprintColumns extends BlueprintKeys {
      * @param column the column name, never {@code null}
      * @return the column definition, never {@code null}
      * @throws NullPointerException if {@code column} is {@code null}
-     * @throws IllegalArgumentException if the name is empty or has a control character
-     * @throws IllegalStateException if the blueprint can no longer be changed
+     * @throws DiwanDatabaseException if the name is empty or has a control character, or the blueprint can
+     *     no longer be changed
      */
     public ColumnDefinition increments(String column) {
         return unsignedInteger(column).autoIncrement();
@@ -433,8 +434,8 @@ abstract class BlueprintColumns extends BlueprintKeys {
      * @param column the column name, never {@code null}
      * @return the column definition, never {@code null}
      * @throws NullPointerException if {@code column} is {@code null}
-     * @throws IllegalArgumentException if the name is empty or has a control character
-     * @throws IllegalStateException if the blueprint can no longer be changed
+     * @throws DiwanDatabaseException if the name is empty or has a control character, or the blueprint can
+     *     no longer be changed
      */
     public ColumnDefinition integerIncrements(String column) {
         return unsignedInteger(column).autoIncrement();
@@ -446,8 +447,8 @@ abstract class BlueprintColumns extends BlueprintKeys {
      * @param column the column name, never {@code null}
      * @return the column definition, never {@code null}
      * @throws NullPointerException if {@code column} is {@code null}
-     * @throws IllegalArgumentException if the name is empty or has a control character
-     * @throws IllegalStateException if the blueprint can no longer be changed
+     * @throws DiwanDatabaseException if the name is empty or has a control character, or the blueprint can
+     *     no longer be changed
      */
     public ColumnDefinition tinyIncrements(String column) {
         return unsignedTinyInteger(column).autoIncrement();
@@ -459,8 +460,8 @@ abstract class BlueprintColumns extends BlueprintKeys {
      * @param column the column name, never {@code null}
      * @return the column definition, never {@code null}
      * @throws NullPointerException if {@code column} is {@code null}
-     * @throws IllegalArgumentException if the name is empty or has a control character
-     * @throws IllegalStateException if the blueprint can no longer be changed
+     * @throws DiwanDatabaseException if the name is empty or has a control character, or the blueprint can
+     *     no longer be changed
      */
     public ColumnDefinition smallIncrements(String column) {
         return unsignedSmallInteger(column).autoIncrement();
@@ -472,8 +473,8 @@ abstract class BlueprintColumns extends BlueprintKeys {
      * @param column the column name, never {@code null}
      * @return the column definition, never {@code null}
      * @throws NullPointerException if {@code column} is {@code null}
-     * @throws IllegalArgumentException if the name is empty or has a control character
-     * @throws IllegalStateException if the blueprint can no longer be changed
+     * @throws DiwanDatabaseException if the name is empty or has a control character, or the blueprint can
+     *     no longer be changed
      */
     public ColumnDefinition mediumIncrements(String column) {
         return unsignedMediumInteger(column).autoIncrement();
@@ -485,8 +486,8 @@ abstract class BlueprintColumns extends BlueprintKeys {
      * @param column the column name, never {@code null}
      * @return the column definition, never {@code null}
      * @throws NullPointerException if {@code column} is {@code null}
-     * @throws IllegalArgumentException if the name is empty or has a control character
-     * @throws IllegalStateException if the blueprint can no longer be changed
+     * @throws DiwanDatabaseException if the name is empty or has a control character, or the blueprint can
+     *     no longer be changed
      */
     public ColumnDefinition bigIncrements(String column) {
         return unsignedBigInteger(column).autoIncrement();
@@ -498,8 +499,8 @@ abstract class BlueprintColumns extends BlueprintKeys {
      * @param column the column name, never {@code null}
      * @return the column definition, never {@code null}
      * @throws NullPointerException if {@code column} is {@code null}
-     * @throws IllegalArgumentException if the name is empty or has a control character
-     * @throws IllegalStateException if the blueprint can no longer be changed
+     * @throws DiwanDatabaseException if the name is empty or has a control character, or the blueprint can
+     *     no longer be changed
      */
     public ColumnDefinition floatColumn(String column) {
         return floatColumn(column, DEFAULT_FLOAT_PRECISION);
@@ -512,12 +513,12 @@ abstract class BlueprintColumns extends BlueprintKeys {
      * @param precision the binary digits of the mantissa, from 1 to {@value #MAX_FLOAT_PRECISION}
      * @return the column definition, never {@code null}
      * @throws NullPointerException if {@code column} is {@code null}
-     * @throws IllegalArgumentException if the name is invalid or the precision is out of range
-     * @throws IllegalStateException if the blueprint can no longer be changed
+     * @throws DiwanDatabaseException if the name is invalid or the precision is out of range, or the
+     *     blueprint can no longer be changed
      */
     public ColumnDefinition floatColumn(String column, int precision) {
         if (precision < 1 || precision > MAX_FLOAT_PRECISION) {
-            throw new IllegalArgumentException("Float precision must be from 1 to " + MAX_FLOAT_PRECISION);
+            throw SchemaErrors.invalidColumnDefinition("Float precision must be from 1 to " + MAX_FLOAT_PRECISION);
         }
         return add(new ColumnDefinition(column, ColumnType.FLOAT, 0, 0, 0, precision, Collections.<String>emptyList()));
     }
@@ -528,8 +529,8 @@ abstract class BlueprintColumns extends BlueprintKeys {
      * @param column the column name, never {@code null}
      * @return the column definition, never {@code null}
      * @throws NullPointerException if {@code column} is {@code null}
-     * @throws IllegalArgumentException if the name is empty or has a control character
-     * @throws IllegalStateException if the blueprint can no longer be changed
+     * @throws DiwanDatabaseException if the name is empty or has a control character, or the blueprint can
+     *     no longer be changed
      */
     public ColumnDefinition charColumn(String column) {
         return charColumn(column, DEFAULT_STRING_LENGTH);
@@ -542,12 +543,12 @@ abstract class BlueprintColumns extends BlueprintKeys {
      * @param length the length, at least 1
      * @return the column definition, never {@code null}
      * @throws NullPointerException if {@code column} is {@code null}
-     * @throws IllegalArgumentException if the name is invalid or {@code length} is below 1
-     * @throws IllegalStateException if the blueprint can no longer be changed
+     * @throws DiwanDatabaseException if the name is invalid or {@code length} is below 1, or the blueprint
+     *     can no longer be changed
      */
     public ColumnDefinition charColumn(String column, int length) {
         if (length < 1) {
-            throw new IllegalArgumentException("Char length must be at least 1");
+            throw SchemaErrors.invalidColumnDefinition("Char length must be at least 1");
         }
         return add(new ColumnDefinition(column, ColumnType.CHAR, length, 0, 0));
     }
@@ -558,8 +559,8 @@ abstract class BlueprintColumns extends BlueprintKeys {
      * @param column the column name, never {@code null}
      * @return the column definition, never {@code null}
      * @throws NullPointerException if {@code column} is {@code null}
-     * @throws IllegalArgumentException if the name is empty or has a control character
-     * @throws IllegalStateException if the blueprint can no longer be changed
+     * @throws DiwanDatabaseException if the name is empty or has a control character, or the blueprint can
+     *     no longer be changed
      */
     public ColumnDefinition dateTime(String column) {
         return simple(column, ColumnType.DATE_TIME);
@@ -572,8 +573,8 @@ abstract class BlueprintColumns extends BlueprintKeys {
      * @param precision the fractional-second digits, from 0 to {@value #MAX_TIME_PRECISION}
      * @return the column definition, never {@code null}
      * @throws NullPointerException if {@code column} is {@code null}
-     * @throws IllegalArgumentException if the name is invalid or the precision is out of range
-     * @throws IllegalStateException if the blueprint can no longer be changed
+     * @throws DiwanDatabaseException if the name is invalid or the precision is out of range, or the
+     *     blueprint can no longer be changed
      */
     public ColumnDefinition dateTime(String column, int precision) {
         return add(new ColumnDefinition(column, ColumnType.DATE_TIME, 0, 0, 0, checkTimePrecision(precision),
@@ -586,8 +587,8 @@ abstract class BlueprintColumns extends BlueprintKeys {
      * @param column the column name, never {@code null}
      * @return the column definition, never {@code null}
      * @throws NullPointerException if {@code column} is {@code null}
-     * @throws IllegalArgumentException if the name is empty or has a control character
-     * @throws IllegalStateException if the blueprint can no longer be changed
+     * @throws DiwanDatabaseException if the name is empty or has a control character, or the blueprint can
+     *     no longer be changed
      */
     public ColumnDefinition dateTimeTz(String column) {
         return simple(column, ColumnType.DATE_TIME_TZ);
@@ -600,8 +601,8 @@ abstract class BlueprintColumns extends BlueprintKeys {
      * @param precision the fractional-second digits, from 0 to {@value #MAX_TIME_PRECISION}
      * @return the column definition, never {@code null}
      * @throws NullPointerException if {@code column} is {@code null}
-     * @throws IllegalArgumentException if the name is invalid or the precision is out of range
-     * @throws IllegalStateException if the blueprint can no longer be changed
+     * @throws DiwanDatabaseException if the name is invalid or the precision is out of range, or the
+     *     blueprint can no longer be changed
      */
     public ColumnDefinition dateTimeTz(String column, int precision) {
         return add(new ColumnDefinition(column, ColumnType.DATE_TIME_TZ, 0, 0, 0, checkTimePrecision(precision),
@@ -614,8 +615,8 @@ abstract class BlueprintColumns extends BlueprintKeys {
      * @param column the column name, never {@code null}
      * @return the column definition, never {@code null}
      * @throws NullPointerException if {@code column} is {@code null}
-     * @throws IllegalArgumentException if the name is empty or has a control character
-     * @throws IllegalStateException if the blueprint can no longer be changed
+     * @throws DiwanDatabaseException if the name is empty or has a control character, or the blueprint can
+     *     no longer be changed
      */
     public ColumnDefinition time(String column) {
         return simple(column, ColumnType.TIME);
@@ -628,8 +629,8 @@ abstract class BlueprintColumns extends BlueprintKeys {
      * @param precision the fractional-second digits, from 0 to {@value #MAX_TIME_PRECISION}
      * @return the column definition, never {@code null}
      * @throws NullPointerException if {@code column} is {@code null}
-     * @throws IllegalArgumentException if the name is invalid or the precision is out of range
-     * @throws IllegalStateException if the blueprint can no longer be changed
+     * @throws DiwanDatabaseException if the name is invalid or the precision is out of range, or the
+     *     blueprint can no longer be changed
      */
     public ColumnDefinition time(String column, int precision) {
         return add(new ColumnDefinition(column, ColumnType.TIME, 0, 0, 0, checkTimePrecision(precision),
@@ -642,8 +643,8 @@ abstract class BlueprintColumns extends BlueprintKeys {
      * @param column the column name, never {@code null}
      * @return the column definition, never {@code null}
      * @throws NullPointerException if {@code column} is {@code null}
-     * @throws IllegalArgumentException if the name is empty or has a control character
-     * @throws IllegalStateException if the blueprint can no longer be changed
+     * @throws DiwanDatabaseException if the name is empty or has a control character, or the blueprint can
+     *     no longer be changed
      */
     public ColumnDefinition timeTz(String column) {
         return simple(column, ColumnType.TIME_TZ);
@@ -656,8 +657,8 @@ abstract class BlueprintColumns extends BlueprintKeys {
      * @param precision the fractional-second digits, from 0 to {@value #MAX_TIME_PRECISION}
      * @return the column definition, never {@code null}
      * @throws NullPointerException if {@code column} is {@code null}
-     * @throws IllegalArgumentException if the name is invalid or the precision is out of range
-     * @throws IllegalStateException if the blueprint can no longer be changed
+     * @throws DiwanDatabaseException if the name is invalid or the precision is out of range, or the
+     *     blueprint can no longer be changed
      */
     public ColumnDefinition timeTz(String column, int precision) {
         return add(new ColumnDefinition(column, ColumnType.TIME_TZ, 0, 0, 0, checkTimePrecision(precision),
@@ -670,8 +671,8 @@ abstract class BlueprintColumns extends BlueprintKeys {
      * @param column the column name, never {@code null}
      * @return the column definition, never {@code null}
      * @throws NullPointerException if {@code column} is {@code null}
-     * @throws IllegalArgumentException if the name is empty or has a control character
-     * @throws IllegalStateException if the blueprint can no longer be changed
+     * @throws DiwanDatabaseException if the name is empty or has a control character, or the blueprint can
+     *     no longer be changed
      */
     public ColumnDefinition timestampTz(String column) {
         return simple(column, ColumnType.TIMESTAMP_TZ);
@@ -684,8 +685,8 @@ abstract class BlueprintColumns extends BlueprintKeys {
      * @param precision the fractional-second digits, from 0 to {@value #MAX_TIME_PRECISION}
      * @return the column definition, never {@code null}
      * @throws NullPointerException if {@code column} is {@code null}
-     * @throws IllegalArgumentException if the name is invalid or the precision is out of range
-     * @throws IllegalStateException if the blueprint can no longer be changed
+     * @throws DiwanDatabaseException if the name is invalid or the precision is out of range, or the
+     *     blueprint can no longer be changed
      */
     public ColumnDefinition timestampTz(String column, int precision) {
         return add(new ColumnDefinition(column, ColumnType.TIMESTAMP_TZ, 0, 0, 0, checkTimePrecision(precision),
@@ -699,8 +700,8 @@ abstract class BlueprintColumns extends BlueprintKeys {
      * @param precision the fractional-second digits, from 0 to {@value #MAX_TIME_PRECISION}
      * @return the column definition, never {@code null}
      * @throws NullPointerException if {@code column} is {@code null}
-     * @throws IllegalArgumentException if the name is invalid or the precision is out of range
-     * @throws IllegalStateException if the blueprint can no longer be changed
+     * @throws DiwanDatabaseException if the name is invalid or the precision is out of range, or the
+     *     blueprint can no longer be changed
      */
     public ColumnDefinition timestamp(String column, int precision) {
         return add(new ColumnDefinition(column, ColumnType.TIMESTAMP, 0, 0, 0, checkTimePrecision(precision),

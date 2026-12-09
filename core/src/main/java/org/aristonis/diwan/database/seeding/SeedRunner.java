@@ -1,5 +1,7 @@
 package org.aristonis.diwan.database.seeding;
 
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
+import org.aristonis.diwan.database.exception.internal.CoreErrors;
 import java.time.Duration;
 import java.util.ArrayDeque;
 import java.util.Deque;
@@ -50,7 +52,7 @@ public final class SeedRunner {
      * @param root creates the first seeder, never {@code null}
      * @param options the run options, never {@code null}
      * @throws NullPointerException if an argument is {@code null}
-     * @throws IllegalStateException if a seeder cycle is found
+     * @throws DiwanDatabaseException with code {@code SEEDER_CYCLE} if a seeder cycle is found
      * @throws RuntimeException any failure of a seeder, rethrown after the rollback
      */
     public static void run(DatabaseManager manager, Connection connection,
@@ -90,7 +92,7 @@ public final class SeedRunner {
             return;
         }
         if (active.contains(type)) {
-            throw new IllegalStateException("Seeder cycle: " + chain(type));
+            throw CoreErrors.seederCycle("Seeder cycle: " + chain(type), type.getName());
         }
         called.add(type);
         active.addLast(type);

@@ -1,5 +1,7 @@
 package org.aristonis.diwan.database;
 
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
 import org.aristonis.diwan.database.Connection;
 import org.aristonis.diwan.database.ConnectionBuilder;
 import org.aristonis.diwan.database.FakeDriver;
@@ -126,8 +128,10 @@ class RootConnectionTest {
     void refusesANullBindingsArray() {
         Connection connection = connection();
 
-        assertThrows(IllegalArgumentException.class, () -> connection.statement("select 1", (Object[]) null));
-        assertThrows(IllegalArgumentException.class, () -> connection.select("select 1", (List<?>) null));
+        assertEquals(DiwanDatabaseErrorCode.NULL_BINDINGS,
+                assertThrows(DiwanDatabaseException.class, () -> connection.statement("select 1", (Object[]) null)).errorCode());
+        assertEquals(DiwanDatabaseErrorCode.NULL_BINDINGS,
+                assertThrows(DiwanDatabaseException.class, () -> connection.select("select 1", (List<?>) null)).errorCode());
         assertEquals(0, driver.sessionsOpened());
     }
 
@@ -145,9 +149,11 @@ class RootConnectionTest {
     void refusesAnUnsupportedBindingTypeBeforeOpeningASession() {
         Connection connection = connection();
 
-        IllegalArgumentException error = assertThrows(IllegalArgumentException.class,
+        DiwanDatabaseException error = assertThrows(DiwanDatabaseException.class,
                 () -> connection.statement("insert into t values (?)", new java.util.Date()));
 
+        assertEquals(DiwanDatabaseErrorCode.UNSUPPORTED_BINDING_TYPE, error.errorCode());
+        assertEquals("java.util.Date", error.context().get("bindingType"));
         assertTrue(error.getMessage().contains("java.util.Date"));
         assertTrue(error.getMessage().contains("position 1"));
         assertEquals(0, driver.sessionsOpened());
@@ -258,7 +264,8 @@ class RootConnectionTest {
             private static final long serialVersionUID = 1L;
         };
 
-        assertThrows(IllegalArgumentException.class, () -> connection().statement("select ?", subclass));
+        assertEquals(DiwanDatabaseErrorCode.UNSUPPORTED_BINDING_TYPE,
+                assertThrows(DiwanDatabaseException.class, () -> connection().statement("select ?", subclass)).errorCode());
     }
 
     @Test

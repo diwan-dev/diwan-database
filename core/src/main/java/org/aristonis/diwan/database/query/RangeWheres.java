@@ -18,6 +18,8 @@ import java.util.OptionalInt;
 import java.util.function.Consumer;
 import java.util.regex.Pattern;
 import org.aristonis.diwan.database.Connection;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
+import org.aristonis.diwan.database.exception.internal.QueryErrors;
 
 
 /**
@@ -98,7 +100,7 @@ abstract class RangeWheres extends SearchWheres {
      * @param values the integer values, never {@code null}, copied
      * @return this builder
      * @throws NullPointerException if an argument is {@code null}
-     * @throws IllegalArgumentException if a value is not an exact integer; the message names the
+     * @throws DiwanDatabaseException if a value is not an exact integer; the message names the
      *     value's position and type, never the value
      */
     public final Builder whereIntegerInRaw(String column, Collection<?> values) {
@@ -138,7 +140,7 @@ abstract class RangeWheres extends SearchWheres {
 
     private static long notAnInteger(Object value, int index) {
         String type = value == null ? "null" : value.getClass().getName();
-        throw new IllegalArgumentException("value " + index + " of type " + type + " is not an integer");
+        throw QueryErrors.notAnInteger("value " + index + " of type " + type + " is not an integer");
     }
 
     /**
@@ -200,7 +202,7 @@ abstract class RangeWheres extends SearchWheres {
      * @param values the low and high value, never {@code null}, exactly two
      * @return this builder
      * @throws NullPointerException if an argument is {@code null}
-     * @throws IllegalArgumentException if there are not exactly two values
+     * @throws DiwanDatabaseException with code {@code INVALID_BETWEEN_VALUES} if there are not exactly two values
      */
     public final Builder whereBetween(String column, List<?> values) {
         return addWhereBetween(column, values, AND, false);
@@ -213,7 +215,7 @@ abstract class RangeWheres extends SearchWheres {
      * @param values the low and high value, as for {@link Builder#whereBetween}
      * @return this builder
      * @throws NullPointerException if an argument is {@code null}
-     * @throws IllegalArgumentException if there are not exactly two values
+     * @throws DiwanDatabaseException with code {@code INVALID_BETWEEN_VALUES} if there are not exactly two values
      */
     public final Builder orWhereBetween(String column, List<?> values) {
         return addWhereBetween(column, values, OR, false);
@@ -226,7 +228,7 @@ abstract class RangeWheres extends SearchWheres {
      * @param values the low and high value, as for {@link Builder#whereBetween}
      * @return this builder
      * @throws NullPointerException if an argument is {@code null}
-     * @throws IllegalArgumentException if there are not exactly two values
+     * @throws DiwanDatabaseException with code {@code INVALID_BETWEEN_VALUES} if there are not exactly two values
      */
     public final Builder whereNotBetween(String column, List<?> values) {
         return addWhereBetween(column, values, AND, true);
@@ -239,7 +241,7 @@ abstract class RangeWheres extends SearchWheres {
      * @param values the low and high value, as for {@link Builder#whereBetween}
      * @return this builder
      * @throws NullPointerException if an argument is {@code null}
-     * @throws IllegalArgumentException if there are not exactly two values
+     * @throws DiwanDatabaseException with code {@code INVALID_BETWEEN_VALUES} if there are not exactly two values
      */
     public final Builder orWhereNotBetween(String column, List<?> values) {
         return addWhereBetween(column, values, OR, true);
@@ -252,7 +254,7 @@ abstract class RangeWheres extends SearchWheres {
      * @param columns the low and high column names, never {@code null}, exactly two
      * @return this builder
      * @throws NullPointerException if an argument is {@code null}
-     * @throws IllegalArgumentException if there are not exactly two columns
+     * @throws DiwanDatabaseException with code {@code INVALID_BETWEEN_VALUES} if there are not exactly two columns
      */
     public final Builder whereBetweenColumns(String column, List<String> columns) {
         return addBetweenColumns(column, columns, AND, false);
@@ -265,7 +267,7 @@ abstract class RangeWheres extends SearchWheres {
      * @param columns the low and high column names, as for {@link Builder#whereBetweenColumns}
      * @return this builder
      * @throws NullPointerException if an argument is {@code null}
-     * @throws IllegalArgumentException if there are not exactly two columns
+     * @throws DiwanDatabaseException with code {@code INVALID_BETWEEN_VALUES} if there are not exactly two columns
      */
     public final Builder orWhereBetweenColumns(String column, List<String> columns) {
         return addBetweenColumns(column, columns, OR, false);
@@ -278,7 +280,7 @@ abstract class RangeWheres extends SearchWheres {
      * @param columns the low and high column names, as for {@link Builder#whereBetweenColumns}
      * @return this builder
      * @throws NullPointerException if an argument is {@code null}
-     * @throws IllegalArgumentException if there are not exactly two columns
+     * @throws DiwanDatabaseException with code {@code INVALID_BETWEEN_VALUES} if there are not exactly two columns
      */
     public final Builder whereNotBetweenColumns(String column, List<String> columns) {
         return addBetweenColumns(column, columns, AND, true);
@@ -291,7 +293,7 @@ abstract class RangeWheres extends SearchWheres {
      * @param columns the low and high column names, as for {@link Builder#whereBetweenColumns}
      * @return this builder
      * @throws NullPointerException if an argument is {@code null}
-     * @throws IllegalArgumentException if there are not exactly two columns
+     * @throws DiwanDatabaseException with code {@code INVALID_BETWEEN_VALUES} if there are not exactly two columns
      */
     public final Builder orWhereNotBetweenColumns(String column, List<String> columns) {
         return addBetweenColumns(column, columns, OR, true);
@@ -304,7 +306,7 @@ abstract class RangeWheres extends SearchWheres {
      * @param columns the low and high column names, never {@code null}, exactly two
      * @return this builder
      * @throws NullPointerException if {@code columns} is {@code null}
-     * @throws IllegalArgumentException if there are not exactly two columns, or the value is a
+     * @throws DiwanDatabaseException if there are not exactly two columns, or the value is a
      *     list, map, array or builder
      */
     public final Builder whereValueBetween(Object value, List<String> columns) {
@@ -318,7 +320,7 @@ abstract class RangeWheres extends SearchWheres {
      * @param columns the low and high column names, as for {@link Builder#whereValueBetween}
      * @return this builder
      * @throws NullPointerException if {@code columns} is {@code null}
-     * @throws IllegalArgumentException as for {@link Builder#whereValueBetween}
+     * @throws DiwanDatabaseException as for {@link Builder#whereValueBetween}
      */
     public final Builder orWhereValueBetween(Object value, List<String> columns) {
         return addValueBetween(value, columns, OR, false);
@@ -331,7 +333,7 @@ abstract class RangeWheres extends SearchWheres {
      * @param columns the low and high column names, as for {@link Builder#whereValueBetween}
      * @return this builder
      * @throws NullPointerException if {@code columns} is {@code null}
-     * @throws IllegalArgumentException as for {@link Builder#whereValueBetween}
+     * @throws DiwanDatabaseException as for {@link Builder#whereValueBetween}
      */
     public final Builder whereValueNotBetween(Object value, List<String> columns) {
         return addValueBetween(value, columns, AND, true);
@@ -344,7 +346,7 @@ abstract class RangeWheres extends SearchWheres {
      * @param columns the low and high column names, as for {@link Builder#whereValueBetween}
      * @return this builder
      * @throws NullPointerException if {@code columns} is {@code null}
-     * @throws IllegalArgumentException as for {@link Builder#whereValueBetween}
+     * @throws DiwanDatabaseException as for {@link Builder#whereValueBetween}
      */
     public final Builder orWhereValueNotBetween(Object value, List<String> columns) {
         return addValueBetween(value, columns, OR, true);

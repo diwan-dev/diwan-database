@@ -16,6 +16,8 @@ import java.util.regex.Pattern;
 import org.aristonis.diwan.database.Connection;
 import org.aristonis.diwan.database.Row;
 import org.aristonis.diwan.database.Rows;
+import org.aristonis.diwan.database.exception.internal.ConnectionErrors;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.aristonis.diwan.database.exception.QueryException;
 import org.aristonis.diwan.database.manager.DatabaseManager;
 import org.aristonis.diwan.database.schema.CopyStrategy;
@@ -101,13 +103,16 @@ final class PostgresTemplateCopies implements TemplateCopies {
      * <p>Takes the run lock first, so any database this run creates is already protected from other
      * runs' sweeps.
      *
-     * @throws IllegalStateException if the role cannot create databases, or the build fails
-     * @throws UnsupportedOperationException if an explicit strategy needs a newer server
+     * @throws DiwanDatabaseException with code {@code ROLE_CANNOT_CREATE_DATABASE} if the role cannot create
+     *     databases, {@code UNSUPPORTED_SERVER_VERSION} if an explicit strategy needs a newer server, or
+     *     {@code UNEXPECTED_DRIVER_RESULT} if the server does not report its version
+     * @throws QueryException if the server refuses a step of the build
      */
     @Override
     public void prepare(Function<String, DatabaseManager> perDatabase, Consumer<Connection> migrate) {
         String version = connection.scalar("show server_version").map(Object::toString)
-                .orElseThrow(() -> new IllegalStateException("The server did not report server_version"));
+                .orElseThrow(() -> ConnectionErrors.unexpectedDriverResult(
+                        "The server did not report server_version"));
         isForcing = DatabaseVersion.atLeast(version, FORCE_SINCE);
         copyStrategy = explicitStrategy != null ? explicitStrategy
                 : schema.grammar().supportsCopyStrategy(connection) ? CopyStrategy.FILE_COPY : null;
@@ -139,9 +144,9 @@ final class PostgresTemplateCopies implements TemplateCopies {
     /**
      * {@inheritDoc}
      *
-     * @throws IllegalStateException if the role cannot create databases, or a session is open on the
-     *     template and stays open
-     * @throws UnsupportedOperationException if an explicit strategy needs a newer server
+     * @throws DiwanDatabaseException with code {@code ROLE_CANNOT_CREATE_DATABASE} if the role cannot create
+     *     databases, {@code TEMPLATE_IN_USE} if a session is open on the template and stays open, or
+     *     {@code UNSUPPORTED_SERVER_VERSION} if an explicit strategy needs a newer server
      */
     @Override
     public String createCopy(long n) {
@@ -155,14 +160,12 @@ final class PostgresTemplateCopies implements TemplateCopies {
      *
      * <p>Closes the sessions still open on the copy where the server can ({@code with (force)},
      * PostgreSQL 13 and later); earlier servers retry for a moment while a just-closed session ends.
+     *
+     * @throws QueryException if the server refuses the drop; the caller logs it with the copy's name
      */
     @Override
     public void dropCopy(String copy) {
-        try {
-            retryWhileBusy(() -> schema.dropDatabaseIfExists(copy, isForcing));
-        } catch (QueryException e) {
-            throw new IllegalStateException("Cannot drop the copy '" + copy + "': " + e.getMessage(), e);
-        }
+        retryWhileBusy(() -> schema.dropDatabaseIfExists(copy, isForcing));
     }
 
     /** {@inheritDoc} Releases the run lock; the sweep of another run may then remove what this run left. */
@@ -294,11 +297,11 @@ final class PostgresTemplateCopies implements TemplateCopies {
     private RuntimeException describe(QueryException failure, String template) {
         if (hasState(failure, INSUFFICIENT_PRIVILEGE)) {
             String role = connection.scalar("select current_user").map(Object::toString).orElse("the current role");
-            return new IllegalStateException("Role '" + role + "' cannot create databases: grant it CREATEDB"
-                    + " (ALTER ROLE " + role + " CREATEDB) to use template mode", failure);
+            return TestingErrors.roleCannotCreateDatabase("Role '" + role + "' cannot create databases: grant it"
+                    + " CREATEDB (ALTER ROLE " + role + " CREATEDB) to use template mode", failure);
         }
         if (template != null && hasState(failure, OBJECT_IN_USE)) {
-            return new IllegalStateException("Cannot copy template " + template + ": a session on the template is"
+            return TestingErrors.templateInUse("Cannot copy template " + template + ": a session on the template is"
                     + " open (source database is being accessed by other users). Close every connection to "
                     + template, failure);
         }
@@ -322,7 +325,7 @@ final class PostgresTemplateCopies implements TemplateCopies {
                 Thread.sleep(BUSY_POLL_MILLIS);
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
-                throw new IllegalStateException("Interrupted while waiting for a database to become free", e);
+                throw TestingErrors.waitInterrupted("Interrupted while waiting for a database to become free", e);
             }
         }
     }

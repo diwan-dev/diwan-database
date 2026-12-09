@@ -1,6 +1,7 @@
 package org.aristonis.diwan.database.eloquent.relations;
 
 import org.aristonis.diwan.database.eloquent.exception.RelationNotFoundException;
+import static org.aristonis.diwan.database.eloquent.ErrorAsserts.assertCode;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -26,6 +27,7 @@ import org.aristonis.diwan.database.eloquent.relations.EagerLoadTest.TextUser;
 import org.aristonis.diwan.database.eloquent.relations.RelationExistenceTest.Category;
 import org.aristonis.diwan.database.eloquent.relations.RelationModels.Post;
 import org.aristonis.diwan.database.eloquent.relations.RelationModels.User;
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
 import org.aristonis.diwan.database.sqlite.SQLiteQuery;
 import org.aristonis.diwan.database.sqlite.SQLiteSchema;
 import org.junit.jupiter.api.AfterEach;
@@ -338,7 +340,7 @@ class LoadAggregateTest {
         ModelCollection<Model> collection = (ModelCollection<Model>) Access.eloquent()
                 .newCollection((EloquentBuilder) User.QUERY.on(db.db).query(), mixed);
 
-        assertThrows(IllegalArgumentException.class, () -> collection.loadCount("posts"));
+        assertCode(DiwanDatabaseErrorCode.MODEL_CLASS_MISMATCH, () -> collection.loadCount("posts"));
     }
 
     @Test

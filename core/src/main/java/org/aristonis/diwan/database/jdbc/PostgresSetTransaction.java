@@ -7,6 +7,7 @@ import java.util.Optional;
 import org.aristonis.diwan.database.TransactionIsolation;
 import org.aristonis.diwan.database.TransactionOptions;
 import org.aristonis.diwan.database.driver.LockWaitGuard;
+import org.aristonis.diwan.database.exception.internal.ConnectionErrors;
 
 /**
  * The transaction settings of PostgreSQL: one {@code SET TRANSACTION} statement right after the begin.
@@ -52,7 +53,7 @@ final class PostgresSetTransaction implements JdbcTransactionSettings {
             case SERIALIZABLE:
                 return "SERIALIZABLE";
             default:
-                throw new IllegalStateException("Unsupported isolation level: " + level);
+                throw ConnectionErrors.unhandledIsolationLevel("Unsupported isolation level: " + level);
         }
     }
 

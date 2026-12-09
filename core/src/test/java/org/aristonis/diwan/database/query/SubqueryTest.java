@@ -1,10 +1,10 @@
 package org.aristonis.diwan.database.query;
 
 import org.aristonis.diwan.database.Expression;
+import static org.aristonis.diwan.database.query.ErrorAsserts.assertCode;
 import static org.aristonis.diwan.database.query.TestQueries.db;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.Arrays;
@@ -12,6 +12,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.function.Consumer;
 import java.util.function.UnaryOperator;
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
 import org.junit.jupiter.api.Test;
 
 /** Subquery golden SQL per slot. */
@@ -135,9 +136,9 @@ class SubqueryTest {
     @Test
     void whereRowValuesRefusesMismatchedCountsAndUnknownOperators() {
         Builder query = db().table("t");
-        assertThrows(IllegalArgumentException.class,
+        assertCode(DiwanDatabaseErrorCode.ROW_VALUE_COUNT_MISMATCH,
                 () -> query.whereRowValues(Arrays.asList("a", "b"), "=", Collections.singletonList(1)));
-        assertThrows(IllegalArgumentException.class,
+        assertCode(DiwanDatabaseErrorCode.INVALID_WHERE_OPERATOR,
                 () -> query.whereRowValues(Collections.singletonList("a"), "= 1; drop table t; --",
                         Collections.singletonList(1)));
         assertTrue(query.getWheres().isEmpty());

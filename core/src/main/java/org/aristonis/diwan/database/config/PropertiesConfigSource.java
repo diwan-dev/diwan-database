@@ -5,7 +5,6 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.io.Reader;
-import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -15,6 +14,8 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Properties;
 import java.util.Set;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
+import org.aristonis.diwan.database.exception.internal.CoreErrors;
 
 /**
  * A configuration source loaded once from {@code .properties} text, read as UTF-8.
@@ -38,14 +39,14 @@ public final class PropertiesConfigSource implements ConfigSource {
      * @param path the file, never {@code null}
      * @return the loaded source
      * @throws NullPointerException if {@code path} is {@code null}
-     * @throws UncheckedIOException if the file is missing or unreadable; the message names the path
+     * @throws DiwanDatabaseException with code {@code CONFIG_READ_FAILED} if the file is missing or unreadable; the message names the path
      */
     public static PropertiesConfigSource of(Path path) {
         Objects.requireNonNull(path, "path");
         try (Reader reader = Files.newBufferedReader(path, StandardCharsets.UTF_8)) {
             return load(reader);
         } catch (IOException e) {
-            throw new UncheckedIOException("Cannot read config file [" + path + "]", e);
+            throw CoreErrors.configReadFailed("Cannot read config file [" + path + "]", e);
         }
     }
 
@@ -57,14 +58,14 @@ public final class PropertiesConfigSource implements ConfigSource {
      * @param stream the stream positioned at the start of the text, never {@code null}
      * @return the loaded source
      * @throws NullPointerException if {@code stream} is {@code null}
-     * @throws UncheckedIOException if reading fails
+     * @throws DiwanDatabaseException with code {@code CONFIG_READ_FAILED} if reading fails
      */
     public static PropertiesConfigSource of(InputStream stream) {
         Objects.requireNonNull(stream, "stream");
         try {
             return load(new InputStreamReader(stream, StandardCharsets.UTF_8));
         } catch (IOException e) {
-            throw new UncheckedIOException("Cannot read config stream", e);
+            throw CoreErrors.configReadFailed("Cannot read config stream", e);
         }
     }
 
@@ -77,7 +78,7 @@ public final class PropertiesConfigSource implements ConfigSource {
      * @param resource the resource name such as {@code diwan.properties}, never {@code null}
      * @return the loaded source
      * @throws NullPointerException if {@code resource} is {@code null}
-     * @throws UncheckedIOException if the resource is not found or cannot be read; the message
+     * @throws DiwanDatabaseException with code {@code CONFIG_READ_FAILED} if the resource is not found or cannot be read; the message
      *     names the resource
      */
     public static PropertiesConfigSource fromClasspath(String resource) {
@@ -89,7 +90,7 @@ public final class PropertiesConfigSource implements ConfigSource {
             }
             return load(new InputStreamReader(stream, StandardCharsets.UTF_8));
         } catch (IOException e) {
-            throw new UncheckedIOException("Cannot read config resource [" + name + "]", e);
+            throw CoreErrors.configReadFailed("Cannot read config resource [" + name + "]", e);
         }
     }
 

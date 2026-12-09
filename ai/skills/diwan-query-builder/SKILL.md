@@ -75,10 +75,10 @@ connection.transaction { c -> db.on(c).table("accounts")   // inside a transacti
   and `_`. Never build a `whereLike` pattern from user input: `whereLike` takes `%` and `_` as
   wildcards and escapes nothing. Pass `SearchOptions.caseSensitive()` as a third argument for a
   case-sensitive match; the boolean form is deprecated.
-- Row locks need a transaction on PostgreSQL, which throws `IllegalStateException` outside one.
+- Row locks need a transaction on PostgreSQL, which throws a coded `DiwanDatabaseException` outside one.
   SQLite has no row locks: every strength is a no-op there, and `NOWAIT` and `SKIP_LOCKED` are refused.
 - `lock(LockStrength.UPDATE, Duration.ofSeconds(2))` is a timed row lock: PostgreSQL only, inside a
-  transaction, that statement only. SQLite and Android throw `UnsupportedOperationException`.
+  transaction, that statement only. SQLite and Android throw a coded `DiwanDatabaseException`.
 - For money totals use `sumDecimal(column, scale)`: exact on PostgreSQL, a rounded double on SQLite
   (approximate for very large sums). `sum` returns a `Number`.
 - `upsert` needs a unique index on exactly the `uniqueBy` columns, and SQLite 3.24 (Android API 30).

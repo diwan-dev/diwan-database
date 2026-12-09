@@ -10,6 +10,7 @@ import java.util.logging.Logger;
 import org.aristonis.diwan.database.driver.DriverFailureKind;
 import org.aristonis.diwan.database.driver.DriverSession;
 import org.aristonis.diwan.database.driver.LostConnectionStates;
+import org.aristonis.diwan.database.exception.internal.ConnectionErrors;
 import org.aristonis.diwan.database.exception.DriverException;
 
 /** Gives sessions back to the driver without letting a close failure hide the outcome of the work. */
@@ -139,6 +140,6 @@ final class Sessions {
         if (failure instanceof Error) {
             throw (Error) failure;
         }
-        throw new IllegalStateException("Ending the transaction failed", failure);
+        throw ConnectionErrors.unexpectedCheckedFailure("Ending the transaction failed", failure);
     }
 }

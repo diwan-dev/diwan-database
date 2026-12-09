@@ -3,6 +3,7 @@ package org.aristonis.diwan.database.query;
 import org.aristonis.diwan.database.Rows;
 import org.aristonis.diwan.database.Row;
 import org.aristonis.diwan.database.Expression;
+import static org.aristonis.diwan.database.query.ErrorAsserts.assertCode;
 import static org.aristonis.diwan.database.query.RecordingConnection.row;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -14,6 +15,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
 import org.junit.jupiter.api.Test;
 
 class BuilderExecutionTest {
@@ -177,7 +179,7 @@ class BuilderExecutionTest {
 
     @Test
     void insertGetIdIsLeftToTheDatabaseProcessor() {
-        assertThrows(UnsupportedOperationException.class, () -> db.db().table("t").insertGetId(row("a", 1)));
+        assertCode(DiwanDatabaseErrorCode.UNSUPPORTED_BY_DRIVER, () -> db.db().table("t").insertGetId(row("a", 1)));
     }
 
     @Test
@@ -239,9 +241,9 @@ class BuilderExecutionTest {
     void nonNumericOrNonFiniteAmountsAreRejected() {
         Builder query = db.db().table("t");
 
-        assertThrows(IllegalArgumentException.class, () -> query.increment("n", Double.NaN));
-        assertThrows(IllegalArgumentException.class, () -> query.decrement("n", Double.POSITIVE_INFINITY));
-        assertThrows(IllegalArgumentException.class,
+        assertCode(DiwanDatabaseErrorCode.INVALID_INCREMENT_AMOUNT, () -> query.increment("n", Double.NaN));
+        assertCode(DiwanDatabaseErrorCode.INVALID_INCREMENT_AMOUNT, () -> query.decrement("n", Double.POSITIVE_INFINITY));
+        assertCode(DiwanDatabaseErrorCode.INVALID_INCREMENT_AMOUNT,
                 () -> query.increment("n", new java.util.concurrent.atomic.AtomicInteger(1)));
         assertTrue(db.calls.isEmpty());
     }

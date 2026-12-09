@@ -15,7 +15,10 @@ import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.Collections;
 import org.aristonis.diwan.database.eloquent.TestModels.User;
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.function.Executable;
 
 class ModelAttributesTest {
 
@@ -160,6 +163,12 @@ class ModelAttributesTest {
         assertEquals(Collections.emptyMap(), user.getOriginal());
     }
 
+    private static void assertNotConvertible(Executable read) {
+        DiwanDatabaseException failure = assertThrows(DiwanDatabaseException.class, read);
+
+        assertEquals(DiwanDatabaseErrorCode.VALUE_NOT_CONVERTIBLE, failure.errorCode());
+    }
+
     @Test
     void typedGettersConvertLeniently() {
         User user = new User();
@@ -182,11 +191,11 @@ class ModelAttributesTest {
         assertNull(user.getBigDecimal("none"));
         assertNull(user.getBoolean("none"));
         assertNull(user.getInstant("none"));
-        assertThrows(IllegalArgumentException.class, () -> user.getLong("text"));
-        assertThrows(IllegalArgumentException.class, () -> user.getBoolean("text"));
-        assertThrows(IllegalArgumentException.class, () -> user.getBigDecimal("text"));
-        assertThrows(IllegalArgumentException.class, () -> user.getInstant("text"));
-        assertThrows(IllegalArgumentException.class, () -> user.getLong("d"));
+        assertNotConvertible(() -> user.getLong("text"));
+        assertNotConvertible(() -> user.getBoolean("text"));
+        assertNotConvertible(() -> user.getBigDecimal("text"));
+        assertNotConvertible(() -> user.getInstant("text"));
+        assertNotConvertible(() -> user.getLong("d"));
     }
 
     @Test
@@ -194,7 +203,8 @@ class ModelAttributesTest {
         User user = new User();
         user.setRawAttributes(row("n", Long.MAX_VALUE));
 
-        assertThrows(IllegalArgumentException.class, () -> user.getInteger("n"));
+        assertEquals(DiwanDatabaseErrorCode.ATTRIBUTE_OUT_OF_RANGE,
+                assertThrows(DiwanDatabaseException.class, () -> user.getInteger("n")).errorCode());
     }
 
     @Test

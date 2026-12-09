@@ -12,6 +12,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.sqlite.SQLiteDataSource;
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 
 /** An unknown operator on a date-based where matches nothing and cannot widen the query. */
 class SQLiteDateOperatorTest {
@@ -57,7 +59,12 @@ class SQLiteDateOperatorTest {
 
     @Test
     void whereDayAndWhereMonthWithAnUnknownOperatorAreRefused() {
-        assertThrows(IllegalArgumentException.class, () -> db.table("posts").whereDay("created_at", INJECTION, 2));
-        assertThrows(IllegalArgumentException.class, () -> db.table("posts").whereMonth("created_at", INJECTION, 1));
+        DiwanDatabaseException day = assertThrows(DiwanDatabaseException.class,
+                () -> db.table("posts").whereDay("created_at", INJECTION, 2));
+        DiwanDatabaseException month = assertThrows(DiwanDatabaseException.class,
+                () -> db.table("posts").whereMonth("created_at", INJECTION, 1));
+
+        assertEquals(DiwanDatabaseErrorCode.INVALID_DATE_PART, day.errorCode());
+        assertEquals(DiwanDatabaseErrorCode.INVALID_DATE_PART, month.errorCode());
     }
 }

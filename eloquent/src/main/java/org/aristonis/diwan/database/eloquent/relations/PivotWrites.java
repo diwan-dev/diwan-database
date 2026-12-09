@@ -11,7 +11,9 @@ import java.util.function.Supplier;
 import java.util.function.ToIntFunction;
 import org.aristonis.diwan.database.eloquent.EloquentBuilder;
 import org.aristonis.diwan.database.eloquent.Model;
+import org.aristonis.diwan.database.eloquent.exception.internal.RelationErrors;
 import org.aristonis.diwan.database.eloquent.internal.Access;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.aristonis.diwan.database.query.Builder;
 import org.aristonis.diwan.database.query.QueryFactory;
 import org.aristonis.diwan.database.support.Inflector;
@@ -70,9 +72,9 @@ abstract class PivotWrites<R extends Model> extends PivotReads<R> {
      * @param ids an id, a related model, a collection or array of either, or a map from id to the pivot
      *     attributes of that id; an empty collection writes nothing
      * @throws NullPointerException if {@code ids} is {@code null}
-     * @throws IllegalArgumentException if an id is {@code null}, a model has no related key, rows name
+     * @throws DiwanDatabaseException if an id is {@code null}, a model has no related key, rows name
      *     different columns, or an attribute name contains a dot
-     * @throws IllegalStateException if the parent has no key value
+     * @throws DiwanDatabaseException if the parent has no key value
      */
     public void attach(Object ids) {
         attach(ids, Collections.<String, Object>emptyMap(), true);
@@ -86,8 +88,8 @@ abstract class PivotWrites<R extends Model> extends PivotReads<R> {
      * @param attributes the pivot attributes written for every id, never {@code null}; they win over the
      *     attributes given per id
      * @throws NullPointerException if an argument is {@code null}
-     * @throws IllegalArgumentException as {@link #attach(Object)}
-     * @throws IllegalStateException if the parent has no key value
+     * @throws DiwanDatabaseException as {@link #attach(Object)}
+     * @throws DiwanDatabaseException if the parent has no key value
      */
     public void attach(Object ids, Map<String, ?> attributes) {
         attach(ids, attributes, true);
@@ -102,8 +104,8 @@ abstract class PivotWrites<R extends Model> extends PivotReads<R> {
      * @param attributes the pivot attributes written for every id, never {@code null}
      * @param touch whether to touch the owners afterwards, after the commit
      * @throws NullPointerException if {@code ids} or {@code attributes} is {@code null}
-     * @throws IllegalArgumentException as {@link #attach(Object)}
-     * @throws IllegalStateException if the parent has no key value
+     * @throws DiwanDatabaseException as {@link #attach(Object)}
+     * @throws DiwanDatabaseException if the parent has no key value
      * @throws org.aristonis.diwan.database.exception.QueryException if the database refuses an insert, such as a
      *     unique index on an id already linked
      */
@@ -121,7 +123,7 @@ abstract class PivotWrites<R extends Model> extends PivotReads<R> {
      * touches the owners afterwards.
      *
      * @return the number of rows deleted
-     * @throws IllegalStateException if the parent has no key value
+     * @throws DiwanDatabaseException if the parent has no key value
      */
     public int detach() {
         int removed = usingClass() == null ? newPivotQuery().delete() : deletePivots(newPivotQuery());
@@ -135,8 +137,8 @@ abstract class PivotWrites<R extends Model> extends PivotReads<R> {
      * @param ids the ids, as for {@link #attach(Object)}
      * @return the number of rows deleted
      * @throws NullPointerException if {@code ids} is {@code null}
-     * @throws IllegalArgumentException if an id is {@code null} or a model has no related key
-     * @throws IllegalStateException if the parent has no key value
+     * @throws DiwanDatabaseException if an id is {@code null} or a model has no related key
+     * @throws DiwanDatabaseException if the parent has no key value
      */
     public int detach(Object ids) {
         return detach(ids, true);
@@ -151,8 +153,8 @@ abstract class PivotWrites<R extends Model> extends PivotReads<R> {
      * @param touch whether to touch the owners afterwards, after the commit
      * @return the number of rows deleted
      * @throws NullPointerException if {@code ids} is {@code null}
-     * @throws IllegalArgumentException if an id is {@code null} or a model has no related key
-     * @throws IllegalStateException if the parent has no key value
+     * @throws DiwanDatabaseException if an id is {@code null} or a model has no related key
+     * @throws DiwanDatabaseException if the parent has no key value
      */
     public int detach(Object ids, boolean touch) {
         int removed = detachInternal(PivotRecords.parse(ids, getRelatedKeyName()).ids());
@@ -169,8 +171,8 @@ abstract class PivotWrites<R extends Model> extends PivotReads<R> {
      * @param attributes the columns and values to set, never {@code null}
      * @return the number of rows updated; with a {@code using} class the number of pivots that changed
      * @throws NullPointerException if an argument is {@code null}
-     * @throws IllegalArgumentException if an attribute name contains a dot or an id is invalid
-     * @throws IllegalStateException if the parent has no key value
+     * @throws DiwanDatabaseException if an attribute name contains a dot or an id is invalid
+     * @throws DiwanDatabaseException if the parent has no key value
      */
     public int updateExistingPivot(Object id, Map<String, ?> attributes) {
         return updateExistingPivot(id, attributes, true);
@@ -186,8 +188,8 @@ abstract class PivotWrites<R extends Model> extends PivotReads<R> {
      * @param touch whether to touch the owners afterwards, after the commit
      * @return the number of rows updated; with a {@code using} class the number of pivots that changed
      * @throws NullPointerException if an argument is {@code null}
-     * @throws IllegalArgumentException if an attribute name contains a dot or an id is invalid
-     * @throws IllegalStateException if the parent has no key value
+     * @throws DiwanDatabaseException if an attribute name contains a dot or an id is invalid
+     * @throws DiwanDatabaseException if the parent has no key value
      */
     public int updateExistingPivot(Object id, Map<String, ?> attributes, boolean touch) {
         int updated = updateInternal(id, attributes);
@@ -250,7 +252,7 @@ abstract class PivotWrites<R extends Model> extends PivotReads<R> {
      * in the order they were declared, then the parent's key.
      *
      * @return a new core query, never {@code null}
-     * @throws IllegalStateException if the parent has no key value
+     * @throws DiwanDatabaseException if the parent has no key value
      */
     public final Builder newPivotQuery() {
         Builder query = newPivotStatement();
@@ -282,7 +284,7 @@ abstract class PivotWrites<R extends Model> extends PivotReads<R> {
      * accepts every column.
      *
      * @param attributes the columns and values being written, never {@code null}
-     * @throws IllegalArgumentException if the relation refuses one of the values
+     * @throws DiwanDatabaseException if the relation refuses one of the values
      */
     void checkPivotAttributes(Map<String, ?> attributes) {
     }
@@ -334,15 +336,15 @@ abstract class PivotWrites<R extends Model> extends PivotReads<R> {
      * Returns the parent's key value.
      *
      * @return the value, never {@code null}
-     * @throws IllegalStateException if the parent has no key value
+     * @throws DiwanDatabaseException if the parent has no key value
      */
     Object requireParentKey() {
         Object key = getParent().getAttribute(getParentKeyName());
         if (key == null) {
             String name = getRelationName() == null ? getTable() : getRelationName();
-            throw new IllegalStateException("Cannot write through relation [" + name + "] of ["
+            throw RelationErrors.modelKeyMissing("Cannot write through relation [" + name + "] of ["
                     + getParent().getClass().getName() + "]: the parent has no [" + getParentKeyName()
-                    + "] value; save the parent first");
+                    + "] value; save the parent first", getParent().getClass().getName());
         }
         return key;
     }
@@ -352,7 +354,7 @@ abstract class PivotWrites<R extends Model> extends PivotReads<R> {
      * the relation keeps, and the values of {@code withPivotValue}, in write order.
      *
      * @return a new map in column order
-     * @throws IllegalStateException if the parent has no key value
+     * @throws DiwanDatabaseException if the parent has no key value
      */
     Map<String, Object> recordTail() {
         Map<String, Object> tail = new LinkedHashMap<>();
@@ -394,7 +396,7 @@ abstract class PivotWrites<R extends Model> extends PivotReads<R> {
      * Inserts rows built by {@link PivotRecords#record}. More than one statement runs in a transaction.
      *
      * @param rows the rows, all with the same columns; an empty list writes nothing
-     * @throws IllegalArgumentException if two rows name different columns, or the relation refuses a
+     * @throws DiwanDatabaseException if two rows name different columns, or the relation refuses a
      *     value through {@link #checkPivotAttributes}
      */
     void attachInternal(List<Map<String, Object>> rows) {
@@ -529,7 +531,7 @@ abstract class PivotWrites<R extends Model> extends PivotReads<R> {
      * @param set the parsed ids with their attributes, never {@code null}
      * @param ids the ids to build a row for, in order, never {@code null}
      * @return the rows, never {@code null}
-     * @throws IllegalArgumentException if an attribute name is dotted
+     * @throws DiwanDatabaseException if an attribute name is dotted
      */
     final List<Map<String, Object>> recordsFor(PivotRecords.IdSet set, List<Object> ids) {
         if (ids.isEmpty()) {

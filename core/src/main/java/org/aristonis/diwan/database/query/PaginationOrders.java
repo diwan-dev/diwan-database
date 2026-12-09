@@ -11,6 +11,7 @@ import java.util.Set;
 import java.util.function.Function;
 import org.aristonis.diwan.database.Row;
 import org.aristonis.diwan.database.Rows;
+import org.aristonis.diwan.database.exception.internal.QueryErrors;
 import org.aristonis.diwan.database.internal.ResultRows;
 
 /**
@@ -43,7 +44,7 @@ final class PaginationOrders {
             }
         }
         if (columns.isEmpty()) {
-            throw new IllegalStateException("Cursor pagination needs at least one order by a column");
+            throw QueryErrors.cursorOrderRequired("Cursor pagination needs at least one order by a column");
         }
         return Collections.unmodifiableList(columns);
     }
@@ -55,7 +56,7 @@ final class PaginationOrders {
             names.add(order.column());
         }
         if (!names.equals(cursor.parameters().keySet())) {
-            throw new IllegalArgumentException("The cursor does not match the query's order columns " + names);
+            throw QueryErrors.cursorOrderMismatch("The cursor does not match the query's order columns " + names);
         }
     }
 

@@ -20,6 +20,8 @@ import org.aristonis.diwan.database.jdbc.DriverManagerDataSource;
 import org.aristonis.diwan.database.manager.ConnectionConfig;
 import org.aristonis.diwan.database.manager.Connector;
 import org.aristonis.diwan.database.exception.DatabaseConfigException;
+import org.aristonis.diwan.database.exception.DriverException;
+import org.aristonis.diwan.database.jdbc.JdbcFailures;
 import org.aristonis.diwan.database.migrations.FileMigrationLock;
 import org.aristonis.diwan.database.migrations.MigrationLock;
 import org.aristonis.diwan.database.query.QueryFactory;
@@ -76,6 +78,7 @@ public final class SQLiteConnector implements Connector {
 
     private static final Logger LOGGER = Logger.getLogger(SQLiteConnector.class.getName());
     private static final String URL_PREFIX = "jdbc:sqlite:";
+    private static final String SQLITE_PRODUCT = "SQLite";
     private static final String FILE_SCHEME = "file:";
     private static final String FOREIGN_KEYS = "foreign_keys";
     private static final String BUSY_TIMEOUT = "busy_timeout";
@@ -109,7 +112,7 @@ public final class SQLiteConnector implements Connector {
      *     is not a positive duration, if both are set and differ, if the read side is an in-memory
      *     database, if a read {@code url} does not start with {@code jdbc:sqlite:}, or if the database is
      *     in memory and a read side is set
-     * @throws IllegalStateException if the in-memory database cannot be opened
+     * @throws DriverException if the in-memory database cannot be opened
      */
     @Override
     public Connection connect(ConnectionConfig config, DataSource dataSource) {
@@ -326,8 +329,9 @@ public final class SQLiteConnector implements Connector {
         try {
             real = newDataSource(config, url).getConnection();
         } catch (SQLException e) {
-            throw new IllegalStateException(
-                    "Cannot open the in-memory database of connection [" + config.name() + "]", e);
+            throw new DriverException(
+                    "Cannot open the in-memory database of connection [" + config.name() + "]",
+                    JdbcFailures.translate(e, SQLITE_PRODUCT).kinds(), e);
         }
         return new SingleConnectionDataSource(config.name(), real, timeout);
     }

@@ -1,5 +1,7 @@
 package org.aristonis.diwan.database.query;
 
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
+
 /**
  * The settings of an escaped text search such as {@link Builder#whereContains(String, String,
  * SearchOptions)}: today only whether the match respects case.
@@ -9,7 +11,7 @@ package org.aristonis.diwan.database.query;
  * {@code with} method, so a setting added in a later release never breaks existing callers.
  *
  * @apiNote A grammar that cannot honour a setting refuses the query with an
- *     {@link UnsupportedOperationException} that names the setting and the grammar; a setting is
+ *     {@link DiwanDatabaseException} that names the setting and the grammar; a setting is
  *     never ignored silently.
  */
 public final class SearchOptions {

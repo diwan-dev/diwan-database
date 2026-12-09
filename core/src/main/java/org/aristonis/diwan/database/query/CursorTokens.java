@@ -20,6 +20,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.UUID;
 import java.util.regex.Pattern;
+import org.aristonis.diwan.database.exception.internal.QueryErrors;
 
 /**
  * Writes and reads the cursor token: base64url without padding of UTF-8 text whose first line is
@@ -66,7 +67,8 @@ final class CursorTokens {
         if (value == null || typeOf(value) != 0) {
             return value;
         }
-        throw new IllegalArgumentException("A cursor cannot hold a value of type " + value.getClass().getName());
+        throw QueryErrors.unsupportedCursorValue("A cursor cannot hold a value of type " + value.getClass().getName(),
+                value.getClass().getName());
     }
 
     static String encode(Map<String, Object> parameters, boolean pointsToNextItems) {
@@ -82,25 +84,25 @@ final class CursorTokens {
 
     static Cursor decode(String token) {
         if (token.length() > MAX_TOKEN_LENGTH) {
-            throw new IllegalArgumentException(INVALID + ": too long");
+            throw QueryErrors.invalidCursorToken(INVALID + ": too long");
         }
         String[] lines = text(token).split("\n", -1);
         boolean isNext = NEXT.equals(lines[0]);
         if (!isNext && !PREVIOUS.equals(lines[0])) {
-            throw new IllegalArgumentException(INVALID + ": no direction");
+            throw QueryErrors.invalidCursorToken(INVALID + ": no direction");
         }
         if (lines.length < 2) {
-            throw new IllegalArgumentException(INVALID + ": no parameters");
+            throw QueryErrors.invalidCursorToken(INVALID + ": no parameters");
         }
         Map<String, Object> parameters = new LinkedHashMap<>();
         for (int i = 1; i < lines.length; i++) {
             String[] parts = lines[i].split("\t", -1);
             if (parts.length != 3 || parts[1].length() != 1) {
-                throw new IllegalArgumentException(INVALID + ": malformed parameter");
+                throw QueryErrors.invalidCursorToken(INVALID + ": malformed parameter");
             }
             String name = unpercent(parts[0]);
             if (parameters.containsKey(name)) {
-                throw new IllegalArgumentException(INVALID + ": repeated parameter");
+                throw QueryErrors.invalidCursorToken(INVALID + ": repeated parameter");
             }
             parameters.put(name, value(parts[1].charAt(0), parts[2]));
         }
@@ -112,18 +114,18 @@ final class CursorTokens {
         try {
             bytes = Base64.getUrlDecoder().decode(token);
         } catch (IllegalArgumentException e) {
-            throw new IllegalArgumentException(INVALID + ": not base64url", e);
+            throw QueryErrors.invalidCursorToken(INVALID + ": not base64url", e);
         }
         // The decoder ignores padding and the unused low bits of the last character, so one value
         // has many spellings; only the one encode() writes is accepted.
         if (!Base64.getUrlEncoder().withoutPadding().encodeToString(bytes).equals(token)) {
-            throw new IllegalArgumentException(INVALID + ": not canonical base64url");
+            throw QueryErrors.invalidCursorToken(INVALID + ": not canonical base64url");
         }
         try {
             return StandardCharsets.UTF_8.newDecoder().onMalformedInput(CodingErrorAction.REPORT)
                     .onUnmappableCharacter(CodingErrorAction.REPORT).decode(ByteBuffer.wrap(bytes)).toString();
         } catch (CharacterCodingException e) {
-            throw new IllegalArgumentException(INVALID + ": not UTF-8", e);
+            throw QueryErrors.invalidCursorToken(INVALID + ": not UTF-8", e);
         }
     }
 
@@ -142,7 +144,7 @@ final class CursorTokens {
                     return bool(text);
                 case 'z':
                     if (!text.isEmpty()) {
-                        throw new IllegalArgumentException(INVALID + ": null with a value");
+                        throw QueryErrors.invalidCursorToken(INVALID + ": null with a value");
                     }
                     return null;
                 case 't':
@@ -160,17 +162,21 @@ final class CursorTokens {
                 case 'c':
                     return LocalTime.parse(text);
                 default:
-                    throw new IllegalArgumentException(INVALID + ": unknown type");
+                    throw QueryErrors.invalidCursorToken(INVALID + ": unknown type");
             }
         } catch (DateTimeException e) {
-            throw new IllegalArgumentException(INVALID + ": bad date or time", e);
+            throw QueryErrors.invalidCursorToken(INVALID + ": bad date or time", e);
+        } catch (IllegalArgumentException e) {
+            // BigDecimal and UUID parsing reject a bad value with the JDK type; a token is refused the same way
+            // whatever part of it is broken.
+            throw QueryErrors.invalidCursorToken(INVALID + ": bad value", e);
         }
     }
 
     // Long.parseLong also takes a leading '+' and non-ASCII digits; only encode()'s form is accepted.
     private static Long integer(String text) {
         if (!INTEGER.matcher(text).matches()) {
-            throw new IllegalArgumentException(INVALID + ": bad integer");
+            throw QueryErrors.invalidCursorToken(INVALID + ": bad integer");
         }
         return Long.parseLong(text);
     }
@@ -181,7 +187,7 @@ final class CursorTokens {
         BigDecimal value = new BigDecimal(text);
         if (Math.abs((long) value.scale()) > MAX_DECIMAL_SCALE
                 || (long) value.precision() - value.scale() > MAX_DECIMAL_SCALE) {
-            throw new IllegalArgumentException(INVALID + ": decimal out of range");
+            throw QueryErrors.invalidCursorToken(INVALID + ": decimal out of range");
         }
         return value;
     }
@@ -189,11 +195,11 @@ final class CursorTokens {
     // Double.parseDouble also takes hex, a d or f suffix, spaces, NaN and Infinity.
     private static Double real(String text) {
         if (!REAL.matcher(text).matches()) {
-            throw new IllegalArgumentException(INVALID + ": bad number");
+            throw QueryErrors.invalidCursorToken(INVALID + ": bad number");
         }
         double value = Double.parseDouble(text);
         if (Double.isInfinite(value)) {
-            throw new IllegalArgumentException(INVALID + ": number out of range");
+            throw QueryErrors.invalidCursorToken(INVALID + ": number out of range");
         }
         return value;
     }
@@ -205,14 +211,14 @@ final class CursorTokens {
         if ("false".equals(text)) {
             return Boolean.FALSE;
         }
-        throw new IllegalArgumentException(INVALID + ": bad boolean");
+        throw QueryErrors.invalidCursorToken(INVALID + ": bad boolean");
     }
 
     // UUID.fromString accepts short groups such as "1-2-3-4-5"; only the canonical form round-trips.
     private static UUID uuid(String text) {
         UUID uuid = UUID.fromString(text);
         if (!uuid.toString().equals(text)) {
-            throw new IllegalArgumentException(INVALID + ": bad UUID");
+            throw QueryErrors.invalidCursorToken(INVALID + ": bad UUID");
         }
         return uuid;
     }
@@ -259,7 +265,7 @@ final class CursorTokens {
         try {
             return URLEncoder.encode(text, UTF_8);
         } catch (UnsupportedEncodingException e) {
-            throw new IllegalStateException("UTF-8 is always supported", e);
+            throw QueryErrors.utf8Unavailable("UTF-8 is always supported", e);
         }
     }
 
@@ -267,7 +273,7 @@ final class CursorTokens {
         try {
             return URLDecoder.decode(text, UTF_8);
         } catch (UnsupportedEncodingException e) {
-            throw new IllegalStateException("UTF-8 is always supported", e);
+            throw QueryErrors.utf8Unavailable("UTF-8 is always supported", e);
         }
     }
 }

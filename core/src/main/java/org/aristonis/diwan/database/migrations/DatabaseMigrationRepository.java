@@ -1,5 +1,9 @@
 package org.aristonis.diwan.database.migrations;
 
+import org.aristonis.diwan.database.exception.internal.ConnectionErrors;
+import org.aristonis.diwan.database.exception.internal.MigrationErrors;
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.aristonis.diwan.database.migrations.internal.MigrationNames;
 import org.aristonis.diwan.database.migrations.internal.MigrationTableSql;
 import java.util.ArrayList;
@@ -67,8 +71,8 @@ public final class DatabaseMigrationRepository implements MigrationRepository {
      * @param schema the schema builder of the connection that holds the table, never {@code null};
      *     the connection's table prefix is added to the name
      * @throws NullPointerException if {@code schema} is {@code null}
-     * @throws IllegalArgumentException if the prefixed name breaks the rule of
-     *     {@link #DatabaseMigrationRepository(Schema, String)}
+     * @throws DiwanDatabaseException with code {@code INVALID_MIGRATIONS_TABLE_NAME} if the prefixed name
+     *     breaks the rule of {@link #DatabaseMigrationRepository(Schema, String)}
      */
     public DatabaseMigrationRepository(Schema schema) {
         this(schema, DEFAULT_TABLE);
@@ -81,8 +85,9 @@ public final class DatabaseMigrationRepository implements MigrationRepository {
      *     the connection's table prefix is added to the name
      * @param table the table name without prefix, never {@code null}
      * @throws NullPointerException if an argument is {@code null}
-     * @throws IllegalArgumentException if the prefixed name is not lowercase letters, digits and
-     *     underscores starting with a letter or underscore, or is longer than 63 characters
+     * @throws DiwanDatabaseException with code {@code INVALID_MIGRATIONS_TABLE_NAME} if the prefixed name
+     *     is not lowercase letters, digits and underscores starting with a letter or underscore, or is
+     *     longer than 63 characters
      */
     public DatabaseMigrationRepository(Schema schema, String table) {
         this(schema, table, null);
@@ -97,8 +102,9 @@ public final class DatabaseMigrationRepository implements MigrationRepository {
      * @param group the group name, or {@code null} for the rows that belong to no group; lowercase
      *     letters, digits and underscores, 1 to 63 characters
      * @throws NullPointerException if {@code schema} or {@code table} is {@code null}
-     * @throws IllegalArgumentException if the prefixed table name breaks the rule of
-     *     {@link #DatabaseMigrationRepository(Schema, String)}, or the group name breaks the rule above
+     * @throws DiwanDatabaseException with code {@code INVALID_MIGRATIONS_TABLE_NAME} if the prefixed table
+     *     name breaks the rule of {@link #DatabaseMigrationRepository(Schema, String)}, or
+     *     {@code INVALID_MIGRATION_GROUP_NAME} if the group name breaks the rule above
      */
     public DatabaseMigrationRepository(Schema schema, String table, String group) {
         this(schema, table, group, null);
@@ -126,8 +132,8 @@ public final class DatabaseMigrationRepository implements MigrationRepository {
      * @param other the schema builder to use, never {@code null}
      * @return a new repository, never {@code null}
      * @throws NullPointerException if {@code other} is {@code null}
-     * @throws IllegalArgumentException if the prefix of {@code other}'s connection makes the table
-     *     name invalid
+     * @throws DiwanDatabaseException with code {@code INVALID_MIGRATIONS_TABLE_NAME} if the prefix of
+     *     {@code other}'s connection makes the table name invalid
      */
     public DatabaseMigrationRepository on(Schema other) {
         Objects.requireNonNull(other, "other");
@@ -186,7 +192,7 @@ public final class DatabaseMigrationRepository implements MigrationRepository {
     @Override
     public List<MigrationEntry> getMigrations(int steps) {
         if (steps < 1) {
-            throw new IllegalArgumentException("Steps must be at least 1");
+            throw MigrationErrors.invalidSteps("Steps must be at least 1");
         }
         MigrationTableSql sql = sql();
         if (!sql.isReadable()) {
@@ -232,11 +238,12 @@ public final class DatabaseMigrationRepository implements MigrationRepository {
      * <p>On PostgreSQL a failed insert aborts the surrounding transaction, so the clash text may not
      * be readable there; the name check before any migration runs is the main guard.
      *
-     * @throws IllegalStateException if the table has no {@code checksum} column because it was
-     *     created before checksums existed, or the repository has a group and the table has no
-     *     {@code group_name} column (call {@link #ensureGroupColumn()} first); the message gives the
-     *     one statement to run. Also if another group already holds a migration of this name; the
-     *     message names the migration and both groups
+     * @throws DiwanDatabaseException with code {@code MIGRATIONS_TABLE_OUTDATED} if the table has no
+     *     {@code checksum} column because it was created before checksums existed, or the repository has
+     *     a group and the table has no {@code group_name} column (call {@link #ensureGroupColumn()}
+     *     first); the message gives the one statement to run. With code
+     *     {@code MIGRATION_ALREADY_RECORDED} if another group already holds a migration of this name;
+     *     the message names the migration and both groups
      */
     @Override
     public void log(String name, int batch, String checksum) {
@@ -255,8 +262,9 @@ public final class DatabaseMigrationRepository implements MigrationRepository {
     /**
      * {@inheritDoc}
      *
-     * @throws IllegalStateException if the table has no {@code checksum} column because it was
-     *     created before checksums existed; the message gives the one statement to run
+     * @throws DiwanDatabaseException with code {@code MIGRATIONS_TABLE_OUTDATED} if the table has no
+     *     {@code checksum} column because it was created before checksums existed; the message gives
+     *     the one statement to run
      */
     @Override
     public Map<String, Optional<String>> checksums() {
@@ -275,8 +283,9 @@ public final class DatabaseMigrationRepository implements MigrationRepository {
     /**
      * {@inheritDoc}
      *
-     * @throws IllegalStateException if the table has no {@code checksum} column because it was
-     *     created before checksums existed; the message gives the one statement to run
+     * @throws DiwanDatabaseException with code {@code MIGRATIONS_TABLE_OUTDATED} if the table has no
+     *     {@code checksum} column because it was created before checksums existed; the message gives
+     *     the one statement to run
      */
     @Override
     public void setChecksum(String name, Optional<String> checksum) {
@@ -385,7 +394,8 @@ public final class DatabaseMigrationRepository implements MigrationRepository {
     /**
      * Fails with the statement to run when the table was created before checksums existed.
      *
-     * @throws IllegalStateException if the table exists without a {@code checksum} column
+     * @throws DiwanDatabaseException with code {@code MIGRATIONS_TABLE_OUTDATED} if the table exists without
+     *     a {@code checksum} column
      */
     void requireChecksumColumn() {
         if (!schema.hasColumn(baseTable, "checksum")) {
@@ -401,8 +411,8 @@ public final class DatabaseMigrationRepository implements MigrationRepository {
      * because then no row belongs to a group.
      *
      * @param names the migration names about to be recorded, never {@code null}
-     * @throws IllegalStateException naming the migration and both groups when one of the names is
-     *     recorded in a different group than the repository's
+     * @throws DiwanDatabaseException with code {@code MIGRATION_ALREADY_RECORDED}, naming the migration and
+     *     both groups, when one of the names is recorded in a different group than the repository's
      * @throws QueryException if reading the table fails
      */
     void requireNamesFreeInOtherGroups(Collection<String> names) {
@@ -437,8 +447,8 @@ public final class DatabaseMigrationRepository implements MigrationRepository {
         boolean hasColumn;
         try {
             hasColumn = schema.hasColumn(baseTable, MigrationTableSql.GROUP_COLUMN);
-        } catch (UnsupportedOperationException unsupported) {
-            if (group != null) {
+        } catch (DiwanDatabaseException unsupported) {
+            if (unsupported.errorCode() != DiwanDatabaseErrorCode.UNSUPPORTED_BY_DRIVER || group != null) {
                 throw unsupported;
             }
             return false;
@@ -469,9 +479,10 @@ public final class DatabaseMigrationRepository implements MigrationRepository {
                         throw missingColumn(MigrationTableSql.GROUP_COLUMN, MigrationNames.MAX_GROUP_LENGTH, failure);
                     }
                 }
-            } catch (IllegalStateException named) {
-                throw named;
             } catch (RuntimeException probeFailure) {
+                if (isOutdatedTable(probeFailure)) {
+                    throw probeFailure;
+                }
                 failure.addSuppressed(probeFailure);
                 throw failure;
             }
@@ -496,25 +507,31 @@ public final class DatabaseMigrationRepository implements MigrationRepository {
         return failure;
     }
 
-    private static IllegalStateException clash(String name, String otherGroup, String ourGroup, Throwable cause) {
-        return new IllegalStateException("The migration " + name + " is already recorded in "
+    // The missing-column error is the one probe result that is the answer, not a probe failure.
+    private static boolean isOutdatedTable(RuntimeException failure) {
+        return failure instanceof DiwanDatabaseException
+                && ((DiwanDatabaseException) failure).errorCode() == DiwanDatabaseErrorCode.MIGRATIONS_TABLE_OUTDATED;
+    }
+
+    private static DiwanDatabaseException clash(String name, String otherGroup, String ourGroup, Throwable cause) {
+        return MigrationErrors.migrationAlreadyRecorded("The migration " + name + " is already recorded in "
                 + describe(otherGroup) + ", so it cannot be recorded in " + describe(ourGroup)
-                + "; migration names must be unique across groups", cause);
+                + "; migration names must be unique across groups", name, cause);
     }
 
     private static String describe(String groupName) {
         return groupName == null ? "no group" : "group " + groupName;
     }
 
-    private IllegalStateException missingColumn(String column, int length, Throwable cause) {
+    private DiwanDatabaseException missingColumn(String column, int length, Throwable cause) {
         String reason = "checksum".equals(column) ? "it was created before checksums existed"
                 : "it was created before migration groups existed; call ensureGroupColumn() first";
-        return new IllegalStateException("The migrations table " + table + " has no " + column + " column; "
-                + reason + ". Run once: alter table " + table + " add column " + column + " varchar(" + length + ")",
-                cause);
+        return MigrationErrors.migrationsTableOutdated("The migrations table " + table + " has no " + column
+                + " column; " + reason + ". Run once: alter table " + table + " add column " + column
+                + " varchar(" + length + ")", table, column, cause);
     }
 
-    private static List<MigrationEntry> entries(Rows rows) {
+    private List<MigrationEntry> entries(Rows rows) {
         List<MigrationEntry> entries = new ArrayList<>(rows.size());
         for (Row row : rows) {
             Object stored = column(row, 2);
@@ -533,12 +550,13 @@ public final class DatabaseMigrationRepository implements MigrationRepository {
                 return value;
             }
         }
-        throw new IllegalStateException("The migrations table returned fewer columns than selected");
+        throw ConnectionErrors.unexpectedDriverResult("The migrations table returned fewer columns than selected");
     }
 
-    private static String text(Object value) {
+    private String text(Object value) {
         if (value == null) {
-            throw new IllegalStateException("The migrations table returned an empty migration name");
+            throw MigrationErrors.migrationsTableUnreadable("The migrations table returned an empty migration name",
+                    table);
         }
         return value.toString();
     }
@@ -553,9 +571,10 @@ public final class DatabaseMigrationRepository implements MigrationRepository {
             try {
                 return Integer.parseInt(((String) value).trim());
             } catch (NumberFormatException e) {
-                throw new IllegalStateException("The migrations table returned a batch that is not a number", e);
+                throw ConnectionErrors.unexpectedDriverResult(
+                        "The migrations table returned a batch that is not a number", e);
             }
         }
-        throw new IllegalStateException("The migrations table returned a batch that is not a number");
+        throw ConnectionErrors.unexpectedDriverResult("The migrations table returned a batch that is not a number");
     }
 }

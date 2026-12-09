@@ -6,6 +6,7 @@ import java.util.Objects;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
 import org.aristonis.diwan.database.Connection;
+import org.aristonis.diwan.database.eloquent.exception.internal.ModelErrors;
 
 /**
  * One registered listener: a callback that sees every event and reacts to the ones it was
@@ -221,7 +222,7 @@ interface EventEntry {
                     observer.replicating(model);
                     return true;
                 default:
-                    throw new IllegalStateException("Unhandled event " + e);
+                    throw ModelErrors.invariantBroken("Unhandled event " + e);
             }
         };
     }

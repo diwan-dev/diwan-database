@@ -5,6 +5,7 @@ import static org.junit.Assert.assertTrue;
 import android.database.sqlite.SQLiteDatabase;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.aristonis.diwan.database.Connection;
 import org.aristonis.diwan.database.TransactionScope;
 import org.junit.After;
@@ -58,7 +59,7 @@ public class AndroidSessionOwnerTest {
             scope.close();
         }
 
-        assertTrue(refusal.get() instanceof IllegalStateException);
+        assertTrue(refusal.get() instanceof DiwanDatabaseException);
         assertTrue(refusal.get().getMessage().contains("belongs to thread " + ownerName));
     }
 }

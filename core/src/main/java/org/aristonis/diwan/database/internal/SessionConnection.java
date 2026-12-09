@@ -11,6 +11,8 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
 import java.util.OptionalInt;
+import org.aristonis.diwan.database.exception.internal.ConnectionErrors;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.aristonis.diwan.database.exception.DriverException;
 import org.aristonis.diwan.database.driver.DriverSession;
 import org.aristonis.diwan.database.driver.RowCursor;
@@ -73,7 +75,7 @@ final class SessionConnection extends AbstractConnection {
 
     private void ensureOpen() {
         if (ended) {
-            throw new IllegalStateException(ENDED_MESSAGE);
+            throw ConnectionErrors.callbackConnectionEnded(ENDED_MESSAGE);
         }
     }
 
@@ -224,13 +226,14 @@ final class SessionConnection extends AbstractConnection {
     /**
      * {@inheritDoc}
      *
-     * @throws UnsupportedOperationException always: a scope may outlive the session callback; use
+     * @throws DiwanDatabaseException always, with code {@code TRANSACTION_API_NOT_AVAILABLE_IN_SESSION}: a scope may
+     *     outlive the session callback; use
      *     {@link #transaction(TransactionCallback)} inside a session
      */
     @Override
     public TransactionScope beginTransaction() {
-        throw new UnsupportedOperationException("beginTransaction is not available inside a session;"
-                + " use transaction(callback)");
+        throw ConnectionErrors.transactionApiNotAvailableInSession(
+                "beginTransaction is not available inside a session; use transaction(callback)");
     }
 
     @Override

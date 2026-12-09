@@ -13,6 +13,9 @@ import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.aristonis.diwan.database.Connection;
 import org.aristonis.diwan.database.config.MapConfigSource;
+import org.aristonis.diwan.database.exception.DatabaseConfigException;
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.aristonis.diwan.database.migrations.MigrationLock;
 import org.aristonis.diwan.database.migrations.Migrator;
 import org.junit.jupiter.api.Test;
@@ -96,8 +99,9 @@ class DatabaseManagerTest {
     void unknownConnectionNameListsTheKnownOnesSorted() {
         DatabaseManager manager = ManagerFixtures.manager(new FakeConnector("fake"), "zeta", "alpha");
 
-        IllegalArgumentException failure = assertThrows(IllegalArgumentException.class,
+        DiwanDatabaseException failure = assertThrows(DiwanDatabaseException.class,
                 () -> manager.connection("nope"));
+        assertEquals(DiwanDatabaseErrorCode.UNKNOWN_CONNECTION, failure.errorCode());
 
         assertTrue(failure.getMessage().contains("[nope]"));
         assertTrue(failure.getMessage().contains("[alpha, zeta]"));
@@ -110,7 +114,8 @@ class DatabaseManagerTest {
         DatabaseManager manager = DatabaseManager.builder().config(config)
                 .connector(new FakeConnector("zed"), new FakeConnector("abc")).build();
 
-        IllegalArgumentException failure = assertThrows(IllegalArgumentException.class, manager::connection);
+        DiwanDatabaseException failure = assertThrows(DiwanDatabaseException.class, manager::connection);
+        assertEquals(DiwanDatabaseErrorCode.NO_CONNECTOR_REGISTERED, failure.errorCode());
 
         assertTrue(failure.getMessage().contains("[ghost]"));
         assertTrue(failure.getMessage().contains("[abc, zed]"));
@@ -140,7 +145,8 @@ class DatabaseManagerTest {
 
         assertEquals(0, connector.connects());
         assertTrue(connector.closed().isEmpty());
-        assertThrows(IllegalArgumentException.class, () -> manager.purge("nope"));
+        assertEquals(DiwanDatabaseErrorCode.UNKNOWN_CONNECTION,
+                assertThrows(DiwanDatabaseException.class, () -> manager.purge("nope")).errorCode());
     }
 
     @Test
@@ -210,7 +216,8 @@ class DatabaseManagerTest {
         DatabaseManager manager = DatabaseManager.builder().config(ManagerFixtures.config("main"))
                 .connector(new FakeConnector("fake")).dataSource("main", () -> null).build();
 
-        assertThrows(IllegalStateException.class, manager::connection);
+        assertEquals(DiwanDatabaseErrorCode.DATA_SOURCE_SUPPLIER_RETURNED_NULL,
+                assertThrows(DiwanDatabaseException.class, manager::connection).errorCode());
     }
 
     @Test
@@ -231,10 +238,14 @@ class DatabaseManagerTest {
         DatabaseManager manager = ManagerFixtures.manager(new FakeConnector("fake"), "main");
         manager.close();
 
-        assertThrows(IllegalStateException.class, manager::connection);
-        assertThrows(IllegalStateException.class, () -> manager.query("main"));
-        assertThrows(IllegalStateException.class, () -> manager.purge("main"));
-        assertThrows(IllegalStateException.class, manager::getDefaultConnection);
+        assertEquals(DiwanDatabaseErrorCode.MANAGER_CLOSED,
+                assertThrows(DiwanDatabaseException.class, manager::connection).errorCode());
+        assertEquals(DiwanDatabaseErrorCode.MANAGER_CLOSED,
+                assertThrows(DiwanDatabaseException.class, () -> manager.query("main")).errorCode());
+        assertEquals(DiwanDatabaseErrorCode.MANAGER_CLOSED,
+                assertThrows(DiwanDatabaseException.class, () -> manager.purge("main")).errorCode());
+        assertEquals(DiwanDatabaseErrorCode.MANAGER_CLOSED,
+                assertThrows(DiwanDatabaseException.class, manager::getDefaultConnection).errorCode());
     }
 
     @Test
@@ -257,7 +268,8 @@ class DatabaseManagerTest {
 
         assertEquals("b", manager.getDefaultConnection());
         assertSame(manager.connection("b"), manager.connection());
-        assertThrows(IllegalArgumentException.class, () -> manager.setDefaultConnection("zzz"));
+        assertEquals(DiwanDatabaseErrorCode.UNKNOWN_CONNECTION,
+                assertThrows(DiwanDatabaseException.class, () -> manager.setDefaultConnection("zzz")).errorCode());
     }
 
     @Test
@@ -287,11 +299,14 @@ class DatabaseManagerTest {
         FakeConnector one = new FakeConnector("fake");
         DatabaseManager.Builder noConfig = DatabaseManager.builder();
 
-        assertThrows(IllegalStateException.class, noConfig::build);
-        assertThrows(IllegalArgumentException.class,
-                () -> DatabaseManager.builder().connector(one, new FakeConnector("fake")));
-        assertThrows(IllegalArgumentException.class, () -> DatabaseManager.builder()
-                .config(ManagerFixtures.config("main")).dataSource("ghost", CountingDataSource::new).build());
+        assertEquals(DiwanDatabaseErrorCode.INVALID_CONFIG,
+                assertThrows(DatabaseConfigException.class, noConfig::build).errorCode());
+        assertEquals(DiwanDatabaseErrorCode.DRIVER_ALREADY_REGISTERED, assertThrows(DiwanDatabaseException.class,
+                () -> DatabaseManager.builder().connector(one, new FakeConnector("fake"))).errorCode());
+        assertEquals(DiwanDatabaseErrorCode.UNKNOWN_CONNECTION,
+                assertThrows(DiwanDatabaseException.class, () -> DatabaseManager.builder()
+                        .config(ManagerFixtures.config("main")).dataSource("ghost", CountingDataSource::new)
+                        .build()).errorCode());
     }
 
     /** Fails every close, to show the manager still closes the rest. */

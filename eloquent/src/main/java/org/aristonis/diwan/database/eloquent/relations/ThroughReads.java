@@ -7,14 +7,17 @@ import java.util.Optional;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
 import org.aristonis.diwan.collection.Enumerable;
-import org.aristonis.diwan.database.eloquent.page.CursorModelPage;
 import org.aristonis.diwan.database.eloquent.EloquentBuilder;
 import org.aristonis.diwan.database.eloquent.Model;
 import org.aristonis.diwan.database.eloquent.ModelCollection;
 import org.aristonis.diwan.database.eloquent.exception.ModelNotFoundException;
-import org.aristonis.diwan.database.eloquent.page.ModelPage;
 import org.aristonis.diwan.database.eloquent.exception.MultipleRecordsFoundException;
+import org.aristonis.diwan.database.eloquent.exception.internal.ModelErrors;
+import org.aristonis.diwan.database.eloquent.exception.internal.RelationErrors;
+import org.aristonis.diwan.database.eloquent.page.CursorModelPage;
+import org.aristonis.diwan.database.eloquent.page.ModelPage;
 import org.aristonis.diwan.database.eloquent.page.SimpleModelPage;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.aristonis.diwan.database.query.Builder;
 import org.aristonis.diwan.database.query.Cursor;
 import org.aristonis.diwan.database.query.Order;
@@ -82,7 +85,7 @@ abstract class ThroughReads<R extends Model, S extends ThroughReads<R, S>> exten
      *
      * @param id the key of the related model
      * @return the model, or empty when the parent has no such related model
-     * @throws IllegalArgumentException if {@code id} is a {@link Collection}
+     * @throws DiwanDatabaseException if {@code id} is a {@link Collection}
      */
     public final Optional<R> find(Object id) {
         return prepared(PivotReads.Select.REPLACE).find(PivotRecords.findKey(id, relatedKey()));
@@ -325,7 +328,7 @@ abstract class ThroughReads<R extends Model, S extends ThroughReads<R, S>> exten
      * {@link EloquentBuilder#lazy(int)} for a slow loop or one that writes.
      *
      * @return the open cursor, never {@code null}
-     * @throws IllegalStateException if eager loads are set on the relation
+     * @throws DiwanDatabaseException if eager loads are set on the relation
      */
     public final QueryCursor<R> cursor() {
         return prepared(PivotReads.Select.APPEND).cursor();
@@ -402,7 +405,7 @@ abstract class ThroughReads<R extends Model, S extends ThroughReads<R, S>> exten
      * {@link EloquentBuilder#cursorPaginate()} does.
      *
      * @return the page, never {@code null}
-     * @throws IllegalStateException if the relation orders by a column not on the related table
+     * @throws DiwanDatabaseException if the relation orders by a column not on the related table
      */
     public final CursorModelPage<R> cursorPaginate() {
         return cursorQuery().cursorPaginate();
@@ -414,7 +417,7 @@ abstract class ThroughReads<R extends Model, S extends ThroughReads<R, S>> exten
      *
      * @param perPage the models per page, at least 1
      * @return the page, never {@code null}
-     * @throws IllegalStateException if the relation orders by a column not on the related table
+     * @throws DiwanDatabaseException if the relation orders by a column not on the related table
      */
     public final CursorModelPage<R> cursorPaginate(int perPage) {
         return cursorQuery().cursorPaginate(perPage);
@@ -427,7 +430,7 @@ abstract class ThroughReads<R extends Model, S extends ThroughReads<R, S>> exten
      * @param perPage the models per page, at least 1
      * @param cursor the cursor from an earlier page, or {@code null} for the first page
      * @return the page, never {@code null}
-     * @throws IllegalStateException if the relation orders by a column not on the related table
+     * @throws DiwanDatabaseException if the relation orders by a column not on the related table
      */
     public final CursorModelPage<R> cursorPaginate(int perPage, Cursor cursor) {
         return cursorQuery().cursorPaginate(perPage, cursor);
@@ -441,11 +444,11 @@ abstract class ThroughReads<R extends Model, S extends ThroughReads<R, S>> exten
      * @return the model, never {@code null}
      * @throws ModelNotFoundException if the far parent has no such related model
      * @throws MultipleRecordsFoundException if the key matches more than one row
-     * @throws IllegalArgumentException if {@code id} is a {@link Collection}
+     * @throws DiwanDatabaseException if {@code id} is a {@link Collection}
      */
     public final R findSole(Object id) {
         if (id instanceof Collection) {
-            throw new IllegalArgumentException("findSole() takes one key");
+            throw ModelErrors.singleKeyRequired("findSole() takes one key");
         }
         Object key = PivotRecords.findKey(id, relatedKey());
         return prepared(PivotReads.Select.REPLACE).where(getRelated().qualifyColumn(relatedKey()), key).sole();
@@ -482,11 +485,11 @@ abstract class ThroughReads<R extends Model, S extends ThroughReads<R, S>> exten
         }
     }
 
-    private IllegalStateException refusal(String column) {
+    private DiwanDatabaseException refusal(String column) {
         String name = getRelationName() != null ? getRelationName() : getRelated().getTable();
-        return new IllegalStateException("cursorPaginate cannot order relation [" + name + "] of ["
+        return RelationErrors.unsupportedCursorOrder("cursorPaginate cannot order relation [" + name + "] of ["
                 + getParent().getClass().getName() + "] by the column [" + column + "]: the cursor reads "
                 + "its value from the related row; qualify the column with the related table ["
-                + getRelated().getTable() + "]");
+                + getRelated().getTable() + "]", getParent().getClass().getName());
     }
 }

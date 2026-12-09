@@ -6,6 +6,8 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
 import java.util.regex.Pattern;
+import org.aristonis.diwan.database.exception.internal.ConnectionErrors;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 
 /**
  * The named savepoints of one JDBC session, kept apart from the session so the name rules and the
@@ -29,16 +31,17 @@ final class JdbcSavepoints {
      * Checks that a name may be used for a new savepoint.
      *
      * @param name the name to check, not {@code null}
-     * @throws IllegalArgumentException if the name is not 1 to 30 ASCII letters, digits or underscores
-     *         not starting with a digit, or a savepoint of that name already exists
+     * @throws DiwanDatabaseException with code {@code INVALID_SAVEPOINT_NAME} if the name is not 1 to 30 ASCII
+     *         letters, digits or underscores not starting with a digit, or with code
+     *         {@code SAVEPOINT_ALREADY_EXISTS} if a savepoint of that name already exists
      */
     void requireNewName(String name) {
         if (!SAVEPOINT_NAME.matcher(name).matches()) {
-            throw new IllegalArgumentException(
+            throw ConnectionErrors.invalidSavepointName(
                     "savepoint name must be 1 to 30 ASCII letters, digits or underscores, not starting with a digit");
         }
         if (savepoints.containsKey(name)) {
-            throw new IllegalArgumentException("savepoint already exists: " + name);
+            throw ConnectionErrors.savepointAlreadyExists("savepoint already exists: " + name, name);
         }
     }
 
@@ -57,13 +60,13 @@ final class JdbcSavepoints {
      *
      * @param name the savepoint's name, not {@code null}
      * @return the savepoint
-     * @throws IllegalArgumentException if no savepoint has that name
+     * @throws DiwanDatabaseException with code {@code SAVEPOINT_NOT_FOUND} if no savepoint has that name
      */
     Savepoint require(String name) {
         Objects.requireNonNull(name, "name");
         Savepoint savepoint = savepoints.get(name);
         if (savepoint == null) {
-            throw new IllegalArgumentException("unknown savepoint: " + name);
+            throw ConnectionErrors.savepointNotFound("unknown savepoint: " + name, name);
         }
         return savepoint;
     }

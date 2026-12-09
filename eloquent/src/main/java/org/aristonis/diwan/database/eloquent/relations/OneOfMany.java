@@ -11,6 +11,8 @@ import java.util.function.Consumer;
 import java.util.regex.Pattern;
 import org.aristonis.diwan.database.eloquent.EloquentBuilder;
 import org.aristonis.diwan.database.eloquent.Model;
+import org.aristonis.diwan.database.eloquent.exception.internal.RelationErrors;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 
 /**
  * The immutable description of a one-of-many relation: the ordered columns with their
@@ -58,7 +60,7 @@ final class OneOfMany {
      * @param alias the explicit join alias, or {@code null} to derive it
      * @return the description, never {@code null}
      * @throws NullPointerException if {@code columns} or {@code pkName} is {@code null}
-     * @throws IllegalArgumentException if {@code columns} is empty, a column is not a plain
+     * @throws DiwanDatabaseException if {@code columns} is empty, a column is not a plain
      *     identifier, an aggregate is not {@code min} or {@code max} in any case, or the alias is
      *     blank
      */
@@ -67,10 +69,10 @@ final class OneOfMany {
         Objects.requireNonNull(columns, "columns");
         Objects.requireNonNull(pkName, "pkName");
         if (columns.isEmpty()) {
-            throw new IllegalArgumentException("ofMany needs at least one column");
+            throw RelationErrors.invalidOfmanyColumns("ofMany needs at least one column");
         }
         if (alias != null && alias.trim().isEmpty()) {
-            throw new IllegalArgumentException("The ofMany alias must not be blank");
+            throw RelationErrors.invalidOfmanyAlias("The ofMany alias must not be blank");
         }
         List<String> names = new ArrayList<>(columns.size() + 1);
         List<String> aggs = new ArrayList<>(columns.size() + 1);
@@ -92,13 +94,13 @@ final class OneOfMany {
      * @param columns the columns, in order, never {@code null} or empty
      * @return the map, never {@code null}
      * @throws NullPointerException if an argument or a column is {@code null}
-     * @throws IllegalArgumentException if {@code columns} is empty
+     * @throws DiwanDatabaseException if {@code columns} is empty
      */
     static LinkedHashMap<String, String> uniform(String aggregate, String... columns) {
         Objects.requireNonNull(aggregate, "aggregate");
         Objects.requireNonNull(columns, "columns");
         if (columns.length == 0) {
-            throw new IllegalArgumentException("ofMany needs at least one column");
+            throw RelationErrors.invalidOfmanyColumns("ofMany needs at least one column");
         }
         LinkedHashMap<String, String> map = new LinkedHashMap<>();
         for (String column : columns) {
@@ -160,12 +162,12 @@ final class OneOfMany {
      * @param newAlias the explicit alias, never {@code null} or blank
      * @return a new description, never {@code null}
      * @throws NullPointerException if {@code newAlias} is {@code null}
-     * @throws IllegalArgumentException if {@code newAlias} is blank
+     * @throws DiwanDatabaseException if {@code newAlias} is blank
      */
     OneOfMany withAlias(String newAlias) {
         Objects.requireNonNull(newAlias, "alias");
         if (newAlias.trim().isEmpty()) {
-            throw new IllegalArgumentException("The ofMany alias must not be blank");
+            throw RelationErrors.invalidOfmanyAlias("The ofMany alias must not be blank");
         }
         return new OneOfMany(new ArrayList<>(columns), new ArrayList<>(aggregates), constraint, newAlias);
     }
@@ -209,7 +211,7 @@ final class OneOfMany {
     private static String requireIdentifier(String column) {
         Objects.requireNonNull(column, "column");
         if (!IDENTIFIER.matcher(column).matches()) {
-            throw new IllegalArgumentException("Invalid column [" + column
+            throw RelationErrors.invalidOfmanyColumns("Invalid column [" + column
                     + "] used within ofMany relation. Use a plain column name without a table or an alias");
         }
         return column;
@@ -218,7 +220,7 @@ final class OneOfMany {
     private static String requireAggregate(String aggregate) {
         String lower = aggregate == null ? null : aggregate.toLowerCase(Locale.ROOT);
         if (!MIN.equals(lower) && !MAX.equals(lower)) {
-            throw new IllegalArgumentException("Invalid aggregate [" + aggregate
+            throw RelationErrors.invalidOfmanyAggregate("Invalid aggregate [" + aggregate
                     + "] used within ofMany relation. Available aggregates: MIN, MAX");
         }
         return lower;

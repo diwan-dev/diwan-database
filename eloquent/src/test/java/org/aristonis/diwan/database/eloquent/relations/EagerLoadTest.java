@@ -1,6 +1,7 @@
 package org.aristonis.diwan.database.eloquent.relations;
 
 import org.aristonis.diwan.database.eloquent.exception.RelationNotFoundException;
+import static org.aristonis.diwan.database.eloquent.ErrorAsserts.assertCode;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -22,9 +23,11 @@ import org.aristonis.diwan.database.eloquent.ModelQuery;
 import org.aristonis.diwan.database.eloquent.internal.Access;
 import org.aristonis.diwan.database.eloquent.relations.RelationModels.Post;
 import org.aristonis.diwan.database.eloquent.relations.RelationModels.User;
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 
 /**
  * The eager loader: path checks, nesting, constraints and chunking, called through the bridge,
@@ -162,7 +165,7 @@ class EagerLoadTest {
     void constrainedLimitRefused() {
         Map<String, Consumer<EloquentBuilder<?>>> eager = Collections.singletonMap("posts", q -> q.limit(3));
 
-        IllegalStateException e = assertThrows(IllegalStateException.class, () -> access.load(users(), eager));
+        DiwanDatabaseException e = assertCode(DiwanDatabaseErrorCode.LIMIT_IN_EAGER_CONSTRAINT, () -> access.load(users(), eager));
 
         assertTrue(e.getMessage().contains("[posts]"), e.getMessage());
     }
@@ -171,7 +174,7 @@ class EagerLoadTest {
     void constrainedOffsetRefused() {
         Map<String, Consumer<EloquentBuilder<?>>> eager = Collections.singletonMap("posts", q -> q.offset(5));
 
-        IllegalStateException e = assertThrows(IllegalStateException.class, () -> access.load(users(), eager));
+        DiwanDatabaseException e = assertCode(DiwanDatabaseErrorCode.LIMIT_IN_EAGER_CONSTRAINT, () -> access.load(users(), eager));
 
         assertTrue(e.getMessage().contains("[posts]"), e.getMessage());
     }
@@ -335,7 +338,7 @@ class EagerLoadTest {
         List<Model> mixed = new ArrayList<>(users());
         mixed.add(TextUser.QUERY.on(db.db).newModel());
 
-        assertThrows(IllegalArgumentException.class, () -> access.load(mixed, paths("posts")));
+        assertCode(DiwanDatabaseErrorCode.MODEL_CLASS_MISMATCH, () -> access.load(mixed, paths("posts")));
     }
 
     @Test
@@ -422,7 +425,7 @@ class EagerLoadTest {
         EloquentBuilder<User> q = User.QUERY.on(db.db).with("posts");
         db.clearLog();
 
-        IllegalStateException e = assertThrows(IllegalStateException.class, q::cursor);
+        DiwanDatabaseException e = assertCode(DiwanDatabaseErrorCode.CURSOR_EAGER_LOAD_UNSUPPORTED, q::cursor);
 
         assertTrue(e.getMessage().contains("lazy()"), e.getMessage());
         assertEquals(Collections.emptyList(), db.sql());
@@ -507,6 +510,6 @@ class EagerLoadTest {
         ModelCollection<Model> collection = (ModelCollection<Model>) Access.eloquent()
                 .newCollection((EloquentBuilder) User.QUERY.on(db.db).query(), mixed);
 
-        assertThrows(IllegalArgumentException.class, () -> collection.load("posts"));
+        assertCode(DiwanDatabaseErrorCode.MODEL_CLASS_MISMATCH, () -> collection.load("posts"));
     }
 }

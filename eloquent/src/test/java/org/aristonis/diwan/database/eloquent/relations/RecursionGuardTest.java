@@ -1,8 +1,8 @@
 package org.aristonis.diwan.database.eloquent.relations;
 
+import static org.aristonis.diwan.database.eloquent.ErrorAsserts.assertCode;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.sql.SQLException;
@@ -16,6 +16,7 @@ import org.aristonis.diwan.database.eloquent.relations.TouchDb.TPost;
 import org.aristonis.diwan.database.eloquent.relations.TouchDb.TUser;
 import org.aristonis.diwan.database.eloquent.relations.RelationModels.Post;
 import org.aristonis.diwan.database.eloquent.relations.RelationModels.User;
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -102,7 +103,7 @@ class RecursionGuardTest {
         user.setRelation("posts", posts);
         user.append("no_such_accessor");
 
-        assertThrows(IllegalStateException.class, post::toMap);
+        assertCode(DiwanDatabaseErrorCode.APPEND_ACCESSOR_MISSING, post::toMap);
         user.withoutAppends();
         Map<String, Object> map = post.toMap();
 

@@ -9,6 +9,8 @@ import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
 import java.util.Locale;
+import org.aristonis.diwan.database.eloquent.exception.internal.CastErrors;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.aristonis.diwan.database.values.Instants;
 
 /**
@@ -98,8 +100,8 @@ public final class CastValues {
      * @param value the raw value; not null
      * @param dateFormat the model's date format, a {@code DateTimeFormatter} pattern
      * @return the moment
-     * @throws IllegalArgumentException if the value is of another type or is text that is not a
-     *     moment
+     * @throws DiwanDatabaseException with code {@code VALUE_NOT_CONVERTIBLE} if the value is of another
+     *     type or is text that is not a moment
      * @throws java.time.DateTimeException if a {@code Long} or {@code Integer} count of
      *     microseconds lies outside the range of {@code Instant}
      */
@@ -114,7 +116,7 @@ public final class CastValues {
         if (value instanceof String) {
             return parseInstant((String) value, dateFormat);
         }
-        throw new IllegalArgumentException("Not a moment: " + value.getClass().getSimpleName());
+        throw CastErrors.valueNotConvertible("Not a moment: " + value.getClass().getSimpleName());
     }
 
     /**
@@ -124,7 +126,8 @@ public final class CastValues {
      * @param text the text to parse; not null
      * @param dateFormat the model's date format, a {@code DateTimeFormatter} pattern
      * @return the moment
-     * @throws IllegalArgumentException if the text matches none of the three forms
+     * @throws DiwanDatabaseException with code {@code VALUE_NOT_CONVERTIBLE} if the text matches none of
+     *     the three forms
      */
     public static Instant parseInstant(String text, String dateFormat) {
         try {
@@ -142,7 +145,7 @@ public final class CastValues {
             return LocalDateTime.parse(text).toInstant(ZoneOffset.UTC);
         } catch (DateTimeParseException e) {
             // Not chained: the parse exception's message quotes the text, which can be personal data.
-            throw new IllegalArgumentException("Not a moment in the format " + dateFormat + " or ISO-8601");
+            throw CastErrors.valueNotConvertible("Not a moment in the format " + dateFormat + " or ISO-8601");
         }
     }
 
@@ -151,32 +154,32 @@ public final class CastValues {
      *
      * @param value the number or numeric text; not null
      * @return the value as a long
-     * @throws IllegalArgumentException if the value is not a whole number, is out of the long
-     *     range, or is of another type
+     * @throws DiwanDatabaseException with code {@code VALUE_NOT_CONVERTIBLE} if the value is not a whole
+     *     number, is out of the long range, or is of another type
      */
     public static Long toLong(Object value) {
         if (value instanceof BigDecimal || value instanceof Double || value instanceof Float || value instanceof String) {
             BigDecimal decimal = decimal(value);
             if (decimal == null) {
-                throw new IllegalArgumentException("Not a whole number: " + describe(value));
+                throw CastErrors.valueNotConvertible("Not a whole number: " + describe(value));
             }
             try {
                 return decimal.longValueExact();
             } catch (ArithmeticException e) {
-                throw new IllegalArgumentException("Not a whole number in the long range: " + describe(value), e);
+                throw CastErrors.valueNotConvertible("Not a whole number in the long range: " + describe(value), e);
             }
         }
         if (value instanceof BigInteger) {
             // bitLength, not longValueExact: the latter needs Android API 31.
             if (((BigInteger) value).bitLength() > Long.SIZE - 1) {
-                throw new IllegalArgumentException("Not in the long range: " + describe(value));
+                throw CastErrors.valueNotConvertible("Not in the long range: " + describe(value));
             }
             return ((BigInteger) value).longValue();
         }
         if (value instanceof Number) {
             return ((Number) value).longValue();
         }
-        throw new IllegalArgumentException("Not a whole number: " + describe(value));
+        throw CastErrors.valueNotConvertible("Not a whole number: " + describe(value));
     }
 
     /**
@@ -184,13 +187,13 @@ public final class CastValues {
      *
      * @param value the number or numeric text; not null
      * @return the exact decimal
-     * @throws IllegalArgumentException if the value is NaN, infinite, text that is not a
-     *     number, or of another type
+     * @throws DiwanDatabaseException with code {@code VALUE_NOT_CONVERTIBLE} if the value is NaN,
+     *     infinite, text that is not a number, or of another type
      */
     public static BigDecimal toBigDecimal(Object value) {
         BigDecimal decimal = value instanceof Number || value instanceof String ? decimal(value) : null;
         if (decimal == null) {
-            throw new IllegalArgumentException("Not a decimal number: " + describe(value));
+            throw CastErrors.valueNotConvertible("Not a decimal number: " + describe(value));
         }
         return decimal;
     }
@@ -203,8 +206,8 @@ public final class CastValues {
      *
      * @param value the raw value; not null
      * @return the boolean
-     * @throws IllegalArgumentException if the value is text of another form, or a number that is
-     *     NaN or infinite
+     * @throws DiwanDatabaseException with code {@code VALUE_NOT_CONVERTIBLE} if the value is text of
+     *     another form, or a number that is NaN or infinite
      */
     public static Boolean toBoolean(Object value) {
         if (value instanceof Boolean) {
@@ -220,7 +223,7 @@ public final class CastValues {
         if ("0".equals(text) || "false".equalsIgnoreCase(text) || text.isEmpty()) {
             return Boolean.FALSE;
         }
-        throw new IllegalArgumentException("Not a boolean: " + describe(value));
+        throw CastErrors.valueNotConvertible("Not a boolean: " + describe(value));
     }
 
     // Only the type: attribute values can be personal data and must not reach logs.

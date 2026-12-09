@@ -10,6 +10,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.sql.SQLException;
 import java.sql.SQLFeatureNotSupportedException;
 import javax.sql.DataSource;
+import org.aristonis.diwan.database.exception.DatabaseConfigException;
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
 import org.junit.jupiter.api.Test;
 
 class DriverManagerDataSourceTest {
@@ -52,7 +54,8 @@ class DriverManagerDataSourceTest {
     @Test
     void rejectsANullOrEmptyUrl() {
         assertThrows(NullPointerException.class, () -> new DriverManagerDataSource(null, "a", "b"));
-        assertThrows(IllegalArgumentException.class, () -> new DriverManagerDataSource("", "a", "b"));
+        assertEquals(DiwanDatabaseErrorCode.INVALID_CONFIG,
+                assertThrows(DatabaseConfigException.class, () -> new DriverManagerDataSource("", "a", "b")).errorCode());
     }
 
     @Test

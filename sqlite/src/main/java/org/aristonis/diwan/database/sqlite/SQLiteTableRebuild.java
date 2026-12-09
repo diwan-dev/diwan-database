@@ -124,8 +124,8 @@ final class SQLiteTableRebuild {
                 break;
             case Command.DROP_FOREIGN:
                 if (!command.has(Command.COLUMNS)) {
-                    throw new UnsupportedOperationException("SQLite foreign keys have no names; drop the key by its"
-                            + " columns with dropForeign(List)");
+                    throw SqliteErrors.unsupportedSchemaChange("SQLite foreign keys have no names; drop the key by"
+                            + " its columns with dropForeign(List)", state.table);
                 }
                 state.dropKey(command.strings(Command.COLUMNS));
                 isRebuildPending = true;
@@ -152,8 +152,8 @@ final class SQLiteTableRebuild {
     private void renameIndex(String from, String to) {
         SQLiteTableState.Index index = state.requireIndex(from);
         if (index.rawSql != null) {
-            throw new UnsupportedOperationException("Index " + from + " is on an expression; drop it and add it"
-                    + " again with rawIndex to rename it");
+            throw SqliteErrors.unsupportedSchemaChange("Index " + from + " is on an expression; drop it and add it"
+                    + " again with rawIndex to rename it", state.table);
         }
         index.name = to;
         inPlace(Arrays.asList("drop index " + grammar.quote(from), createIndex(index)));
@@ -195,9 +195,9 @@ final class SQLiteTableRebuild {
     // A rebuild rewrites only this table, so other tables' keys would still name the old column.
     private void refuseIfReferenced(String column) {
         if (grammar.referencedColumns(connection, state.table).contains(column.toLowerCase(Locale.ROOT))) {
-            throw new UnsupportedOperationException("Column " + column + " of table " + state.table + " is referenced"
-                    + " by another table's foreign key; this SQLite version can only change it by a rebuild, which"
-                    + " would leave that key pointing at the old name");
+            throw SqliteErrors.unsupportedSchemaChange("Column " + column + " of table " + state.table
+                    + " is referenced by another table's foreign key; this SQLite version can only change it by a"
+                    + " rebuild, which would leave that key pointing at the old name", state.table);
         }
     }
 

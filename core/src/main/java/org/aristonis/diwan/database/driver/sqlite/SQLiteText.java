@@ -1,5 +1,7 @@
 package org.aristonis.diwan.database.driver.sqlite;
 
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
+import org.aristonis.diwan.database.exception.internal.CoreErrors;
 import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.time.Instant;
@@ -76,20 +78,20 @@ public final class SQLiteText {
      *
      * @param value the bound value, may be {@code null}
      * @param position the binding's position, from 1, named in the message instead of the value
-     * @throws IllegalArgumentException if the value is a NaN or infinite {@code Double} or
-     *     {@code Float}
+     * @throws DiwanDatabaseException with code {@code NON_FINITE_BINDING} if the value is a NaN or infinite
+     *     {@code Double} or {@code Float}
      */
     public static void refuseNonFinite(Object value, int position) {
         boolean isNonFinite = value instanceof Double && !Double.isFinite((Double) value)
                 || value instanceof Float && !Float.isFinite((Float) value);
         if (isNonFinite) {
-            throw new IllegalArgumentException("Binding " + position + " is not a finite number");
+            throw CoreErrors.nonFiniteBinding("Binding " + position + " is not a finite number");
         }
     }
 
     private static String date(LocalDate date) {
         if (date.getYear() < 0 || date.getYear() > MAX_YEAR) {
-            throw new IllegalArgumentException("SQLite dates must fall in the years 0000 to 9999");
+            throw CoreErrors.dateNotRepresentable("SQLite dates must fall in the years 0000 to 9999");
         }
         return date.toString();
     }

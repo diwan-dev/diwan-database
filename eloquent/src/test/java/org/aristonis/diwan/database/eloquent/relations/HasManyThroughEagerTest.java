@@ -1,5 +1,6 @@
 package org.aristonis.diwan.database.eloquent.relations;
 
+import static org.aristonis.diwan.database.eloquent.ErrorAsserts.assertCode;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
@@ -13,6 +14,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import org.aristonis.diwan.database.eloquent.ModelCollection;
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -69,7 +71,7 @@ class HasManyThroughEagerTest {
 
     @Test
     void eagerLimitIsRefused() {
-        assertThrows(IllegalStateException.class,
+        assertCode(DiwanDatabaseErrorCode.LIMIT_IN_EAGER_CONSTRAINT,
                 () -> ThroughModels.Country.QUERY.on(db.db).with("posts", q -> q.limit(2)).get());
     }
 
@@ -104,7 +106,7 @@ class HasManyThroughEagerTest {
         List<ThroughModels.Post> results = Collections.singletonList(unread);
         HasManyThrough<ThroughModels.Post> relation = country.posts();
 
-        assertThrows(IllegalStateException.class, () -> relation.match(parents, results, "posts"));
+        assertCode(DiwanDatabaseErrorCode.THROUGH_KEY_NOT_RECORDED, () -> relation.match(parents, results, "posts"));
     }
 
     @Test

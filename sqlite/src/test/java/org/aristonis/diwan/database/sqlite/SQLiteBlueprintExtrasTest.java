@@ -10,6 +10,8 @@ import java.util.List;
 import java.util.Optional;
 import org.aristonis.diwan.database.Connection;
 import org.aristonis.diwan.database.LoggedQuery;
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.aristonis.diwan.database.schema.ForeignKeyInfo;
 import org.aristonis.diwan.database.schema.ForeignKeySource;
 import org.aristonis.diwan.database.schema.Schema;
@@ -152,13 +154,17 @@ class SQLiteBlueprintExtrasTest {
                 t.temporary();
             });
 
-            IllegalStateException rebuilt = assertThrows(IllegalStateException.class,
+            DiwanDatabaseException rebuilt = assertThrows(DiwanDatabaseException.class,
                     () -> inTransaction.table("scratch", t -> t.string("label", 100).change()));
-            IllegalStateException dropped = assertThrows(IllegalStateException.class,
+            assertEquals(DiwanDatabaseErrorCode.UNSUPPORTED_SCHEMA_CHANGE, rebuilt.errorCode());
+            DiwanDatabaseException dropped = assertThrows(DiwanDatabaseException.class,
                     () -> oldInTransaction.table("scratch", t -> t.dropColumn("label")));
+            assertEquals(DiwanDatabaseErrorCode.UNSUPPORTED_SCHEMA_CHANGE, dropped.errorCode());
 
-            assertEquals("Changing a temporary table is not supported on SQLite", rebuilt.getMessage());
-            assertEquals("Changing a temporary table is not supported on SQLite", dropped.getMessage());
+            assertEquals("diwan.database.UNSUPPORTED_SCHEMA_CHANGE: "
+                    + "Changing a temporary table is not supported on SQLite", rebuilt.getMessage());
+            assertEquals("diwan.database.UNSUPPORTED_SCHEMA_CHANGE: "
+                    + "Changing a temporary table is not supported on SQLite", dropped.getMessage());
             return null;
         });
     }
@@ -300,10 +306,12 @@ class SQLiteBlueprintExtrasTest {
     void rebuildRefusesColumnInRawIndex() {
         createUsersWithRawIndex();
 
-        UnsupportedOperationException dropped = assertThrows(UnsupportedOperationException.class,
+        DiwanDatabaseException dropped = assertThrows(DiwanDatabaseException.class,
                 () -> old.table("users", t -> t.dropColumn("email")));
-        UnsupportedOperationException renamed = assertThrows(UnsupportedOperationException.class,
+        assertEquals(DiwanDatabaseErrorCode.UNSUPPORTED_SCHEMA_CHANGE, dropped.errorCode());
+        DiwanDatabaseException renamed = assertThrows(DiwanDatabaseException.class,
                 () -> old.table("users", t -> t.renameColumn("email", "mail")));
+        assertEquals(DiwanDatabaseErrorCode.UNSUPPORTED_SCHEMA_CHANGE, renamed.errorCode());
 
         assertTrue(dropped.getMessage().contains(RAW_INDEX), dropped.getMessage());
         assertTrue(renamed.getMessage().contains(RAW_INDEX), renamed.getMessage());
@@ -314,8 +322,9 @@ class SQLiteBlueprintExtrasTest {
     void renameRawIndexRefused() {
         createUsersWithRawIndex();
 
-        UnsupportedOperationException error = assertThrows(UnsupportedOperationException.class,
+        DiwanDatabaseException error = assertThrows(DiwanDatabaseException.class,
                 () -> schema.table("users", t -> t.renameIndex(RAW_INDEX, "users_mail_lower")));
+        assertEquals(DiwanDatabaseErrorCode.UNSUPPORTED_SCHEMA_CHANGE, error.errorCode());
 
         assertTrue(error.getMessage().contains("expression"), error.getMessage());
         assertTrue(indexSql(RAW_INDEX).isPresent());

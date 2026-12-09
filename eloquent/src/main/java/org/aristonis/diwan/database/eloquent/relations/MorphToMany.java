@@ -7,6 +7,8 @@ import java.util.Map;
 import java.util.Objects;
 import org.aristonis.diwan.database.eloquent.EloquentBuilder;
 import org.aristonis.diwan.database.eloquent.Model;
+import org.aristonis.diwan.database.eloquent.exception.internal.RelationErrors;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.aristonis.diwan.database.query.Builder;
 import org.aristonis.diwan.database.support.Inflector;
 
@@ -24,7 +26,7 @@ import org.aristonis.diwan.database.support.Inflector;
  * the type, and the pivots are {@link MorphPivot}s, so a {@code using} class must extend
  * {@link MorphPivot}. A new pivot row carries the type column, written right after the foreign
  * pivot key. A write that sets the type column to another value, through an attach attribute, an
- * update, {@code withPivotValue} or a pivot save, is refused with {@link IllegalArgumentException}
+ * update, {@code withPivotValue} or a pivot save, is refused with a {@link DiwanDatabaseException}
  * and nothing is written.
  *
  * <p>The fluent methods return this same instance, typed as {@code MorphToMany}. Single use, not
@@ -166,7 +168,7 @@ public final class MorphToMany<R extends Model> extends BelongsToMany<R> {
      * after the foreign pivot key, so an insert carries the type.
      *
      * @return a new map in column order
-     * @throws IllegalStateException if the parent has no key value
+     * @throws DiwanDatabaseException if the parent has no key value
      */
     @Override
     Map<String, Object> recordTail() {
@@ -188,7 +190,7 @@ public final class MorphToMany<R extends Model> extends BelongsToMany<R> {
      * so an attach or an update never stores or moves a row under another type.
      *
      * @param attributes the columns and values being written, never {@code null}
-     * @throws IllegalArgumentException if the type column holds another value; the message names the
+     * @throws DiwanDatabaseException if the type column holds another value; the message names the
      *     column, the value and the expected type
      */
     @Override
@@ -205,7 +207,7 @@ public final class MorphToMany<R extends Model> extends BelongsToMany<R> {
         // A differently cased name is refused even with the right value: the row would carry the
         // column twice, once from the relation and once from the attributes.
         if (!morphType.equals(column) || !Objects.equals(expected, value)) {
-            throw new IllegalArgumentException("Cannot set pivot column [" + column + "] to [" + value
+            throw RelationErrors.pivotMorphTypeConflict("Cannot set pivot column [" + column + "] to [" + value
                     + "] on morph-to-many relation [" + (getRelationName() != null ? getRelationName() : getTable())
                     + "]; the type of the relation is [" + expected + "]");
         }
@@ -218,14 +220,14 @@ public final class MorphToMany<R extends Model> extends BelongsToMany<R> {
      * @param attributes the pivot's columns, never {@code null}; copied
      * @param exists whether the row is in the database
      * @return a new pivot, never {@code null}
-     * @throws IllegalStateException if the {@code using} class does not extend {@link MorphPivot}
+     * @throws DiwanDatabaseException if the {@code using} class does not extend {@link MorphPivot}
      */
     @Override
     public Pivot newPivot(Map<String, ?> attributes, boolean exists) {
         Class<? extends Pivot> using = usingClass();
         if (using != null && !MorphPivot.class.isAssignableFrom(using)) {
-            throw new IllegalStateException("The pivot class [" + using.getName()
-                    + "] of a morph-to-many relation must extend MorphPivot");
+            throw RelationErrors.invalidPivotClass("The pivot class [" + using.getName()
+                    + "] of a morph-to-many relation must extend MorphPivot", using.getName());
         }
         String morphClass = getMorphClass();
         Map<String, Object> merged = new LinkedHashMap<>(pivotValues());
@@ -265,8 +267,8 @@ public final class MorphToMany<R extends Model> extends BelongsToMany<R> {
     public MorphToMany<R> using(Class<? extends Pivot> pivotClass) {
         Objects.requireNonNull(pivotClass, "pivotClass");
         if (!MorphPivot.class.isAssignableFrom(pivotClass)) {
-            throw new IllegalStateException("The pivot class [" + pivotClass.getName()
-                    + "] of a morph-to-many relation must extend MorphPivot");
+            throw RelationErrors.invalidPivotClass("The pivot class [" + pivotClass.getName()
+                    + "] of a morph-to-many relation must extend MorphPivot", pivotClass.getName());
         }
         super.using(pivotClass);
         return this;

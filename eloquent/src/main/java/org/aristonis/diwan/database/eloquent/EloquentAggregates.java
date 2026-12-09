@@ -77,7 +77,7 @@ abstract class EloquentAggregates<T extends Model> extends EloquentMorphQueries<
      * @throws NullPointerException if the map, a name or a constraint is {@code null}
      * @throws org.aristonis.diwan.database.eloquent.exception.RelationNotFoundException if a name is
      *     not a relation of the model or is a dotted path
-     * @throws IllegalArgumentException if a constraint adds a groupBy, having, distinct or union
+     * @throws org.aristonis.diwan.database.exception.DiwanDatabaseException if a constraint adds a groupBy, having, distinct or union
      */
     public final EloquentBuilder<T> withCount(Map<String, Consumer<EloquentBuilder<?>>> relations) {
         return aggregate(WithParser.parseAggregates(relations), ANY_COLUMN, COUNT);
@@ -140,7 +140,7 @@ abstract class EloquentAggregates<T extends Model> extends EloquentMorphQueries<
      * @throws NullPointerException if an argument, a name or a constraint is {@code null}
      * @throws org.aristonis.diwan.database.eloquent.exception.RelationNotFoundException if a name is
      *     not a relation of the model or is a dotted path
-     * @throws IllegalArgumentException if a constraint adds a groupBy, having, distinct or union
+     * @throws org.aristonis.diwan.database.exception.DiwanDatabaseException if a constraint adds a groupBy, having, distinct or union
      */
     public final EloquentBuilder<T> withMax(Map<String, Consumer<EloquentBuilder<?>>> relations, String column) {
         return many(relations, column, MAX);
@@ -185,7 +185,7 @@ abstract class EloquentAggregates<T extends Model> extends EloquentMorphQueries<
      * @throws NullPointerException if an argument, a name or a constraint is {@code null}
      * @throws org.aristonis.diwan.database.eloquent.exception.RelationNotFoundException if a name is
      *     not a relation of the model or is a dotted path
-     * @throws IllegalArgumentException if a constraint adds a groupBy, having, distinct or union
+     * @throws org.aristonis.diwan.database.exception.DiwanDatabaseException if a constraint adds a groupBy, having, distinct or union
      */
     public final EloquentBuilder<T> withMin(Map<String, Consumer<EloquentBuilder<?>>> relations, String column) {
         return many(relations, column, MIN);
@@ -230,7 +230,7 @@ abstract class EloquentAggregates<T extends Model> extends EloquentMorphQueries<
      * @throws NullPointerException if an argument, a name or a constraint is {@code null}
      * @throws org.aristonis.diwan.database.eloquent.exception.RelationNotFoundException if a name is
      *     not a relation of the model or is a dotted path
-     * @throws IllegalArgumentException if a constraint adds a groupBy, having, distinct or union
+     * @throws org.aristonis.diwan.database.exception.DiwanDatabaseException if a constraint adds a groupBy, having, distinct or union
      */
     public final EloquentBuilder<T> withSum(Map<String, Consumer<EloquentBuilder<?>>> relations, String column) {
         return many(relations, column, SUM);
@@ -277,7 +277,7 @@ abstract class EloquentAggregates<T extends Model> extends EloquentMorphQueries<
      * @throws NullPointerException if an argument, a name or a constraint is {@code null}
      * @throws org.aristonis.diwan.database.eloquent.exception.RelationNotFoundException if a name is
      *     not a relation of the model or is a dotted path
-     * @throws IllegalArgumentException if a constraint adds a groupBy, having, distinct or union
+     * @throws org.aristonis.diwan.database.exception.DiwanDatabaseException if a constraint adds a groupBy, having, distinct or union
      */
     public final EloquentBuilder<T> withAvg(Map<String, Consumer<EloquentBuilder<?>>> relations, String column) {
         return many(relations, column, AVG);
@@ -311,7 +311,7 @@ abstract class EloquentAggregates<T extends Model> extends EloquentMorphQueries<
      *     {@link #withAggregate(String, String)}
      * @return this builder
      * @throws NullPointerException if {@code relation} or {@code column} is {@code null}
-     * @throws IllegalArgumentException if {@code function} is not one of those
+     * @throws org.aristonis.diwan.database.exception.DiwanDatabaseException with code {@code UNKNOWN_AGGREGATE_FUNCTION} if {@code function} is not one of those
      * @throws org.aristonis.diwan.database.eloquent.exception.RelationNotFoundException if the name
      *     is not a relation of the model or is a dotted path
      */
@@ -329,8 +329,8 @@ abstract class EloquentAggregates<T extends Model> extends EloquentMorphQueries<
      *     {@code null} for the column of one related row
      * @return this builder
      * @throws NullPointerException if the map, the column, a name or a constraint is {@code null}
-     * @throws IllegalArgumentException if {@code function} is not a supported function, or a
-     *     constraint adds a groupBy, having, distinct or union
+     * @throws org.aristonis.diwan.database.exception.DiwanDatabaseException if {@code function} is not a
+     *     supported function, or a constraint adds a groupBy, having, distinct or union
      * @throws org.aristonis.diwan.database.eloquent.exception.RelationNotFoundException if a name is
      *     not a relation of the model or is a dotted path
      */
@@ -349,7 +349,7 @@ abstract class EloquentAggregates<T extends Model> extends EloquentMorphQueries<
      *     {@code null} for the expression over one related row
      * @return this builder
      * @throws NullPointerException if {@code relation} or {@code column} is {@code null}
-     * @throws IllegalArgumentException if {@code function} is not a supported function
+     * @throws org.aristonis.diwan.database.exception.DiwanDatabaseException with code {@code UNKNOWN_AGGREGATE_FUNCTION} if {@code function} is not a supported function
      * @throws org.aristonis.diwan.database.eloquent.exception.RelationNotFoundException if the name
      *     is not a relation of the model or is a dotted path
      */
@@ -387,7 +387,7 @@ abstract class EloquentAggregates<T extends Model> extends EloquentMorphQueries<
      *     an empty map changes nothing
      * @return this builder
      * @throws NullPointerException if {@code casts} or a key in it is {@code null}
-     * @throws IllegalArgumentException if a value is {@code null} or neither a cast nor a string
+     * @throws org.aristonis.diwan.database.exception.DiwanDatabaseException with code {@code INVALID_CAST_DEFINITION} if a value is {@code null} or neither a cast nor a string
      * @throws org.aristonis.diwan.database.eloquent.exception.InvalidCastException if a cast string
      *     cannot be resolved
      */

@@ -6,6 +6,7 @@ import java.sql.SQLException;
 import java.sql.Statement;
 import java.util.OptionalInt;
 import org.aristonis.diwan.database.driver.LockWaitGuard;
+import org.aristonis.diwan.database.exception.internal.ConnectionErrors;
 
 /**
  * The lock wait of SQLite: the {@code busy_timeout} pragma of the connection.
@@ -35,7 +36,7 @@ final class SqlitePragmaLockWait implements JdbcLockWait {
 
     @Override
     public LockWaitGuard statement(Connection connection, long millis) {
-        throw new UnsupportedOperationException("A lock wait timeout on a single statement is not supported "
+        throw ConnectionErrors.unsupportedByDriver("A lock wait timeout on a single statement is not supported "
                 + "by SQLite; use TransactionOptions.lockWait");
     }
 

@@ -2,17 +2,19 @@ package org.aristonis.diwan.database.config;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
-import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Arrays;
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -44,15 +46,18 @@ class PropertiesConfigSourceTest {
     void namesThePathWhenTheFileIsMissing() {
         Path file = folder.resolve("missing.properties");
 
-        UncheckedIOException e = assertThrows(UncheckedIOException.class, () -> PropertiesConfigSource.of(file));
+        DiwanDatabaseException e = assertThrows(DiwanDatabaseException.class, () -> PropertiesConfigSource.of(file));
 
+        assertEquals(DiwanDatabaseErrorCode.CONFIG_READ_FAILED, e.errorCode());
+        assertInstanceOf(IOException.class, e.getCause());
         assertTrue(e.getMessage().contains(file.toString()), e.getMessage());
     }
 
     @Test
     void namesThePathWhenThePathIsAFolder() {
-        UncheckedIOException e = assertThrows(UncheckedIOException.class, () -> PropertiesConfigSource.of(folder));
+        DiwanDatabaseException e = assertThrows(DiwanDatabaseException.class, () -> PropertiesConfigSource.of(folder));
 
+        assertEquals(DiwanDatabaseErrorCode.CONFIG_READ_FAILED, e.errorCode());
         assertTrue(e.getMessage().contains(folder.toString()), e.getMessage());
     }
 
@@ -81,9 +86,10 @@ class PropertiesConfigSourceTest {
 
     @Test
     void namesTheResourceWhenItIsNotOnTheClasspath() {
-        UncheckedIOException e = assertThrows(UncheckedIOException.class,
+        DiwanDatabaseException e = assertThrows(DiwanDatabaseException.class,
                 () -> PropertiesConfigSource.fromClasspath("no-such-diwan.properties"));
 
+        assertEquals(DiwanDatabaseErrorCode.CONFIG_READ_FAILED, e.errorCode());
         assertTrue(e.getMessage().contains("no-such-diwan.properties"), e.getMessage());
     }
 

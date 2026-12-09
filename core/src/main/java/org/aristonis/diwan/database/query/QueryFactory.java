@@ -5,6 +5,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import org.aristonis.diwan.database.Connection;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
+import org.aristonis.diwan.database.exception.internal.QueryErrors;
 
 /**
  * Starts queries on one connection, with the grammar and processor of its database.
@@ -42,14 +44,14 @@ public final class QueryFactory {
      * @param processor the processor of the connection's database, never {@code null}
      * @return the factory, never {@code null}
      * @throws NullPointerException if an argument is {@code null}
-     * @throws IllegalArgumentException if the grammar's table prefix is not the connection's
+     * @throws DiwanDatabaseException if the grammar's table prefix is not the connection's
      */
     public static QueryFactory of(Connection connection, QueryGrammar grammar, Processor processor) {
         Objects.requireNonNull(connection, "connection");
         Objects.requireNonNull(grammar, "grammar");
         Objects.requireNonNull(processor, "processor");
         if (!grammar.getTablePrefix().equals(connection.getTablePrefix())) {
-            throw new IllegalArgumentException("The grammar's table prefix does not match the connection's");
+            throw QueryErrors.tablePrefixMismatch("The grammar's table prefix does not match the connection's");
         }
         return new QueryFactory(connection, grammar, processor);
     }
@@ -93,7 +95,7 @@ public final class QueryFactory {
      * @param tables the table names, never {@code null}, none {@code null} or blank, optionally
      *     {@code schema.table}; empty runs nothing
      * @throws NullPointerException if {@code tables} is {@code null}
-     * @throws IllegalArgumentException if a name is {@code null} or blank
+     * @throws DiwanDatabaseException if a name is {@code null} or blank
      * @throws org.aristonis.diwan.database.exception.QueryException if the database refuses a statement
      * @see #truncate(List, boolean)
      */
@@ -114,8 +116,8 @@ public final class QueryFactory {
      *     {@code schema.table}; empty runs nothing
      * @param cascade whether tables that refer to these are emptied too, where the database can
      * @throws NullPointerException if {@code tables} is {@code null}
-     * @throws IllegalArgumentException if a name is {@code null} or blank
-     * @throws UnsupportedOperationException if {@code cascade} is {@code true} and the grammar cannot
+     * @throws DiwanDatabaseException if a name is {@code null} or blank
+     * @throws DiwanDatabaseException if {@code cascade} is {@code true} and the grammar cannot
      * @throws org.aristonis.diwan.database.exception.QueryException if the database refuses a statement;
      *     inside the transaction, every statement is then undone
      */
@@ -148,8 +150,8 @@ public final class QueryFactory {
      * @param tables the table names, never {@code null}, none {@code null} or blank, optionally
      *     {@code schema.table}; empty runs nothing
      * @throws NullPointerException if {@code tables} is {@code null}
-     * @throws IllegalArgumentException if a name is {@code null} or blank
-     * @throws UnsupportedOperationException if the database is PostgreSQL older than version 10
+     * @throws DiwanDatabaseException if a name is {@code null} or blank
+     * @throws DiwanDatabaseException if the database is PostgreSQL older than version 10
      * @throws org.aristonis.diwan.database.exception.QueryException if the database refuses a
      *     statement, for example because a table does not exist, or because the next id would pass
      *     the largest value the sequence allows
@@ -166,7 +168,7 @@ public final class QueryFactory {
         List<String> names = new ArrayList<>(Objects.requireNonNull(tables, "tables"));
         for (String name : names) {
             if (name == null || name.trim().isEmpty()) {
-                throw new IllegalArgumentException("A table name to " + what + " must not be null or blank");
+                throw QueryErrors.invalidTableName("A table name to " + what + " must not be null or blank");
             }
         }
         return names;
@@ -183,7 +185,7 @@ public final class QueryFactory {
      * @param other the connection to run on, never {@code null}
      * @return a factory bound to {@code other}, never {@code null}
      * @throws NullPointerException if {@code other} is {@code null}
-     * @throws IllegalArgumentException if {@code other} talks to a different kind of database or uses
+     * @throws DiwanDatabaseException if {@code other} talks to a different kind of database or uses
      *     a different table prefix
      */
     public QueryFactory on(Connection other) {
@@ -196,8 +198,8 @@ public final class QueryFactory {
         String expected = current.getDriverInfo().databaseName();
         String actual = other.getDriverInfo().databaseName();
         if (!expected.equals(actual)) {
-            throw new IllegalArgumentException("The connection is to " + actual + ", but this factory writes SQL for "
-                    + expected);
+            throw QueryErrors.driverMismatch("The connection is to " + actual + ", but this factory writes SQL for "
+                    + expected, expected, actual);
         }
     }
 

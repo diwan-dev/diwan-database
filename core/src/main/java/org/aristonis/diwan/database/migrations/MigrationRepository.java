@@ -1,5 +1,7 @@
 package org.aristonis.diwan.database.migrations;
 
+import org.aristonis.diwan.database.exception.internal.MigrationErrors;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.aristonis.diwan.database.Internal;
 import java.util.List;
 import java.util.Map;
@@ -34,7 +36,7 @@ public interface MigrationRepository {
      *
      * @param steps the most entries to return, at least 1
      * @return an unmodifiable list ordered by batch, then name, descending; never {@code null}
-     * @throws IllegalArgumentException if {@code steps} is below 1
+     * @throws DiwanDatabaseException with code {@code INVALID_STEPS} if {@code steps} is below 1
      */
     List<MigrationEntry> getMigrations(int steps);
 
@@ -72,7 +74,8 @@ public interface MigrationRepository {
      * @param checksum the checksum the migration declared, or {@code null} to record none, which
      *     the migrator never checks
      * @throws NullPointerException if {@code name} is {@code null}
-     * @throws IllegalArgumentException if the name is invalid or {@code batch} is below 1
+     * @throws DiwanDatabaseException with code {@code INVALID_MIGRATION_NAME} if the name is invalid, or
+     *     {@code INVALID_BATCH} if {@code batch} is below 1
      * @throws org.aristonis.diwan.database.exception.UniqueConstraintViolationException if the name is
      *     already recorded
      */
@@ -81,30 +84,32 @@ public interface MigrationRepository {
     /**
      * Returns the checksum recorded for every migration that ran.
      *
-     * @implSpec The default throws {@link UnsupportedOperationException}, so implementations
+     * @implSpec The default throws {@link DiwanDatabaseException}, so implementations
      *     written before checksums existed keep compiling.
      *
      * @return an unmodifiable map from name to checksum, iterated in {@link #getRan()} order; the
      *     value is empty for a migration that has none; never {@code null}
-     * @throws UnsupportedOperationException if the implementation does not keep checksums
+     * @throws DiwanDatabaseException with code {@code CHECKSUMS_UNSUPPORTED} if the implementation does
+     *     not keep checksums
      */
     default Map<String, Optional<String>> checksums() {
-        throw new UnsupportedOperationException("This repository does not keep checksums");
+        throw MigrationErrors.checksumsUnsupported("This repository does not keep checksums");
     }
 
     /**
      * Replaces the checksum recorded for a migration.
      *
-     * @implSpec The default throws {@link UnsupportedOperationException}.
+     * @implSpec The default throws {@link DiwanDatabaseException}.
      *
      * @param name the migration name, never {@code null}; a name that is not recorded changes
      *     nothing
      * @param checksum the new checksum, never {@code null}; empty to clear it
      * @throws NullPointerException if an argument is {@code null}
-     * @throws UnsupportedOperationException if the implementation does not keep checksums
+     * @throws DiwanDatabaseException with code {@code CHECKSUMS_UNSUPPORTED} if the implementation does
+     *     not keep checksums
      */
     default void setChecksum(String name, Optional<String> checksum) {
-        throw new UnsupportedOperationException("This repository does not keep checksums");
+        throw MigrationErrors.checksumsUnsupported("This repository does not keep checksums");
     }
 
     /**

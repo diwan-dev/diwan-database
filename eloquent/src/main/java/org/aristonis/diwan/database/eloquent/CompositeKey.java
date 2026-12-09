@@ -4,6 +4,8 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
+import org.aristonis.diwan.database.eloquent.exception.internal.ModelErrors;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 
 /**
  * An immutable, ordered list of values that identifies one row of a composite-key model.
@@ -25,16 +27,17 @@ public final class CompositeKey {
      * @param values the values, copied; never {@code null}, never empty, no {@code null} element
      * @return the key, never {@code null}
      * @throws NullPointerException if {@code values} is {@code null}
-     * @throws IllegalArgumentException if {@code values} is empty or holds a {@code null}
+     * @throws DiwanDatabaseException with code {@code INVALID_COMPOSITE_KEY} if {@code values} is
+     *     empty or holds a {@code null}
      */
     public static CompositeKey of(Object... values) {
         Objects.requireNonNull(values, "values");
         if (values.length == 0) {
-            throw new IllegalArgumentException("CompositeKey needs at least one value and no null value");
+            throw ModelErrors.invalidCompositeKey("CompositeKey needs at least one value and no null value");
         }
         for (Object value : values) {
             if (value == null) {
-                throw new IllegalArgumentException("CompositeKey needs at least one value and no null value");
+                throw ModelErrors.invalidCompositeKey("CompositeKey needs at least one value and no null value");
             }
         }
         return new CompositeKey(values.clone());

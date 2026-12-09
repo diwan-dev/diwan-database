@@ -1,5 +1,6 @@
 package org.aristonis.diwan.database.seeding;
 
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import java.util.Objects;
 import java.util.function.Supplier;
 import org.aristonis.diwan.database.Connection;
@@ -73,8 +74,8 @@ public final class SeedContext {
      * @param seeders creates each seeder, never {@code null}, without {@code null} elements
      * @return this context
      * @throws NullPointerException if an argument is {@code null}, or a supplier returns {@code null}
-     * @throws IllegalStateException if a seeder is already running, naming the chain, such as
-     *     {@code Seeder cycle: A -> B -> A}
+     * @throws DiwanDatabaseException with code {@code SEEDER_CYCLE} if a seeder is already running,
+     *     naming the chain, such as {@code Seeder cycle: A -> B -> A}
      */
     @SafeVarargs
     public final SeedContext call(Supplier<? extends Seeder>... seeders) {
@@ -96,7 +97,8 @@ public final class SeedContext {
      * @param seeders creates each seeder, never {@code null}, without {@code null} elements
      * @return this context
      * @throws NullPointerException if an argument is {@code null}, or a supplier returns {@code null}
-     * @throws IllegalStateException if a seeder is already running through a plain call
+     * @throws DiwanDatabaseException with code {@code SEEDER_CYCLE} if a seeder is already running through
+     *     a plain call
      */
     @SafeVarargs
     public final SeedContext callOnce(Supplier<? extends Seeder>... seeders) {
@@ -115,7 +117,8 @@ public final class SeedContext {
      * @param seeders creates each seeder, never {@code null}, without {@code null} elements
      * @return this context
      * @throws NullPointerException if an argument is {@code null}, or a supplier returns {@code null}
-     * @throws IllegalStateException if a seeder is already running, naming the chain
+     * @throws DiwanDatabaseException with code {@code SEEDER_CYCLE} if a seeder is already running, naming
+     *     the chain
      */
     @SafeVarargs
     public final SeedContext callSilent(Supplier<? extends Seeder>... seeders) {

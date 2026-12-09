@@ -1,5 +1,7 @@
 package org.aristonis.diwan.database.manager;
 
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
+
 /**
  * Receives the events of a {@link DatabaseManager}, as opposed to the events of one connection.
  *
@@ -20,7 +22,8 @@ public interface ManagerListener {
      *
      * <p>It fires again when a connection is built anew after {@code purge}, {@code disconnect} or
      * {@code reconnect}. The listener may use the event's connection, but must not ask the manager
-     * for the connection being built: that throws {@link IllegalStateException}.
+     * for the connection being built: that throws {@link DiwanDatabaseException} with code
+     * {@code CONNECTION_REQUESTED_WHILE_BUILDING}.
      *
      * @param event the connection that was built, never {@code null}
      * @throws RuntimeException if the listener fails; the manager then closes the new connection

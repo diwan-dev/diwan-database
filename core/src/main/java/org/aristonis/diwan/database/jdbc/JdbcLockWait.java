@@ -6,6 +6,7 @@ import java.util.Objects;
 import java.util.OptionalInt;
 import org.aristonis.diwan.database.driver.DatabaseFamily;
 import org.aristonis.diwan.database.driver.LockWaitGuard;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 
 /**
  * Applies a lock wait on a JDBC connection, the way one database does it.
@@ -34,7 +35,8 @@ interface JdbcLockWait {
      * @param connection the connection that runs the statement, never {@code null}
      * @param millis the longest wait in milliseconds, more than zero
      * @return the guard of that one statement, never {@code null}
-     * @throws UnsupportedOperationException if the database cannot limit the wait of one statement
+     * @throws DiwanDatabaseException with code {@code UNSUPPORTED_BY_DRIVER} if the database cannot limit the wait
+     *     of one statement
      */
     LockWaitGuard statement(Connection connection, long millis);
 

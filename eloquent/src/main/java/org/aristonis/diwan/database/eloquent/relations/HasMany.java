@@ -5,6 +5,7 @@ import org.aristonis.diwan.database.eloquent.EloquentBuilder;
 import org.aristonis.diwan.database.eloquent.Model;
 import org.aristonis.diwan.database.eloquent.ModelCollection;
 import org.aristonis.diwan.database.eloquent.internal.KeyPairs;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 
 /**
  * A one-to-many relation whose related rows hold the key, such as a post's comments.
@@ -37,7 +38,7 @@ public final class HasMany<R extends Model> extends HasOneOrMany<R, HasMany<R>> 
      * @param parent the model the relation belongs to, never {@code null}
      * @param pairs the key column pairs, two or more, never {@code null}
      * @throws NullPointerException if an argument is {@code null}
-     * @throws IllegalArgumentException if {@code pairs} holds fewer than two pairs
+     * @throws DiwanDatabaseException if {@code pairs} holds fewer than two pairs
      */
     HasMany(EloquentBuilder<R> query, Model parent, KeyPairs pairs) {
         super(query, parent, pairs);

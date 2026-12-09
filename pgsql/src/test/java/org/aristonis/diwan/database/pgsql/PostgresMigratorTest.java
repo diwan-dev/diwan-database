@@ -15,6 +15,8 @@ import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
 import org.aristonis.diwan.database.Connection;
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.aristonis.diwan.database.migrations.Migration;
 import org.aristonis.diwan.database.migrations.MigrationResult;
 import org.aristonis.diwan.database.migrations.Migrator;
@@ -133,7 +135,8 @@ class PostgresMigratorTest {
                 TimeUnit.MILLISECONDS);
         first.acquire();
         try {
-            IllegalStateException error = assertThrows(IllegalStateException.class, second::acquire);
+            DiwanDatabaseException error = assertThrows(DiwanDatabaseException.class, second::acquire);
+            assertEquals(DiwanDatabaseErrorCode.MIGRATION_LOCK_TIMEOUT, error.errorCode());
             assertTrue(error.getMessage().contains("pid"), error.getMessage());
         } finally {
             first.release();
@@ -144,8 +147,9 @@ class PostgresMigratorTest {
 
     @Test
     void aNegativeWaitIsRefused() {
-        assertThrows(IllegalArgumentException.class, () -> new PostgresMigrationLock(
-                PostgresServer.dataSource("postgres"), "x", -1, TimeUnit.SECONDS));
+        assertEquals(DiwanDatabaseErrorCode.INVALID_LOCK_WAIT,
+                assertThrows(DiwanDatabaseException.class, () -> new PostgresMigrationLock(
+                PostgresServer.dataSource("postgres"), "x", -1, TimeUnit.SECONDS)).errorCode());
     }
 
     @Test
@@ -162,7 +166,8 @@ class PostgresMigratorTest {
 
         lock.release();
         lock.acquire();
-        assertThrows(IllegalStateException.class, lock::acquire);
+        assertEquals(DiwanDatabaseErrorCode.MIGRATION_LOCK_ALREADY_HELD,
+                assertThrows(DiwanDatabaseException.class, lock::acquire).errorCode());
         lock.release();
     }
 

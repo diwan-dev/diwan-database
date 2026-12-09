@@ -14,6 +14,7 @@ import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.function.Consumer;
 import org.aristonis.diwan.database.Connection;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 
 
 /**
@@ -34,7 +35,7 @@ abstract class DateWheres extends RangeWheres {
      * @param value the date; a {@code LocalDate} or other date is written as {@code yyyy-MM-dd}
      * @return this builder
      * @throws NullPointerException if {@code column} is {@code null}
-     * @throws IllegalArgumentException if the value is a list, map, array or builder
+     * @throws DiwanDatabaseException if the value is a list, map, array or builder
      */
     public final Builder whereDate(String column, Object value) {
         return addDateBased(DatePart.DATE, column, "=", value, AND);
@@ -48,7 +49,7 @@ abstract class DateWheres extends RangeWheres {
      * @param value the date, as for {@link Builder#whereDate(String, Object)}
      * @return this builder
      * @throws NullPointerException if {@code column} or {@code operator} is {@code null}
-     * @throws IllegalArgumentException as for {@link Builder#where(String, String, Object)}
+     * @throws DiwanDatabaseException as for {@link Builder#where(String, String, Object)}
      */
     public final Builder whereDate(String column, String operator, Object value) {
         return addDateBased(DatePart.DATE, column, operator, value, AND);
@@ -61,7 +62,7 @@ abstract class DateWheres extends RangeWheres {
      * @param value the date, as for {@link Builder#whereDate(String, Object)}
      * @return this builder
      * @throws NullPointerException if {@code column} is {@code null}
-     * @throws IllegalArgumentException if the value is a list, map, array or builder
+     * @throws DiwanDatabaseException if the value is a list, map, array or builder
      */
     public final Builder orWhereDate(String column, Object value) {
         return addDateBased(DatePart.DATE, column, "=", value, OR);
@@ -75,7 +76,7 @@ abstract class DateWheres extends RangeWheres {
      * @param value the date, as for {@link Builder#whereDate(String, Object)}
      * @return this builder
      * @throws NullPointerException if {@code column} or {@code operator} is {@code null}
-     * @throws IllegalArgumentException as for {@link Builder#where(String, String, Object)}
+     * @throws DiwanDatabaseException as for {@link Builder#where(String, String, Object)}
      */
     public final Builder orWhereDate(String column, String operator, Object value) {
         return addDateBased(DatePart.DATE, column, operator, value, OR);
@@ -88,7 +89,7 @@ abstract class DateWheres extends RangeWheres {
      * @param value the time; a {@code LocalTime} or other time is written as {@code HH:mm:ss}
      * @return this builder
      * @throws NullPointerException if {@code column} is {@code null}
-     * @throws IllegalArgumentException if the value is a list, map, array or builder
+     * @throws DiwanDatabaseException if the value is a list, map, array or builder
      */
     public final Builder whereTime(String column, Object value) {
         return addDateBased(DatePart.TIME, column, "=", value, AND);
@@ -102,7 +103,7 @@ abstract class DateWheres extends RangeWheres {
      * @param value the time, as for {@link Builder#whereTime(String, Object)}
      * @return this builder
      * @throws NullPointerException if {@code column} or {@code operator} is {@code null}
-     * @throws IllegalArgumentException as for {@link Builder#where(String, String, Object)}
+     * @throws DiwanDatabaseException as for {@link Builder#where(String, String, Object)}
      */
     public final Builder whereTime(String column, String operator, Object value) {
         return addDateBased(DatePart.TIME, column, operator, value, AND);
@@ -115,7 +116,7 @@ abstract class DateWheres extends RangeWheres {
      * @param value the time, as for {@link Builder#whereTime(String, Object)}
      * @return this builder
      * @throws NullPointerException if {@code column} is {@code null}
-     * @throws IllegalArgumentException if the value is a list, map, array or builder
+     * @throws DiwanDatabaseException if the value is a list, map, array or builder
      */
     public final Builder orWhereTime(String column, Object value) {
         return addDateBased(DatePart.TIME, column, "=", value, OR);
@@ -129,7 +130,7 @@ abstract class DateWheres extends RangeWheres {
      * @param value the time, as for {@link Builder#whereTime(String, Object)}
      * @return this builder
      * @throws NullPointerException if {@code column} or {@code operator} is {@code null}
-     * @throws IllegalArgumentException as for {@link Builder#where(String, String, Object)}
+     * @throws DiwanDatabaseException as for {@link Builder#where(String, String, Object)}
      */
     public final Builder orWhereTime(String column, String operator, Object value) {
         return addDateBased(DatePart.TIME, column, operator, value, OR);
@@ -142,7 +143,7 @@ abstract class DateWheres extends RangeWheres {
      * @param value the day; a number or date is written as two digits
      * @return this builder
      * @throws NullPointerException if {@code column} is {@code null}
-     * @throws IllegalArgumentException if the value is not a whole number or date
+     * @throws DiwanDatabaseException if the value is not a whole number or date
      */
     public final Builder whereDay(String column, Object value) {
         return addDateBased(DatePart.DAY, column, "=", value, AND);
@@ -156,7 +157,7 @@ abstract class DateWheres extends RangeWheres {
      * @param value the day, as for {@link Builder#whereDay(String, Object)}
      * @return this builder
      * @throws NullPointerException if {@code column} or {@code operator} is {@code null}
-     * @throws IllegalArgumentException as for {@link Builder#whereDay(String, Object)}
+     * @throws DiwanDatabaseException as for {@link Builder#whereDay(String, Object)}
      */
     public final Builder whereDay(String column, String operator, Object value) {
         return addDateBased(DatePart.DAY, column, operator, value, AND);
@@ -169,7 +170,7 @@ abstract class DateWheres extends RangeWheres {
      * @param value the day, as for {@link Builder#whereDay(String, Object)}
      * @return this builder
      * @throws NullPointerException if {@code column} is {@code null}
-     * @throws IllegalArgumentException as for {@link Builder#whereDay(String, Object)}
+     * @throws DiwanDatabaseException as for {@link Builder#whereDay(String, Object)}
      */
     public final Builder orWhereDay(String column, Object value) {
         return addDateBased(DatePart.DAY, column, "=", value, OR);
@@ -183,7 +184,7 @@ abstract class DateWheres extends RangeWheres {
      * @param value the day, as for {@link Builder#whereDay(String, Object)}
      * @return this builder
      * @throws NullPointerException if {@code column} or {@code operator} is {@code null}
-     * @throws IllegalArgumentException as for {@link Builder#whereDay(String, Object)}
+     * @throws DiwanDatabaseException as for {@link Builder#whereDay(String, Object)}
      */
     public final Builder orWhereDay(String column, String operator, Object value) {
         return addDateBased(DatePart.DAY, column, operator, value, OR);
@@ -196,7 +197,7 @@ abstract class DateWheres extends RangeWheres {
      * @param value the month; a number or date is written as two digits
      * @return this builder
      * @throws NullPointerException if {@code column} is {@code null}
-     * @throws IllegalArgumentException if the value is not a whole number or date
+     * @throws DiwanDatabaseException if the value is not a whole number or date
      */
     public final Builder whereMonth(String column, Object value) {
         return addDateBased(DatePart.MONTH, column, "=", value, AND);
@@ -210,7 +211,7 @@ abstract class DateWheres extends RangeWheres {
      * @param value the month, as for {@link Builder#whereMonth(String, Object)}
      * @return this builder
      * @throws NullPointerException if {@code column} or {@code operator} is {@code null}
-     * @throws IllegalArgumentException as for {@link Builder#whereMonth(String, Object)}
+     * @throws DiwanDatabaseException as for {@link Builder#whereMonth(String, Object)}
      */
     public final Builder whereMonth(String column, String operator, Object value) {
         return addDateBased(DatePart.MONTH, column, operator, value, AND);
@@ -223,7 +224,7 @@ abstract class DateWheres extends RangeWheres {
      * @param value the month, as for {@link Builder#whereMonth(String, Object)}
      * @return this builder
      * @throws NullPointerException if {@code column} is {@code null}
-     * @throws IllegalArgumentException as for {@link Builder#whereMonth(String, Object)}
+     * @throws DiwanDatabaseException as for {@link Builder#whereMonth(String, Object)}
      */
     public final Builder orWhereMonth(String column, Object value) {
         return addDateBased(DatePart.MONTH, column, "=", value, OR);
@@ -237,7 +238,7 @@ abstract class DateWheres extends RangeWheres {
      * @param value the month, as for {@link Builder#whereMonth(String, Object)}
      * @return this builder
      * @throws NullPointerException if {@code column} or {@code operator} is {@code null}
-     * @throws IllegalArgumentException as for {@link Builder#whereMonth(String, Object)}
+     * @throws DiwanDatabaseException as for {@link Builder#whereMonth(String, Object)}
      */
     public final Builder orWhereMonth(String column, String operator, Object value) {
         return addDateBased(DatePart.MONTH, column, operator, value, OR);
@@ -250,7 +251,7 @@ abstract class DateWheres extends RangeWheres {
      * @param value the year; a date is written as its year
      * @return this builder
      * @throws NullPointerException if {@code column} is {@code null}
-     * @throws IllegalArgumentException if the value is a list, map, array or builder
+     * @throws DiwanDatabaseException if the value is a list, map, array or builder
      */
     public final Builder whereYear(String column, Object value) {
         return addDateBased(DatePart.YEAR, column, "=", value, AND);
@@ -264,7 +265,7 @@ abstract class DateWheres extends RangeWheres {
      * @param value the year, as for {@link Builder#whereYear(String, Object)}
      * @return this builder
      * @throws NullPointerException if {@code column} or {@code operator} is {@code null}
-     * @throws IllegalArgumentException as for {@link Builder#where(String, String, Object)}
+     * @throws DiwanDatabaseException as for {@link Builder#where(String, String, Object)}
      */
     public final Builder whereYear(String column, String operator, Object value) {
         return addDateBased(DatePart.YEAR, column, operator, value, AND);
@@ -277,7 +278,7 @@ abstract class DateWheres extends RangeWheres {
      * @param value the year, as for {@link Builder#whereYear(String, Object)}
      * @return this builder
      * @throws NullPointerException if {@code column} is {@code null}
-     * @throws IllegalArgumentException if the value is a list, map, array or builder
+     * @throws DiwanDatabaseException if the value is a list, map, array or builder
      */
     public final Builder orWhereYear(String column, Object value) {
         return addDateBased(DatePart.YEAR, column, "=", value, OR);
@@ -291,7 +292,7 @@ abstract class DateWheres extends RangeWheres {
      * @param value the year, as for {@link Builder#whereYear(String, Object)}
      * @return this builder
      * @throws NullPointerException if {@code column} or {@code operator} is {@code null}
-     * @throws IllegalArgumentException as for {@link Builder#where(String, String, Object)}
+     * @throws DiwanDatabaseException as for {@link Builder#where(String, String, Object)}
      */
     public final Builder orWhereYear(String column, String operator, Object value) {
         return addDateBased(DatePart.YEAR, column, operator, value, OR);
@@ -306,7 +307,7 @@ abstract class DateWheres extends RangeWheres {
      * @param value the value, as for {@link Builder#where(String, Object)}
      * @return this builder
      * @throws NullPointerException if {@code columns} or a column is {@code null}
-     * @throws IllegalArgumentException if the value is a list, map, array or builder
+     * @throws DiwanDatabaseException if the value is a list, map, array or builder
      */
     public final Builder whereAll(List<String> columns, Object value) {
         return addMultiColumn(columns, "=", value, AND, AND);
@@ -320,7 +321,7 @@ abstract class DateWheres extends RangeWheres {
      * @param value the value, as for {@link Builder#where(String, String, Object)}
      * @return this builder
      * @throws NullPointerException if an argument other than {@code value} is {@code null}
-     * @throws IllegalArgumentException as for {@link Builder#where(String, String, Object)}
+     * @throws DiwanDatabaseException as for {@link Builder#where(String, String, Object)}
      */
     public final Builder whereAll(List<String> columns, String operator, Object value) {
         return addMultiColumn(columns, operator, value, AND, AND);
@@ -333,7 +334,7 @@ abstract class DateWheres extends RangeWheres {
      * @param value the value, as for {@link Builder#where(String, Object)}
      * @return this builder
      * @throws NullPointerException if {@code columns} or a column is {@code null}
-     * @throws IllegalArgumentException if the value is a list, map, array or builder
+     * @throws DiwanDatabaseException if the value is a list, map, array or builder
      */
     public final Builder orWhereAll(List<String> columns, Object value) {
         return addMultiColumn(columns, "=", value, OR, AND);
@@ -347,7 +348,7 @@ abstract class DateWheres extends RangeWheres {
      * @param value the value, as for {@link Builder#where(String, String, Object)}
      * @return this builder
      * @throws NullPointerException if an argument other than {@code value} is {@code null}
-     * @throws IllegalArgumentException as for {@link Builder#where(String, String, Object)}
+     * @throws DiwanDatabaseException as for {@link Builder#where(String, String, Object)}
      */
     public final Builder orWhereAll(List<String> columns, String operator, Object value) {
         return addMultiColumn(columns, operator, value, OR, AND);
@@ -360,7 +361,7 @@ abstract class DateWheres extends RangeWheres {
      * @param value the value, as for {@link Builder#where(String, Object)}
      * @return this builder
      * @throws NullPointerException if {@code columns} or a column is {@code null}
-     * @throws IllegalArgumentException if the value is a list, map, array or builder
+     * @throws DiwanDatabaseException if the value is a list, map, array or builder
      */
     public final Builder whereAny(List<String> columns, Object value) {
         return addMultiColumn(columns, "=", value, AND, OR);
@@ -374,7 +375,7 @@ abstract class DateWheres extends RangeWheres {
      * @param value the value, as for {@link Builder#where(String, String, Object)}
      * @return this builder
      * @throws NullPointerException if an argument other than {@code value} is {@code null}
-     * @throws IllegalArgumentException as for {@link Builder#where(String, String, Object)}
+     * @throws DiwanDatabaseException as for {@link Builder#where(String, String, Object)}
      */
     public final Builder whereAny(List<String> columns, String operator, Object value) {
         return addMultiColumn(columns, operator, value, AND, OR);
@@ -387,7 +388,7 @@ abstract class DateWheres extends RangeWheres {
      * @param value the value, as for {@link Builder#where(String, Object)}
      * @return this builder
      * @throws NullPointerException if {@code columns} or a column is {@code null}
-     * @throws IllegalArgumentException if the value is a list, map, array or builder
+     * @throws DiwanDatabaseException if the value is a list, map, array or builder
      */
     public final Builder orWhereAny(List<String> columns, Object value) {
         return addMultiColumn(columns, "=", value, OR, OR);
@@ -401,7 +402,7 @@ abstract class DateWheres extends RangeWheres {
      * @param value the value, as for {@link Builder#where(String, String, Object)}
      * @return this builder
      * @throws NullPointerException if an argument other than {@code value} is {@code null}
-     * @throws IllegalArgumentException as for {@link Builder#where(String, String, Object)}
+     * @throws DiwanDatabaseException as for {@link Builder#where(String, String, Object)}
      */
     public final Builder orWhereAny(List<String> columns, String operator, Object value) {
         return addMultiColumn(columns, operator, value, OR, OR);
@@ -414,7 +415,7 @@ abstract class DateWheres extends RangeWheres {
      * @param value the value, as for {@link Builder#where(String, Object)}
      * @return this builder
      * @throws NullPointerException if {@code columns} or a column is {@code null}
-     * @throws IllegalArgumentException if the value is a list, map, array or builder
+     * @throws DiwanDatabaseException if the value is a list, map, array or builder
      */
     public final Builder whereNone(List<String> columns, Object value) {
         return addMultiColumn(columns, "=", value, AND + NOT, OR);
@@ -428,7 +429,7 @@ abstract class DateWheres extends RangeWheres {
      * @param value the value, as for {@link Builder#where(String, String, Object)}
      * @return this builder
      * @throws NullPointerException if an argument other than {@code value} is {@code null}
-     * @throws IllegalArgumentException as for {@link Builder#where(String, String, Object)}
+     * @throws DiwanDatabaseException as for {@link Builder#where(String, String, Object)}
      */
     public final Builder whereNone(List<String> columns, String operator, Object value) {
         return addMultiColumn(columns, operator, value, AND + NOT, OR);
@@ -441,7 +442,7 @@ abstract class DateWheres extends RangeWheres {
      * @param value the value, as for {@link Builder#where(String, Object)}
      * @return this builder
      * @throws NullPointerException if {@code columns} or a column is {@code null}
-     * @throws IllegalArgumentException if the value is a list, map, array or builder
+     * @throws DiwanDatabaseException if the value is a list, map, array or builder
      */
     public final Builder orWhereNone(List<String> columns, Object value) {
         return addMultiColumn(columns, "=", value, OR + NOT, OR);
@@ -455,7 +456,7 @@ abstract class DateWheres extends RangeWheres {
      * @param value the value, as for {@link Builder#where(String, String, Object)}
      * @return this builder
      * @throws NullPointerException if an argument other than {@code value} is {@code null}
-     * @throws IllegalArgumentException as for {@link Builder#where(String, String, Object)}
+     * @throws DiwanDatabaseException as for {@link Builder#where(String, String, Object)}
      */
     public final Builder orWhereNone(List<String> columns, String operator, Object value) {
         return addMultiColumn(columns, operator, value, OR + NOT, OR);

@@ -16,6 +16,7 @@ import org.aristonis.diwan.database.eloquent.internal.KeyPairs;
 import org.aristonis.diwan.database.eloquent.exception.UnregisteredModelException;
 import org.aristonis.diwan.database.eloquent.internal.VisitPath;
 import org.aristonis.diwan.database.query.QueryFactory;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 
 /**
  * Touches the owners a model names in its {@code touches()}.
@@ -114,7 +115,7 @@ final class RelationTouches {
      * @throws InvalidRelationException if a name is not a relation of the class, its relation type
      *     does not support touches, or the class's relation map fails its check; kept, except when
      *     a related class has no {@code ModelQuery} entry yet
-     * @throws IllegalStateException if the model's class has no {@code ModelQuery} entry
+     * @throws DiwanDatabaseException if the model's class has no {@code ModelQuery} entry
      */
     static Config config(Model model) {
         Objects.requireNonNull(model, "model");
@@ -217,9 +218,9 @@ final class RelationTouches {
      *     on the path while its owners are walked and taken off it in {@code finally}
      * @throws NullPointerException if an argument is {@code null}
      * @throws InvalidRelationException if the class's {@code touches()} fails its check
-     * @throws IllegalArgumentException if a loaded relation value is not a model, a collection of
+     * @throws DiwanDatabaseException if a loaded relation value is not a model, a collection of
      *     models or {@code null}
-     * @throws IllegalStateException if a model's class has no {@code ModelQuery} entry
+     * @throws DiwanDatabaseException if a model's class has no {@code ModelQuery} entry
      * @throws org.aristonis.diwan.database.exception.QueryException if the database refuses an update
      */
     static void touchOwners(Model model, VisitPath path) {

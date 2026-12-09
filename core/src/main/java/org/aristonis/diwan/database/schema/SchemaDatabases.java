@@ -1,6 +1,8 @@
 package org.aristonis.diwan.database.schema;
 
 import org.aristonis.diwan.database.Connection;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
+import org.aristonis.diwan.database.exception.internal.SchemaErrors;
 import org.aristonis.diwan.database.schema.grammar.SchemaGrammar;
 
 /** Checks and dispatches the database commands of {@link Schema}, so that class stays small. */
@@ -18,8 +20,7 @@ final class SchemaDatabases {
      * @param name the database name
      * @param template the database to copy, or {@code null}
      * @param strategy the copy strategy, or {@code null}
-     * @throws IllegalArgumentException if {@code name} is {@code null} or blank, or {@code template}
-     *     is blank
+     * @throws DiwanDatabaseException if {@code name} is {@code null} or blank, or {@code template} is blank
      */
     static void create(Connection connection, Connection reader, SchemaGrammar grammar, String name,
             String template, CopyStrategy strategy) {
@@ -43,7 +44,7 @@ final class SchemaDatabases {
      * @param name the database name
      * @param force whether to close the sessions that use the database first
      * @return {@code true} if the database existed; {@code false} in pretend mode
-     * @throws IllegalArgumentException if {@code name} is {@code null} or blank
+     * @throws DiwanDatabaseException if {@code name} is {@code null} or blank
      */
     static boolean dropIfExists(Connection connection, Connection reader, SchemaGrammar grammar,
             String name, boolean force) {
@@ -57,7 +58,7 @@ final class SchemaDatabases {
 
     private static void check(String label, String value) {
         if (value == null || value.trim().isEmpty()) {
-            throw new IllegalArgumentException("The database " + label + " must not be null or blank");
+            throw SchemaErrors.invalidSchemaName("The database " + label + " must not be null or blank");
         }
     }
 }

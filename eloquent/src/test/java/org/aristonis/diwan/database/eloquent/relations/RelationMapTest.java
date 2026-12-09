@@ -59,8 +59,9 @@ class RelationMapTest {
     void duplicateNameIsRefused() {
         RelationMap<Dog> map = RelationMap.of(Dog.class).add("owner", none());
 
-        IllegalArgumentException e = assertThrows(IllegalArgumentException.class, () -> map.add("owner", none()));
+        DiwanDatabaseException e = assertThrows(DiwanDatabaseException.class, () -> map.add("owner", none()));
 
+        assertEquals(DiwanDatabaseErrorCode.DUPLICATE_RELATION, e.errorCode());
         assertTrue(e.getMessage().contains("[owner]"));
         assertEquals(Collections.singletonList("owner"), map.names());
     }

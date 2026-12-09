@@ -16,6 +16,8 @@ import java.util.OptionalInt;
 import java.util.function.Consumer;
 import org.aristonis.diwan.database.Connection;
 import org.aristonis.diwan.database.Internal;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
+import org.aristonis.diwan.database.exception.internal.QueryErrors;
 
 /**
  * The state layer of {@link Builder}: fields, bindings, getters, copying and compiling to SQL.
@@ -154,7 +156,7 @@ abstract class BuilderState {
      * Compiles the query to a select statement.
      *
      * @return the SQL with {@code ?} marks, never {@code null}
-     * @throws UnsupportedOperationException if the grammar does not support a clause
+     * @throws DiwanDatabaseException with code {@code UNSUPPORTED_BY_DRIVER} if the grammar does not support a clause
      */
     public final String toSql() {
         return grammar.compileSelect(self());
@@ -168,9 +170,9 @@ abstract class BuilderState {
      * PostgreSQL with {@code standard_conforming_strings} on.
      *
      * @return the SQL with values inlined, never {@code null}
-     * @throws UnsupportedOperationException if the grammar does not support a clause or cannot
+     * @throws DiwanDatabaseException if the grammar does not support a clause or cannot
      *     write a binding as a literal
-     * @throws IllegalArgumentException if a string binding holds a NUL character
+     * @throws DiwanDatabaseException with code {@code NUL_IN_STRING} if a string binding holds a NUL character
      */
     public final String toRawSql() {
         return grammar.substituteBindingsIntoRawSql(toSql(), grammar.prepareBindings(getBindings()));
@@ -182,7 +184,7 @@ abstract class BuilderState {
      * @param sql the SQL, never {@code null} or blank, never user input
      * @return the expression, never {@code null}
      * @throws NullPointerException if {@code sql} is {@code null}
-     * @throws IllegalArgumentException if {@code sql} is blank
+     * @throws DiwanDatabaseException if {@code sql} is blank
      */
     public final Expression raw(String sql) {
         return Expression.raw(sql);
@@ -269,7 +271,7 @@ abstract class BuilderState {
      */
     final void requireTable() {
         if (from == null) {
-            throw new IllegalStateException(fromExpression == null
+            throw QueryErrors.writeTableRequired(fromExpression == null
                     ? "write needs a table name; the query has no table"
                     : "write needs a table name; the query reads from a subquery");
         }
@@ -499,8 +501,8 @@ abstract class BuilderState {
         for (Object column : columns) {
             Objects.requireNonNull(column, "column");
             if (!(column instanceof String) && !(column instanceof Expression)) {
-                throw new IllegalArgumentException("A column is a String or an Expression, not "
-                        + column.getClass().getSimpleName());
+                throw QueryErrors.unsupportedColumnType("A column is a String or an Expression, not "
+                        + column.getClass().getSimpleName(), column.getClass().getSimpleName());
             }
             checked.add(column);
         }

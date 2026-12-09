@@ -9,6 +9,7 @@ import java.util.Objects;
 import java.util.Properties;
 import java.util.logging.Logger;
 import javax.sql.DataSource;
+import org.aristonis.diwan.database.exception.DatabaseConfigException;
 import org.aristonis.diwan.database.manager.ConnectionConfig;
 
 /**
@@ -44,12 +45,12 @@ public final class DriverManagerDataSource implements DataSource {
      * @param user the user name, or {@code null} when the URL or the driver needs none
      * @param password the password, or {@code null} when none is needed
      * @throws NullPointerException if {@code url} is {@code null}
-     * @throws IllegalArgumentException if {@code url} is empty
+     * @throws DatabaseConfigException with code {@code INVALID_CONFIG} if {@code url} is empty
      */
     public DriverManagerDataSource(String url, String user, String password) {
         this.url = Objects.requireNonNull(url, "url");
         if (url.isEmpty()) {
-            throw new IllegalArgumentException("url must not be empty");
+            throw new DatabaseConfigException("url must not be empty", null, null);
         }
         this.user = user;
         this.password = password;

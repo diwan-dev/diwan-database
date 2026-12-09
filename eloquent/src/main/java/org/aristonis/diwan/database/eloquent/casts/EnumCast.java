@@ -1,12 +1,14 @@
 package org.aristonis.diwan.database.eloquent.casts;
 
-import org.aristonis.diwan.database.eloquent.exception.InvalidCastException;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Objects;
 import org.aristonis.diwan.database.eloquent.Model;
+import org.aristonis.diwan.database.eloquent.exception.InvalidCastException;
+import org.aristonis.diwan.database.eloquent.exception.internal.CastErrors;
 import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 
 /**
  * The enum cast: stores a constant's {@link BackedValue#value()} when it has one, its
@@ -29,21 +31,21 @@ final class EnumCast implements Cast<Object>, CastComparator, CastSerializer<Obj
      * Creates the cast for an enum type.
      *
      * @param enumType the enum class
-     * @throws IllegalArgumentException when the class is not an enum, a backed value is null, or
-     *     two constants share the same value text
+     * @throws DiwanDatabaseException with code {@code INVALID_CAST_DEFINITION} when the class is not an
+     *     enum, a backed value is null, or two constants share the same value text
      */
     EnumCast(Class<?> enumType) {
         this.enumType = Objects.requireNonNull(enumType, "enumType");
         Object[] constants = enumType.getEnumConstants();
         if (constants == null) {
-            throw new IllegalArgumentException("Not an enum type: " + enumType.getName());
+            throw CastErrors.invalidCastDefinition("Not an enum type: " + enumType.getName());
         }
         this.castName = "enum:" + enumType.getName();
         Map<String, Object> map = new HashMap<>();
         for (Object constant : constants) {
             String text = String.valueOf(storedValue(constant));
             if (map.putIfAbsent(text, constant) != null) {
-                throw new IllegalArgumentException(
+                throw CastErrors.invalidCastDefinition(
                         "Duplicate stored value [" + text + "] in enum " + enumType.getName());
             }
         }
@@ -89,9 +91,9 @@ final class EnumCast implements Cast<Object>, CastComparator, CastSerializer<Obj
             // Only the types: the stored value can be personal data and must not reach logs (ADR 0005).
             throw new InvalidCastException(code, model == null ? null : model.getClass(), key,
                     castName,
-                    new IllegalArgumentException("No constant of " + enumType.getName()
-                            + " has the given "
-                            + (value == null ? "null" : value.getClass().getSimpleName()) + " value"));
+                    "No constant of " + enumType.getName() + " has the given "
+                            + (value == null ? "null" : value.getClass().getSimpleName()) + " value",
+                    null);
         }
         return constant;
     }
@@ -110,7 +112,7 @@ final class EnumCast implements Cast<Object>, CastComparator, CastSerializer<Obj
         if (constant instanceof BackedValue) {
             Object value = ((BackedValue) constant).value();
             if (value == null) {
-                throw new IllegalArgumentException("Null backed value on " + constant.getClass().getName());
+                throw CastErrors.invalidCastDefinition("Null backed value on " + constant.getClass().getName());
             }
             return value;
         }

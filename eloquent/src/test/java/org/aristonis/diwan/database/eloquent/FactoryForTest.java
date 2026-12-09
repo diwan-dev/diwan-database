@@ -15,6 +15,8 @@ import org.aristonis.diwan.database.eloquent.relations.BelongsTo;
 import org.aristonis.diwan.database.eloquent.relations.MorphMap;
 import org.aristonis.diwan.database.eloquent.relations.MorphTo;
 import org.aristonis.diwan.database.eloquent.relations.RelationMap;
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -255,10 +257,11 @@ class FactoryForTest {
     }
 
     @Test
-    void anUnsavedModelParentThrowsIllegalState() {
+    void anUnsavedModelParentThrowsModelNotPersisted() {
         Author unsaved = authors().make();
 
-        assertThrows(IllegalStateException.class, () -> posts().forParent(unsaved, "author").create());
+        assertEquals(DiwanDatabaseErrorCode.MODEL_NOT_PERSISTED,
+                assertThrows(DiwanDatabaseException.class, () -> posts().forParent(unsaved, "author").create()).errorCode());
         assertEquals(0L, count("posts"));
     }
 

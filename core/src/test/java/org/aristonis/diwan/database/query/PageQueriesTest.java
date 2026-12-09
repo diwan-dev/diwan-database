@@ -1,5 +1,6 @@
 package org.aristonis.diwan.database.query;
 
+import static org.aristonis.diwan.database.query.ErrorAsserts.assertCode;
 import static org.aristonis.diwan.database.query.RecordingConnection.row;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -9,6 +10,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.junit.jupiter.api.Test;
 
 class PageQueriesTest {
@@ -154,10 +157,10 @@ class PageQueriesTest {
 
     @Test
     void paginateRefusesBadPageNumbers() {
-        assertThrows(IllegalArgumentException.class, () -> db.db().table("users").paginate(0));
-        assertThrows(IllegalArgumentException.class, () -> db.db().table("users").paginate(5, 0));
-        assertThrows(IllegalArgumentException.class, () -> db.db().table("users").simplePaginate(0));
-        assertThrows(IllegalArgumentException.class, () -> db.db().table("users").cursorPaginate(0));
+        assertCode(DiwanDatabaseErrorCode.INVALID_PAGE, () -> db.db().table("users").paginate(0));
+        assertCode(DiwanDatabaseErrorCode.INVALID_PAGE, () -> db.db().table("users").paginate(5, 0));
+        assertCode(DiwanDatabaseErrorCode.INVALID_PAGE, () -> db.db().table("users").simplePaginate(0));
+        assertCode(DiwanDatabaseErrorCode.INVALID_PAGE, () -> db.db().table("users").cursorPaginate(0));
     }
 
     @Test
@@ -178,10 +181,10 @@ class PageQueriesTest {
 
     @Test
     void cursorPaginateNeedsAnOrder() {
-        IllegalStateException error = assertThrows(IllegalStateException.class,
+        DiwanDatabaseException error = assertCode(DiwanDatabaseErrorCode.ORDER_BY_REQUIRED,
                 () -> db.db().table("users").cursorPaginate(2));
 
-        assertEquals("You must specify an orderBy clause when using this function.", error.getMessage());
+        assertEquals("diwan.database.ORDER_BY_REQUIRED: You must specify an orderBy clause when using this function.", error.getMessage());
     }
 
     @Test
@@ -244,7 +247,7 @@ class PageQueriesTest {
     void aCursorForOtherColumnsIsRefused() {
         Builder query = db.db().table("users").orderBy("id");
 
-        assertThrows(IllegalArgumentException.class,
+        assertCode(DiwanDatabaseErrorCode.CURSOR_ORDER_MISMATCH,
                 () -> query.cursorPaginate(2, new Cursor(params("name", "x"), true)));
     }
 

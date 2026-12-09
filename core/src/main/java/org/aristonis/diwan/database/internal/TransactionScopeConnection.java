@@ -2,6 +2,7 @@ package org.aristonis.diwan.database.internal;
 
 import org.aristonis.diwan.database.event.TransactionPhase;
 import org.aristonis.diwan.database.TransactionScope;
+import org.aristonis.diwan.database.exception.internal.ConnectionErrors;
 
 /**
  * Implements {@link TransactionScope}: level 1 owns the session of the transaction, deeper levels
@@ -37,7 +38,7 @@ final class TransactionScopeConnection extends TransactionalConnection implement
     @Override
     void ensureOpen() {
         if (ended) {
-            throw new IllegalStateException(ENDED_MESSAGE);
+            throw ConnectionErrors.callbackConnectionEnded(ENDED_MESSAGE);
         }
     }
 

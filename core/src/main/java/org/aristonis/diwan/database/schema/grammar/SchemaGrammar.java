@@ -6,7 +6,9 @@ import java.util.List;
 import java.util.Objects;
 import org.aristonis.diwan.database.Connection;
 import org.aristonis.diwan.database.TransactionCallback;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.aristonis.diwan.database.exception.ForeignKeyCheckException;
+import org.aristonis.diwan.database.exception.internal.SchemaErrors;
 import org.aristonis.diwan.database.schema.Blueprint;
 import org.aristonis.diwan.database.schema.ColumnDefinition;
 import org.aristonis.diwan.database.schema.CopyStrategy;
@@ -39,7 +41,8 @@ public abstract class SchemaGrammar extends InspectionGrammar {
      * @param connection the connection the SQL will run on, never {@code null}; a grammar may read
      *     the current schema through it
      * @return the statements in the order to run them, unmodifiable, never {@code null}
-     * @throws UnsupportedOperationException if a command or column type is not supported
+     * @throws DiwanDatabaseException with code {@code UNSUPPORTED_BY_DRIVER} if a command or column type is
+     *     not supported
      */
     public List<String> compile(Blueprint blueprint, Connection connection) {
         Objects.requireNonNull(blueprint, "blueprint");
@@ -63,7 +66,8 @@ public abstract class SchemaGrammar extends InspectionGrammar {
      * @param command the command, never {@code null}
      * @param connection the connection, never {@code null}
      * @return the statements, never {@code null}
-     * @throws UnsupportedOperationException if the command is not supported
+     * @throws DiwanDatabaseException with code {@code UNSUPPORTED_BY_DRIVER} if the command is not
+     *     supported
      */
     protected List<String> compileCommand(Blueprint blueprint, Command command, Connection connection) {
         switch (command.name()) {
@@ -120,7 +124,8 @@ public abstract class SchemaGrammar extends InspectionGrammar {
      * @param command the command, never {@code null}
      * @param connection the connection, never {@code null}
      * @return the statement, never {@code null}
-     * @throws UnsupportedOperationException if the grammar does not support the command
+     * @throws DiwanDatabaseException with code {@code UNSUPPORTED_BY_DRIVER} if the grammar does not
+     *     support the command
      */
     protected String compileCreate(Blueprint blueprint, Command command, Connection connection) {
         throw unsupported("The command " + command.name());
@@ -164,7 +169,8 @@ public abstract class SchemaGrammar extends InspectionGrammar {
      * @param command the command, never {@code null}
      * @param connection the connection, never {@code null}
      * @return the statement, never {@code null}
-     * @throws UnsupportedOperationException if the grammar does not support the command
+     * @throws DiwanDatabaseException with code {@code UNSUPPORTED_BY_DRIVER} if the grammar does not
+     *     support the command
      */
     protected String compileAdd(Blueprint blueprint, Command command, Connection connection) {
         throw unsupported("The command " + command.name());
@@ -207,7 +213,8 @@ public abstract class SchemaGrammar extends InspectionGrammar {
      * @param command the command, never {@code null}
      * @param connection the connection, never {@code null}
      * @return the statement, never {@code null}
-     * @throws UnsupportedOperationException if the grammar does not support the command
+     * @throws DiwanDatabaseException with code {@code UNSUPPORTED_BY_DRIVER} if the grammar does not
+     *     support the command
      */
     protected String compileRename(Blueprint blueprint, Command command, Connection connection) {
         throw unsupported("The command " + command.name());
@@ -222,7 +229,8 @@ public abstract class SchemaGrammar extends InspectionGrammar {
      * @param command the command, never {@code null}
      * @param connection the connection, never {@code null}
      * @return the statements, never {@code null}, may be empty
-     * @throws UnsupportedOperationException if the grammar does not support the command
+     * @throws DiwanDatabaseException with code {@code UNSUPPORTED_BY_DRIVER} if the grammar does not
+     *     support the command
      */
     protected List<String> compileDropColumn(Blueprint blueprint, Command command, Connection connection) {
         throw unsupported("The command " + command.name());
@@ -237,7 +245,8 @@ public abstract class SchemaGrammar extends InspectionGrammar {
      * @param command the command, never {@code null}
      * @param connection the connection, never {@code null}
      * @return the statements, never {@code null}, may be empty
-     * @throws UnsupportedOperationException if the grammar does not support the command
+     * @throws DiwanDatabaseException with code {@code UNSUPPORTED_BY_DRIVER} if the grammar does not
+     *     support the command
      */
     protected List<String> compileChange(Blueprint blueprint, Command command, Connection connection) {
         throw unsupported("The command " + command.name());
@@ -260,8 +269,8 @@ public abstract class SchemaGrammar extends InspectionGrammar {
      * Refuses columns whose checks or generated expressions this grammar would leave out.
      *
      * @param blueprint the blueprint, never {@code null}
-     * @throws UnsupportedOperationException if a column has a check or generated expression and
-     *     {@link #supportsColumnClauses()} is {@code false}
+     * @throws DiwanDatabaseException with code {@code UNSUPPORTED_BY_DRIVER} if a column has a check or
+     *     generated expression and {@link #supportsColumnClauses()} is {@code false}
      */
     protected final void refuseUnwrittenClauses(Blueprint blueprint) {
         if (supportsColumnClauses()) {
@@ -283,7 +292,8 @@ public abstract class SchemaGrammar extends InspectionGrammar {
      * @param command the command, never {@code null}
      * @param connection the connection, never {@code null}
      * @return the statements, never {@code null}, may be empty
-     * @throws UnsupportedOperationException if the grammar does not support the command
+     * @throws DiwanDatabaseException with code {@code UNSUPPORTED_BY_DRIVER} if the grammar does not
+     *     support the command
      */
     protected List<String> compileRenameColumn(Blueprint blueprint, Command command, Connection connection) {
         throw unsupported("The command " + command.name());
@@ -300,12 +310,13 @@ public abstract class SchemaGrammar extends InspectionGrammar {
      * @param connection the connection, never {@code null}, outside any transaction
      * @param work the work, never {@code null}
      * @return the result of the work, may be {@code null}
-     * @throws IllegalStateException if the connection is inside a transaction
+     * @throws DiwanDatabaseException if the connection is inside a transaction
      * @throws RuntimeException any failure of the work, after the transaction is undone
      */
     public <T> T withoutForeignKeyConstraints(Connection connection, TransactionCallback<T> work) {
         if (connection.transactionLevel() > 0) {
-            throw new IllegalStateException("Foreign key enforcement can only be switched off outside a transaction");
+            throw SchemaErrors.foreignKeysToggleInTransaction(
+                    "Foreign key enforcement can only be switched off outside a transaction");
         }
         return connection.transaction(work);
     }
@@ -316,8 +327,8 @@ public abstract class SchemaGrammar extends InspectionGrammar {
      * @param command the check command, never {@code null}
      * @return the raw {@link Command#SQL} when present, else the text of the typed rule, never
      *     {@code null}
-     * @throws IllegalStateException if the command has neither a SQL text nor a rule
-     * @throws IllegalArgumentException if a rule value holds a NUL character
+     * @throws DiwanDatabaseException if the command has neither a SQL text nor a rule, or a rule value
+     *     holds a NUL character
      */
     public String checkSql(Command command) {
         return CheckSql.render(this, command);
@@ -386,7 +397,8 @@ public abstract class SchemaGrammar extends InspectionGrammar {
      *
      * @param tables the tables to drop, never {@code null}, as listed by {@link #compileTables}
      * @return the statements in order, never {@code null}; empty if {@code tables} is empty
-     * @throws UnsupportedOperationException if the grammar does not support the command
+     * @throws DiwanDatabaseException with code {@code UNSUPPORTED_BY_DRIVER} if the grammar does not
+     *     support the command
      */
     public List<String> compileDropAllTables(List<TableInfo> tables) {
         throw unsupported("Dropping all tables");
@@ -401,7 +413,8 @@ public abstract class SchemaGrammar extends InspectionGrammar {
      *
      * @param views the views to drop, never {@code null}, as listed by {@link #compileViews}
      * @return the statements in order, never {@code null}; empty if {@code views} is empty
-     * @throws UnsupportedOperationException if the grammar does not support the command
+     * @throws DiwanDatabaseException with code {@code UNSUPPORTED_BY_DRIVER} if the grammar does not
+     *     support the command
      */
     public List<String> compileDropAllViews(List<ViewInfo> views) {
         throw unsupported("Dropping all views");
@@ -418,8 +431,8 @@ public abstract class SchemaGrammar extends InspectionGrammar {
      * @param template the database to copy, or {@code null} for an empty one
      * @param strategy how to copy the template, or {@code null} for the server's default
      * @return the statement, never {@code null}
-     * @throws UnsupportedOperationException if the grammar does not support the command, or the
-     *     server is too old for the strategy
+     * @throws DiwanDatabaseException with code {@code UNSUPPORTED_BY_DRIVER} if the grammar does not
+     *     support the command, or the server is too old for the strategy
      */
     public String compileCreateDatabase(Connection connection, String name, String template,
             CopyStrategy strategy) {
@@ -436,8 +449,8 @@ public abstract class SchemaGrammar extends InspectionGrammar {
      * @param name the database name, never {@code null}
      * @param force {@code true} to close the sessions that use the database first
      * @return the statement, never {@code null}
-     * @throws UnsupportedOperationException if the grammar does not support the command, or the
-     *     server is too old for {@code force}
+     * @throws DiwanDatabaseException with code {@code UNSUPPORTED_BY_DRIVER} if the grammar does not
+     *     support the command, or the server is too old for {@code force}
      */
     public String compileDropDatabaseIfExists(Connection connection, String name, boolean force) {
         throw unsupported("Dropping a database");
@@ -452,7 +465,8 @@ public abstract class SchemaGrammar extends InspectionGrammar {
      *
      * @param name the database name, never {@code null}
      * @return the query, never {@code null}
-     * @throws UnsupportedOperationException if the grammar does not support the query
+     * @throws DiwanDatabaseException with code {@code UNSUPPORTED_BY_DRIVER} if the grammar does not
+     *     support the query
      */
     public SchemaQuery compileDatabaseExists(String name) {
         throw unsupported("Checking that a database exists");
@@ -480,7 +494,8 @@ public abstract class SchemaGrammar extends InspectionGrammar {
      * @param name the database name, never {@code null}
      * @param template the database to copy, or {@code null} for an empty one
      * @param strategy how to copy the template, or {@code null} for the server's default
-     * @throws UnsupportedOperationException if the grammar does not support the command
+     * @throws DiwanDatabaseException with code {@code UNSUPPORTED_BY_DRIVER} if the grammar does not
+     *     support the command
      * @throws org.aristonis.diwan.database.exception.QueryException if the statement fails
      */
     public void createDatabase(Connection connection, String name, String template,
@@ -500,7 +515,8 @@ public abstract class SchemaGrammar extends InspectionGrammar {
      * @param name the database name, never {@code null}
      * @param force {@code true} to close the sessions that use the database first
      * @return {@code true} if the database existed
-     * @throws UnsupportedOperationException if the grammar does not support the command
+     * @throws DiwanDatabaseException with code {@code UNSUPPORTED_BY_DRIVER} if the grammar does not
+     *     support the command
      * @throws org.aristonis.diwan.database.exception.QueryException if a statement fails
      */
     public boolean dropDatabaseIfExists(Connection connection, String name, boolean force) {

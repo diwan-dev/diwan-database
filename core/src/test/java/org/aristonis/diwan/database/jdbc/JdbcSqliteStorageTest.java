@@ -5,6 +5,8 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
 import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.nio.file.Path;
@@ -61,8 +63,10 @@ class JdbcSqliteStorageTest {
                 stored(OffsetDateTime.of(2026, 1, 2, 3, 4, 0, 0, ZoneOffset.ofHours(2))).get("v"));
         assertEquals("2026-01-02 03:04:00+00:00", stored(Instant.parse("2026-01-02T03:04:00Z")).get("v"));
         assertEquals("06:30:00+00:00", stored(OffsetTime.of(9, 30, 0, 0, ZoneOffset.ofHours(3))).get("v"));
-        assertThrows(IllegalArgumentException.class, () -> stored(LocalDate.MAX));
-        assertThrows(IllegalArgumentException.class, () -> stored(LocalDateTime.of(10000, 1, 1, 0, 0)));
+        assertEquals(DiwanDatabaseErrorCode.DATE_NOT_REPRESENTABLE,
+                assertThrows(DiwanDatabaseException.class, () -> stored(LocalDate.MAX)).errorCode());
+        assertEquals(DiwanDatabaseErrorCode.DATE_NOT_REPRESENTABLE,
+                assertThrows(DiwanDatabaseException.class, () -> stored(LocalDateTime.of(10000, 1, 1, 0, 0))).errorCode());
     }
 
     @Test
@@ -88,10 +92,12 @@ class JdbcSqliteStorageTest {
 
     @Test
     void nanAndInfinityAreRefusedWithoutTheValue() {
-        IllegalArgumentException nan = assertThrows(IllegalArgumentException.class,
+        DiwanDatabaseException nan = assertThrows(DiwanDatabaseException.class,
                 () -> db.insert("insert into t (id, v) values (1, ?)", Double.NaN));
-        assertThrows(IllegalArgumentException.class,
-                () -> db.insert("insert into t (id, v) values (1, ?)", Float.POSITIVE_INFINITY));
+        assertEquals(DiwanDatabaseErrorCode.NON_FINITE_BINDING, nan.errorCode());
+        assertEquals(DiwanDatabaseErrorCode.NON_FINITE_BINDING,
+                assertThrows(DiwanDatabaseException.class,
+                        () -> db.insert("insert into t (id, v) values (1, ?)", Float.POSITIVE_INFINITY)).errorCode());
         assertTrue(nan.getMessage().contains("1"));
         assertFalse(nan.getMessage().contains("NaN"));
     }
