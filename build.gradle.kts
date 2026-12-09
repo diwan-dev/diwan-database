@@ -70,31 +70,30 @@ tasks.register<Javadoc>("apiDocs") {
     }
 }
 
-// Code-size report: lists main Java files over codeSizeLimit code lines. It only reports; it never fails the
-// build and is not wired into check.
-val codeSizeLimit = 500
-val blockCommentPattern = Regex("/\\*.*?\\*/", RegexOption.DOT_MATCHES_ALL)
-val rootDirectory = rootDir
-val subprojectDirectories = subprojects.map { it.projectDir }
-
-fun countCodeLines(source: String): Int =
-    source.replace(blockCommentPattern, "").lines().count { line ->
-        val trimmed = line.trim()
-        trimmed.isNotEmpty() && !trimmed.startsWith("//")
-    }
-
+// Code-size report: lists main Java files over 500 code lines. It only reports; it never fails the build and
+// is not wired into check. The action keeps its values local, so the configuration cache can store the task.
 tasks.register("codeSize") {
     group = "verification"
-    description = "Lists main Java files over $codeSizeLimit code lines."
+    description = "Lists main Java files over 500 code lines."
+    val rootDirectory = rootDir
+    val subprojectDirectories = subprojects.map { it.projectDir }
     doLast {
+        val limit = 500
+        val blockComment = Regex("/\\*.*?\\*/", RegexOption.DOT_MATCHES_ALL)
         val oversized = subprojectDirectories
             .map { File(it, "src/main/java") }
             .flatMap { sourceRoot -> sourceRoot.walkTopDown().filter { it.isFile && it.extension == "java" }.toList() }
-            .map { Pair(countCodeLines(it.readText()), it.relativeTo(rootDirectory).invariantSeparatorsPath) }
-            .filter { (count, _) -> count > codeSizeLimit }
+            .map { file ->
+                val codeLines = file.readText().replace(blockComment, "").lines().count { line ->
+                    val trimmed = line.trim()
+                    trimmed.isNotEmpty() && !trimmed.startsWith("//")
+                }
+                Pair(codeLines, file.relativeTo(rootDirectory).invariantSeparatorsPath)
+            }
+            .filter { (count, _) -> count > limit }
             .sortedWith(compareByDescending<Pair<Int, String>> { it.first }.thenBy { it.second })
         if (oversized.isEmpty()) {
-            println("No main file over $codeSizeLimit code lines")
+            println("No main file over $limit code lines")
         }
         oversized.forEach { (count, path) -> println("$count $path") }
     }
