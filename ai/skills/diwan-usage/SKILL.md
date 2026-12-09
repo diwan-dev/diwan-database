@@ -65,6 +65,8 @@ Kotlin:
 val live = db.events().onTablesChanged(listOf("orders")) { reload() }
 ```
 
+The handler runs on the committing thread inside the write call: only signal there, and re-run the query elsewhere. For a Kotlin `Flow`, see the Kotlin coroutines and Flow page.
+
 ## Pitfalls
 
 - Strict transactions are on. Calling `db` instead of `tx` inside the callback throws
@@ -121,4 +123,4 @@ val live = db.events().onTablesChanged(listOf("orders")) { reload() }
 - Report each gap you find.
 - Never copy the old DDL as raw SQL per database.
 
-Docs: Getting started and Connections and transactions on https://aristonis.org/open-source/diwan-database/docs/main/home
+Docs: Getting started, Connections and transactions, and Kotlin coroutines and Flow on https://aristonis.org/open-source/diwan-database/docs/main/home
