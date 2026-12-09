@@ -14,6 +14,9 @@ description: Define Diwan models, relations, casts, scopes and eager loading in 
    `relations()` with `RelationMap`.
 5. Bind to a factory before use: `User.query.on(manager.query())`, or `.on(db.on(tx))` in a transaction.
 6. Eager load with `with("posts.comments")` instead of reading a relation in a loop.
+7. To avoid N+1 reads without `with`, turn on automatic eager loading once at startup with
+   `ModelQuery.automaticallyEagerLoadRelationships(true)`, or for one result with
+   `withRelationshipAutoloading()` on the `ModelCollection`. `with(...)` stays the explicit way.
 
 ## Example
 
@@ -97,6 +100,9 @@ fun find(id: Long): Optional<UnitInfo> {
 - `getAttribute("posts")` never loads a relation. Use `related`, `relatedMany` or `with`.
 - `belongsTo` needs its foreign key. A constraint with `limit` or `offset` on an eager load is refused.
 - `cursor()` with eager loads is refused. Use `lazy()`.
+- Automatic eager loading does not batch a single-model read, `cursor()`, or a relation with its own limit or offset. It works with `preventLazyLoading(true)`: a grouped read loads and never throws. A held model keeps its whole result in memory.
+- `loadMissing` loads only the relations not loaded yet, and does not retry one loaded as null.
+- `preventLazyLoading(true)` refuses a lazy read on a model from a multi-row result; single-row results, new models and eager loads are allowed.
 - `fill` drops keys outside `fillable()`. `forceFill` and `Model.unguarded` bypass the guard, so keep
   them away from request data.
 - Date cast formats are Java patterns (`yyyy-MM-dd`).

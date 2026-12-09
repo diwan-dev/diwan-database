@@ -7,6 +7,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+- Automatic eager loading: `ModelQuery.automaticallyEagerLoadRelationships(true)` groups the models of a multi-model result, so the first read of a relation that is not loaded loads it for the whole result in one query, and nested reads batch too. `ModelCollection.withRelationshipAutoloading()` turns it on for one result.
+
 ### Changed
 - Eager loading keeps the related models once: the result of a one-chunk eager query and each parent's matched group are wrapped read-only instead of copied, and query results (`get`, `findMany`, `fresh`) are no longer copied into their `ModelCollection`. Results, order and read-only behaviour are unchanged.
 

@@ -257,6 +257,7 @@ public final class EloquentBuilder<T extends Model> extends EloquentAggregates<T
         for (List<CompositeKey> chunk : CompositeKeyQueries.chunks(this, keys)) {
             found.addAll(copy().whereKey(chunk).get());
         }
+        AutoloadGroup.bindIfEnabled(found);
         return new ModelCollection<>(found, source);
     }
 

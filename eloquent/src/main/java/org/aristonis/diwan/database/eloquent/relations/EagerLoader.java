@@ -25,6 +25,9 @@ import org.aristonis.diwan.database.eloquent.internal.Access;
  * Nested paths run once over the results of all chunks, grouped by result class, and the eager
  * loads a constraint set with {@code with(...)} join them.
  *
+ * <p>When the parents belong to an automatic eager loading group, the models a load returns
+ * form the next group.
+ *
  * <p>Stateless; safe to use from any thread. The models it is given are not.
  */
 final class EagerLoader {
@@ -113,6 +116,10 @@ final class EagerLoader {
         }
         EagerContext context = new EagerContext();
         List<R> results = relation.eagerResults(keys, constraint, context);
+        if (Access.eloquent().isAutoloading(parents)) {
+            // The related models of a grouped load form the next group, one over all chunks.
+            Access.eloquent().autoload(results);
+        }
         Map<String, Consumer<EloquentBuilder<?>>> deeper = merge(nested, context.eagerLoads());
         if (!deeper.isEmpty() && !results.isEmpty()) {
             // Once over every chunk's results, not per chunk.

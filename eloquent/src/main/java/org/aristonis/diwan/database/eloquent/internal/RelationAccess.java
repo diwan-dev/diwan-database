@@ -366,4 +366,14 @@ public interface RelationAccess {
      * @throws IllegalArgumentException if the relation type has no key pairs
      */
     KeyPairs keyPairs(Relation<?, ?> relation);
+
+    /**
+     * Tells whether a relation can be loaded for several parents in one eager query: its own query
+     * sets neither a limit nor an offset.
+     *
+     * @param relation the relation, never {@code null}
+     * @return {@code true} if an eager load of the relation would not refuse it
+     * @throws NullPointerException if {@code relation} is {@code null}
+     */
+    boolean isBatchable(Relation<?, ?> relation);
 }

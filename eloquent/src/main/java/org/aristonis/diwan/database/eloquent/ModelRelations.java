@@ -45,6 +45,12 @@ abstract class ModelRelations extends ModelSerialization {
 
     private boolean isLazyLoadingPrevented;
 
+    /**
+     * The group of models of one result that load a missing relation together, or {@code null}.
+     * Shared by those models and not thread safe; never copied to a new instance.
+     */
+    private AutoloadGroup autoloadGroup;
+
     ModelRelations() {
     }
 
@@ -475,7 +481,9 @@ abstract class ModelRelations extends ModelSerialization {
 
     /**
      * Returns a relation's value: the loaded one, else the result of its lazy query, which is then
-     * kept as loaded.
+     * kept as loaded. A model in an automatic eager loading group loads the relation for its whole
+     * group first, so the lazy-loading guard applies only to reads outside a group, or of a relation
+     * that cannot be batched.
      *
      * @param name the relation name, never {@code null}
      * @return a model, a collection, or {@code null} for a single relation with no match and no
@@ -495,6 +503,11 @@ abstract class ModelRelations extends ModelSerialization {
             return loadedRelations.get(name);
         }
         Relation<?, ?> relation = relation(name);
+        // The check replays the relation's clauses into its query, so it reads its own instance.
+        if (autoloadGroup != null && Access.relations().isBatchable(relation(name))
+                && autoloadGroup.load(self(), name)) {
+            return loadedRelations.get(name);
+        }
         Model model = self();
         if (isLazyLoadingPrevented && model.exists() && !model.wasRecentlyCreated()
                 && ModelQuery.preventsLazyLoading()) {
@@ -636,6 +649,14 @@ abstract class ModelRelations extends ModelSerialization {
 
     final void markLazyLoadingPrevented() {
         isLazyLoadingPrevented = true;
+    }
+
+    final void joinAutoloadGroup(AutoloadGroup group) {
+        autoloadGroup = group;
+    }
+
+    final boolean isAutoloading() {
+        return autoloadGroup != null;
     }
 
     final boolean isLazyLoadingPrevented() {

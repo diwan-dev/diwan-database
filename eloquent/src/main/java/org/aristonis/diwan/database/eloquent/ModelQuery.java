@@ -51,10 +51,17 @@ public final class ModelQuery<T extends Model> extends ModelQueryScopes<T> {
             ClassCache.of(type -> new AtomicReference<>());
 
     /**
-     * Whether lazy loading is prevented: a process-wide boot setting, read on every
-     * lazy relation read. It is the only static mutable state the relation feature adds.
+     * Whether lazy loading is prevented: a process-wide boot setting, read on every lazy relation
+     * read. This field and {@code autoloadRelationships} are the only static mutable state the
+     * relation feature adds.
      */
     private static volatile boolean preventLazyLoading;
+
+    /**
+     * Whether results are grouped for automatic eager loading: a process-wide boot setting, read
+     * when a result of more than one model is read.
+     */
+    private static volatile boolean autoloadRelationships;
 
     // Registers the model package's bridge for the relation package: every model has an
     // entry, so this class is initialised before any relation code asks for the bridge.
@@ -167,8 +174,10 @@ public final class ModelQuery<T extends Model> extends ModelQueryScopes<T> {
      *
      * <p>While on, reading a relation that is not loaded from a model that came in a result of more
      * than one row throws {@link org.aristonis.diwan.database.eloquent.exception.LazyLoadingViolationException}
-     * before any query runs. Models from single-row results, new models, loaded relations and typed
-     * relation queries such as {@code user.posts().get()} are never blocked. Only models hydrated
+     * before any query runs. A model in an automatic eager loading group loads the relation for its
+     * group instead; see {@link #automaticallyEagerLoadRelationships(boolean)}. Models from
+     * single-row results, new models, loaded relations and typed relation queries such as
+     * {@code user.posts().get()} are never blocked. Only models hydrated
      * while the switch is on are marked, and a marked model is blocked only while it stays on.
      *
      * <p>This is a boot-time setting for every entry and every thread, not a per-request one: set it
@@ -187,6 +196,40 @@ public final class ModelQuery<T extends Model> extends ModelQueryScopes<T> {
      */
     public static boolean preventsLazyLoading() {
         return preventLazyLoading;
+    }
+
+    /**
+     * Turns automatic eager loading of relations on or off for the whole process.
+     *
+     * <p>While on, a result of more than one model read from a query (get, chunk and chunkById
+     * pages, paginator pages, lazy pages, findMany) is grouped. The first read of a relation that
+     * is not loaded on any of its models loads it for every model of that class in the result, and
+     * the related models it loads are grouped the same way, so nested reads batch too. Single-model
+     * reads (first, find), {@code cursor()}, {@code value()}, pluck and direct hydrate calls are not
+     * grouped. A grouped result keeps batching after the switch is turned off. A grouped read loads
+     * before the lazy-loading guard, so it never throws
+     * {@link org.aristonis.diwan.database.eloquent.exception.LazyLoadingViolationException}.
+     * Relations whose own query sets a limit or an offset keep the plain lazy read.
+     *
+     * <p>This is a boot-time setting for every entry and every thread, not a per-request one: set it
+     * once at start-up rather than toggling it around a call. One model held by the caller keeps its
+     * whole result in memory. The models of one result change each other when one of them loads, so
+     * do not share them across threads.
+     *
+     * @param autoload whether to group results for automatic eager loading
+     */
+    public static void automaticallyEagerLoadRelationships(boolean autoload) {
+        autoloadRelationships = autoload;
+    }
+
+    /**
+     * Returns whether results are grouped for automatic eager loading, as set by
+     * {@link #automaticallyEagerLoadRelationships(boolean)}.
+     *
+     * @return whether automatic eager loading is on; {@code false} until it is turned on
+     */
+    public static boolean automaticallyEagerLoadsRelationships() {
+        return autoloadRelationships;
     }
 
     AtomicReference<Object> relationRegistry() {

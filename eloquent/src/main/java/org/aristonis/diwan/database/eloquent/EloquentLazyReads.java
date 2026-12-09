@@ -43,8 +43,10 @@ final class EloquentLazyReads<T extends Model> {
     }
 
     private Enumerable<T> mapped(Enumerable<Row> rows, int count) {
-        // Lazy-load prevention marks per page, as the pages are hydrated as a whole.
-        if (builder.hasEagerLoads() || ModelQuery.preventsLazyLoading()) {
+        // Lazy-load prevention and automatic eager loading work per page, as the pages are
+        // hydrated as a whole.
+        if (builder.hasEagerLoads() || ModelQuery.preventsLazyLoading()
+                || ModelQuery.automaticallyEagerLoadsRelationships()) {
             Map<String, Consumer<EloquentBuilder<?>>> eager = builder.getEagerLoads();
             return () -> new EagerBuffer(rows.iterator(), count, eager);
         }
@@ -97,6 +99,7 @@ final class EloquentLazyReads<T extends Model> {
                 if (page.size() > 1 && ModelQuery.preventsLazyLoading()) {
                     page.forEach(Model::markLazyLoadingPrevented);
                 }
+                AutoloadGroup.bindIfEnabled(page);
                 EloquentBuilder.eagerLoad(page, eager, false);
                 buffer = page.iterator();
             }

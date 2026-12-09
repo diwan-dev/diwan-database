@@ -166,6 +166,20 @@ builder, without reflection, annotations or build plugins.
     the joining class does not declare is refused.
 51. `toMap` and `toJson` include the joining row under its name, honour the joining class's hidden
     and visible lists, and stop on cycles.
+52. Automatic eager loading groups a result of two or more models from a query, a chunk, a
+    paginator or a lazy page. The first read of a relation that is not loaded on one model loads
+    it for every model of the group in one query, and reads on the models that load returned batch
+    the same way. Not grouped: a single-row result, `first`, `cursor()`, `value`, `pluck`, a direct
+    `hydrate` and the copies made by `withoutRelations` or `replicate`. `withRelationshipAutoloading`
+    groups one collection on request, also a collection of one model.
+53. Automatic eager loading rules: the switch is process-wide, set once at startup with
+    `ModelQuery.automaticallyEagerLoadRelationships`. The group load runs before the
+    lazy-loading check, so a grouped read never throws under `preventLazyLoading`, while an
+    ungrouped read still does. A relation whose own query sets a limit or offset reads lazily per
+    model, with no exception. A failed group load marks no model as loaded, so the next read tries
+    again. A relation already loaded, set by hand or loaded as null, is not queried again. A grouped
+    result keeps batching after the switch is turned off; the switch does not change a result
+    already read.
 
 ## 4. Non-functional requirements
 

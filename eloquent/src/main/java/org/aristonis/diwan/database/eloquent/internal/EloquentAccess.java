@@ -280,4 +280,21 @@ public interface EloquentAccess {
      * @throws NullPointerException if {@code model} is {@code null}
      */
     Object rawAttribute(Model model, String key);
+
+    /**
+     * Tells whether any of the models is in an automatic eager loading group.
+     *
+     * @param models the models, never {@code null}
+     * @return {@code true} if at least one model is in a group
+     * @throws NullPointerException if {@code models} is {@code null}
+     */
+    boolean isAutoloading(List<? extends Model> models);
+
+    /**
+     * Puts the models in one new automatic eager loading group, replacing any group they had.
+     *
+     * @param models the models of one result, never {@code null}; empty does nothing
+     * @throws NullPointerException if {@code models} is {@code null}
+     */
+    void autoload(List<? extends Model> models);
 }

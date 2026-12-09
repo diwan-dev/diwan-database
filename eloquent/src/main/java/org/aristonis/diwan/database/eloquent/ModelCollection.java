@@ -162,6 +162,23 @@ public final class ModelCollection<T extends Model> extends AbstractEnumerableLi
     }
 
     /**
+     * Groups the models of this collection for automatic eager loading, whatever the process-wide
+     * switch says. The first read of a relation that is not loaded on any model loads it for every
+     * model of that class here, and the related models it loads are grouped the same way. A
+     * one-model collection still batches the nested reads of its related models.
+     *
+     * <p>Relations already loaded on the models keep no group, so reads on their related models
+     * batch only from the next load. One model held by the caller keeps the whole group alive. The
+     * group is not thread safe.
+     *
+     * @return this collection
+     */
+    public ModelCollection<T> withRelationshipAutoloading() {
+        AutoloadGroup.bind(models);
+        return this;
+    }
+
+    /**
      * Eager loads relations onto every model, one query per relation per level, replacing any
      * loaded value. Paths are as {@link EloquentBuilder#with(String...)}.
      *

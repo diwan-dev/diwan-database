@@ -175,4 +175,19 @@ final class EloquentAccessImpl implements EloquentAccess {
         }
         return entry;
     }
+
+    @Override
+    public boolean isAutoloading(List<? extends Model> models) {
+        for (Model model : Objects.requireNonNull(models, "models")) {
+            if (model.isAutoloading()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    @Override
+    public void autoload(List<? extends Model> models) {
+        AutoloadGroup.bind(Objects.requireNonNull(models, "models"));
+    }
 }

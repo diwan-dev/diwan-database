@@ -11,6 +11,7 @@ import org.aristonis.diwan.database.eloquent.Model;
 import org.aristonis.diwan.database.eloquent.internal.KeyPairs;
 import org.aristonis.diwan.database.eloquent.internal.RelationAccess;
 import org.aristonis.diwan.database.eloquent.internal.VisitPath;
+import org.aristonis.diwan.database.query.Builder;
 
 /**
  * The relation package's side of the internal bridge: eager loading, existence queries,
@@ -35,6 +36,12 @@ final class RelationAccessImpl implements RelationAccess {
     @Override
     public void loadMissing(List<? extends Model> models, Map<String, Consumer<EloquentBuilder<?>>> relations) {
         EagerLoader.loadMissing(models, relations);
+    }
+
+    @Override
+    public boolean isBatchable(Relation<?, ?> relation) {
+        Builder base = Objects.requireNonNull(relation, "relation").rawQuery().toBase();
+        return !base.getLimit().isPresent() && !base.getOffset().isPresent();
     }
 
     @Override

@@ -47,6 +47,7 @@ found.delete();
 | Filter by related rows | `has`, `orHas`, `doesntHave`, `orDoesntHave`, `whereHas`, `orWhereHas`, `whereDoesntHave`, `orWhereDoesntHave`, `whereRelation`, `orWhereRelation`, `whereGroup` |
 | Write through a relation | `make`, `save`, `saveMany`, `create`, `createMany`, `associate`, `dissociate`, `withDefault` |
 | Refuse lazy loading | `ModelQuery.preventLazyLoading` |
+| Automatic eager loading | `ModelQuery.automaticallyEagerLoadRelationships`, `ModelCollection.withRelationshipAutoloading` |
 | Count or sum related rows in a query | `withCount`, `withMax`, `withMin`, `withSum`, `withAvg`, `withExists`, `withAggregate` |
 | Count or sum related rows of loaded models | `loadCount`, `loadMax`, `loadMin`, `loadSum`, `loadAvg`, `loadExists`, `loadAggregate` on a model or a `ModelCollection` |
 | Add casts to one instance or one query | `mergeCasts`, `withCasts` |

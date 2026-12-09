@@ -91,7 +91,8 @@ As an application developer, I want to eager load relations, so that a list of u
 posts and comments costs one query per level.
 
 Done when: `with`, `load` and `loadMissing` load nested and constrained relations, large key lists
-stay under the database's limits, and lazy loading can be refused for multi-row results.
+stay under the database's limits, and lazy loading can be refused for multi-row results. Automatic
+eager loading, on at startup or per result, batches the reads of a multi-row result without `with`.
 
 ### Filtering by related rows
 

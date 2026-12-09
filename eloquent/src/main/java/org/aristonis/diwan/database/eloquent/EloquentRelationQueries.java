@@ -143,6 +143,7 @@ abstract class EloquentRelationQueries<T extends Model> extends EloquentCreators
      * @return {@code models}, now with their relations set
      */
     final ModelCollection<T> eagerLoaded(ModelCollection<T> models) {
+        AutoloadGroup.bindIfEnabled(models);
         if (!eagerLoads.isEmpty() && !models.isEmpty()) {
             eagerLoad(models, getEagerLoads(), false);
         }
