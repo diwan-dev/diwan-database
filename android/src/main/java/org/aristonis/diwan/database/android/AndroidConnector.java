@@ -15,6 +15,7 @@ import java.util.function.Function;
 import java.util.function.Supplier;
 import javax.sql.DataSource;
 import org.aristonis.diwan.database.Connection;
+import org.aristonis.diwan.database.ConnectionBuilder;
 import org.aristonis.diwan.database.config.LockWaitOption;
 import org.aristonis.diwan.database.exception.DatabaseConfigException;
 import org.aristonis.diwan.database.manager.ConnectionConfig;
@@ -39,6 +40,9 @@ import org.aristonis.diwan.database.schema.Schema;
  * {@code beginTransactionNonExclusive()}, which takes the write lock at the start. {@code deferred} is
  * refused, because Android cannot begin a deferred transaction, and so is any other value. In
  * write-ahead-logging mode immediate and exclusive behave alike, since readers do not block the writer.
+ *
+ * <p>The {@code timezone} option, an IANA name or an offset such as {@code +03:00}, is the zone models
+ * read and write wall time in.
  *
  * <p>The {@code lock_wait} option, such as {@code 5s} or {@code 500ms}, sets {@code PRAGMA busy_timeout}
  * once the database opens, so every statement waits that long for a lock before it fails.
@@ -113,9 +117,12 @@ public final class AndroidConnector implements Connector {
         boolean isNonExclusive = isNonExclusive(config);
         long busyTimeout = busyTimeout(config);
         SQLiteOpenHelper opened = Objects.requireNonNull(helper.get(), "helper supplier returned null");
-        return Connection.builder().name(config.name()).driver(AndroidSqliteDriver.of(opened, isNonExclusive, busyTimeout))
+        ConnectionBuilder builder = Connection.builder().name(config.name())
+                .driver(AndroidSqliteDriver.of(opened, isNonExclusive, busyTimeout))
                 .tablePrefix(config.prefix()).strictTransactions(config.strictTransactions())
-                .threadBoundTransactions(config.threadBoundTransactions()).build();
+                .threadBoundTransactions(config.threadBoundTransactions());
+        config.timeZone().ifPresent(builder::timeZone);
+        return builder.build();
     }
 
     /**

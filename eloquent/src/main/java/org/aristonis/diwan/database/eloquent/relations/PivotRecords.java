@@ -3,6 +3,7 @@
 // --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
@@ -37,10 +38,12 @@ final class PivotRecords {
 
         private final List<Object> ids;
         private final Map<Object, Map<String, Object>> attributes;
+        private final ZoneId zone;
 
-        private IdSet(List<Object> ids, Map<Object, Map<String, Object>> attributes) {
+        private IdSet(List<Object> ids, Map<Object, Map<String, Object>> attributes, ZoneId zone) {
             this.ids = Collections.unmodifiableList(ids);
             this.attributes = Collections.unmodifiableMap(attributes);
+            this.zone = zone;
         }
 
         /**
@@ -68,7 +71,7 @@ final class PivotRecords {
          * @return the attributes, empty when none were given or the id is absent
          */
         Map<String, Object> attributesOf(Object id) {
-            Map<String, Object> found = attributes.get(EagerKeys.normalise(id));
+            Map<String, Object> found = attributes.get(EagerKeys.normalise(id, zone));
             return found == null ? Collections.<String, Object>emptyMap() : found;
         }
 
@@ -79,7 +82,7 @@ final class PivotRecords {
          * @return {@code true} if an id with the same normal form is in the set
          */
         boolean contains(Object id) {
-            return attributes.containsKey(EagerKeys.normalise(id));
+            return attributes.containsKey(EagerKeys.normalise(id, zone));
         }
 
         /**
@@ -102,29 +105,31 @@ final class PivotRecords {
     }
 
     /**
-     * Parses the ids of a write into a set of distinct ids with their per-id attributes.
+     * Parses the ids of a write into a set of distinct ids, with the zone of the parent model.
      *
      * @param ids a value, a model, a collection or array of values and models, or a map from id to
      *     its pivot attributes
      * @param relatedKeyName the related key attribute read from a model
+     * @param zone the parent model's zone, used to compare date-like ids, never {@code null}
      * @return the ids, in the order given
      * @throws NullPointerException if {@code ids} is {@code null}
      * @throws DiwanDatabaseException if an element is {@code null} or a model has no related key
      */
-    static IdSet parse(Object ids, String relatedKeyName) {
+    static IdSet parse(Object ids, String relatedKeyName, ZoneId zone) {
         Objects.requireNonNull(ids, "ids");
         List<Object> order = new ArrayList<>();
         Map<Object, Map<String, Object>> attributes = new LinkedHashMap<>();
         if (ids instanceof Map) {
             for (Map.Entry<?, ?> entry : ((Map<?, ?>) ids).entrySet()) {
-                add(order, attributes, keyOf(entry.getKey(), relatedKeyName), attributesOf(entry.getValue()));
+                Object key = keyOf(entry.getKey(), relatedKeyName);
+                add(order, attributes, zone, key, attributesOf(entry.getValue()));
             }
         } else {
             for (Object id : parseIds(ids, relatedKeyName)) {
-                add(order, attributes, id, Collections.<String, Object>emptyMap());
+                add(order, attributes, zone, id, Collections.<String, Object>emptyMap());
             }
         }
-        return new IdSet(order, attributes);
+        return new IdSet(order, attributes, zone);
     }
 
     /**
@@ -173,7 +178,7 @@ final class PivotRecords {
             row.putAll(shared);
             merged.put(entry.getKey(), Collections.unmodifiableMap(row));
         }
-        return new IdSet(new ArrayList<>(set.ids()), merged);
+        return new IdSet(new ArrayList<>(set.ids()), merged, set.zone);
     }
 
     /**
@@ -230,10 +235,11 @@ final class PivotRecords {
      *
      * @param id the key, in any spelling
      * @param isIntegerKey whether the related key is an integer column
+     * @param zone the parent model's zone, used to compare date-like keys, never {@code null}
      * @return the {@code Long} or {@code String} form of the key
      */
-    static Object castKey(Object id, boolean isIntegerKey) {
-        Object normal = EagerKeys.normalise(id);
+    static Object castKey(Object id, boolean isIntegerKey, ZoneId zone) {
+        Object normal = EagerKeys.normalise(id, zone);
         if (isIntegerKey && normal instanceof Long) {
             return normal;
         }
@@ -268,9 +274,9 @@ final class PivotRecords {
         return keys;
     }
 
-    private static void add(List<Object> order, Map<Object, Map<String, Object>> attributes, Object id,
-            Map<String, Object> values) {
-        Object normal = EagerKeys.normalise(id);
+    private static void add(List<Object> order, Map<Object, Map<String, Object>> attributes, ZoneId zone,
+            Object id, Map<String, Object> values) {
+        Object normal = EagerKeys.normalise(id, zone);
         if (!attributes.containsKey(normal)) {
             order.add(id);
             attributes.put(normal, values);

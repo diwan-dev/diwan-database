@@ -9,6 +9,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.time.ZoneOffset;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.LinkedHashMap;
@@ -56,7 +57,7 @@ class PivotRecordsTest {
         List<Object> mixed = Arrays.asList(1, Tag.of(9, 2), "1", 3);
         assertEquals(Arrays.<Object>asList(1, 2, "1", 3), PivotRecords.parseIds(mixed, "code"));
 
-        PivotRecords.IdSet set = PivotRecords.parse(mixed, "code");
+        PivotRecords.IdSet set = PivotRecords.parse(mixed, "code", ZoneOffset.UTC);
         assertEquals(Arrays.<Object>asList(1, 2, 3), set.ids());
         assertTrue(set.contains(1L));
         assertTrue(set.contains("2"));
@@ -65,12 +66,12 @@ class PivotRecordsTest {
 
     @Test
     void parseAcceptsArrayOfIds() {
-        assertEquals(Arrays.<Object>asList(4, 5), PivotRecords.parse(new Object[] {4, 5}, "code").ids());
+        assertEquals(Arrays.<Object>asList(4, 5), PivotRecords.parse(new Object[] {4, 5}, "code", ZoneOffset.UTC).ids());
     }
 
     @Test
     void parseRefusesModelWithoutKey() {
-        assertCode(DiwanDatabaseErrorCode.MODEL_KEY_MISSING, () -> PivotRecords.parse(Tag.of(1, null), "code"));
+        assertCode(DiwanDatabaseErrorCode.MODEL_KEY_MISSING, () -> PivotRecords.parse(Tag.of(1, null), "code", ZoneOffset.UTC));
     }
 
     @Test
@@ -78,7 +79,7 @@ class PivotRecordsTest {
         Map<Object, Object> ids = new LinkedHashMap<>();
         ids.put(5, map("weight", 2));
         ids.put(6, null);
-        PivotRecords.IdSet set = PivotRecords.parse(ids, "code");
+        PivotRecords.IdSet set = PivotRecords.parse(ids, "code", ZoneOffset.UTC);
 
         assertEquals(Arrays.<Object>asList(5, 6), set.ids());
         assertEquals(map("weight", 2), set.attributesOf("5"));
@@ -90,7 +91,7 @@ class PivotRecordsTest {
     void withSharedAttributesLetsSharedWin() {
         Map<Object, Object> ids = new LinkedHashMap<>();
         ids.put(5, map("weight", 2, "status", "new"));
-        PivotRecords.IdSet set = PivotRecords.withSharedAttributes(PivotRecords.parse(ids, "code"),
+        PivotRecords.IdSet set = PivotRecords.withSharedAttributes(PivotRecords.parse(ids, "code", ZoneOffset.UTC),
                 map("weight", 9));
 
         assertEquals(map("weight", 9, "status", "new"), set.attributesOf(5));
@@ -120,10 +121,10 @@ class PivotRecordsTest {
 
     @Test
     void castKeyReturnsLongOrString() {
-        assertEquals(7L, PivotRecords.castKey("7", true));
-        assertEquals(7L, PivotRecords.castKey(7, true));
-        assertEquals("07", PivotRecords.castKey("07", true));
-        assertEquals("7", PivotRecords.castKey(7, false));
+        assertEquals(7L, PivotRecords.castKey("7", true, ZoneOffset.UTC));
+        assertEquals(7L, PivotRecords.castKey(7, true, ZoneOffset.UTC));
+        assertEquals("07", PivotRecords.castKey("07", true, ZoneOffset.UTC));
+        assertEquals("7", PivotRecords.castKey(7, false, ZoneOffset.UTC));
     }
 
     @Test

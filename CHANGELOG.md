@@ -13,6 +13,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - `DiwanDatabaseException` (package errors) and `DiwanDatabaseDriverException` (driver failures: `DriverException`, `QueryException`, `UniqueConstraintViolationException`, `ForeignKeyViolationException`) are the two roots of every public exception, both under `DiwanException` from `diwan-contracts`.
 - Every exception has `errorCode()` and `context()`.
 - `QueryException.error()` returns the driver error directly, so a caller no longer casts the cause.
+- Model time zone: the `ModelConfig.timeZone()` hook and `getTimeZone()`; `Connection.getTimeZone()`, `ConnectionBuilder.timeZone(ZoneId)` and `ConnectionConfig.timeZone()`. The `timezone` connection option now works on every driver (SQLite, PostgreSQL, Android).
+- `CastValues.toInstant` and `CastValues.parseInstant` overloads that take a zone.
 
 ### Changed
 - **BREAKING**: `DatabaseException` and `EloquentException` are removed. Catch `DiwanDatabaseException` or `DiwanDatabaseDriverException`, or `DiwanException` for both.
@@ -24,6 +26,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **BREAKING**: the constructors of `ForeignKeysOffRequiredException` and `MassAssignmentException` changed.
 - **BREAKING**: requires `org.aristonis:diwan-contracts:0.2.0`.
 - Eager loading keeps the related models once: the result of a one-chunk eager query and each parent's matched group are wrapped read-only instead of copied, and query results (`get`, `findMany`, `fresh`) are no longer copied into their `ModelCollection`. Results, order and read-only behaviour are unchanged.
+- **BREAKING:** on PostgreSQL the `timezone` option now also sets the zone that models write and read wall time in, so an app that sets a non-UTC zone sees its model timestamps written in that zone. SQLite and Android now read the option too, so a value that is not a valid zone fails when the connection is built.
+
+### Fixed
+- PostgreSQL `timezone` with a fixed offset such as `+03:00` set the session to UTC-3, because PostgreSQL read it as a POSIX zone; it now sets UTC+3.
 
 ## [0.7.0] - 2026-12-08
 

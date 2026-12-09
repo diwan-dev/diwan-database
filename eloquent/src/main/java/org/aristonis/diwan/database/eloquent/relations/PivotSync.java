@@ -5,6 +5,7 @@
 // --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
@@ -80,7 +81,7 @@ abstract class PivotSync<R extends Model> extends PivotWrites<R> {
      * @throws DiwanDatabaseException if an element is {@code null} or a model has no related key
      */
     public SyncResult sync(Object ids, boolean detaching) {
-        return syncSet(PivotRecords.parse(ids, getRelatedKeyName()), detaching);
+        return syncSet(PivotRecords.parse(ids, getRelatedKeyName(), parentZone()), detaching);
     }
 
     /**
@@ -124,7 +125,7 @@ abstract class PivotSync<R extends Model> extends PivotWrites<R> {
      * @throws DiwanDatabaseException if an element is {@code null} or a model has no related key
      */
     public SyncResult syncWithPivotValues(Object ids, Map<String, ?> values, boolean detaching) {
-        PivotRecords.IdSet set = PivotRecords.parse(ids, getRelatedKeyName());
+        PivotRecords.IdSet set = PivotRecords.parse(ids, getRelatedKeyName(), parentZone());
         return syncSet(PivotRecords.withSharedAttributes(set, values), detaching);
     }
 
@@ -142,14 +143,14 @@ abstract class PivotSync<R extends Model> extends PivotWrites<R> {
      * @throws DiwanDatabaseException if an element is {@code null} or a model has no related key
      */
     public SyncResult toggle(Object ids) {
-        PivotRecords.IdSet set = PivotRecords.parse(ids, getRelatedKeyName());
+        PivotRecords.IdSet set = PivotRecords.parse(ids, getRelatedKeyName(), parentZone());
         SyncResult result = inTransaction(() -> {
             Map<Object, List<Object>> current = currentKeys();
             List<Object> toDetach = new ArrayList<>();
             List<Object> stored = new ArrayList<>();
             List<Object> toAttach = new ArrayList<>();
             for (Object id : set.ids()) {
-                List<Object> held = current.get(EagerKeys.normalise(id));
+                List<Object> held = current.get(EagerKeys.normalise(id, parentZone()));
                 if (held == null) {
                     toAttach.add(id);
                     continue;
@@ -188,7 +189,7 @@ abstract class PivotSync<R extends Model> extends PivotWrites<R> {
             List<Object> toAttach = new ArrayList<>();
             List<Object> updated = new ArrayList<>();
             for (Object id : set.ids()) {
-                if (!current.containsKey(EagerKeys.normalise(id))) {
+                if (!current.containsKey(EagerKeys.normalise(id, parentZone()))) {
                     toAttach.add(id);
                     continue;
                 }
@@ -210,10 +211,16 @@ abstract class PivotSync<R extends Model> extends PivotWrites<R> {
      */
     private Map<Object, List<Object>> currentKeys() {
         Map<Object, List<Object>> current = new LinkedHashMap<>();
+        ZoneId zone = parentZone();
         for (Object key : newPivotQuery().pluck(getRelatedPivotKeyName())) {
-            current.computeIfAbsent(EagerKeys.normalise(key), normal -> new ArrayList<>()).add(key);
+            current.computeIfAbsent(EagerKeys.normalise(key, zone), normal -> new ArrayList<>()).add(key);
         }
         return current;
+    }
+
+    /** The parent model's zone, which the ids of a write are read in. */
+    private ZoneId parentZone() {
+        return getParent().getTimeZone();
     }
 
     /** Attaches the ids with their own attributes in one call; no query when there are none. */

@@ -44,11 +44,13 @@ build plugin.
    returns a handle that restores the previous default. No connection gives a clear
    `IllegalStateException`. `ModelQuery.on(Connection)` binds the models to a transaction's
    connection and keeps the grammar and processor of the factory they use now.
-8. Timestamps. By default `created_at` and `updated_at` are written as UTC
-   text `yyyy-MM-dd HH:mm:ss` (`dateFormat` can change it), which fits `Blueprint.timestamps()`
-   columns on every database. A model can return `TimestampFormat.INSTANT` to write `Instant`
-   values through the query layer, for tables built with instant columns. `getInstant` reads both.
-   The clock is injectable and truncated to microseconds.
+8. Timestamps. `created_at` and `updated_at`, and the date-time casts, are written as wall-time
+   text `yyyy-MM-dd HH:mm:ss` (`dateFormat` can change it), in the model's time zone. The zone
+   comes from the model hook `timeZone()`, else the connection's `timezone` option
+   (`Connection.getTimeZone()`), else UTC. Zone-less stored values are read in the same zone.
+   Serialization stays UTC ISO with `Z`. A model can return `TimestampFormat.INSTANT` to write
+   `Instant` values through the query layer, for tables built with instant columns. `getInstant`
+   reads both. The clock is injectable and truncated to microseconds.
 9. Dirty rules. A key missing from the original is dirty. `null` equals only `null`. Numbers and
    numeric strings compare by canonical text, so `1`, `1L`, `"1"` and `1.0` are equal and `"1.0"`
    against `1` is dirty, since the comparison is by text. Moments compare as instants whatever

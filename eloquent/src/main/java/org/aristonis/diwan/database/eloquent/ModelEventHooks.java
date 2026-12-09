@@ -11,7 +11,6 @@ import java.util.Objects;
 import java.util.function.Supplier;
 import org.aristonis.diwan.database.eloquent.exception.internal.ModelErrors;
 import org.aristonis.diwan.database.exception.DiwanDatabaseException;
-import org.aristonis.diwan.database.query.QueryFactory;
 
 /**
  * The event layer of {@link Model}: the protected hooks a model class overrides, and the dispatch
@@ -365,17 +364,6 @@ abstract class ModelEventHooks extends ModelGuards {
      * @return the entry, or {@code null} when the model was built by hand
      */
     abstract ModelQuery<?> eventSource();
-
-    abstract boolean hasConnection();
-
-    /**
-     * Returns the query factory this model uses, as {@code Model.getQueryFactory()}.
-     *
-     * @return the factory, never {@code null}
-     * @throws DiwanDatabaseException with code {@code NO_CONNECTION_FOR_MODEL} if the model has no
-     *     connection
-     */
-    public abstract QueryFactory getQueryFactory();
 
     /**
      * Saves the model, as {@code Model.save()}.

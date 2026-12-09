@@ -59,6 +59,9 @@ import org.aristonis.diwan.database.schema.Schema;
  * The {@code lock_wait} option, a duration such as {@code 5s} or {@code 500ms}, is another spelling of
  * {@code busy_timeout}; when both are set they must name the same number of milliseconds.
  *
+ * <p>The {@code timezone} option, an IANA name or an offset such as {@code +03:00}, is the zone models
+ * read and write wall time in.
+ *
  * <p>When the application supplies a {@link DataSource}, it is used as is: no URL is built, no
  * option, including {@code transaction_mode} and {@code busy_timeout}, is applied and no connection is held back.
  * A connection it hands out in manual-commit mode still commits through the driver's {@code commit()}, which
@@ -132,6 +135,7 @@ public final class SQLiteConnector implements Connector {
             if (readSource != null) {
                 builder.readDataSource(readSource);
             }
+            config.timeZone().ifPresent(builder::timeZone);
             Connection connection = builder.build();
             if (memory != null) {
                 memorySources.put(connection, memory);

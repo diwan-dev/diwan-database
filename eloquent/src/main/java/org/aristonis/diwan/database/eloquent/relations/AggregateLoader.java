@@ -3,6 +3,7 @@
 // --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
@@ -90,6 +91,9 @@ final class AggregateLoader {
         }
         EloquentAccess access = Access.eloquent();
         String keyName = first.getKeyName();
+        // The query below runs on first's connection, so its rows are read in first's zone; the
+        // models of one load share first's class, so their keys are normalised in it too.
+        ZoneId zone = first.getTimeZone();
         EloquentBuilder<Model> outer = access.newQueryOn(first).withoutGlobalScopes().select(keyName);
         RelationAggregates.add(outer, relations, column, function);
         String names = String.join(", ", relations.keySet());
@@ -107,11 +111,11 @@ final class AggregateLoader {
                 query.whereIn(qualified, chunk);
             }
             for (Map<String, Object> row : query.toBase().get().toMaps()) {
-                rows.put(EagerKeys.normalise(row.get(keyName)), row);
+                rows.put(EagerKeys.normalise(row.get(keyName), zone), row);
             }
         }
-        copyBack(models, rows, m -> EagerKeys.normalise(m.getKey()), Collections.singletonList(keyName),
-                access.castsToMerge(outer));
+        copyBack(models, rows, m -> EagerKeys.normalise(m.getKey(), zone),
+                Collections.singletonList(keyName), access.castsToMerge(outer));
     }
 
     private static Model requireOneClass(List<? extends Model> models) {

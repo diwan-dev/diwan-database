@@ -1,9 +1,12 @@
 // --- about start ---
 // desc: Declares the configuration methods a model overrides, and the getters that read them.
-// outline: table, primaryKey, compositeKey, fillable, guarded, casts, accessors, softDeletes
+// outline: table, timeZone, getTimeZone, primaryKey, compositeKey, fillable, guarded, casts,
+//   accessors, softDeletes
 // --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
+import java.time.ZoneId;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -17,6 +20,7 @@ import org.aristonis.diwan.database.eloquent.casts.Cast;
 import org.aristonis.diwan.database.eloquent.json.JsonCodec;
 import org.aristonis.diwan.database.eloquent.relations.RelationMap;
 import org.aristonis.diwan.database.exception.DiwanDatabaseException;
+import org.aristonis.diwan.database.query.QueryFactory;
 import org.aristonis.diwan.database.support.Inflector;
 
 /**
@@ -200,6 +204,20 @@ abstract class ModelConfig {
      */
     protected String dateFormat() {
         return "yyyy-MM-dd HH:mm:ss";
+    }
+
+    /**
+     * Returns the zone stored wall-time values are in: the connection's {@code timezone}, else UTC.
+     * Overriding it pins a model, for example a table filled in UTC on a non-UTC connection.
+     *
+     * @return the zone, never {@code null}
+     */
+    protected ZoneId timeZone() {
+        // A model with nothing to resolve from uses UTC; an unknown connection name throws here.
+        if (!hasConnection()) {
+            return ZoneOffset.UTC;
+        }
+        return getQueryFactory().connection().getTimeZone().orElse(ZoneOffset.UTC);
     }
 
     /**
@@ -533,6 +551,16 @@ abstract class ModelConfig {
     }
 
     /**
+     * Returns the zone stored wall-time values are in.
+     *
+     * @return the zone, never {@code null}
+     * @throws NullPointerException if {@code timeZone()} returns {@code null}
+     */
+    public ZoneId getTimeZone() {
+        return Objects.requireNonNull(timeZone(), "timeZone() must not return null");
+    }
+
+    /**
      * Returns how timestamps are written.
      *
      * @return the format, never {@code null}
@@ -605,4 +633,18 @@ abstract class ModelConfig {
     final void useTableAlias(String alias) {
         tableAlias = Objects.requireNonNull(alias, "alias");
     }
+
+    // ---- implemented by Model ----
+
+    // Whether getQueryFactory() has something to resolve from.
+    abstract boolean hasConnection();
+
+    /**
+     * Returns the query factory this model uses, as {@code Model.getQueryFactory()}.
+     *
+     * @return the factory, never {@code null}
+     * @throws DiwanDatabaseException with code {@code NO_CONNECTION_FOR_MODEL} if the model has no
+     *     connection
+     */
+    public abstract QueryFactory getQueryFactory();
 }

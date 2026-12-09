@@ -51,7 +51,8 @@ final class DirtyLadder {
             return true;
         }
         if (cast == null) {
-            return AttributeValues.equivalent(current, original, model.getDateFormat());
+            return AttributeValues.equivalent(
+                    current, original, model.getDateFormat(), model::getTimeZone);
         }
         if (current == null) {
             return false;

@@ -15,6 +15,7 @@ import java.math.BigInteger;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
+import java.time.ZoneId;
 import java.time.ZoneOffset;
 import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
 import org.aristonis.diwan.database.exception.DiwanDatabaseException;
@@ -120,5 +121,43 @@ class CastValuesTest {
     @Test
     void parseInstantRejectsText() {
         assertCode(DiwanDatabaseErrorCode.VALUE_NOT_CONVERTIBLE, () -> CastValues.parseInstant("tomorrow", FORMAT));
+    }
+
+    @Test
+    void toInstantReadsZoneLessValuesInTheGivenZone() {
+        ZoneId dubai = ZoneId.of("Asia/Dubai");
+        Instant expected = Instant.parse("2026-12-09T10:30:00Z");
+
+        assertEquals(expected, CastValues.toInstant(LocalDateTime.of(2026, 12, 9, 14, 30), FORMAT, dubai));
+        assertEquals(expected, CastValues.toInstant("2026-12-09 14:30:00", FORMAT, dubai));
+        assertEquals(expected, CastValues.toInstant("2026-12-09T14:30:00", FORMAT, dubai));
+    }
+
+    @Test
+    void toInstantKeepsMomentsWhateverTheZone() {
+        ZoneId dubai = ZoneId.of("Asia/Dubai");
+
+        assertEquals(NOON, CastValues.toInstant(NOON, FORMAT, dubai));
+        assertEquals(Instant.parse("2026-12-09T12:30:00Z"),
+                CastValues.toInstant("2026-12-09T14:30:00+02:00", FORMAT, dubai));
+    }
+
+    @Test
+    void parseInstantReadsTextInTheGivenZoneAndOffsetWins() {
+        ZoneId dubai = ZoneId.of("Asia/Dubai");
+        Instant expected = Instant.parse("2026-12-09T10:30:00Z");
+
+        assertEquals(expected, CastValues.parseInstant("2026-12-09 14:30:00", FORMAT, dubai));
+        assertEquals(expected, CastValues.parseInstant("2026-12-09T14:30:00", FORMAT, dubai));
+        assertEquals(Instant.parse("2026-12-09T12:30:00Z"),
+                CastValues.parseInstant("2026-12-09T14:30:00+02:00", FORMAT, dubai));
+    }
+
+    @Test
+    void twoArgumentFormsStillReadAsUtc() {
+        assertEquals(Instant.parse("2026-12-09T14:30:00Z"),
+                CastValues.toInstant(LocalDateTime.of(2026, 12, 9, 14, 30), FORMAT));
+        assertEquals(Instant.parse("2026-12-09T14:30:00Z"),
+                CastValues.parseInstant("2026-12-09 14:30:00", FORMAT));
     }
 }

@@ -10,6 +10,7 @@ import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.aristonis.diwan.database.event.ConnectionEvents;
 import org.aristonis.diwan.database.exception.MultipleColumnsSelectedException;
 import org.aristonis.diwan.database.exception.QueryException;
+import java.time.ZoneId;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
@@ -750,6 +751,15 @@ public interface Connection {
      * @return the prefix, never {@code null}, empty when none was configured
      */
     String getTablePrefix();
+
+    /**
+     * Returns the zone this database's wall-time values are in.
+     *
+     * <p>Models use it to read and write wall-time values; the connection itself converts nothing.
+     *
+     * @return the zone, empty when none was set
+     */
+    Optional<ZoneId> getTimeZone();
 
     /**
      * Describes the database behind this connection.

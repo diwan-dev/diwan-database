@@ -207,7 +207,7 @@ class TransactionSettingsRefusalTest {
         List<String> expected = Arrays.asList("affectingStatement", "afterCommit", "afterRollback",
                 "beginJoinedTransaction", "beginTransaction", "builder", "canDeferUntilCommit", "cursor",
                 "delete", "events", "exactDecimalDigits", "getDriverInfo", "getName", "getTablePrefix",
-                "insert", "pretend", "scalar", "select", "selectOne", "session", "statement", "stickyWrites",
+                "getTimeZone", "insert", "pretend", "scalar", "select", "selectOne", "session", "statement", "stickyWrites",
                 "transaction", "transactionLevel", "unprepared", "update", "withStatementLockWait", "writeSide");
 
         List<String> actual = new ArrayList<>(new TreeSet<>(Arrays.stream(Connection.class.getMethods())

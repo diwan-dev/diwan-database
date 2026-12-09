@@ -280,7 +280,7 @@ public class BelongsToMany<R extends Model> extends PivotModelWrites<R> {
         }
         Map<Object, List<R>> dictionary = pivotDictionary(results);
         for (Model parent : parents) {
-            Object key = EagerKeys.normalise(parent.getAttribute(getParentKeyName()));
+            Object key = EagerKeys.normalise(parent.getAttribute(getParentKeyName()), parent.getTimeZone());
             List<R> matches = key == null ? null : dictionary.get(key);
             if (matches == null) {
                 continue;
@@ -341,7 +341,7 @@ public class BelongsToMany<R extends Model> extends PivotModelWrites<R> {
         Map<Object, List<R>> dictionary = new HashMap<>();
         for (R related : results) {
             Pivot pivot = eagerHydrator.pivotOf(related);
-            Object key = pivot == null ? null : EagerKeys.normalise(pivot.getAttribute(getForeignPivotKeyName()));
+            Object key = pivot == null ? null : EagerKeys.normalise(pivot.getAttribute(getForeignPivotKeyName()), getParent().getTimeZone());
             if (key != null) {
                 dictionary.computeIfAbsent(key, ignored -> new ArrayList<>()).add(related);
             }

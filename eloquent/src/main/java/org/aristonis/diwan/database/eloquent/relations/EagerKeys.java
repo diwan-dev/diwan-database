@@ -12,6 +12,7 @@ import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.OffsetDateTime;
 import java.time.OffsetTime;
+import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.time.ZonedDateTime;
 import java.util.ArrayList;
@@ -43,10 +44,10 @@ import org.aristonis.diwan.database.exception.DiwanDatabaseException;
  *
  * <p>Date-times share one UTC text form, {@code uuuu-MM-dd HH:mm:ss} with the fraction added only
  * when it is not zero, so a cast moment on a model meets the raw column value in a row: an
- * {@code Instant}, an offset or zoned date-time, a {@code LocalDateTime} (read as UTC), a
+ * {@code Instant}, an offset or zoned date-time, a {@code LocalDateTime} (read in the zone), a
  * {@code java.sql.Timestamp} and text such as {@code "2024-01-01T10:00:00Z"} all give
  * {@code "2024-01-01 10:00:00"}. Text counts as a date-time only when all of it fits that shape;
- * zone-less text is read as UTC. Dates keep {@code uuuu-MM-dd}; times of day become
+ * zone-less text is read in the zone the caller passes; the one-argument forms use UTC. Dates keep {@code uuuu-MM-dd}; times of day become
  * {@code HH:mm:ss[.fraction]}, offset times in UTC, and time-only text such as {@code "10:00"}
  * or {@code "07:00:00+00:00"} follows the same rule. A {@code Timestamp} is an instant, read in
  * UTC whatever the JVM zone; a value outside the range of a UTC date-time, such as PostgreSQL
@@ -92,6 +93,19 @@ final class EagerKeys {
      * @return the normal form, or {@code null} for a {@code null} key
      */
     static Object normalise(Object key) {
+        return normalise(key, ZoneOffset.UTC);
+    }
+
+    /**
+     * Returns the normal form of a key as {@link #normalise(Object)} does, reading a zone-less
+     * date-time ({@code LocalDateTime} or text without an offset) as wall time in {@code zone}.
+     * Moments, dates and times of day do not depend on the zone.
+     *
+     * @param key the key, or {@code null}
+     * @param zone the zone that zone-less date-times are read in, never {@code null}
+     * @return the normal form, or {@code null} for a {@code null} key
+     */
+    static Object normalise(Object key, ZoneId zone) {
         if (key == null || key instanceof Long) {
             return key;
         }
@@ -99,10 +113,10 @@ final class EagerKeys {
             return ((Number) key).longValue();
         }
         if (key instanceof String) {
-            return normaliseText((String) key);
+            return normaliseText((String) key, zone);
         }
         try {
-            String moment = momentText(key);
+            String moment = momentText(key, zone);
             if (moment != null) {
                 return moment;
             }
@@ -115,7 +129,7 @@ final class EagerKeys {
     }
 
     /** Returns the canonical text of a date, time or date-time object, or {@code null} for any other. */
-    private static String momentText(Object key) {
+    private static String momentText(Object key, ZoneId zone) {
         if (key instanceof Instant) {
             return dateTimeText(LocalDateTime.ofInstant((Instant) key, ZoneOffset.UTC));
         }
@@ -126,7 +140,7 @@ final class EagerKeys {
             return dateTimeText(((ZonedDateTime) key).withZoneSameInstant(ZoneOffset.UTC).toLocalDateTime());
         }
         if (key instanceof LocalDateTime) {
-            return dateTimeText((LocalDateTime) key);
+            return dateTimeText(toUtc((LocalDateTime) key, zone));
         }
         if (key instanceof java.sql.Timestamp) {
             return dateTimeText(LocalDateTime.ofInstant(((java.sql.Timestamp) key).toInstant(), ZoneOffset.UTC));
@@ -148,6 +162,11 @@ final class EagerKeys {
             return timeText(((OffsetTime) key).withOffsetSameInstant(ZoneOffset.UTC).toLocalTime());
         }
         return null;
+    }
+
+    /** Reads wall time in a zone and returns the same moment as UTC wall time. */
+    private static LocalDateTime toUtc(LocalDateTime local, ZoneId zone) {
+        return local.atZone(zone).withZoneSameInstant(ZoneOffset.UTC).toLocalDateTime();
     }
 
     private static String dateTimeText(LocalDateTime utc) {
@@ -183,9 +202,9 @@ final class EagerKeys {
         return text.append(digits);
     }
 
-    private static Object normaliseText(String text) {
+    private static Object normaliseText(String text, ZoneId zone) {
         if (!INTEGER_TEXT.matcher(text).matches()) {
-            return dateTimeFromText(text);
+            return dateTimeFromText(text, zone);
         }
         try {
             return Long.parseLong(text);
@@ -196,7 +215,7 @@ final class EagerKeys {
     }
 
     /** Returns the canonical UTC text of date-time text, or the text itself when it is not one. */
-    private static String dateTimeFromText(String text) {
+    private static String dateTimeFromText(String text, ZoneId zone) {
         Matcher match = DATE_TIME_TEXT.matcher(text);
         if (!match.matches()) {
             return timeFromText(text);
@@ -209,7 +228,7 @@ final class EagerKeys {
                     Integer.parseInt(match.group(4)), Integer.parseInt(match.group(5)), second, nano);
             String offset = match.group(8);
             if (offset == null) {
-                return dateTimeText(local);
+                return dateTimeText(toUtc(local, zone));
             }
             return dateTimeText(local.atOffset(ZoneOffset.of(offset)).withOffsetSameInstant(ZoneOffset.UTC)
                     .toLocalDateTime());
@@ -340,6 +359,19 @@ final class EagerKeys {
      * @return a new list of normal forms, or {@code null} when {@code raw} has a {@code null} part
      */
     static List<Object> normaliseParts(List<?> raw) {
+        return normaliseParts(raw, ZoneOffset.UTC);
+    }
+
+    /**
+     * Returns the normal form of each part of a composite key, in order, reading zone-less
+     * date-time parts in {@code zone}.
+     *
+     * @param raw the raw parts, or {@code null}
+     * @param zone the zone that zone-less date-times are read in, never {@code null}
+     * @return a new list of normal forms, or {@code null} when {@code raw} is {@code null} or has
+     *     a {@code null} part
+     */
+    static List<Object> normaliseParts(List<?> raw, ZoneId zone) {
         if (raw == null) {
             return null;
         }
@@ -348,7 +380,7 @@ final class EagerKeys {
             if (part == null) {
                 return null;
             }
-            parts.add(normalise(part));
+            parts.add(normalise(part, zone));
         }
         return parts;
     }
@@ -361,10 +393,22 @@ final class EagerKeys {
      * @return the parts in normal form, or {@code null} when {@code key} is {@code null}
      */
     static List<Object> normaliseTuple(CompositeKey key) {
+        return normaliseTuple(key, ZoneOffset.UTC);
+    }
+
+    /**
+     * Turns a composite key into the value that matches a model to its row, reading zone-less
+     * date-time parts in {@code zone}.
+     *
+     * @param key the composite key, or {@code null}
+     * @param zone the zone that zone-less date-times are read in, never {@code null}
+     * @return the parts in normal form, or {@code null} when {@code key} is {@code null}
+     */
+    static List<Object> normaliseTuple(CompositeKey key, ZoneId zone) {
         if (key == null) {
             return null;
         }
-        return normaliseParts(key.values());
+        return normaliseParts(key.values(), zone);
     }
 
     /**

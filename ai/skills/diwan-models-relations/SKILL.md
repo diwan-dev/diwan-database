@@ -90,6 +90,37 @@ fun find(id: Long): Optional<UnitInfo> {
 }
 ```
 
+## Time zone
+
+- Models hand date-times as `Instant`.
+- Stored wall time (text, `LocalDateTime`, a timestamp without a zone) is in the model's zone. The zone
+  is the first of: the model hook `protected ZoneId timeZone()`, the connection option `timezone`,
+  then UTC. Read it with `getTimeZone()`.
+- `toMap()` and `toJson()` stay UTC ISO text with `Z`. For display, `instant.atZone(model.getTimeZone())`.
+- A moment in `where(...)` is not converted. Pass `query.newModel().fromDateTime(instant)` (a model
+  bound to the connection; a bare `new Visit()` has no connection and uses UTC) or a `LocalDateTime`
+  in the model's zone.
+- Changing the zone does not change the rows already stored. Moving them needs a migration.
+- In a repeated DST hour, wall time reads as the earlier moment.
+
+```java
+@Override protected ZoneId timeZone() { return ZoneId.of("Asia/Dubai"); }
+
+Instant cutoff = Instant.parse("2026-12-01T00:00:00Z");
+ModelQuery<Visit> visits = Visit.query.on(db);
+visits.where("starts_at", ">=", visits.newModel().fromDateTime(cutoff));  // wall time in Asia/Dubai
+```
+
+Kotlin:
+
+```kotlin
+override fun timeZone(): ZoneId = ZoneId.of("Asia/Dubai")
+
+val cutoff = Instant.parse("2026-12-01T00:00:00Z")
+val visits = Visit.query.on(db)
+visits.where("starts_at", ">=", visits.newModel().fromDateTime(cutoff))  // wall time in Asia/Dubai
+```
+
 ## Pitfalls
 
 - No reflection and no annotations. Accessors, casts and relations are registered by name in

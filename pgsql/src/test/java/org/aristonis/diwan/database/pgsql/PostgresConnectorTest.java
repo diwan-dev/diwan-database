@@ -245,7 +245,7 @@ class PostgresConnectorTest {
             }
         };
 
-        try (java.sql.Connection connection = new SessionTimeZoneDataSource(manualCommit, "Asia/Tokyo")
+        try (java.sql.Connection connection = new SessionTimeZoneDataSource(manualCommit, java.time.ZoneId.of("Asia/Tokyo"))
                 .getConnection()) {
             assertFalse(connection.getAutoCommit());
             connection.rollback();

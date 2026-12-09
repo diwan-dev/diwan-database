@@ -5,6 +5,7 @@
 // --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -130,7 +131,7 @@ abstract class ModelSerialization extends ModelAccessors {
                 throw ModelErrors.appendAccessorMissing("Appended attribute [" + key + "] has no accessor on ["
                         + getClass().getName() + "]", getClass().getName());
             }
-            result.put(key, SerialValues.toSerializable(getAttribute(key)));
+            result.put(key, SerialValues.toSerializable(getAttribute(key), this::getTimeZone));
         }
         return result;
     }
@@ -275,16 +276,16 @@ abstract class ModelSerialization extends ModelAccessors {
 
     private Object serialValue(String key, Object raw) {
         if (hasGetter(key)) {
-            return SerialValues.toSerializable(getAttribute(key));
+            return SerialValues.toSerializable(getAttribute(key), this::getTimeZone);
         }
         Cast<?> cast = getCasts().get(key);
         if (cast != null) {
-            return SerialValues.toSerializable(castSerialized(cast, key));
+            return SerialValues.toSerializable(castSerialized(cast, key), this::getTimeZone);
         }
         if (raw != null && isImplicitDate(key)) {
             return implicitDate(key, raw);
         }
-        return SerialValues.toSerializable(raw);
+        return SerialValues.toSerializable(raw, this::getTimeZone);
     }
 
     @SuppressWarnings("unchecked")
@@ -311,7 +312,8 @@ abstract class ModelSerialization extends ModelAccessors {
 
     private Object implicitDate(String key, Object raw) {
         try {
-            return SerialValues.MOMENT_FORMAT.format(CastValues.toInstant(raw, getDateFormat()));
+            Instant moment = CastValues.toInstant(raw, getDateFormat(), getTimeZone());
+            return SerialValues.MOMENT_FORMAT.format(moment);
         } catch (RuntimeException e) {
             throw new InvalidCastException(DiwanDatabaseErrorCode.CAST_DATA_UNREADABLE, getClass(), key,
                     DATETIME, e);

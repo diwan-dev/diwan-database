@@ -8,6 +8,7 @@ package org.aristonis.diwan.database.eloquent;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.time.ZoneId;
 import java.util.Collections;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
@@ -207,8 +208,9 @@ abstract class ModelAttributes extends ModelConfig {
 
     /**
      * Returns an attribute's value as an {@code Instant}. Reads an {@code Instant}, microseconds
-     * since the epoch, an {@code OffsetDateTime}, a {@code LocalDateTime} as UTC, text in the
-     * model's date format as UTC, or ISO-8601 text with or without an offset.
+     * since the epoch, an {@code OffsetDateTime}, a {@code LocalDateTime} in the model's time zone,
+     * text in the model's date format in the model's time zone, or ISO-8601 text with or without
+     * an offset.
      *
      * @param key the attribute
      * @return the moment, or {@code null} when absent or {@code null}
@@ -216,7 +218,7 @@ abstract class ModelAttributes extends ModelConfig {
      */
     public Instant getInstant(String key) {
         Object value = getAttribute(key);
-        return value == null ? null : CastValues.toInstant(value, getDateFormat());
+        return value == null ? null : CastValues.toInstant(value, getDateFormat(), getTimeZone());
     }
 
     /**
@@ -392,7 +394,8 @@ abstract class ModelAttributes extends ModelConfig {
         if (!original.containsKey(key)) {
             return false;
         }
-        return AttributeValues.equivalent(attributes.get(key), original.get(key), getDateFormat());
+        return AttributeValues.equivalent(
+                attributes.get(key), original.get(key), getDateFormat(), this::getTimeZone);
     }
 
     private Map<String, Object> dirty() {

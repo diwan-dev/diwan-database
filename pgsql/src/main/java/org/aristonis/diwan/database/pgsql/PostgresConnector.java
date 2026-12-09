@@ -6,6 +6,7 @@ package org.aristonis.diwan.database.pgsql;
 
 import java.io.UnsupportedEncodingException;
 import java.net.URLEncoder;
+import java.time.ZoneId;
 import java.util.Optional;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -37,12 +38,12 @@ import org.aristonis.diwan.database.schema.Schema;
  * URL already has in {@code options} is kept and the setting is added after it.
  *
  * <p>The optional {@code timezone} option, an IANA name such as {@code UTC} or an offset such as
- * {@code +03:00}, runs {@code SET TIME ZONE} on every connection handed out (one statement per
- * checkout), whether the data source is built from the settings or
- * supplied. It is off by default.
- * Only letters, digits and {@code / _ + - :} are accepted. A pool that resets sessions
- * ({@code DISCARD ALL} or {@code RESET ALL}) undoes it, so with such a pool set the zone in the pool's
- * init SQL or on the server instead.
+ * {@code +03:00}, is shared by every driver: it is the zone models read and write wall time in. On
+ * PostgreSQL it also runs {@code SET TIME ZONE} on every connection handed out (one statement per
+ * checkout), whether the data source is built from the settings or supplied. An offset such as
+ * {@code +03:00} means UTC+3. A pool that resets sessions ({@code DISCARD ALL} or {@code RESET ALL})
+ * undoes the session setting, so with such a pool set the zone in the pool's init SQL or on the
+ * server instead.
  *
  * <p>The migration lock is a {@link PostgresMigrationLock} over the connection's data source. The
  * optional {@code migration_lock} option names that lock; connections that name the same lock wait
@@ -60,9 +61,7 @@ public final class PostgresConnector implements Connector {
     public static final int DEFAULT_PORT = 5432;
 
     private static final Pattern OPTIONS_PARAMETER = Pattern.compile("[?&]options=");
-    private static final String TIMEZONE_OPTION = "timezone";
     private static final String MIGRATION_LOCK_OPTION = "migration_lock";
-    private static final Pattern TIME_ZONE_VALUE = Pattern.compile("[A-Za-z0-9/_+:-]+");
     private static final String URL_PREFIX = "jdbc:postgresql://";
 
     /**
@@ -80,7 +79,7 @@ public final class PostgresConnector implements Connector {
      * {@inheritDoc}
      *
      * @throws DatabaseConfigException if neither {@code url} nor {@code host} and
-     *     {@code database} are set, or the {@code timezone} option holds a disallowed character
+     *     {@code database} are set, or the {@code timezone} option is not a valid zone
      */
     @Override
     public Connection connect(ConnectionConfig config, DataSource dataSource) {
@@ -88,6 +87,7 @@ public final class PostgresConnector implements Connector {
                 .dataSource(sourceOf(config, dataSource))
                 .tablePrefix(config.prefix()).strictTransactions(config.strictTransactions())
                 .threadBoundTransactions(config.threadBoundTransactions());
+        config.timeZone().ifPresent(builder::timeZone);
         config.readConfig().ifPresent(read -> builder.readDataSource(sourceOf(read, null)));
         return builder.build();
     }
@@ -129,11 +129,11 @@ public final class PostgresConnector implements Connector {
     }
 
     private static DataSource sourceOf(ConnectionConfig config, DataSource dataSource) {
-        String zone = timeZoneOf(config);
+        Optional<ZoneId> zone = config.timeZone();
         DataSource source = dataSource != null ? dataSource
                 : new DriverManagerDataSource(jdbcUrl(config), config.username().orElse(null),
                         config.password().orElse(null));
-        return zone == null ? source : new SessionTimeZoneDataSource(source, zone);
+        return zone.<DataSource>map(z -> new SessionTimeZoneDataSource(source, z)).orElse(source);
     }
 
     // Package-private so tests can check the URL without a server.
@@ -154,20 +154,6 @@ public final class PostgresConnector implements Connector {
         }
         long millis = LockWaitOption.parseMillis(config.name(), LockWaitOption.KEY, raw);
         return withServerSetting(url, "-c lock_timeout=" + millis);
-    }
-
-    // The validated time zone to set on each connection handed out, or null when the option is off.
-    private static String timeZoneOf(ConnectionConfig config) {
-        String raw = config.options().get(TIMEZONE_OPTION);
-        if (raw == null || raw.trim().isEmpty()) {
-            return null;
-        }
-        String zone = raw.trim();
-        if (!TIME_ZONE_VALUE.matcher(zone).matches()) {
-            throw new DatabaseConfigException("Connection [" + config.name() + "] option " + TIMEZONE_OPTION
-                    + " may hold only letters, digits and / _ + - :", config.name(), TIMEZONE_OPTION);
-        }
-        return zone;
     }
 
     // Adds one "-c name=value" setting to the options parameter, after any value the URL already has.

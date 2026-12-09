@@ -1,6 +1,7 @@
 // --- about start ---
 // desc: Configures and builds a root connection, with its drivers, retry policy and listeners.
-// outline: name, driver, dataSource, readDriver, connectionProvider, retryPolicy, listener, build
+// outline: name, driver, dataSource, readDriver, connectionProvider, retryPolicy, listener,
+//   timeZone, build
 // --- about end ---
 package org.aristonis.diwan.database;
 
@@ -13,6 +14,7 @@ import org.aristonis.diwan.database.exception.QueryException;
 import org.aristonis.diwan.database.internal.Bindings;
 import org.aristonis.diwan.database.internal.ConnectionSettings;
 import org.aristonis.diwan.database.internal.RootConnection;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
@@ -57,6 +59,7 @@ public final class ConnectionBuilder {
     private boolean sanitizeDriverCause;
     private Consumer<Throwable> cleanupFailureHandler = ConnectionBuilder::logCleanupFailure;
     private RetryPolicy retryPolicy = RetryPolicy.DEFAULT;
+    private ZoneId timeZone;
     private int queryLogLimit = ConnectionEvents.DEFAULT_QUERY_LOG_LIMIT;
     private final List<ConnectionListener> listeners = new ArrayList<ConnectionListener>();
 
@@ -181,6 +184,20 @@ public final class ConnectionBuilder {
                     "tablePrefix may hold only ASCII letters, digits and underscores");
         }
         this.tablePrefix = tablePrefix;
+        return this;
+    }
+
+    /**
+     * Sets the zone this database's wall-time values are in.
+     *
+     * @apiNote The connection converts nothing with it; models read it through
+     *     {@link Connection#getTimeZone()}. When it is not called the connection has no zone.
+     * @param zone the zone, never {@code null}
+     * @return this builder
+     * @throws NullPointerException if {@code zone} is {@code null}
+     */
+    public ConnectionBuilder timeZone(ZoneId zone) {
+        this.timeZone = Objects.requireNonNull(zone, "zone");
         return this;
     }
 
@@ -334,7 +351,7 @@ public final class ConnectionBuilder {
         }
         return new RootConnection(driver, readDriver, new ConnectionSettings(
                 name, tablePrefix, showBindingsInErrors, strictTransactions, threadBoundTransactions,
-                sanitizeDriverCause, cleanupFailureHandler, retryPolicy, driver, queryLogLimit,
+                sanitizeDriverCause, cleanupFailureHandler, retryPolicy, driver, timeZone, queryLogLimit,
                 new ArrayList<ConnectionListener>(listeners)));
     }
 

@@ -9,6 +9,7 @@ import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -41,8 +42,8 @@ class SyncResultTest {
     @Test
     void keysAreCastToRelatedKeyType() {
         SyncResult result = new SyncResult(
-                Arrays.asList(PivotRecords.castKey("3", true)),
-                Arrays.asList(PivotRecords.castKey("en", false)), NONE);
+                Arrays.asList(PivotRecords.castKey("3", true, ZoneOffset.UTC)),
+                Arrays.asList(PivotRecords.castKey("en", false, ZoneOffset.UTC)), NONE);
 
         assertEquals(Arrays.<Object>asList(3L), result.getAttached());
         assertEquals(Arrays.<Object>asList("en"), result.getDetached());

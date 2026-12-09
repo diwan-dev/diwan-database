@@ -713,7 +713,7 @@ public abstract class HasOneOrMany<R extends Model, S extends HasOneOrMany<R, S>
                 for (String name : foreignKeyNames) {
                     raw.add(result.getAttribute(name));
                 }
-                Object key = EagerKeys.normaliseParts(raw);
+                Object key = EagerKeys.normaliseParts(raw, result.getTimeZone());
                 if (key != null) {
                     dictionary.computeIfAbsent(key, ignored -> new ArrayList<>()).add(result);
                 }
@@ -721,7 +721,7 @@ public abstract class HasOneOrMany<R extends Model, S extends HasOneOrMany<R, S>
             return dictionary;
         }
         for (R result : results) {
-            Object key = EagerKeys.normalise(result.getAttribute(foreignKeyName));
+            Object key = EagerKeys.normalise(result.getAttribute(foreignKeyName), result.getTimeZone());
             if (key != null) {
                 dictionary.computeIfAbsent(key, ignored -> new ArrayList<>()).add(result);
             }
@@ -742,10 +742,10 @@ public abstract class HasOneOrMany<R extends Model, S extends HasOneOrMany<R, S>
             for (String local : localKeys) {
                 raw.add(parent.getAttribute(local));
             }
-            Object tupleKey = EagerKeys.normaliseParts(raw);
+            Object tupleKey = EagerKeys.normaliseParts(raw, parent.getTimeZone());
             return tupleKey == null ? null : dictionary.get(tupleKey);
         }
-        Object key = EagerKeys.normalise(parent.getAttribute(localKey));
+        Object key = EagerKeys.normalise(parent.getAttribute(localKey), parent.getTimeZone());
         return key == null ? null : dictionary.get(key);
     }
 }

@@ -8,6 +8,8 @@ import java.sql.Connection;
 import java.sql.SQLException;
 import java.sql.SQLFeatureNotSupportedException;
 import java.sql.Statement;
+import java.time.ZoneId;
+import java.time.ZoneOffset;
 import java.util.logging.Logger;
 import javax.sql.DataSource;
 
@@ -16,7 +18,9 @@ import javax.sql.DataSource;
  * statement per checkout, so a pool that resets sessions between checkouts is covered only when it
  * resets before it hands the connection to this wrapper.
  *
- * <p>The zone must already be validated: it is placed in the statement between quotes. The statement
+ * <p>A fixed offset is sent as an {@code interval ... hour to minute} because PostgreSQL reads a bare
+ * {@code '+03:00'} string as a POSIX zone, where the sign is west-positive (UTC-3). A region id is
+ * sent as a quoted name. The statement
  * runs in auto-commit mode, so a later rollback cannot undo it; a connection that comes with
  * auto-commit off gets it back after the statement. A connection on which the statement fails is
  * closed before the failure is rethrown.
@@ -26,15 +30,15 @@ import javax.sql.DataSource;
 final class SessionTimeZoneDataSource implements DataSource {
 
     private final DataSource delegate;
-    private final String zone;
+    private final ZoneId zone;
 
     /**
      * Wraps a data source.
      *
      * @param delegate the source of connections
-     * @param zone the validated zone name or offset to set on each connection
+     * @param zone the zone to set on each connection
      */
-    SessionTimeZoneDataSource(DataSource delegate, String zone) {
+    SessionTimeZoneDataSource(DataSource delegate, ZoneId zone) {
         this.delegate = delegate;
         this.zone = zone;
     }
@@ -70,12 +74,24 @@ final class SessionTimeZoneDataSource implements DataSource {
             connection.setAutoCommit(true);
         }
         try (Statement statement = connection.createStatement()) {
-            statement.execute("set time zone '" + zone + "'");
+            statement.execute(setZoneSql(zone));
         } finally {
             if (isRestoring) {
                 connection.setAutoCommit(false);
             }
         }
+    }
+
+    // A fixed offset needs the interval form; ZoneOffset.UTC has id "Z", which PostgreSQL lacks.
+    private static String setZoneSql(ZoneId zone) {
+        ZoneId normalized = zone.normalized();
+        if (ZoneOffset.UTC.equals(normalized)) {
+            return "set time zone 'UTC'";
+        }
+        if (normalized instanceof ZoneOffset) {
+            return "set time zone interval '" + normalized.getId() + "' hour to minute";
+        }
+        return "set time zone '" + zone.getId() + "'";
     }
 
     @Override

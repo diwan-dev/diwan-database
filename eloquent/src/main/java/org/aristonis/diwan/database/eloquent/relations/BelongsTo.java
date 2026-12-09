@@ -484,13 +484,13 @@ public final class BelongsTo<R extends Model> extends Relation<R, BelongsTo<R>> 
     private void matchAll(List<? extends Model> parents, List<R> results, String name) {
         Map<Object, R> dictionary = new HashMap<>();
         for (R result : results) {
-            Object key = EagerKeys.normaliseParts(valuesOf(result, ownerKeys));
+            Object key = EagerKeys.normaliseParts(valuesOf(result, ownerKeys), result.getTimeZone());
             if (key != null) {
                 dictionary.put(key, result);
             }
         }
         for (Model child : parents) {
-            Object key = EagerKeys.normaliseParts(valuesOf(child, foreignKeys));
+            Object key = EagerKeys.normaliseParts(valuesOf(child, foreignKeys), child.getTimeZone());
             R owner = key == null ? null : dictionary.get(key);
             if (owner != null) {
                 child.setRelation(name, owner);
@@ -506,13 +506,13 @@ public final class BelongsTo<R extends Model> extends Relation<R, BelongsTo<R>> 
         }
         Map<Object, R> dictionary = new HashMap<>();
         for (R result : results) {
-            Object key = EagerKeys.normalise(result.getAttribute(ownerKey));
+            Object key = EagerKeys.normalise(result.getAttribute(ownerKey), result.getTimeZone());
             if (key != null) {
                 dictionary.put(key, result);
             }
         }
         for (Model child : parents) {
-            Object key = EagerKeys.normalise(child.getAttribute(foreignKey));
+            Object key = EagerKeys.normalise(child.getAttribute(foreignKey), child.getTimeZone());
             R owner = key == null ? null : dictionary.get(key);
             if (owner != null) {
                 child.setRelation(name, owner);

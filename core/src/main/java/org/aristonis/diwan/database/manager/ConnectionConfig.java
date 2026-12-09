@@ -1,10 +1,13 @@
 // --- about start ---
 // desc: Holds the typed settings of one named connection, with every secret masked in text forms.
-// outline: builder, mask, name, driver, url, readConfig, options, toString
+// outline: builder, mask, name, driver, url, timeZone, readConfig, options, toString
 // --- about end ---
 package org.aristonis.diwan.database.manager;
 
 import org.aristonis.diwan.database.exception.DatabaseConfigException;
+import java.time.DateTimeException;
+import java.time.ZoneId;
+import java.time.ZoneOffset;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.Locale;
@@ -27,6 +30,12 @@ public final class ConnectionConfig {
     /** The text shown in place of a secret. */
     public static final String MASK = "***";
 
+    private static final String TIMEZONE_OPTION = "timezone";
+    // The value may be sent to a database as text, so it must not be able to carry SQL.
+    private static final Pattern TIME_ZONE_VALUE = Pattern.compile("[A-Za-z0-9/_+:-]+");
+    private static final String TIME_ZONE_CHARACTERS_REASON = "may hold only letters, digits and / _ + - :";
+    private static final String TIME_ZONE_NAME_REASON = "must name a time zone, a short id or a whole-minute offset";
+    private static final int SECONDS_PER_MINUTE = 60;
     private static final int MAX_PORT = 65_535;
     private static final Pattern URL_SECRET = Pattern.compile("(?i)\\b(password|passwd|pwd)=[^&;\\s]*");
     private static final Pattern URL_USER_INFO = Pattern.compile("(?<=://)([^/:@\\s]*):[^\\s/?#]*@");
@@ -197,6 +206,47 @@ public final class ConnectionConfig {
      */
     public Map<String, String> options() {
         return options;
+    }
+
+    /**
+     * Returns the time zone named by the {@code timezone} option.
+     *
+     * <p>The value is trimmed and read as a region id, a short id such as {@code EST}, or a fixed
+     * offset. An offset with seconds is refused.
+     *
+     * @return the zone, empty when the option is absent or blank
+     * @throws DatabaseConfigException if the value holds other characters, names no zone, or is an
+     *     offset with seconds
+     */
+    public Optional<ZoneId> timeZone() {
+        String raw = options.get(TIMEZONE_OPTION);
+        if (raw == null || raw.trim().isEmpty()) {
+            return Optional.empty();
+        }
+        String id = raw.trim();
+        if (!TIME_ZONE_VALUE.matcher(id).matches()) {
+            throw timeZoneFailure(TIME_ZONE_CHARACTERS_REASON);
+        }
+        ZoneId zone = parseZone(id);
+        if (zone.normalized() instanceof ZoneOffset
+                && ((ZoneOffset) zone.normalized()).getTotalSeconds() % SECONDS_PER_MINUTE != 0) {
+            throw timeZoneFailure(TIME_ZONE_NAME_REASON);
+        }
+        return Optional.of(zone);
+    }
+
+    // The JDK message quotes the value, so the failure is replaced rather than kept as the cause.
+    private ZoneId parseZone(String id) {
+        try {
+            return ZoneId.of(id, ZoneId.SHORT_IDS);
+        } catch (DateTimeException unknownZone) {
+            throw timeZoneFailure(TIME_ZONE_NAME_REASON);
+        }
+    }
+
+    private DatabaseConfigException timeZoneFailure(String reason) {
+        return new DatabaseConfigException("Connection [" + name + "] option " + TIMEZONE_OPTION + " "
+                + reason, name, TIMEZONE_OPTION);
     }
 
     /**

@@ -5,6 +5,7 @@
 // --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
@@ -162,7 +163,7 @@ abstract class PivotWrites<R extends Model> extends PivotReads<R> {
      * @throws DiwanDatabaseException if the parent has no key value
      */
     public int detach(Object ids, boolean touch) {
-        int removed = detachInternal(PivotRecords.parse(ids, getRelatedKeyName()).ids());
+        int removed = detachInternal(PivotRecords.parse(ids, getRelatedKeyName(), parentZone()).ids());
         touchOwners(touch, removed > 0);
         return removed;
     }
@@ -384,7 +385,7 @@ abstract class PivotWrites<R extends Model> extends PivotReads<R> {
      * @return a {@code Long} for an integer related key, text otherwise
      */
     Object castKey(Object id) {
-        return PivotRecords.castKey(id, isIntegerKey(getRelated(), getRelatedKeyName()));
+        return PivotRecords.castKey(id, isIntegerKey(getRelated(), getRelatedKeyName()), parentZone());
     }
 
     /**
@@ -432,7 +433,7 @@ abstract class PivotWrites<R extends Model> extends PivotReads<R> {
     int updateInternal(Object id, Map<String, ?> attributes) {
         Map<String, Object> values = checked(attributes);
         checkPivotAttributes(values);
-        List<Object> ids = PivotRecords.parse(id, getRelatedKeyName()).ids();
+        List<Object> ids = PivotRecords.parse(id, getRelatedKeyName(), parentZone()).ids();
         if (ids.isEmpty()) {
             return 0;
         }
@@ -524,7 +525,8 @@ abstract class PivotWrites<R extends Model> extends PivotReads<R> {
     // ---- private
 
     private List<Map<String, Object>> attachRecords(Object ids, Map<String, ?> shared) {
-        PivotRecords.IdSet set = PivotRecords.withSharedAttributes(PivotRecords.parse(ids, getRelatedKeyName()), shared);
+        PivotRecords.IdSet set = PivotRecords.withSharedAttributes(
+                PivotRecords.parse(ids, getRelatedKeyName(), parentZone()), shared);
         List<Object> keys = ids instanceof Map ? set.ids() : PivotRecords.parseIds(ids, getRelatedKeyName());
         return recordsFor(set, keys);
     }
@@ -559,6 +561,10 @@ abstract class PivotWrites<R extends Model> extends PivotReads<R> {
             copy.put(entry.getKey(), entry.getValue());
         }
         return copy;
+    }
+
+    private ZoneId parentZone() {
+        return getParent().getTimeZone();
     }
 
     private String label() {

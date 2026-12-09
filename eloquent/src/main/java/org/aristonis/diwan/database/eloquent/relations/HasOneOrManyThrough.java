@@ -317,7 +317,7 @@ public abstract class HasOneOrManyThrough<R extends Model, S extends HasOneOrMan
                 throw RelationErrors.throughKeyNotRecorded("A result of relation [" + describe()
                         + "] has no recorded through key; the results were not read by this relation's eager load");
             }
-            Object key = EagerKeys.normalise(throughKeys.get(result));
+            Object key = EagerKeys.normalise(throughKeys.get(result), throughParent.getTimeZone());
             if (key != null) {
                 dictionary.computeIfAbsent(key, ignored -> new ArrayList<>()).add(result);
             }
@@ -333,7 +333,7 @@ public abstract class HasOneOrManyThrough<R extends Model, S extends HasOneOrMan
      * @return the parent's related models, or {@code null} when none matched
      */
     final List<R> matchesOf(Map<Object, List<R>> dictionary, Model parent) {
-        Object key = EagerKeys.normalise(parent.getAttribute(localKey));
+        Object key = EagerKeys.normalise(parent.getAttribute(localKey), parent.getTimeZone());
         return key == null ? null : dictionary.get(key);
     }
 

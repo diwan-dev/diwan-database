@@ -323,7 +323,7 @@ public final class MorphTo<R extends Model> extends Relation<R, MorphTo<R>> {
                 idsByClass.put(type, ids);
             }
             for (Object id : entry.getValue()) {
-                Object normal = EagerKeys.normalise(id);
+                Object normal = EagerKeys.normalise(id, getChild().getTimeZone());
                 if (!ids.containsKey(normal)) {
                     ids.put(normal, id);
                 }
@@ -400,7 +400,7 @@ public final class MorphTo<R extends Model> extends Relation<R, MorphTo<R>> {
     void match(List<? extends Model> parents, List<R> results, String name) {
         Map<Class<?>, Map<Object, Model>> dictionary = new HashMap<>();
         for (R result : results) {
-            Object key = EagerKeys.normalise(result.getAttribute(ownerKeyFor(result)));
+            Object key = EagerKeys.normalise(result.getAttribute(ownerKeyFor(result)), result.getTimeZone());
             if (key == null) {
                 continue;
             }
@@ -415,7 +415,7 @@ public final class MorphTo<R extends Model> extends Relation<R, MorphTo<R>> {
         Map<String, Class<? extends Model>> resolved = new HashMap<>();
         for (Model child : parents) {
             String type = typeOf(child);
-            Object key = EagerKeys.normalise(child.getAttribute(foreignKey));
+            Object key = EagerKeys.normalise(child.getAttribute(foreignKey), child.getTimeZone());
             if (type == null || key == null) {
                 continue;
             }

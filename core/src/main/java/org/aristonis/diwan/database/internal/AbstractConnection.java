@@ -4,6 +4,8 @@
 // --- about end ---
 package org.aristonis.diwan.database.internal;
 
+import java.time.ZoneId;
+import java.util.Optional;
 import org.aristonis.diwan.database.Connection;
 import org.aristonis.diwan.database.QueryKind;
 import org.aristonis.diwan.database.Row;
@@ -184,6 +186,11 @@ abstract class AbstractConnection implements Connection {
     @Override
     public final String getTablePrefix() {
         return settings.tablePrefix();
+    }
+
+    @Override
+    public final Optional<ZoneId> getTimeZone() {
+        return settings.timeZone();
     }
 
     @Override

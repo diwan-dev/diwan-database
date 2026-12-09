@@ -3,6 +3,7 @@
 // --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashSet;
@@ -61,6 +62,8 @@ final class CompositeAggregateLoader {
             return;
         }
         EloquentAccess access = Access.eloquent();
+        // The query below runs on first's connection, and the models of one load share its class.
+        ZoneId zone = first.getTimeZone();
         EloquentBuilder<Model> outer = access.newQueryOn(first).withoutGlobalScopes()
                 .select(first.getKeyNames().toArray(new Object[0]));
         RelationAggregates.add(outer, relations, column, function);
@@ -70,14 +73,14 @@ final class CompositeAggregateLoader {
             EloquentBuilder<Model> query = access.copy(outer);
             query.whereKey(chunk);
             for (Map<String, Object> row : query.toBase().get().toMaps()) {
-                Object key = EagerKeys.normaliseTuple(access.compositeKeyOf(row, first));
+                Object key = EagerKeys.normaliseTuple(access.compositeKeyOf(row, first), zone);
                 if (key != null) {
                     rows.put(key, row);
                 }
             }
         }
         AggregateLoader.copyBack(models, rows,
-                model -> EagerKeys.normaliseTuple((CompositeKey) model.getKey()),
+                model -> EagerKeys.normaliseTuple((CompositeKey) model.getKey(), zone),
                 first.getKeyNames(), access.castsToMerge(outer));
     }
 }

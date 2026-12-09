@@ -9,6 +9,7 @@ import java.math.BigInteger;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
+import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
@@ -97,7 +98,8 @@ public final class CastValues {
     /**
      * Returns the moment a raw value stands for.
      *
-     * <p>A {@code LocalDateTime} is read as UTC. An {@code Instant}, {@code OffsetDateTime},
+     * <p>A {@code LocalDateTime} is read as UTC; {@link #toInstant(Object, String, ZoneId)} reads it in a
+     * zone. An {@code Instant}, {@code OffsetDateTime},
      * {@code Long} or {@code Integer} is read by {@code Instants.read}. A {@code String} is parsed
      * by {@link #parseInstant(String, String)}.
      *
@@ -110,22 +112,43 @@ public final class CastValues {
      *     microseconds lies outside the range of {@code Instant}
      */
     public static Instant toInstant(Object value, String dateFormat) {
+        return toInstant(value, dateFormat, ZoneOffset.UTC);
+    }
+
+    /**
+     * Returns the moment a raw value stands for, reading zone-less values in a zone.
+     *
+     * <p>A {@code LocalDateTime} is read in {@code zone}. An {@code Instant},
+     * {@code OffsetDateTime}, {@code Long} or {@code Integer} is read by {@code Instants.read} and
+     * ignores the zone. A {@code String} is parsed by {@link #parseInstant(String, String, ZoneId)}.
+     *
+     * @param value the raw value; not null
+     * @param dateFormat the model's date format, a {@code DateTimeFormatter} pattern
+     * @param zone the zone zone-less values are in; not null
+     * @return the moment
+     * @throws DiwanDatabaseException with code {@code VALUE_NOT_CONVERTIBLE} if the value is of another
+     *     type or is text that is not a moment
+     * @throws java.time.DateTimeException if a {@code Long} or {@code Integer} count of
+     *     microseconds lies outside the range of {@code Instant}
+     */
+    public static Instant toInstant(Object value, String dateFormat, ZoneId zone) {
         if (value instanceof LocalDateTime) {
-            return ((LocalDateTime) value).toInstant(ZoneOffset.UTC);
+            return ((LocalDateTime) value).atZone(zone).toInstant();
         }
         if (value instanceof Instant || value instanceof OffsetDateTime || value instanceof Long
                 || value instanceof Integer) {
             return Instants.read(value);
         }
         if (value instanceof String) {
-            return parseInstant((String) value, dateFormat);
+            return parseInstant((String) value, dateFormat, zone);
         }
         throw CastErrors.valueNotConvertible("Not a moment: " + value.getClass().getSimpleName());
     }
 
     /**
      * Parses text as a moment: first in the model's date format, then as an ISO-8601 date-time
-     * with an offset, then as an ISO-8601 local date-time read as UTC.
+     * with an offset, then as an ISO-8601 local date-time read as UTC; zone-less text is read in a zone by
+     * {@link #parseInstant(String, String, ZoneId)}.
      *
      * @param text the text to parse; not null
      * @param dateFormat the model's date format, a {@code DateTimeFormatter} pattern
@@ -134,19 +157,35 @@ public final class CastValues {
      *     the three forms
      */
     public static Instant parseInstant(String text, String dateFormat) {
+        return parseInstant(text, dateFormat, ZoneOffset.UTC);
+    }
+
+    /**
+     * Parses text as a moment: first in the model's date format, then as an ISO-8601 date-time
+     * with an offset, then as an ISO-8601 local date-time. Zone-less forms are read in {@code zone};
+     * text with an offset ignores it.
+     *
+     * @param text the text to parse; not null
+     * @param dateFormat the model's date format, a {@code DateTimeFormatter} pattern
+     * @param zone the zone zone-less text is in; not null
+     * @return the moment
+     * @throws DiwanDatabaseException with code {@code VALUE_NOT_CONVERTIBLE} if the text matches none of
+     *     the three forms
+     */
+    public static Instant parseInstant(String text, String dateFormat, ZoneId zone) {
         try {
             return LocalDateTime.parse(text, DateTimeFormatter.ofPattern(dateFormat, Locale.ROOT))
-                    .toInstant(ZoneOffset.UTC);
+                    .atZone(zone).toInstant();
         } catch (DateTimeParseException | IllegalArgumentException e) {
             // Not in the model's format; fall through to the ISO forms.
         }
         try {
             return OffsetDateTime.parse(text).toInstant();
         } catch (DateTimeParseException e) {
-            // No offset; a plain ISO local date-time is read as UTC below.
+            // No offset; a plain ISO local date-time is read in the zone below.
         }
         try {
-            return LocalDateTime.parse(text).toInstant(ZoneOffset.UTC);
+            return LocalDateTime.parse(text).atZone(zone).toInstant();
         } catch (DateTimeParseException e) {
             // Not chained: the parse exception's message quotes the text, which can be personal data.
             throw CastErrors.valueNotConvertible("Not a moment in the format " + dateFormat + " or ISO-8601");

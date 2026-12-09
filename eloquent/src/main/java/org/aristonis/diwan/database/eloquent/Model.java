@@ -7,7 +7,6 @@ package org.aristonis.diwan.database.eloquent;
 import org.aristonis.diwan.database.eloquent.exception.MassAssignmentException;
 import org.aristonis.diwan.database.eloquent.exception.ModelNotFoundException;
 import java.time.Instant;
-import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
 import java.util.Collections;
 import java.util.LinkedHashMap;
@@ -779,8 +778,8 @@ public abstract class Model extends ModelSoftDeletes implements Arrayable<String
     }
 
     /**
-     * Returns the current moment as the model stores it: text in the date format in UTC, or an
-     * {@code Instant}, as {@code getTimestampFormat()} says.
+     * Returns the current moment as the model stores it: text in the date format in the model's
+     * time zone, or an {@code Instant}, as {@code getTimestampFormat()} says.
      *
      * @return the value, never {@code null}
      */
@@ -799,6 +798,6 @@ public abstract class Model extends ModelSoftDeletes implements Arrayable<String
         if (getTimestampFormat() == TimestampFormat.INSTANT) {
             return moment;
         }
-        return DateTimeFormatter.ofPattern(getDateFormat(), Locale.ROOT).withZone(ZoneOffset.UTC).format(moment);
+        return DateTimeFormatter.ofPattern(getDateFormat(), Locale.ROOT).withZone(getTimeZone()).format(moment);
     }
 }

@@ -132,15 +132,15 @@ final class MomentCast implements Cast<Object>, CastComparator, CastSerializer<O
 
     /**
      * Converts a value given to {@code set} into a moment: {@code Instant}, {@code OffsetDateTime},
-     * {@code ZonedDateTime}, {@code LocalDateTime} (UTC), {@code LocalDate} (start of day UTC),
-     * {@code java.util.Date} or text in the model's date format or ISO-8601.
+     * {@code ZonedDateTime}, {@code LocalDateTime} (in the model zone), {@code LocalDate} (start of
+     * day in the model zone), {@code java.util.Date} or text in the model's date format or ISO-8601.
      */
     static Instant toMoment(Model model, String key, Object value, String castName) {
         if (value instanceof ZonedDateTime) {
             return ((ZonedDateTime) value).toInstant();
         }
         if (value instanceof LocalDate) {
-            return ((LocalDate) value).atStartOfDay().toInstant(ZoneOffset.UTC);
+            return ((LocalDate) value).atStartOfDay(model.getTimeZone()).toInstant();
         }
         if (value instanceof Date) {
             // getTime, not toInstant: java.sql.Date throws from toInstant.
@@ -162,7 +162,7 @@ final class MomentCast implements Cast<Object>, CastComparator, CastSerializer<O
     private static Instant readMoment(DiwanDatabaseErrorCode code, Model model, String key, Object raw,
             String castName) {
         try {
-            return CastValues.toInstant(raw, model.getDateFormat());
+            return CastValues.toInstant(raw, model.getDateFormat(), model.getTimeZone());
         } catch (RuntimeException e) {
             throw new InvalidCastException(code, model.getClass(), key, castName, e);
         }

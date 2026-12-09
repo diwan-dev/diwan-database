@@ -241,6 +241,8 @@ class PivotClauseTest {
         return (Connection) Proxy.newProxyInstance(Connection.class.getClassLoader(),
                 new Class<?>[] {Connection.class}, (proxy, method, args) -> {
                     switch (method.getName()) {
+                        case "getTimeZone":
+                            return java.util.Optional.empty();
                         case "getTablePrefix":
                             return prefix;
                         case "getName":
