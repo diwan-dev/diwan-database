@@ -1,11 +1,12 @@
 // --- about start ---
 // desc: Runs every statement on the session of one transaction and nests further transactions
 //   through savepoints.
-// outline: afterCommit, canDeferUntilCommit, afterRollback, transaction, beginTransaction,
-//   pretend
+// outline: afterCommit, recordTableChanges, canDeferUntilCommit, afterRollback, transaction,
+//   beginTransaction, pretend
 // --- about end ---
 package org.aristonis.diwan.database.internal;
 
+import org.aristonis.diwan.database.event.TableChangeKind;
 import org.aristonis.diwan.database.event.TransactionPhase;
 import org.aristonis.diwan.database.LoggedQuery;
 import org.aristonis.diwan.database.PretendCallback;
@@ -17,8 +18,10 @@ import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.aristonis.diwan.database.exception.QueryException;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.OptionalInt;
+import java.util.Set;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 import org.aristonis.diwan.database.exception.DriverException;
@@ -147,6 +150,19 @@ class TransactionalConnection extends AbstractConnection {
             throw ConnectionErrors.afterCommitInExternalTransaction(EXTERNAL_MESSAGE);
         }
         state.callbacks().onCommit(cursorLevel(), callback);
+    }
+
+    @Override
+    void recordTableChanges(Map<String, Set<TableChangeKind>> changes) {
+        if (state.isExternal()) {
+            super.recordTableChanges(changes);
+            return;
+        }
+        if (settings().events().isDispatching()) {
+            return;
+        }
+        int level = cursorLevel();
+        changes.forEach((table, kinds) -> state.callbacks().onTableChange(level, table, kinds));
     }
 
     @Override

@@ -283,6 +283,7 @@ public final class TransactionState {
         }
         List<Runnable> runners = new ArrayList<>();
         if (isCommitted) {
+            runners.add(callbacks.drainTables(connection.settings()));
             runners.add(callbacks.drainCommitted());
         }
         runners.add(callbacks.drainRolledBack());

@@ -1,5 +1,8 @@
 // --- about start ---
-// desc: Holds the afterCommit and afterRollback callbacks of one transaction attempt.
+// desc: Holds the afterCommit and afterRollback callbacks and the changed tables of one
+//   transaction attempt.
+// outline: onCommit, onRollback, onTableChange, releaseLevel, rollbackLevel, drainTables,
+//   drainCommitted, drainRolledBack
 // --- about end ---
 package org.aristonis.diwan.database.internal;
 
@@ -7,7 +10,11 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Iterator;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
+import org.aristonis.diwan.database.event.TableChangeKind;
+import org.aristonis.diwan.database.event.TablesChanged;
 
 /**
  * Holds the {@code afterCommit} and {@code afterRollback} callbacks of one transaction attempt.
@@ -28,6 +35,7 @@ final class TransactionCallbacks {
         }
     };
 
+    private final TableChangeLog tables = new TableChangeLog();
     private final List<Entry> commit = new ArrayList<Entry>();
     private final List<Entry> rollback = new ArrayList<Entry>();
     /** Rollback callbacks whose level was rolled back and that wait for {@link #drainRolledBack()}. */
@@ -43,8 +51,36 @@ final class TransactionCallbacks {
         rollback.add(new Entry(level, Objects.requireNonNull(callback, "callback")));
     }
 
+    /** Records that {@code kinds} of change hit {@code table} at {@code level}. */
+    void onTableChange(int level, String table, Set<TableChangeKind> kinds) {
+        tables.add(level, table, kinds);
+    }
+
+    /**
+     * Takes the changed tables now and returns a runner that tells the listeners once, after the
+     * outermost commit. The runner does nothing when no table changed or nobody listens then.
+     *
+     * @param settings the settings whose events and name the event uses
+     * @return a runner that fires the merged table change event
+     */
+    Runnable drainTables(ConnectionSettings settings) {
+        Map<String, Set<TableChangeKind>> merged = tables.drain();
+        if (merged.isEmpty()) {
+            return NOTHING;
+        }
+        return new Runnable() {
+            @Override
+            public void run() {
+                if (settings.events().hasListeners()) {
+                    settings.events().tablesChanged(new TablesChanged(settings.name(), merged));
+                }
+            }
+        };
+    }
+
     /** Moves the callbacks of {@code level} and deeper to the level above, after a savepoint was released. */
     void releaseLevel(int level) {
+        tables.releaseLevel(level);
         int parent = Math.max(1, level - 1);
         moveDown(commit, level, parent);
         moveDown(rollback, level, parent);
@@ -55,6 +91,7 @@ final class TransactionCallbacks {
      * and queues their rollback callbacks for {@link #drainRolledBack()}.
      */
     void rollbackLevel(int level) {
+        tables.rollbackLevel(level);
         for (Iterator<Entry> it = commit.iterator(); it.hasNext();) {
             if (it.next().level >= level) {
                 it.remove();
@@ -84,6 +121,7 @@ final class TransactionCallbacks {
         Runnable runner = runner(commit);
         commit.clear();
         rollback.clear();
+        tables.clear();
         return runner;
     }
 
@@ -96,6 +134,7 @@ final class TransactionCallbacks {
     Runnable drainRolledBack() {
         Runnable runner = runner(rolledBack);
         rolledBack.clear();
+        tables.clear();
         return runner;
     }
 

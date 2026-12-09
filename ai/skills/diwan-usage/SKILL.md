@@ -53,6 +53,18 @@ val orderId = db.transaction({ tx ->
 }, 3)                                    // retries up to 3 times on a deadlock
 ```
 
+Refresh a screen or cache when a table changes:
+
+```java
+Registration live = db.events().onTablesChanged(List.of("orders"), change -> reload());
+```
+
+Kotlin:
+
+```kotlin
+val live = db.events().onTablesChanged(listOf("orders")) { reload() }
+```
+
 ## Pitfalls
 
 - Strict transactions are on. Calling `db` instead of `tx` inside the callback throws
@@ -81,6 +93,9 @@ val orderId = db.transaction({ tx ->
   ```kotlin
   val table = e.error().table().orElse("unknown")
   ```
+- A table-change event fires after the commit and never on rollback. Inside `transaction()` it is one event with every changed table.
+- Raw SQL (`statement`, raw `insert`, `update`, `delete`) and database-side cascades (`on delete cascade`, triggers) are not reported. Only the table the builder names is.
+- A handler that throws raises `ListenerFailedException` after every handler ran. Outside a transaction the write call throws it, and the data stays written.
 
 ## Testing
 

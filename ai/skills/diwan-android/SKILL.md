@@ -65,5 +65,6 @@ val db = manager.query()
   and give each migration a fixed `name()`. Use `checksum()`, not bytecode, to detect an edit.
 - `decimal` reads as a double. For exact values use a scaled integer column, or text with a fixed scale.
 - Foreign keys are off on Android until you enable them.
+- For a live screen, register `onTablesChanged` and re-run the query off the main thread. A transaction your code opened on the driver (`beginTransaction()`) fires the event right after the write, not at its commit.
 
 Docs: Android on https://aristonis.org/open-source/diwan-database/docs/main/home

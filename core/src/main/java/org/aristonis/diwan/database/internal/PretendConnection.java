@@ -13,10 +13,13 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Supplier;
 import org.aristonis.diwan.database.driver.RowCursor;
+import org.aristonis.diwan.database.event.TableChangeKind;
 import org.aristonis.diwan.database.exception.internal.ConnectionErrors;
 
 /**
@@ -55,6 +58,11 @@ class PretendConnection extends AbstractConnection {
     @Override
     final Duration elapsedSince(long startNanos) {
         return Duration.ZERO;
+    }
+
+    // Nothing runs in pretend mode, so nothing changed.
+    @Override
+    void recordTableChanges(Map<String, Set<TableChangeKind>> changes) {
     }
 
     void ensureOpen() {

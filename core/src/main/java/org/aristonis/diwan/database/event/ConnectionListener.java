@@ -1,7 +1,7 @@
 // --- about start ---
 // desc: Receives the query and transaction events of a connection family.
-// outline: queryExecuted, queryFailed, transactionBeginning, transactionCommitted,
-//   transactionRolledBack
+// outline: queryExecuted, queryFailed, transactionBeginning, transactionCommitting,
+//   transactionCommitted, transactionRolledBack, tablesChanged
 // --- about end ---
 package org.aristonis.diwan.database.event;
 
@@ -89,5 +89,20 @@ public interface ConnectionListener {
      *     listeners still run and the first failure propagates
      */
     default void transactionRolledBack(TransactionEvent event) {
+    }
+
+    /**
+     * Called when a query-builder write changed tables, with every table it changed.
+     *
+     * <p>Inside a transaction it fires once after the outermost commit, after the
+     * {@code COMMITTED} listeners and before the {@code afterCommit} callbacks; a rollback fires
+     * nothing. It fires right after the statement when no transaction is open or an external one
+     * holds the work.
+     *
+     * @param event the changed tables, never {@code null}
+     * @throws RuntimeException if the listener fails; the other listeners still run, the data stays
+     *     committed and the caller receives a {@link ListenerFailedException}
+     */
+    default void tablesChanged(TablesChanged event) {
     }
 }

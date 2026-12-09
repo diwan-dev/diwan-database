@@ -1,7 +1,8 @@
 // --- about start ---
 // desc: Runs each statement on a session borrowed for that one call, and opens transactions on
 //   sessions of their own.
-// outline: writeSide, transaction, beginTransaction, afterCommit, exactDecimalDigits
+// outline: writeSide, transaction, beginTransaction, recordTableChanges, afterCommit,
+//   exactDecimalDigits
 // --- about end ---
 package org.aristonis.diwan.database.internal;
 
@@ -18,8 +19,10 @@ import java.lang.ref.WeakReference;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.OptionalInt;
+import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Function;
 import java.util.function.Supplier;
@@ -28,6 +31,7 @@ import org.aristonis.diwan.database.driver.DriverCapability;
 import org.aristonis.diwan.database.exception.DriverException;
 import org.aristonis.diwan.database.driver.DriverSession;
 import org.aristonis.diwan.database.driver.RowCursor;
+import org.aristonis.diwan.database.event.TableChangeKind;
 
 /**
  * Runs each statement on a session borrowed from the driver for that one call, and opens
@@ -504,6 +508,17 @@ public final class RootConnection extends AbstractConnection {
         Binding binding = bindings.get();
         TransactionalConnection scope = binding == null ? null : binding.get();
         return scope != null ? onJoined.apply(scope) : onOwn.get();
+    }
+
+    @Override
+    void recordTableChanges(Map<String, Set<TableChangeKind>> changes) {
+        joinedOr(scope -> {
+            scope.recordTableChanges(changes);
+            return null;
+        }, () -> {
+            super.recordTableChanges(changes);
+            return null;
+        });
     }
 
     @Override

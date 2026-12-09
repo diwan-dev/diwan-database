@@ -1,7 +1,7 @@
 // --- about start ---
 // desc: Keeps the listeners, query log and slow-query handlers of one connection family.
 // outline: addListener, listen, enableQueryLog, getQueryLog, whenQueryTakesLongerThan, executed,
-//   failed, transaction
+//   failed, transaction, onTablesChanged, tablesChanged
 // --- about end ---
 package org.aristonis.diwan.database.event;
 
@@ -12,13 +12,16 @@ import org.aristonis.diwan.database.Connection;
 import org.aristonis.diwan.database.ConnectionBuilder;
 import org.aristonis.diwan.database.LoggedQuery;
 import org.aristonis.diwan.database.exception.ListenerFailedException;
+import org.aristonis.diwan.database.exception.internal.QueryErrors;
 import org.aristonis.diwan.database.internal.QueryLog;
 import org.aristonis.diwan.database.event.TransactionPhase;
 import org.aristonis.diwan.database.internal.TransactionState;
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.List;
+import java.util.Locale;
 import java.util.Objects;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
@@ -122,6 +125,54 @@ public final class ConnectionEvents {
         return addListener(new ConnectionListener() {
             @Override
             public void queryExecuted(QueryExecuted event) {
+                consumer.accept(event);
+            }
+        });
+    }
+
+    /**
+     * Adds a function that receives every {@link TablesChanged} event.
+     *
+     * @param consumer the function, never {@code null}
+     * @return a handle that removes it, never {@code null}
+     * @throws NullPointerException if {@code consumer} is {@code null}
+     */
+    public Registration onTablesChanged(Consumer<TablesChanged> consumer) {
+        Objects.requireNonNull(consumer, "consumer");
+        return addListener(new ConnectionListener() {
+            @Override
+            public void tablesChanged(TablesChanged event) {
+                consumer.accept(event);
+            }
+        });
+    }
+
+    /**
+     * Adds a function that receives the {@link TablesChanged} events touching one of the tables.
+     *
+     * @param tables the table names to watch, compared ignoring case; copied, never {@code null}
+     * @param consumer the function, never {@code null}
+     * @return a handle that removes it, never {@code null}
+     * @throws NullPointerException if an argument or a name is {@code null}
+     * @throws DiwanDatabaseException with code {@code INVALID_TABLE_NAME} if {@code tables} is
+     *     empty or a name is blank
+     */
+    public Registration onTablesChanged(Collection<String> tables, Consumer<TablesChanged> consumer) {
+        Objects.requireNonNull(tables, "tables");
+        Objects.requireNonNull(consumer, "consumer");
+        List<String> watched = new ArrayList<>(tables.size());
+        for (String table : tables) {
+            Objects.requireNonNull(table, "table");
+            if (table.trim().isEmpty()) {
+                throw QueryErrors.invalidTableName("onTablesChanged needs non-blank table names");
+            }
+            watched.add(table.toLowerCase(Locale.ROOT));
+        }
+        if (watched.isEmpty()) {
+            throw QueryErrors.invalidTableName("onTablesChanged needs at least one table");
+        }
+        return onTablesChanged(event -> {
+            if (event.touchesAny(watched)) {
                 consumer.accept(event);
             }
         });
@@ -360,6 +411,38 @@ public final class ConnectionEvents {
         }
         if (failure != null) {
             throw failure;
+        }
+    }
+
+    /**
+     * Tells the listeners which tables a committed unit of work changed.
+     *
+     * <p>Every listener runs. If any failed, the first failure is thrown after all ran, wrapped in
+     * a {@link ListenerFailedException}, with the others suppressed onto it.
+     *
+     * @param event the changed tables, never {@code null}
+     */
+    @Internal
+    public void tablesChanged(TablesChanged event) {
+        List<ConnectionListener> snapshot = listeners.get();
+        if (snapshot.isEmpty() || isDispatching()) {
+            return;
+        }
+        RuntimeException failure = null;
+        enterDispatch();
+        try {
+            for (ConnectionListener listener : snapshot) {
+                try {
+                    listener.tablesChanged(event);
+                } catch (RuntimeException e) {
+                    failure = collect(failure, e);
+                }
+            }
+        } finally {
+            exitDispatch();
+        }
+        if (failure != null) {
+            throw new ListenerFailedException(LISTENER_FAILED, failure);
         }
     }
 

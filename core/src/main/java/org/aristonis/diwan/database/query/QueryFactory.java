@@ -9,8 +9,10 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import org.aristonis.diwan.database.Connection;
+import org.aristonis.diwan.database.event.TableChangeKind;
 import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.aristonis.diwan.database.exception.internal.QueryErrors;
+import org.aristonis.diwan.database.internal.TableChanges;
 
 /**
  * Starts queries on one connection, with the grammar and processor of its database.
@@ -132,6 +134,7 @@ public final class QueryFactory {
         }
         Map<String, List<Object>> statements = grammar.compileTruncateMany(names, cascade, connection.writeSide());
         grammar.runTruncate(connection.writeSide(), names, statements);
+        TableChanges.reportAll(connection, names, TableChangeKind.DELETED);
     }
 
     /**

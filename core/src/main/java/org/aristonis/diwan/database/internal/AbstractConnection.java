@@ -1,6 +1,6 @@
 // --- about start ---
 // desc: Holds the SQL methods every connection shares and maps each method to a session call.
-// outline: statement, affectingStatement, insert, update
+// outline: statement, affectingStatement, insert, update, recordTableChanges
 // --- about end ---
 package org.aristonis.diwan.database.internal;
 
@@ -13,6 +13,8 @@ import org.aristonis.diwan.database.Rows;
 import org.aristonis.diwan.database.event.ConnectionEvents;
 import org.aristonis.diwan.database.event.QueryExecuted;
 import org.aristonis.diwan.database.event.QueryFailed;
+import org.aristonis.diwan.database.event.TableChangeKind;
+import org.aristonis.diwan.database.event.TablesChanged;
 import org.aristonis.diwan.database.exception.ForeignKeyViolationException;
 import org.aristonis.diwan.database.exception.MultipleColumnsSelectedException;
 import org.aristonis.diwan.database.exception.QueryException;
@@ -25,6 +27,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import org.aristonis.diwan.database.exception.DriverException;
 import org.aristonis.diwan.database.driver.DriverInfo;
 import org.aristonis.diwan.database.driver.RowCursor;
@@ -49,6 +52,18 @@ abstract class AbstractConnection implements Connection {
 
     final ConnectionSettings settings() {
         return settings;
+    }
+
+    /**
+     * Fires the table change event for a builder write that just ran, unless nobody listens or a
+     * listener is running. Transactions override it to defer the event until the commit.
+     */
+    void recordTableChanges(Map<String, Set<TableChangeKind>> changes) {
+        ConnectionEvents events = settings.events();
+        if (events.isDispatching() || !events.hasListeners()) {
+            return;
+        }
+        events.tablesChanged(new TablesChanged(settings.name(), changes));
     }
 
     /** Runs a statement whose SQL and bindings were already checked. */

@@ -15,6 +15,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - `QueryException.error()` returns the driver error directly, so a caller no longer casts the cause.
 - Model time zone: the `ModelConfig.timeZone()` hook and `getTimeZone()`; `Connection.getTimeZone()`, `ConnectionBuilder.timeZone(ZoneId)` and `ConnectionConfig.timeZone()`. The `timezone` connection option now works on every driver (SQLite, PostgreSQL, Android).
 - `CastValues.toInstant` and `CastValues.parseInstant` overloads that take a zone.
+- Table change events: `ConnectionEvents.onTablesChanged(...)` (with an optional list of tables) and `ConnectionListener.tablesChanged` receive a `TablesChanged` with each changed table and its `TableChangeKind` (inserted, updated, deleted). The event fires right after the statement outside a transaction, and once after the outermost commit inside one; nothing fires on rollback. It covers writes through the query builder, models and relations only.
 
 ### Changed
 - **BREAKING**: `DatabaseException` and `EloquentException` are removed. Catch `DiwanDatabaseException` or `DiwanDatabaseDriverException`, or `DiwanException` for both.

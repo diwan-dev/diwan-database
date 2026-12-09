@@ -15,8 +15,10 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.function.Consumer;
 import org.aristonis.diwan.database.Connection;
+import org.aristonis.diwan.database.event.TableChangeKind;
 import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.aristonis.diwan.database.exception.internal.QueryErrors;
+import org.aristonis.diwan.database.internal.TableChanges;
 
 /**
  * The write layer of {@link Builder}: insert, update, increment, decrement, delete and truncate.
@@ -57,7 +59,9 @@ abstract class WriteQueries extends AggregateQueries {
         if (!sql.isPresent()) {
             return true;
         }
-        return connection.insert(sql.get(), grammar.prepareBindings(rowValues(rows)));
+        boolean inserted = connection.insert(sql.get(), grammar.prepareBindings(rowValues(rows)));
+        TableChanges.report(connection, from, TableChangeKind.INSERTED);
+        return inserted;
     }
 
     // The values of the rows in the column order the grammar wrote them, Expressions left out.
@@ -108,7 +112,10 @@ abstract class WriteQueries extends AggregateQueries {
         for (Object value : row.values()) {
             Clauses.addInsertValue(values, value);
         }
-        return processor.processInsertGetId(self(), sql, grammar.prepareBindings(values), sequence);
+        Object id = processor.processInsertGetId(self(), sql, grammar.prepareBindings(values),
+                sequence);
+        TableChanges.report(connection, from, TableChangeKind.INSERTED);
+        return id;
     }
 
     /**
@@ -126,8 +133,11 @@ abstract class WriteQueries extends AggregateQueries {
         Objects.requireNonNull(columns, "columns");
         requireTable();
         SubQuery sub = SubQuery.of(query);
-        return connection.affectingStatement(grammar.compileInsertUsing(self(), columns, sub.sql),
+        int count = connection.affectingStatement(
+                grammar.compileInsertUsing(self(), columns, sub.sql),
                 grammar.prepareBindings(sub.bindings));
+        reportChanged(count, TableChangeKind.INSERTED);
+        return count;
     }
 
     /**
@@ -162,8 +172,11 @@ abstract class WriteQueries extends AggregateQueries {
         Objects.requireNonNull(columns, "columns");
         requireTable();
         SubQuery sub = SubQuery.of(query);
-        return connection.affectingStatement(grammar.compileInsertOrIgnoreUsing(self(), columns, sub.sql),
+        int count = connection.affectingStatement(
+                grammar.compileInsertOrIgnoreUsing(self(), columns, sub.sql),
                 grammar.prepareBindings(sub.bindings));
+        reportChanged(count, TableChangeKind.INSERTED);
+        return count;
     }
 
     /**
@@ -227,7 +240,9 @@ abstract class WriteQueries extends AggregateQueries {
         // Compiling first applies the insert rules, so rows with different columns are refused.
         grammar.compileInsert(self(), rows);
         String sql = grammar.compileInsertOrIgnore(self(), rows);
-        return connection.affectingStatement(sql, grammar.prepareBindings(rowValues(rows)));
+        int count = connection.affectingStatement(sql, grammar.prepareBindings(rowValues(rows)));
+        reportChanged(count, TableChangeKind.INSERTED);
+        return count;
     }
 
     /**
@@ -335,7 +350,9 @@ abstract class WriteQueries extends AggregateQueries {
         for (Object value : values.values()) {
             Clauses.addInsertValue(bindings, value);
         }
-        return connection.affectingStatement(sql, grammar.prepareBindings(bindings));
+        int count = connection.affectingStatement(sql, grammar.prepareBindings(bindings));
+        reportChanged(count, TableChangeKind.INSERTED, TableChangeKind.UPDATED);
+        return count;
     }
 
     private static void requireNoNullName(Collection<String> names, String argument) {
@@ -420,8 +437,10 @@ abstract class WriteQueries extends AggregateQueries {
             checked.put(entry.getKey(), value instanceof Builder ? frozen((Builder) value) : Clauses.checkValue(value));
         }
         String sql = grammar.compileUpdate(self(), checked);
-        return connection.update(sql,
+        int count = connection.update(sql,
                 grammar.prepareBindings(grammar.prepareBindingsForUpdate(self(), checked)));
+        reportChanged(count, TableChangeKind.UPDATED);
+        return count;
     }
 
     /**
@@ -583,8 +602,10 @@ abstract class WriteQueries extends AggregateQueries {
      */
     public final int delete() {
         requireTable();
-        return connection.delete(grammar.compileDelete(self()),
+        int count = connection.delete(grammar.compileDelete(self()),
                 grammar.prepareBindings(grammar.prepareBindingsForDelete(self())));
+        reportChanged(count, TableChangeKind.DELETED);
+        return count;
     }
 
     /**
@@ -616,8 +637,15 @@ abstract class WriteQueries extends AggregateQueries {
         requireTable();
         Map<String, List<Object>> statements = grammar.compileTruncate(self(), connection.writeSide());
         grammar.runTruncate(connection.writeSide(), Collections.singletonList(from), statements);
+        TableChanges.report(connection, from, TableChangeKind.DELETED);
     }
 
+
+    private void reportChanged(int count, TableChangeKind... kinds) {
+        if (count > 0) {
+            TableChanges.report(connection, from, kinds);
+        }
+    }
 
     private static Map<String, Number> singleAmount(String column, Number amount) {
         Map<String, Number> amounts = new LinkedHashMap<>();
