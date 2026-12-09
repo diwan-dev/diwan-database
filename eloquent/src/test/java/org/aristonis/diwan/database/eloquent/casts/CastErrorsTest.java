@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests which context fields and causes the cast exceptions carry.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.casts;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Holds a subquery compiled when it is attached, with its SQL and its bindings.
+// --- about end ---
 package org.aristonis.diwan.database.query;
 
 import java.util.Collections;

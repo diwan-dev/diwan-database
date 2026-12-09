@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Tests the find methods of a belongsToMany relation, which return roles carrying their
+//   pivot.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

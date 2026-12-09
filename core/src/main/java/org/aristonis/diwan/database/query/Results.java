@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Reads aggregate rows, names result columns and formats increment amounts.
+// outline: resultName
+// --- about end ---
 package org.aristonis.diwan.database.query;
 
 import java.math.BigDecimal;

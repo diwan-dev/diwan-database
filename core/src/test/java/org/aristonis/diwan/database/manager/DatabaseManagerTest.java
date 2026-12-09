@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests that the manager builds, reuses, purges and reports connections as configured.
+// --- about end ---
 package org.aristonis.diwan.database.manager;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

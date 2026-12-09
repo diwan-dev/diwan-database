@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Lists how a model writes its created_at and updated_at values.
+// outline: TEXT, INSTANT
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 /**

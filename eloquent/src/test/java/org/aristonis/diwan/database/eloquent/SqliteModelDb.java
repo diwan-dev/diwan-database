@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Test helper that holds one in-memory SQLite database whose tables a test builds with plain
+//   SQL.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import java.sql.DriverManager;

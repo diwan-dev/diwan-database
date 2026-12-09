@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests that plain migration table names are accepted and SQL-like names refused.
+// --- about end ---
 package org.aristonis.diwan.database.migrations;
 
 import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;

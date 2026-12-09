@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Finds the parent that a for link points at and the key columns that reference it.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.factory;
 
 import java.util.Collections;

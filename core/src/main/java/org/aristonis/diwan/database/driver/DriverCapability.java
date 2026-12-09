@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Names an optional feature that a driver's database supports.
+// outline: SAVEPOINT_RELEASE, TRANSACTIONAL_DDL, STREAMS_IN_TRANSACTION, ERROR_ABORTS_TRANSACTION
+// --- about end ---
 package org.aristonis.diwan.database.driver;
 
 /**

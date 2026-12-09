@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Defines one condition of a having clause and its kinds, which the grammar compiles.
+// outline: conjunction, Basic, Raw, Null, NotNull, Between, Nested
+// --- about end ---
 package org.aristonis.diwan.database.query;
 
 import org.aristonis.diwan.database.Expression;

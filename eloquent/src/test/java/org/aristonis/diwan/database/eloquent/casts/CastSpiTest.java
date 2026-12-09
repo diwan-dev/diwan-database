@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests the cast column map copy, its immutability and its null and empty checks.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.casts;
 
 import org.aristonis.diwan.database.eloquent.exception.InvalidCastException;

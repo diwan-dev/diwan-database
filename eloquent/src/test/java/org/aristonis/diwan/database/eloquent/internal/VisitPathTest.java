@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests the visit path: entering, leaving and identity of models on the path.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.internal;
 
 import static org.aristonis.diwan.database.eloquent.ErrorAsserts.assertCode;

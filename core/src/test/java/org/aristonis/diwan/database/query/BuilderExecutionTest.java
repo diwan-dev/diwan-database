@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests builder execution: get, first, find, pluck, exists and aggregates.
+// --- about end ---
 package org.aristonis.diwan.database.query;
 
 import org.aristonis.diwan.database.Rows;

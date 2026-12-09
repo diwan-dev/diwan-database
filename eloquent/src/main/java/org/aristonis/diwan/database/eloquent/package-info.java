@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Documents the eloquent package: the model, its builder, collection and page types, and
+//   exceptions.
+// --- about end ---
 /**
  * Models: one class per table over the query builder.
  *

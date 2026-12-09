@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests the morph map: aliases, the required map and refused class names.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
 import static org.aristonis.diwan.database.eloquent.ErrorAsserts.assertCode;

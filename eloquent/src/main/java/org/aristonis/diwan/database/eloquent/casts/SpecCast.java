@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Holds a cast string that is parsed later into a built-in cast.
+// outline: get, set, toString
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.casts;
 
 import java.util.Map;

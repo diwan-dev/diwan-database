@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests that Android SQLite constraint messages map to the columns and kinds Diwan reports.
+// --- about end ---
 package org.aristonis.diwan.database.android;
 
 import static org.junit.Assert.assertEquals;

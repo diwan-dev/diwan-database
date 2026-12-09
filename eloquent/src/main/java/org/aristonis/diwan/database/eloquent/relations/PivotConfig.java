@@ -1,3 +1,8 @@
+// --- about start ---
+// desc: Holds the configuration of a many-to-many relation: pivot table, keys, columns and
+//   accessor.
+// outline: getPivotAccessor, getPivotClass, getPivotColumns, getTable, withPivot, withTimestamps
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
 import java.util.ArrayList;

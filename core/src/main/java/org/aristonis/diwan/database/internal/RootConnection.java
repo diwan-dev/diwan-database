@@ -1,3 +1,8 @@
+// --- about start ---
+// desc: Runs each statement on a session borrowed for that one call, and opens transactions on
+//   sessions of their own.
+// outline: writeSide, transaction, beginTransaction, afterCommit, exactDecimalDigits
+// --- about end ---
 package org.aristonis.diwan.database.internal;
 
 import org.aristonis.diwan.database.Connection;

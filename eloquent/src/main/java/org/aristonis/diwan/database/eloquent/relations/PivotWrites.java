@@ -1,3 +1,8 @@
+// --- about start ---
+// desc: Implements the join table writes of a many-to-many relation: attach, detach, update and
+//   touch.
+// outline: attach, detach, touch, updateExistingPivot
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
 import java.util.ArrayList;

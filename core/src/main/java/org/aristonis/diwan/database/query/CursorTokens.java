@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Writes and reads the base64url cursor token that carries a cursor position.
+// --- about end ---
 package org.aristonis.diwan.database.query;
 
 import java.io.UnsupportedEncodingException;

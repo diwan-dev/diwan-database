@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Keeps the settings given to the template-mode factory of the refresh extension as a
+//   value.
+// --- about end ---
 package org.aristonis.diwan.database.testing;
 
 import java.nio.file.Path;

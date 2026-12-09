@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests column defaults, modifiers, index naming and the prepare step of Blueprint.
+// --- about end ---
 package org.aristonis.diwan.database.schema;
 
 import org.aristonis.diwan.database.Expression;

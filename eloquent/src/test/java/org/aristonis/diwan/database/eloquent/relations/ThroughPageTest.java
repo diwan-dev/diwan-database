@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Tests offset and cursor pages of a hasManyThrough relation: totals and the hidden through
+//   key.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
 import static org.aristonis.diwan.database.eloquent.ErrorAsserts.assertCode;

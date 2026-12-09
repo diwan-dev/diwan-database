@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests the strict-mode matrix of thread binding and strict transactions for root calls.
+// --- about end ---
 package org.aristonis.diwan.database;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

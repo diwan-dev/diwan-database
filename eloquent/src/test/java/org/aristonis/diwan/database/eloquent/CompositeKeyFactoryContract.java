@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests factory behaviour on a composite-key model against a real database.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import org.aristonis.diwan.database.Rows;

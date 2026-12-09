@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Describes the testing module: a test extension for a clean database, and row and model
+//   assertions.
+// --- about end ---
 /**
  * Test support: a JUnit 5 extension that gives every test a clean database, and assertions on
  * database rows and models.

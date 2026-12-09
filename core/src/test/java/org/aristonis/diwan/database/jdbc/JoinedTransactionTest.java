@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Tests transactions joined across threads: root calls see joined work, and other threads
+//   stay isolated.
+// --- about end ---
 package org.aristonis.diwan.database.jdbc;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

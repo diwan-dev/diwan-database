@@ -1,3 +1,8 @@
+// --- about start ---
+// desc: Provides getMorphClass and the protected morph builders that a model polymorphic relation
+//   methods call.
+// outline: getMorphClass, morphOne, morphMany, morphTo, morphToMany, morphedByMany, loadMorph
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import org.aristonis.diwan.database.eloquent.exception.ClassMorphViolationException;

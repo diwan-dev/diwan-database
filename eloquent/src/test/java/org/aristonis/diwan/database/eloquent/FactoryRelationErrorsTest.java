@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests that linking a relation of the wrong kind or name fails before any row is written.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import static org.aristonis.diwan.database.eloquent.FakeDb.row;

@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests how raw maps resolve relation values and refuse ones that would create rows.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import static org.aristonis.diwan.database.eloquent.FakeDb.row;

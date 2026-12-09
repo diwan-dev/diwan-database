@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Tests extraction of constraint names and columns from SQLite and PostgreSQL driver error
+//   messages.
+// --- about end ---
 package org.aristonis.diwan.database.driver;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

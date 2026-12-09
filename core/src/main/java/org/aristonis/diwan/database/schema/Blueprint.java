@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Describes the columns and commands for one table, built inside a schema callback.
+// outline: temporary, comment, foreignIdFor
+// --- about end ---
 package org.aristonis.diwan.database.schema;
 
 import org.aristonis.diwan.database.exception.DiwanDatabaseException;

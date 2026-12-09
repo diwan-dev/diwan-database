@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: A query a grammar returns for the schema builder to run, with its binding values.
+// outline: sql, bindings
+// --- about end ---
 package org.aristonis.diwan.database.schema.grammar;
 
 import java.util.ArrayList;

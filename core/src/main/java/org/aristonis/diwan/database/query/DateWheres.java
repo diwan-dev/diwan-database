@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Adds the date-based where conditions and the all, any and none conditions to the builder.
+// outline: whereDate, whereTime, whereDay, whereMonth, whereYear, whereAll, whereAny, whereNone
+// --- about end ---
 package org.aristonis.diwan.database.query;
 
 import java.time.Instant;

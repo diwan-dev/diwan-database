@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests that a PostgreSQL SQL failure is translated with its kinds and kept as the cause.
+// --- about end ---
 package org.aristonis.diwan.database.jdbc;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

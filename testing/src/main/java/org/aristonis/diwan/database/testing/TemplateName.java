@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Derives the names of template-mode databases from a migration list and its run id.
+// --- about end ---
 package org.aristonis.diwan.database.testing;
 
 import java.security.SecureRandom;

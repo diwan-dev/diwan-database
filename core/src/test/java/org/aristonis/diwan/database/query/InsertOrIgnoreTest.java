@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests the SQL and bindings of insertOrIgnore over a grammar with on-conflict support.
+// --- about end ---
 package org.aristonis.diwan.database.query;
 
 import org.aristonis.diwan.database.Expression;

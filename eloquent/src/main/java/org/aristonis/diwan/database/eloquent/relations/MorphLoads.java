@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Loads and counts relations per owner class on models already in memory.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
 import org.aristonis.diwan.database.eloquent.exception.RelationNotFoundException;

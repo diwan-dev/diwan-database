@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests existence subqueries of a hasManyThrough relation on both grammars.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

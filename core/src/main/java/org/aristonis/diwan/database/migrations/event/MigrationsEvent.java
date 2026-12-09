@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Describes one run, rollback or reset as a whole, for MigrationListener.
+// outline: direction, isPretend, connectionName
+// --- about end ---
 package org.aristonis.diwan.database.migrations.event;
 
 import org.aristonis.diwan.database.Internal;

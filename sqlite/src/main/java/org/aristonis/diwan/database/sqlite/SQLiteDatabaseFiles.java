@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Creates and drops SQLite database files, optionally copying a template file.
+// outline: create, dropIfExists, FileCopier, copy
+// --- about end ---
 package org.aristonis.diwan.database.sqlite;
 
 import java.io.IOException;

@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests that an unknown operator on a date where is treated as the value.
+// --- about end ---
 package org.aristonis.diwan.database.query;
 
 import static org.aristonis.diwan.database.query.ErrorAsserts.assertCode;

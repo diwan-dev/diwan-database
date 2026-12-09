@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests copying a database template file safely and refusing illegal file paths.
+// --- about end ---
 package org.aristonis.diwan.database.sqlite;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;

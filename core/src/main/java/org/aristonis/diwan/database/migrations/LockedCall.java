@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Runs one migrator call while holding the migration lock.
+// --- about end ---
 package org.aristonis.diwan.database.migrations;
 
 import java.util.function.Supplier;

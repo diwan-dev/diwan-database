@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests that an observer opting in with afterCommit() defers only its non-halting methods.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import org.aristonis.diwan.database.eloquent.ModelObserver;

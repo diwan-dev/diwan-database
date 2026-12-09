@@ -1,3 +1,8 @@
+// --- about start ---
+// desc: Turns a blueprint into PostgreSQL statements, adding keys after the create table.
+// outline: PostgresSchemaGrammar, compile, driverName, maxIdentifierLength, compileTableExists,
+//   compileTables, compileViews, compileDropAllTables
+// --- about end ---
 package org.aristonis.diwan.database.pgsql;
 
 import java.util.ArrayList;

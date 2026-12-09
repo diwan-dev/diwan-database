@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: The root of every failure reported by a database driver.
+// outline: error
+// --- about end ---
 package org.aristonis.diwan.database.exception;
 
 import java.util.Collections;

@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Describes a one-of-many relation with its ordered columns and aggregates.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
 import java.util.ArrayList;

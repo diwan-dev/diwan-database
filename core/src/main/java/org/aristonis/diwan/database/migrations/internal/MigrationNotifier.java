@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Calls the listeners of a Migrator and applies the failure rules of MigrationListener.
+// outline: whole, migrationsStarted, migrationStarted, migrationFailed
+// --- about end ---
 package org.aristonis.diwan.database.migrations.internal;
 
 import org.aristonis.diwan.database.Internal;

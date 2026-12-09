@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests the row comparison forwarders of the model query builder on the SQLite grammar.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

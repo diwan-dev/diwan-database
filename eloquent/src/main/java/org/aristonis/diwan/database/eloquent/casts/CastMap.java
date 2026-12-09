@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Builds the ordered, unmodifiable map of casts that a model returns from its casts method.
+// outline: create, put, build
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.casts;
 
 import java.util.Collections;

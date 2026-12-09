@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Tests the Android migration lock: a lock file for a file database, none for an in-memory
+//   one.
+// --- about end ---
 package org.aristonis.diwan.database.android;
 
 import static org.junit.Assert.assertEquals;

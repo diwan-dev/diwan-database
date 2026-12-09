@@ -1,3 +1,8 @@
+// --- about start ---
+// desc: Compiles queries into PostgreSQL SQL, where it differs from the base query grammar.
+// outline: PostgresQueryGrammar, eagerKeyChunkSize, inlineKeyChunkSize, searchPattern,
+//   compileInsertGetId, compileUpdate, compileDelete, compileTruncateMany
+// --- about end ---
 package org.aristonis.diwan.database.pgsql;
 
 import java.util.ArrayList;

@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Tests composite-key collections on SQLite, which splits 1,000 two-column keys into three
+//   queries.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import java.sql.SQLException;

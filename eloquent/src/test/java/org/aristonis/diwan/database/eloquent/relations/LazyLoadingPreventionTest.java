@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests the lazy loading prevention switch and the lazy loads it blocks.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
 import org.aristonis.diwan.database.eloquent.exception.LazyLoadingViolationException;

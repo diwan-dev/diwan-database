@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Creates, changes and inspects tables through a connection and its grammar.
+// outline: of, create, table, drop, rename, hasTable, getColumns, dropAllTables
+// --- about end ---
 package org.aristonis.diwan.database.schema;
 
 import org.aristonis.diwan.database.Expression;

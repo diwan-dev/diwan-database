@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests the connection builder: defaults, required name and driver, and thread binding.
+// --- about end ---
 package org.aristonis.diwan.database;
 
 import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;

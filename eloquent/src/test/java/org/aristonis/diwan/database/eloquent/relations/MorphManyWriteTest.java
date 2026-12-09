@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests that morph-many writes set the morph type and the id.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
 import static org.aristonis.diwan.database.eloquent.ErrorAsserts.assertCode;

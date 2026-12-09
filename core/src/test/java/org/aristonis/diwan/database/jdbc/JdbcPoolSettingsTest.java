@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Tests that work outside a transaction keeps pool settings and that unowned transactions
+//   are refused.
+// --- about end ---
 package org.aristonis.diwan.database.jdbc;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

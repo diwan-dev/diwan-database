@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests the migration repository's group column, batch numbers and isolation between groups.
+// --- about end ---
 package org.aristonis.diwan.database.migrations;
 
 import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;

@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests the bounded query log: its limit, switches, snapshot and compact large bindings.
+// --- about end ---
 package org.aristonis.diwan.database;
 
 import org.aristonis.diwan.database.exception.DiwanDatabaseException;

@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests a column change on a table that another table references, run as a migration.
+// --- about end ---
 package org.aristonis.diwan.database.migrations;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

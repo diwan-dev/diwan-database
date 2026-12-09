@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests that the error code enum matches the shipped error code file, in order.
+// --- about end ---
 package org.aristonis.diwan.database.exception;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

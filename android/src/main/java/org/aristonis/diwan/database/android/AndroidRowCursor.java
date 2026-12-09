@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Streams the rows of one Android cursor, reading one row ahead, without a transaction.
+// outline: iterator, hasNext, next, close, isClosed
+// --- about end ---
 package org.aristonis.diwan.database.android;
 
 import android.database.Cursor;

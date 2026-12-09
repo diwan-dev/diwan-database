@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests that two migration lists on one root connection never copy at the same time.
+// --- about end ---
 package org.aristonis.diwan.database.testing;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

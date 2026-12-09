@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Tests the lazy hasManyThrough read: its rows, SQL, empty results and duplicate join
+//   rows.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
 import org.aristonis.diwan.database.eloquent.exception.LazyLoadingViolationException;

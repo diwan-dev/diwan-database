@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests the check constraints that Blueprint adds to columns and tables.
+// --- about end ---
 package org.aristonis.diwan.database.schema;
 
 import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;

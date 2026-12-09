@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Writes the column list and the WHERE clause of an index command for a grammar.
+// outline: parts, where, literal
+// --- about end ---
 package org.aristonis.diwan.database.schema.grammar;
 
 import org.aristonis.diwan.database.Internal;

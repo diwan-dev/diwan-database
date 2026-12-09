@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Holds the typed settings of one named connection, with every secret masked in text forms.
+// outline: builder, mask, name, driver, url, readConfig, options, toString
+// --- about end ---
 package org.aristonis.diwan.database.manager;
 
 import org.aristonis.diwan.database.exception.DatabaseConfigException;

@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests composite-key relation existence and aggregate queries on SQLite.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import java.sql.SQLException;

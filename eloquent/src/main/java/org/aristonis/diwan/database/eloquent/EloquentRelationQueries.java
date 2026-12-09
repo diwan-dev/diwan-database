@@ -1,3 +1,8 @@
+// --- about start ---
+// desc: Adds the relation methods of the Eloquent builder: eager loads and relation existence
+//   queries.
+// outline: with, without, withOnly, getEagerLoads, has, doesntHave, whereHas, whereBelongsTo
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import org.aristonis.diwan.database.eloquent.scope.Scope;

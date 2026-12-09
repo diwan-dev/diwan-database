@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests existence queries over one-of-many relations on SQLite.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

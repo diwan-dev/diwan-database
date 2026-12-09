@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests the lock wait guard of a transaction: order, restore on every exit, and retries.
+// --- about end ---
 package org.aristonis.diwan.database;
 
 import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;

@@ -1,3 +1,9 @@
+// --- about start ---
+// desc: Builds the schema-builder errors: bad names and definitions, frozen definitions and
+//   malformed commands.
+// outline: invalidSchemaName, invalidColumnDefinition, invalidIndexDefinition,
+//   invalidForeignKeyDefinition, invalidCheckDefinition, invalidBlueprint
+// --- about end ---
 package org.aristonis.diwan.database.exception.internal;
 
 import java.util.Collections;

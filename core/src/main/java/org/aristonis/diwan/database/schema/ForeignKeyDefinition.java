@@ -1,3 +1,8 @@
+// --- about start ---
+// desc: A foreign key of a blueprint, built with chained calls such as references and onDelete.
+// outline: references, on, onDelete, onUpdate, cascadeOnDelete, restrictOnDelete, nullOnDelete,
+//   columns
+// --- about end ---
 package org.aristonis.diwan.database.schema;
 
 import org.aristonis.diwan.database.exception.DiwanDatabaseException;

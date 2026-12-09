@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests which connection events the manager fires and how a failing listener is handled.
+// --- about end ---
 package org.aristonis.diwan.database.manager;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

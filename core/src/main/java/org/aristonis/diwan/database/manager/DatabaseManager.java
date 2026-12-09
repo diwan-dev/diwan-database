@@ -1,3 +1,8 @@
+// --- about start ---
+// desc: Builds each named connection on first use and hands out its connection, query, schema and
+//   migrator.
+// outline: builder, connection, query, schema, migrator, usingConnection, purge, close
+// --- about end ---
 package org.aristonis.diwan.database.manager;
 
 import java.util.ArrayDeque;

@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests that collection aggregate loads copy values onto the loaded models.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
 import org.aristonis.diwan.database.eloquent.exception.RelationNotFoundException;

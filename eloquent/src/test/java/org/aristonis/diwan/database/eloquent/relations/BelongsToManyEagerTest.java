@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests eager loading of belongsToMany: one query per load, key matching and refusals.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
 import static org.aristonis.diwan.database.eloquent.ErrorAsserts.assertCode;

@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Tests that a connection event listener receives each query and transaction event it is
+//   sent.
+// --- about end ---
 package org.aristonis.diwan.database.event;
 
 import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;

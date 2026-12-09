@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Builds the query factory that uses the SQLite grammar and processor.
+// outline: of
+// --- about end ---
 package org.aristonis.diwan.database.sqlite;
 
 import org.aristonis.diwan.database.Connection;

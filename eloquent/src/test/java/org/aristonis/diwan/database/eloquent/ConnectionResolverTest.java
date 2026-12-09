@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests connection name resolution, the process default and the manager-backed resolver.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import static org.aristonis.diwan.database.eloquent.FakeDb.row;

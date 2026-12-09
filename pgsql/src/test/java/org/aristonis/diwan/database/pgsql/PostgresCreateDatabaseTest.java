@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests creating and dropping real PostgreSQL databases on the test server.
+// --- about end ---
 package org.aristonis.diwan.database.pgsql;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

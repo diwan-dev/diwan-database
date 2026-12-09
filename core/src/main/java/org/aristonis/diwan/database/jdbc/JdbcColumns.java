@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Works out the column labels and the java.time read type of each date column for one JDBC
+//   result.
+// --- about end ---
 package org.aristonis.diwan.database.jdbc;
 
 import java.lang.reflect.InvocationTargetException;

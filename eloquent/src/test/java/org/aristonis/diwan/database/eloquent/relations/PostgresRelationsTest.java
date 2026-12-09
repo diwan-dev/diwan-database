@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Tests relation lazy SQL and string keys against a throwaway PostgreSQL, skipped when the
+//   server is missing.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: A named table check built from typed values, started by a blueprint's check call.
+// outline: column, greaterThan, in, notBlank, between, length
+// --- about end ---
 package org.aristonis.diwan.database.schema;
 
 import java.util.Collections;

@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests the rows and timestamps written when a belongsToMany relation attaches ids.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
 import static org.aristonis.diwan.database.eloquent.ErrorAsserts.assertCode;

@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests removing attributes from a model: dirty state, saves, maps, replicate and caches.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import static org.aristonis.diwan.database.eloquent.FakeDb.row;

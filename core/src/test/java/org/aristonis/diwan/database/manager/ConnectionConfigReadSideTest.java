@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests the read side of a connection config: which values override the base and how.
+// --- about end ---
 package org.aristonis.diwan.database.manager;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

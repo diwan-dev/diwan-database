@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Tests that the retry policy is asked about lost-connection retries of select,
+//   cursor and BEGIN.
+// --- about end ---
 package org.aristonis.diwan.database;
 
 import static org.aristonis.diwan.database.FakeDriver.failure;

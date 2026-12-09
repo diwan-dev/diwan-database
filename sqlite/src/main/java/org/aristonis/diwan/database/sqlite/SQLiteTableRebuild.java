@@ -1,3 +1,8 @@
+// --- about start ---
+// desc: Compiles the commands that change one existing SQLite table, rebuilding it when SQLite
+//   cannot alter it.
+// outline: compile
+// --- about end ---
 package org.aristonis.diwan.database.sqlite;
 
 import org.aristonis.diwan.database.Internal;

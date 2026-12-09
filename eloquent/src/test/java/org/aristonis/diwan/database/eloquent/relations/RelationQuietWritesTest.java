@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Tests that writes through a has-many relation inside withoutEvents write rows and fire no
+//   model event.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

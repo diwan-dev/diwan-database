@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests that a transaction used from another thread is refused and names its owner thread.
+// --- about end ---
 package org.aristonis.diwan.database.android;
 
 import static org.junit.Assert.assertTrue;

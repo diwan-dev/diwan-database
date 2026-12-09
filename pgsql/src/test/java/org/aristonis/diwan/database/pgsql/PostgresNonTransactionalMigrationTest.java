@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests that a migration statement which cannot run in a transaction gets a hint.
+// --- about end ---
 package org.aristonis.diwan.database.pgsql;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

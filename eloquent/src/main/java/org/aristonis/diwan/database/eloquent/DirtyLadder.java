@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Decides whether a cast attribute still equals its original, for dirty detection.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import java.util.Arrays;

@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests the one root connection that a template run holds.
+// --- about end ---
 package org.aristonis.diwan.database.testing;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

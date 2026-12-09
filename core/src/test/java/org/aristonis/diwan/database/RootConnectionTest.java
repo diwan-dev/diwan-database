@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests the root connection's statements, bindings, error wrapping and session handling.
+// --- about end ---
 package org.aristonis.diwan.database;
 
 import org.aristonis.diwan.database.exception.DiwanDatabaseException;

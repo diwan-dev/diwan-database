@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Lists the strategies a factory uses to pick a model from its recycle pool.
+// outline: IN_TURN, RANDOM, FIRST
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.factory;
 
 /**

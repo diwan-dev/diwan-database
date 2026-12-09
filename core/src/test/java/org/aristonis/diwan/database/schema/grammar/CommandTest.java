@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests the attributes of Command, their read-only copies and their failure cases.
+// --- about end ---
 package org.aristonis.diwan.database.schema.grammar;
 
 import org.aristonis.diwan.database.Expression;

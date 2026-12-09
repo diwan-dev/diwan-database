@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: One result row: a read-only set of named column values in select order.
+// outline: get, getString, getInt, getLong, getBoolean, has, columns, toMap
+// --- about end ---
 package org.aristonis.diwan.database;
 
 import java.math.BigDecimal;

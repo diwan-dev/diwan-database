@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests the event a successful statement reports to a listener and what it carries.
+// --- about end ---
 package org.aristonis.diwan.database;
 
 import org.aristonis.diwan.database.event.ConnectionListener;

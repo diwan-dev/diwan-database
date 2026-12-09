@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests the SQL the PostgreSQL query grammar compiles for operators, identities and updates.
+// --- about end ---
 package org.aristonis.diwan.database.pgsql;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

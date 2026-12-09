@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Test helper that builds an in-memory SQLite database with timestamped tables and a log of
+//   statements.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
 import java.lang.reflect.InvocationTargetException;

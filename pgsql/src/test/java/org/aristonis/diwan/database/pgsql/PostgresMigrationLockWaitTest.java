@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests that the migration lock wait ignores a configured lock wait and honours interrupts.
+// --- about end ---
 package org.aristonis.diwan.database.pgsql;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;

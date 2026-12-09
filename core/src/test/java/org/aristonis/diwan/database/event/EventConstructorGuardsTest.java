@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests that event constructors refuse invalid transaction levels and negative times.
+// --- about end ---
 package org.aristonis.diwan.database.event;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

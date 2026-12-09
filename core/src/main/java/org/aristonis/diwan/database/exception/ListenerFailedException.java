@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Reports that a listener failed after its statement had already succeeded.
+// --- about end ---
 package org.aristonis.diwan.database.exception;
 
 import java.util.LinkedHashMap;

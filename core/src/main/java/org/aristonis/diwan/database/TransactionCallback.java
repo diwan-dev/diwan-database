@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Runs work inside a transaction and returns its result.
+// outline: run
+// --- about end ---
 package org.aristonis.diwan.database;
 
 /**

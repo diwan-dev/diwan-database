@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests the SQL and bindings of composite-key and single-key relation loads on SQLite.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import static org.aristonis.diwan.database.eloquent.FakeDb.row;

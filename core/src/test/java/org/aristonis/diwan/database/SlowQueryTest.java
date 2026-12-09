@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests the slow-statement and total-time handlers against fake driver delays.
+// --- about end ---
 package org.aristonis.diwan.database;
 
 import org.aristonis.diwan.database.event.QueryExecuted;

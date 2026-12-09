@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Tests pivot writes that match rows by their two key columns, with or without a primary
+//   key.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
 import static org.aristonis.diwan.database.eloquent.ErrorAsserts.assertCode;

@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Runs one factory call by making models, creating their children and inserting their
+//   rows.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.factory;
 
 import java.util.ArrayList;

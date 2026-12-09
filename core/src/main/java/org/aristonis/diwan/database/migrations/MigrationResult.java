@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Holds what the Migrator did with one migration.
+// outline: name, outcome, batch, queries, Outcome
+// --- about end ---
 package org.aristonis.diwan.database.migrations;
 
 import java.util.ArrayList;

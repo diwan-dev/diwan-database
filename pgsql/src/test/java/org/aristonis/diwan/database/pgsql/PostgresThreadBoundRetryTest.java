@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests a deadlock-retried transaction that writes through the root connection.
+// --- about end ---
 package org.aristonis.diwan.database.pgsql;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

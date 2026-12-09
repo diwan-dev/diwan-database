@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests sync on a belongsToMany relation: which ids are detached, attached and updated.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
 import static org.aristonis.diwan.database.eloquent.ErrorAsserts.assertCode;

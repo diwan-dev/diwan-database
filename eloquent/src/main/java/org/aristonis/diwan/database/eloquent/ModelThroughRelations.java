@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Provides the protected hasManyThrough and hasOneThrough builders for through relations.
+// outline: hasManyThrough, hasOneThrough
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import java.util.Objects;

@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Turns the ids of a pivot write into keys and builds the join table rows written for them.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
 import java.util.ArrayList;

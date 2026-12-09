@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Tests that a session refuses commit or rollback with no open transaction and leaves pooled
+//   state alone.
+// --- about end ---
 package org.aristonis.diwan.database.jdbc;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

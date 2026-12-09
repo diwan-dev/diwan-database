@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Holds the per-call context of one terminal factory call, shared across nested creation
+//   levels.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.factory;
 
 import java.util.HashMap;

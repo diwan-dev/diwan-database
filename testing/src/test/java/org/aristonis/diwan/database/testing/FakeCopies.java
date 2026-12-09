@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Test helper that is a template copy engine over plain SQLite files and records its calls.
+// --- about end ---
 package org.aristonis.diwan.database.testing;
 
 import java.io.IOException;

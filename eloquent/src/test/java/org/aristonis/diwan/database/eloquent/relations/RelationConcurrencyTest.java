@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Tests that concurrent relation registry initialisation and key use do not race or leak
+//   constraints.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

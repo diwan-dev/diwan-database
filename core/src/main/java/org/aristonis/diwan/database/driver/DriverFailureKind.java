@@ -1,3 +1,8 @@
+// --- about start ---
+// desc: Classifies a driver failure so the core can react without knowing the database.
+// outline: UNIQUE_VIOLATION, CONCURRENCY, FOREIGN_KEY_VIOLATION, CANCELLED, CONNECTION_LOST,
+//   COMMIT_OUTCOME_UNKNOWN, CHECK_VIOLATION, NOT_NULL_VIOLATION
+// --- about end ---
 package org.aristonis.diwan.database.driver;
 
 import org.aristonis.diwan.database.exception.DriverException;

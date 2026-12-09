@@ -1,3 +1,8 @@
+// --- about start ---
+// desc: Reads the shape of a live SQLite table into a table state, from its pragma rows and
+//   create text.
+// outline: load
+// --- about end ---
 package org.aristonis.diwan.database.sqlite;
 
 import java.util.ArrayList;

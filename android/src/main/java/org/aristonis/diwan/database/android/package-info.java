@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Describes the Android support package: a driver over Android's SQLiteDatabase.
+// --- about end ---
 /**
  * Android support: a driver over Android's own {@code SQLiteDatabase}, for Android 9 (API 28)
  * and later, where JDBC is not available.

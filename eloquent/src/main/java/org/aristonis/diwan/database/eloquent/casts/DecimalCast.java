@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Implements the decimal:N cast, which stores a decimal rounded half up to N places.
+// outline: get, set, serialize, compare
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.casts;
 
 import java.math.BigDecimal;

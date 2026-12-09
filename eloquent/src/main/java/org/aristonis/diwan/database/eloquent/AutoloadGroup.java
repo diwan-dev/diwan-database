@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Loads a missing relation for every model of one result in a single eager load.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import java.util.ArrayList;

@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests that query-only mode is switched off after a failed callback, begin or on statement.
+// --- about end ---
 package org.aristonis.diwan.database.jdbc;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;

@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests the hashed cast: hashing on write, per-model hashers and no plain-text leaks.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import static org.aristonis.diwan.database.eloquent.FakeDb.row;

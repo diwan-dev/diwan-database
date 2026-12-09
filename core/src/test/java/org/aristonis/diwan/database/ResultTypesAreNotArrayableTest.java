@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests that result containers other than a single row do not implement the map contract.
+// --- about end ---
 package org.aristonis.diwan.database;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;

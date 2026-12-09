@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Tests the SQLite query grammar: operators, LIKE and GLOB, date functions, and limited
+//   writes.
+// --- about end ---
 package org.aristonis.diwan.database.sqlite;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

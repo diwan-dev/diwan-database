@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests the inverse side of a morph-many-to-many relation.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
 import static org.aristonis.diwan.database.eloquent.relations.MorphToManyModels.ids;

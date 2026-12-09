@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Collects, normalises and chunks the keys of an eager load and matches results back by key.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
 import java.math.BigDecimal;

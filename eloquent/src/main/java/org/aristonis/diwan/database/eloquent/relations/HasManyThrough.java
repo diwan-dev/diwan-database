@@ -1,3 +1,8 @@
+// --- about start ---
+// desc: Implements a has-many-through relation that reaches related rows through an intermediate
+//   model.
+// outline: getResults, one
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
 import java.util.List;

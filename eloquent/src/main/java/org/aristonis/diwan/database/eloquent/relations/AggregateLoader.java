@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Loads relation aggregate columns onto models already in memory with one key-only query.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
 import java.util.ArrayList;

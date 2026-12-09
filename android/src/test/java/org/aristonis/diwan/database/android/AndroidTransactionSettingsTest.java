@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Tests read-only transactions and isolation levels on Android, with query_only set and
+//   cleared.
+// --- about end ---
 package org.aristonis.diwan.database.android;
 
 import static org.junit.Assert.assertEquals;

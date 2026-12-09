@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Test helper that defines the migrations, models and databases the testing tests share.
+// --- about end ---
 package org.aristonis.diwan.database.testing;
 
 import java.io.IOException;

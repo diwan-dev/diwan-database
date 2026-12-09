@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Tests the keys global scopes are registered under: lambdas need a name and the soft-delete
+//   key is fixed.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import org.aristonis.diwan.database.eloquent.scope.Scope;

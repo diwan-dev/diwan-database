@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Test helper that is the child JVM of the SQLite template fork test.
+// --- about end ---
 package org.aristonis.diwan.database.testing;
 
 import java.nio.file.Files;

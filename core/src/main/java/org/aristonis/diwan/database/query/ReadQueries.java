@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Runs the query and reads its rows, a single value, or whether any rows exist.
+// outline: get, first, find, value, pluck, exists, doesntExist
+// --- about end ---
 package org.aristonis.diwan.database.query;
 
 import java.util.ArrayList;

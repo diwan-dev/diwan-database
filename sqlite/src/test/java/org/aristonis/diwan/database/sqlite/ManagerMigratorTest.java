@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests that migrations run and roll back on the named connection.
+// --- about end ---
 package org.aristonis.diwan.database.sqlite;
 
 import static org.aristonis.diwan.database.sqlite.ManagerFixtures.createUsers;

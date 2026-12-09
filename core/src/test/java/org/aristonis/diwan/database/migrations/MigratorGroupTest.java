@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests that migration groups share one table while keeping their own batches and rollbacks.
+// --- about end ---
 package org.aristonis.diwan.database.migrations;
 
 import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;

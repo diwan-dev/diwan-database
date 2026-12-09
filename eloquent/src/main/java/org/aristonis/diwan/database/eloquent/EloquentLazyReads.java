@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Reads models lazily, in chunks or through an open row cursor, for one Eloquent builder.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import org.aristonis.diwan.collection.Enumerable;

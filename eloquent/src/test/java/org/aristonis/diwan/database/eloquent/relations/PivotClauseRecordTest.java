@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Tests the recorded pivot conditions of a belongsToMany relation: their order, connectors
+//   and returned copies.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests the core Schema flow with a small grammar, over SQLite where a real DB is needed.
+// --- about end ---
 package org.aristonis.diwan.database.schema;
 
 import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;

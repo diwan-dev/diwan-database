@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests fill and insert, which cast values, set timestamps and ids, and respect fillable.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

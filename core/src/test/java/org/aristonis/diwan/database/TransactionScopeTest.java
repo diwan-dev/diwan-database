@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Tests the transaction scope: commit or rollback on close, refused use and
+//   savepoint nesting.
+// --- about end ---
 package org.aristonis.diwan.database;
 
 import org.aristonis.diwan.database.exception.DiwanDatabaseException;

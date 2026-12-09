@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests run-once seed data written through the query factory inside a migration.
+// --- about end ---
 package org.aristonis.diwan.database.migrations;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

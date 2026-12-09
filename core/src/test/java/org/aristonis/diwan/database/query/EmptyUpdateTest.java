@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests that an update with no values is refused before any statement runs.
+// --- about end ---
 package org.aristonis.diwan.database.query;
 
 import static org.aristonis.diwan.database.query.ErrorAsserts.assertCode;

@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Tests that saves and deletes touch owners, including loaded owners, cycles and shared
+//   owners.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;

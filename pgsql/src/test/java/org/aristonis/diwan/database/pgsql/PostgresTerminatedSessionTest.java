@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests that sessions ended by the server from another connection are reported as lost.
+// --- about end ---
 package org.aristonis.diwan.database.pgsql;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

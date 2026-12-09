@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests that a failed statement aborts a PostgreSQL transaction and Diwan reports it so.
+// --- about end ---
 package org.aristonis.diwan.database.pgsql;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

@@ -1,3 +1,8 @@
+// --- about start ---
+// desc: Reports rows that break a foreign key after a schema change the database could not
+//   check as it ran.
+// outline: table, referencedTable, rowCount
+// --- about end ---
 package org.aristonis.diwan.database.exception;
 
 import java.util.LinkedHashMap;

@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests schema reads, foreign keys, column commands and changes on PostgreSQL.
+// --- about end ---
 package org.aristonis.diwan.database.pgsql;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

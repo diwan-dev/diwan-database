@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Tests that the join hook of one-to-many and belongsToMany relations keeps the SQL and can
+//   be overridden by a subclass.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

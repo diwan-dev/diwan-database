@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Tests listing and dropping tables and views, including the bookkeeping table and
+//   foreign keys.
+// --- about end ---
 package org.aristonis.diwan.database.sqlite;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

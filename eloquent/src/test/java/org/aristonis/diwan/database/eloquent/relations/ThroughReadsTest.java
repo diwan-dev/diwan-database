@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Tests the read methods of a hasManyThrough relation: finders, first rows, fallbacks and
+//   aggregate reads.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

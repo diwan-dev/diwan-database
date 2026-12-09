@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Joins seeders to models through a helper that runs them without model events.
+// outline: withoutModelEvents
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import java.util.Objects;

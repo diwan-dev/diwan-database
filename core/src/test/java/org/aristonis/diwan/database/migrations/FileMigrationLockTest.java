@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests the file-based migration lock: exclusion, waiting, interrupts and failures.
+// --- about end ---
 package org.aristonis.diwan.database.migrations;
 
 import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;

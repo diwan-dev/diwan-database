@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Implements a polymorphic one-to-one relation, such as a post's image.
+// outline: first, getResults, latestOfMany, ofMany, oldestOfMany, withDefault
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
 import java.util.Collections;

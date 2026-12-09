@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Builds the errors of the testing module for refresh options, template databases and
+//   assertions.
+// --- about end ---
 package org.aristonis.diwan.database.testing;
 
 import java.util.Collections;

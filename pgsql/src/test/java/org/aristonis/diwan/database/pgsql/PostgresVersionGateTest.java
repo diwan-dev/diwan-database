@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests that the column query selects identity and generation columns only on new servers.
+// --- about end ---
 package org.aristonis.diwan.database.pgsql;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;

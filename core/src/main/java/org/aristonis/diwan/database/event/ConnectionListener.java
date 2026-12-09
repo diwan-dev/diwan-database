@@ -1,3 +1,8 @@
+// --- about start ---
+// desc: Receives the query and transaction events of a connection family.
+// outline: queryExecuted, queryFailed, transactionBeginning, transactionCommitted,
+//   transactionRolledBack
+// --- about end ---
 package org.aristonis.diwan.database.event;
 
 import org.aristonis.diwan.database.ConnectionBuilder;

@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests the with-aggregate methods of the Eloquent builder.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
 import org.aristonis.diwan.database.eloquent.exception.RelationNotFoundException;

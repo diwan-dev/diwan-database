@@ -1,3 +1,8 @@
+// --- about start ---
+// desc: Wraps a driver cursor for callers, translating its rows and failures into the
+//   connection's types.
+// outline: iterator, hasNext, next, close, isClosed
+// --- about end ---
 package org.aristonis.diwan.database.internal;
 
 import org.aristonis.diwan.contracts.error.ErrorCode;

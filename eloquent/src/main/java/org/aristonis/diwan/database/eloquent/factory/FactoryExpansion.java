@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Expands nested factory and model values in a merged attribute map into the keys of
+//   their models.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.factory;
 
 import java.util.LinkedHashMap;

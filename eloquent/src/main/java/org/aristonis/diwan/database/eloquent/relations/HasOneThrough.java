@@ -1,3 +1,8 @@
+// --- about start ---
+// desc: Implements a one-to-one relation that reaches the related row through an intermediate
+//   model.
+// outline: getResults, latestOfMany, ofMany, oldestOfMany, withDefault
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
 import java.util.Collections;

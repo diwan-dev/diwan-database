@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Turns the raw results of a query into what the builder returns.
+// outline: processSelect, processInsertGetId, toId
+// --- about end ---
 package org.aristonis.diwan.database.query;
 
 import java.util.List;

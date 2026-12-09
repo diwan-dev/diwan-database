@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests the protected soft-delete hooks: when each runs, how often, and what a veto stops.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import org.aristonis.diwan.database.Rows;

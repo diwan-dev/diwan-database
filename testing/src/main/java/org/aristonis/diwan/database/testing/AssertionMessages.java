@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Builds the failure text of the database assertions, naming only the compared columns.
+// --- about end ---
 package org.aristonis.diwan.database.testing;
 
 import java.util.ArrayList;

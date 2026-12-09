@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests transaction edges on the fake driver: double end, serialization failures, leaks.
+// --- about end ---
 package org.aristonis.diwan.database;
 
 import org.aristonis.diwan.database.event.ConnectionListener;

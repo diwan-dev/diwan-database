@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Tests thread-bound transactions on Android: root writes join the owner thread's
+//   transaction.
+// --- about end ---
 package org.aristonis.diwan.database.android;
 
 import static org.junit.Assert.assertEquals;

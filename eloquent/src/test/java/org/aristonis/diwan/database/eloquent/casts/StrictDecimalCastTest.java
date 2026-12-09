@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests the strict decimal cast: precision, scale, rounding modes and declarations.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.casts;
 
 import static org.aristonis.diwan.database.eloquent.ErrorAsserts.assertCode;

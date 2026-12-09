@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Tests that re-entrant relation saves stop at a recursion guard and recover after an
+//   exception.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
 import static org.aristonis.diwan.database.eloquent.ErrorAsserts.assertCode;

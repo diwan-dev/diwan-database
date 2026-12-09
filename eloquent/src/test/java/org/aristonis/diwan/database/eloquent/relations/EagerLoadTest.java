@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Tests the eager loader: path checks, nesting, constraints and chunking through the
+//   builder.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
 import org.aristonis.diwan.database.eloquent.exception.RelationNotFoundException;

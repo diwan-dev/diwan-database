@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests that a global scope which eager loads a relation is refused.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
 import static org.aristonis.diwan.database.eloquent.ErrorAsserts.assertCode;

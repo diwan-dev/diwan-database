@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Parses JSON text with a strict RFC 8259 recursive-descent parser.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.json;
 
 import org.aristonis.diwan.database.eloquent.exception.JsonException;

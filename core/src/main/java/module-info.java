@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Declares the diwan-database core module, its exports and the modules it requires.
+// --- about end ---
 /**
  * Diwan Database core: the connection, its driver interface, the JDBC adapter, migrations, the
  * schema builder and the query builder.

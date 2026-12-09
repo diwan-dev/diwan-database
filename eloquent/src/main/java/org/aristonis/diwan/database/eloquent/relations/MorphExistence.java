@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Adds morph-to existence conditions such as hasMorph and whereMorphedTo to a query.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
 import java.util.ArrayList;

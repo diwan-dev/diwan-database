@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests the set-once holder: the value is returned, a second set and null are refused.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.internal;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

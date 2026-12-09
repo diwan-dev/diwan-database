@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Builds the SQLite template file of a run and creates, sweeps and drops each test's copy.
+// outline: prepare, sweep, createCopy, afterOpen, dropCopy, close
+// --- about end ---
 package org.aristonis.diwan.database.testing;
 
 import java.io.IOException;

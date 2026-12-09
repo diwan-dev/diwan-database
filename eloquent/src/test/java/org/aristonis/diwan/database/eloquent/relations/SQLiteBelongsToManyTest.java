@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Tests belongsToMany reads executed on SQLite: eager and lazy loads, existence, aggregates,
+//   pages and chunks.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

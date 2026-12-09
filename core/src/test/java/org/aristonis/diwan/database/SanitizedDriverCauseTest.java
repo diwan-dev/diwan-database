@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests the sanitizeDriverCause option: whether the raw driver exception stays in the chain.
+// --- about end ---
 package org.aristonis.diwan.database;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

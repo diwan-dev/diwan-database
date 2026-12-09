@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Holds the catalog queries that schema inspection runs on PostgreSQL.
+// --- about end ---
 package org.aristonis.diwan.database.pgsql;
 
 import java.util.ArrayList;

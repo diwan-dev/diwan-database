@@ -1,3 +1,8 @@
+// --- about start ---
+// desc: Keeps the listeners, query log and slow-query handlers of one connection family.
+// outline: addListener, listen, enableQueryLog, getQueryLog, whenQueryTakesLongerThan, executed,
+//   failed, transaction
+// --- about end ---
 package org.aristonis.diwan.database.event;
 
 import org.aristonis.diwan.database.exception.DiwanDatabaseException;

@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Test helper that provides a grammar with the upsert forms PostgreSQL and SQLite both use.
+// --- about end ---
 package org.aristonis.diwan.database.query;
 
 import java.util.List;

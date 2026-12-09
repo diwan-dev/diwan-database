@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests that relations loaded on a factory's models stay loaded after create.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

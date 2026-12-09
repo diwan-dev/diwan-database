@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests what the PostgreSQL migration lock reports when its session is short or lost.
+// --- about end ---
 package org.aristonis.diwan.database.pgsql;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;

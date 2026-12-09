@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests which SQL states count as a lost connection.
+// --- about end ---
 package org.aristonis.diwan.database.driver;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;

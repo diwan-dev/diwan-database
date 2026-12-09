@@ -1,3 +1,8 @@
+// --- about start ---
+// desc: Reports a failure raised by a driver, with the database's SQL state, vendor code and
+//   kind.
+// outline: withCause, sqlState, vendorCode, kinds, isUniqueViolation, isForeignKeyViolation
+// --- about end ---
 package org.aristonis.diwan.database.exception;
 
 import org.aristonis.diwan.database.Internal;

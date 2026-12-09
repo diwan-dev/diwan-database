@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests that error messages and serialized forms hide bindings unless shown explicitly.
+// --- about end ---
 package org.aristonis.diwan.database;
 
 import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;

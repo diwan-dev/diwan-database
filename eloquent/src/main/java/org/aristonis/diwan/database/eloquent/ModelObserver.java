@@ -1,3 +1,8 @@
+// --- about start ---
+// desc: Defines a set of model event hooks in one class, to be registered through
+//   ModelEvents.observe.
+// outline: saving, creating, updating, deleting, retrieved, saved, created, afterCommit
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import org.aristonis.diwan.database.eloquent.ModelEvents;

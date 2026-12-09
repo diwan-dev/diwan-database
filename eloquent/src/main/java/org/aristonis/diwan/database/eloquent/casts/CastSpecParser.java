@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Parses a cast string such as decimal:2 into a built-in cast.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.casts;
 
 import java.math.RoundingMode;

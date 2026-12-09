@@ -1,3 +1,8 @@
+// --- about start ---
+// desc: A test extension that gives every test an empty database with the migrations applied.
+// outline: rollback, truncate, template, strategy, directory, dropStaleTemplates,
+//   restartingIdentities, beforeAll
+// --- about end ---
 package org.aristonis.diwan.database.testing;
 
 import java.nio.file.Path;

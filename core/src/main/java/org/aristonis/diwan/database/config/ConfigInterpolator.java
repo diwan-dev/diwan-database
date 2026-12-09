@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Replaces ${NAME} references in a configuration value.
+// outline: resolve
+// --- about end ---
 package org.aristonis.diwan.database.config;
 
 import java.util.Objects;

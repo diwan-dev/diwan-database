@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests a driver that reports labels in upper case and numbers as text.
+// --- about end ---
 package org.aristonis.diwan.database.migrations;
 
 import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;

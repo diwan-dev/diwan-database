@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Tests the events of soft delete, restore and force delete: order, vetoes and what a
+//   listener can see.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

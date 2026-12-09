@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Tests the belongsToMany factory overloads: null defaults, class lookups and their
+//   errors.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Applies the attribute getters and setters of a model ahead of its casts.
+// outline: getAttribute, setAttribute, getOriginal
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import java.time.temporal.Temporal;

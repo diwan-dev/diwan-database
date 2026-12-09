@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Tests updateExistingPivot on a belongsToMany relation: values, timestamps and unlinked
+//   ids.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Tests the relation registry: map lookup, name errors, related registration and default key
+//   derivation.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
 import org.aristonis.diwan.database.eloquent.exception.InvalidRelationException;

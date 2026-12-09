@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Observes what a Migrator does, including the failure of one migration.
+// outline: migrationsStarted, migrationStarted, migrationFailed
+// --- about end ---
 package org.aristonis.diwan.database.migrations.event;
 
 import org.aristonis.diwan.database.exception.MigrationFailedException;

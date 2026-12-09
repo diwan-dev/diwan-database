@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Registers listeners for the events of one model class, with each registration chained.
+// outline: afterCommit, saving, creating, updating, deleting, observe, forget, hasListeners
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import org.aristonis.diwan.database.eloquent.ModelObserver;

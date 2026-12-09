@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests the lazy belongsTo read: the owner it finds, null keys and custom owner keys.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

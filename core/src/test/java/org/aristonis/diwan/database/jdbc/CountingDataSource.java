@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Tests helper: a SQLite data source that counts open connections and checks auto-commit on
+//   return.
+// --- about end ---
 package org.aristonis.diwan.database.jdbc;
 
 import java.io.PrintWriter;

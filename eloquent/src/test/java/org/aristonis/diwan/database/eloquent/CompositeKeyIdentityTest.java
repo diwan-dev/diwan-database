@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests is(), isNot() and replicate() on a composite-key model.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

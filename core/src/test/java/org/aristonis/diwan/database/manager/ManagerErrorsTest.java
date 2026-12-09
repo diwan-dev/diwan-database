@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests that each manager failure builds the matching error code, kind and message.
+// --- about end ---
 package org.aristonis.diwan.database.manager;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

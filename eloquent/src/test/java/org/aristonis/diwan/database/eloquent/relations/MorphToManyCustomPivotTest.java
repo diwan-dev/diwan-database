@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests morph-to-many pivot writes through a custom pivot class and its type.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
 import static org.aristonis.diwan.database.eloquent.ErrorAsserts.assertCode;

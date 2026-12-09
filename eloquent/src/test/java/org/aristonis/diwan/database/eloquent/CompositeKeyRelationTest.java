@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests a relation declared with lists of key columns on a fake connection.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import static org.aristonis.diwan.database.eloquent.FakeDb.row;

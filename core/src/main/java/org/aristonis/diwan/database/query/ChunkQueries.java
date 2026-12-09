@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Reads a large result in pages through the chunk, each, lazy and cursor methods.
+// outline: chunk, each, chunkMap, lazy, chunkById, eachById, lazyById, cursor
+// --- about end ---
 package org.aristonis.diwan.database.query;
 
 import java.util.ArrayList;

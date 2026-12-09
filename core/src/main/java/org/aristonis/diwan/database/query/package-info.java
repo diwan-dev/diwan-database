@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Documents the query builder package, its entry point and the base grammar.
+// --- about end ---
 /**
  * The query builder: build reads and writes fluently and compile them to SQL for one database.
  *

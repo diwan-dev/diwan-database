@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Describes the SQLite package: its schema grammar, query grammar and processor.
+// --- about end ---
 /**
  * SQLite support: the schema grammar that turns a blueprint into SQLite SQL, and the query grammar
  * and processor that run the query builder on SQLite.

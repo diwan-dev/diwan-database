@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Runs the pagination methods: paginate, simplePaginate and cursorPaginate.
+// outline: paginate, simplePaginate, cursorPaginate
+// --- about end ---
 package org.aristonis.diwan.database.query;
 
 import java.util.Collections;

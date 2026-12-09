@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Tests soft delete, force delete and restore on one model: exact SQL, attribute state and
+//   failures.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import org.aristonis.diwan.database.Rows;

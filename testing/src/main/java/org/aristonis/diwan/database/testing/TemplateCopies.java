@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Defines how one database engine builds a template and hands out a copy of it per test.
+// outline: prepare, sweep, createCopy, afterOpen, dropCopy, close, migrateInto, Factory
+// --- about end ---
 package org.aristonis.diwan.database.testing;
 
 import java.util.function.Consumer;

@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Decides whether a statement only reads, so that it may run again after a lost
+//   connection.
+// --- about end ---
 package org.aristonis.diwan.database.internal;
 
 /**

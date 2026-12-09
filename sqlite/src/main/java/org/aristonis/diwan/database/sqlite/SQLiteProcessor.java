@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Processes SQLite insert results and returns the key of the inserted row.
+// outline: processInsertGetId, supportsReturning
+// --- about end ---
 package org.aristonis.diwan.database.sqlite;
 
 import java.util.List;

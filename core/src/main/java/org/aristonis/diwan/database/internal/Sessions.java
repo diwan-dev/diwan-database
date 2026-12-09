@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Gives sessions back to the driver without letting a close failure hide the outcome of
+//   the work.
+// --- about end ---
 package org.aristonis.diwan.database.internal;
 
 import java.util.Collections;

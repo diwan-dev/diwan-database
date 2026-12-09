@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Turns eager load paths into constraints, registered by path.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import java.util.ArrayList;

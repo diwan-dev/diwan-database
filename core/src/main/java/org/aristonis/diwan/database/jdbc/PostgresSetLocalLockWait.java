@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Sets the PostgreSQL lock_timeout with SET LOCAL, for a transaction or for one statement.
+// outline: guard, statement, exactDecimalDigits
+// --- about end ---
 package org.aristonis.diwan.database.jdbc;
 
 import java.sql.Connection;

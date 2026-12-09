@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Tests that the retrieved event fires for each hydrated model and never for one built in
+//   memory.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

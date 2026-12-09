@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Builds one query fluently, one clause method at a time.
+// outline: newInstance, clone, newQuery
+// --- about end ---
 package org.aristonis.diwan.database.query;
 
 import org.aristonis.diwan.database.Expression;

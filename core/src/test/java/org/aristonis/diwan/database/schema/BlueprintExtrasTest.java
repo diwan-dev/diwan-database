@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests the temporary table, raw index, table comment and foreignIdFor parts of Blueprint.
+// --- about end ---
 package org.aristonis.diwan.database.schema;
 
 import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;

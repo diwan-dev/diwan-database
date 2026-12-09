@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests model casts against a throwaway PostgreSQL server.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import static org.aristonis.diwan.database.eloquent.FakeDb.row;

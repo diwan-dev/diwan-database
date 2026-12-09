@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Implements the enum cast, which stores a constant's backed value or its name.
+// outline: get, set, serialize, compare
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.casts;
 
 import java.util.Collections;

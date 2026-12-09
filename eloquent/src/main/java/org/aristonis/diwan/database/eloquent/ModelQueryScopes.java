@@ -1,3 +1,8 @@
+// --- about start ---
+// desc: Holds the global scope registry of one model class.
+// outline: addGlobalScope, hasGlobalScope, getGlobalScope, getGlobalScopes, removeGlobalScope,
+//   clearGlobalScopes
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import java.util.Collections;

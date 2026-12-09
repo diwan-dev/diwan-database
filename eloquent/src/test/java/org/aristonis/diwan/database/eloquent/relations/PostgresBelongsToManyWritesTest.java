@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Tests belongsToMany writes against a throwaway PostgreSQL: insert and delete shapes and
+//   transaction behaviour.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
 import static org.aristonis.diwan.database.eloquent.ErrorAsserts.assertCode;

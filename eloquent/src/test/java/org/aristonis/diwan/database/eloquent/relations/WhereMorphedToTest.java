@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests whereMorphedTo and its morph comparisons: types, keys, collections and refusals.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
 import static org.aristonis.diwan.database.eloquent.ErrorAsserts.assertCode;

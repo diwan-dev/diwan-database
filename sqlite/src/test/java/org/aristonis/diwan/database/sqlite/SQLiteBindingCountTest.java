@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Tests that a query fails when the number of bound values does not match the
+//   placeholders.
+// --- about end ---
 package org.aristonis.diwan.database.sqlite;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

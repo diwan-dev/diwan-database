@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests the mapping from driver failure kinds to stable Diwan error codes.
+// --- about end ---
 package org.aristonis.diwan.database.driver;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

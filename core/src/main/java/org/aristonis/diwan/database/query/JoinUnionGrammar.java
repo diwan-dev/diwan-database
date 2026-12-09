@@ -1,3 +1,9 @@
+// --- about start ---
+// desc: Compiles joins, unions, locks and insert-from-select, and holds the hooks grammars
+//   override.
+// outline: compileJoins, compileUnion, compileLock, compileInsertUsing, compileInsertOrIgnore,
+//   compileUpsert, compileUpdateWithJoins, compileDeleteWithJoins
+// --- about end ---
 package org.aristonis.diwan.database.query;
 
 import org.aristonis.diwan.database.Connection;

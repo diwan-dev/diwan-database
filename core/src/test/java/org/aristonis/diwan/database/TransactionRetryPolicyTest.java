@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests that a transaction retry asks the retry policy after Diwan's own guards pass.
+// --- about end ---
 package org.aristonis.diwan.database;
 
 import static org.aristonis.diwan.database.FakeDriver.failure;

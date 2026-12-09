@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests which names count as attributes and what a model keeps outside its attributes.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import static org.aristonis.diwan.database.eloquent.FakeDb.row;

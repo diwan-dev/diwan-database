@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Describes a statement that ran successfully.
+// outline: sql, bindings, time, kind, redacted
+// --- about end ---
 package org.aristonis.diwan.database.event;
 
 import org.aristonis.diwan.database.exception.DiwanDatabaseException;

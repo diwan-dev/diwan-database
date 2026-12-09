@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests that model listeners stay silent while a wrapped seeder runs, and only then.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import static org.aristonis.diwan.database.eloquent.FakeDb.row;

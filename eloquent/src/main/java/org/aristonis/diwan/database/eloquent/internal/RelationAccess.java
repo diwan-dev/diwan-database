@@ -1,3 +1,9 @@
+// --- about start ---
+// desc: Declares the calls the model package makes into the relation package's package-private
+//   members.
+// outline: load, loadMissing, addExistence, addMorphExistence, whereBelongsTo, loadAggregate,
+//   touchOwners, belongsTo
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.internal;
 
 import org.aristonis.diwan.database.Internal;

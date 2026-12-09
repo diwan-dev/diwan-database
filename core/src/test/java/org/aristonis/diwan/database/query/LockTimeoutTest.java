@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests the timeout overload of lock: its validation, the flag and where the limit goes.
+// --- about end ---
 package org.aristonis.diwan.database.query;
 
 import static org.aristonis.diwan.database.query.ErrorAsserts.assertCode;

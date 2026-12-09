@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests the transaction-setting strategy chosen for each database family and its statements.
+// --- about end ---
 package org.aristonis.diwan.database.jdbc;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

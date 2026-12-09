@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Tests casts on an in-memory SQLite database: storage round trips, dirty writes and JSON
+//   output.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import static org.aristonis.diwan.database.eloquent.FakeDb.row;

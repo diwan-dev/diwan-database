@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Holds the name rules for pivot columns, including select aliases and timestamp columns.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
 import java.util.ArrayList;

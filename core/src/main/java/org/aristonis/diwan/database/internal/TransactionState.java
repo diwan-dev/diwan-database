@@ -1,3 +1,8 @@
+// --- about start ---
+// desc: Holds what every connection of one transaction shares, such as the session and the
+//   rollback-only flag.
+// outline: combine
+// --- about end ---
 package org.aristonis.diwan.database.internal;
 
 import org.aristonis.diwan.database.event.TransactionPhase;

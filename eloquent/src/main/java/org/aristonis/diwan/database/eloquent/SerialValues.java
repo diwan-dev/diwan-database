@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Turns uncast attribute values into the plain forms that toMap and toJson emit.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import java.time.Instant;

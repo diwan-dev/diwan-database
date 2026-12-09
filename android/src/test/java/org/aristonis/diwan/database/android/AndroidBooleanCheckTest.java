@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests that a boolean column added to an existing table keeps its 0/1 check on Android.
+// --- about end ---
 package org.aristonis.diwan.database.android;
 
 import static org.junit.Assert.assertEquals;

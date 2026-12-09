@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests the default joining table and key names of a belongs-to-many relation.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

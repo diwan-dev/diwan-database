@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Tests eager loading of a hasOneThrough relation: null or default for parents without an
+//   owner.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

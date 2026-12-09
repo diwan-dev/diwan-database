@@ -1,3 +1,8 @@
+// --- about start ---
+// desc: Adds the in, null and between where conditions to the builder.
+// outline: whereIn, whereNotIn, whereNull, whereNotNull, whereBetween, whereBetweenColumns,
+//   whereValueBetween, whereInstantBetween
+// --- about end ---
 package org.aristonis.diwan.database.query;
 
 import org.aristonis.diwan.database.Expression;

@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests helper that checks a call fails with a Diwan error of one code.
+// --- about end ---
 package org.aristonis.diwan.database.schema;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

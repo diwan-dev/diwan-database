@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Tests relations over composite keys whose day part is cast on the parent and held as text
+//   on the child.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

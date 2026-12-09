@@ -1,3 +1,8 @@
+// --- about start ---
+// desc: Compiles the index, key and check commands of a blueprint.
+// outline: compileUnique, compileIndex, compilePrimary, compileForeign, compileCheck,
+//   compileDropCheck
+// --- about end ---
 package org.aristonis.diwan.database.schema.grammar;
 
 import java.util.List;

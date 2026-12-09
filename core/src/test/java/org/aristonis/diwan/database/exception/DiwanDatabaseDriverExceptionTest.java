@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests the driver exception's mapping of driver error codes and its null-argument checks.
+// --- about end ---
 package org.aristonis.diwan.database.exception;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests sequence and crossJoin attribute cycling across terminal calls.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import static org.aristonis.diwan.database.eloquent.FakeDb.row;

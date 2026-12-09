@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Tests after-commit listeners with a thread-bound transaction on SQLite, including the
+//   refused root save.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

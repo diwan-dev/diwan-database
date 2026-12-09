@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests what a retried read after a lost connection reports to listeners and the query log.
+// --- about end ---
 package org.aristonis.diwan.database;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

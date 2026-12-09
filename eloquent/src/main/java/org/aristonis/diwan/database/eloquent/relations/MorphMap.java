@@ -1,3 +1,8 @@
+// --- about start ---
+// desc: Holds the global map between morph aliases and model classes, with enforcement.
+// outline: enforceMorphMap, getMorphAlias, getMorphedModel, morphMap, requireMorphMap,
+//   requiresMorphMap
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
 import java.util.Collections;

@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests what ModelKeys reads from a model: names, table and the kind of key.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import static org.aristonis.diwan.database.eloquent.ErrorAsserts.assertCode;

@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests that an insert returning no row or the wrong column is refused.
+// --- about end ---
 package org.aristonis.diwan.database.pgsql;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

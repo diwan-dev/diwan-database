@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests cursor pagination bounds over two order columns against PostgreSQL.
+// --- about end ---
 package org.aristonis.diwan.database.pgsql;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Test helper that holds the after-commit flows shared by the SQLite and PostgreSQL tests.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import org.aristonis.diwan.database.eloquent.ModelObserver;

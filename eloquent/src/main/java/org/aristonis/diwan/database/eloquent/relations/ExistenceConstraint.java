@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Applies a user constraint to a relation's existence query and prepares it as a subselect.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
 import java.util.function.Consumer;

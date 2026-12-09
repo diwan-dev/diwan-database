@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests identifier length limits, reserved words, comments and quoting on PostgreSQL.
+// --- about end ---
 package org.aristonis.diwan.database.pgsql;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

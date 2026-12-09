@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Signals that a lookup that must find a model found none.
+// outline: getModel, getIds
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.exception;
 
 import org.aristonis.diwan.database.eloquent.Model;

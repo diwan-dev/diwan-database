@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Reads configuration from .properties text, loaded once and read as UTF-8.
+// outline: of, fromClasspath, get, keys
+// --- about end ---
 package org.aristonis.diwan.database.config;
 
 import java.io.FileNotFoundException;

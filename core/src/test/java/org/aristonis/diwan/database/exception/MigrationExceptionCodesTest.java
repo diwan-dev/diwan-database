@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests that migration exceptions carry their code, kind and context.
+// --- about end ---
 package org.aristonis.diwan.database.exception;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

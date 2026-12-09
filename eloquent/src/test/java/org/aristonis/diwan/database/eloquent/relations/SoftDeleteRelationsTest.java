@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Tests every relation kind over soft-deleting related models on lazy, eager, existence and
+//   count paths.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

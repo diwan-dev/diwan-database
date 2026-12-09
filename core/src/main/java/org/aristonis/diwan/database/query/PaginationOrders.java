@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Builds the order columns, the cursor condition and the neighbouring cursors of a cursor
+//   page.
+// --- about end ---
 package org.aristonis.diwan.database.query;
 
 import java.util.ArrayList;

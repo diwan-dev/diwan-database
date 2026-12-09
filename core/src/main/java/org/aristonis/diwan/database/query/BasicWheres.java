@@ -1,3 +1,9 @@
+// --- about start ---
+// desc: Adds the basic where conditions to the builder: plain, nested, column, raw, like and
+//   null-safe.
+// outline: where, orWhere, whereNot, orWhereNot, whereColumn, whereRaw, whereLike,
+//   whereNullSafeEquals
+// --- about end ---
 package org.aristonis.diwan.database.query;
 
 import org.aristonis.diwan.database.Expression;

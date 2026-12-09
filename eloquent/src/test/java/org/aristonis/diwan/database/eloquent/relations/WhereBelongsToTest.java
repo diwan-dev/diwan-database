@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests whereBelongsTo and orWhereBelongsTo: the foreign key compared with the owners' keys.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
 import static org.aristonis.diwan.database.eloquent.ErrorAsserts.assertCode;

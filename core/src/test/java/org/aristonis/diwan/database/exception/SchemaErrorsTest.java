@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests that schema-definition errors are usage errors with the right code and no context.
+// --- about end ---
 package org.aristonis.diwan.database.exception;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

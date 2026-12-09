@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Creates the children of a saved model for has and has-attached links, after checking
+//   every link.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.factory;
 
 import java.util.Collections;

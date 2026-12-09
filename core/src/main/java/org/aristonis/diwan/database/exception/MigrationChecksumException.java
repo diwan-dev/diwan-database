@@ -1,3 +1,8 @@
+// --- about start ---
+// desc: Refuses a run because a migration that already ran no longer matches its recorded
+//   checksum.
+// outline: mismatches
+// --- about end ---
 package org.aristonis.diwan.database.exception;
 
 import org.aristonis.diwan.database.Internal;

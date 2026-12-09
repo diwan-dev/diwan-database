@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests that Android SQLite failures map to Diwan codes, kinds and messages.
+// --- about end ---
 package org.aristonis.diwan.database.android;
 
 import static org.junit.Assert.assertEquals;

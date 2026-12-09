@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Defines the base of a relation between a parent model and a related model class.
+// outline: get, getParent, getQuery, getRelated, getResults, touch
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
 import java.util.ArrayList;

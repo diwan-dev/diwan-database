@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Connects to PostgreSQL: builds the JDBC URL, sessions, query, schema and migration lock.
+// outline: PostgresConnector, DRIVER, DEFAULT_PORT, driver, connect, query, schema, lock
+// --- about end ---
 package org.aristonis.diwan.database.pgsql;
 
 import java.io.UnsupportedEncodingException;

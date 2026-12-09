@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Tests that an or among a relation's declared wheres stays inside its own group on every
+//   read path.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

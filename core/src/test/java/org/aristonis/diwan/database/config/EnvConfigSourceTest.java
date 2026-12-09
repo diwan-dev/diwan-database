@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Tests the environment-variable config source for exact and dotted key lookup, listing and
+//   copying.
+// --- about end ---
 package org.aristonis.diwan.database.config;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

@@ -1,3 +1,8 @@
+// --- about start ---
+// desc: Opens a JDBC connection through DriverManager on every call and keeps the password out of
+//   its text form.
+// outline: getConnection, setLoginTimeout, unwrap, toString
+// --- about end ---
 package org.aristonis.diwan.database.jdbc;
 
 import java.io.PrintWriter;

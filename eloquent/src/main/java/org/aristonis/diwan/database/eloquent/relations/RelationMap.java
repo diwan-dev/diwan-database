@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Holds the relations a model class can load by name, in the order they were added.
+// outline: add, names, resolve, of, empty
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
 import java.util.ArrayList;

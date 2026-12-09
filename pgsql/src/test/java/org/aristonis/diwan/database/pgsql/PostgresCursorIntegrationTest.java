@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests cursor streaming, connection release and chunking against a real PostgreSQL.
+// --- about end ---
 package org.aristonis.diwan.database.pgsql;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

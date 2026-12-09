@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Holds the SQL methods every connection shares and maps each method to a session call.
+// outline: statement, affectingStatement, insert, update
+// --- about end ---
 package org.aristonis.diwan.database.internal;
 
 import org.aristonis.diwan.database.Connection;

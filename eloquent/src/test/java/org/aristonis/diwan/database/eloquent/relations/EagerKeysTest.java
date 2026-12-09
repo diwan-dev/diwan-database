@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Tests eager key normalisation, collection, inline checks and chunking, and the queries
+//   built.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
 import static org.aristonis.diwan.database.eloquent.ErrorAsserts.assertCode;

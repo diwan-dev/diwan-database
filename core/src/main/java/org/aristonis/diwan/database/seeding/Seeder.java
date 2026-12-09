@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Fills a database with data; the unit that a seed context call runs.
+// outline: run
+// --- about end ---
 package org.aristonis.diwan.database.seeding;
 
 /**

@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Asks the connection's retry policy whether a failed call runs again.
+// --- about end ---
 package org.aristonis.diwan.database.internal;
 
 import org.aristonis.diwan.database.RetryAttempt;

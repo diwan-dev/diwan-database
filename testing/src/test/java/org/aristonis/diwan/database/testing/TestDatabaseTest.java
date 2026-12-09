@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests that closing a test database closes the manager before it removes the copy.
+// --- about end ---
 package org.aristonis.diwan.database.testing;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

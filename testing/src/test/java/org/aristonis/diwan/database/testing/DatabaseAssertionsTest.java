@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests the table and model assertions against a SQLite file, without the extension.
+// --- about end ---
 package org.aristonis.diwan.database.testing;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;

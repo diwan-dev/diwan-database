@@ -1,3 +1,9 @@
+// --- about start ---
+// desc: Adds the morph-to query methods of the Eloquent builder, such as hasMorph and
+//   whereMorphedTo.
+// outline: hasMorph, orHasMorph, doesntHaveMorph, whereHasMorph, whereMorphedTo,
+//   whereNotMorphedTo, withMorph
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import org.aristonis.diwan.database.eloquent.exception.ClassMorphViolationException;

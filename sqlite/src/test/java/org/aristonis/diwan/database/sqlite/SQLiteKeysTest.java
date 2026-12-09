@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Tests foreign keys, primary keys and index creation, dropping and renaming, and their
+//   refusals.
+// --- about end ---
 package org.aristonis.diwan.database.sqlite;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

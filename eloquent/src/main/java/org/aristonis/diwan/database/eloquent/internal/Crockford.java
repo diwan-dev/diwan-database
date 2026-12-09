@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Encodes and decodes 128-bit values as Crockford base-32 text.
+// outline: encode128, decode128
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.internal;
 
 import java.util.Arrays;

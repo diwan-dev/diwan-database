@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests the kind and context of each error built by the testing module.
+// --- about end ---
 package org.aristonis.diwan.database.testing;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

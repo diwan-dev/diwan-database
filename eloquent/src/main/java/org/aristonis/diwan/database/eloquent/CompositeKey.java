@@ -1,3 +1,8 @@
+// --- about start ---
+// desc: Holds an immutable, ordered list of key values that identifies one row of a composite-key
+//   model.
+// outline: of, size, get, values, equals, hashCode, toString
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import java.util.Arrays;

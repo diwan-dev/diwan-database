@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Tests the parsing of lock-wait durations from config text and the rejection of invalid
+//   values.
+// --- about end ---
 package org.aristonis.diwan.database.config;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

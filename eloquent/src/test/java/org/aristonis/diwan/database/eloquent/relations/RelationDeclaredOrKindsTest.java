@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Tests that a relation's own or-wheres stay in one group after the parent condition on
+//   every relation kind.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

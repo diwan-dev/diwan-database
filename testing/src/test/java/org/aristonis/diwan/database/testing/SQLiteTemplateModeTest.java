@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Tests SQLite file copies: one built template, isolated copies, sweep rules and the path
+//   check.
+// --- about end ---
 package org.aristonis.diwan.database.testing;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

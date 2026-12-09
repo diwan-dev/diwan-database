@@ -1,3 +1,8 @@
+// --- about start ---
+// desc: Forwards the order, select, join and limit clauses of the Eloquent builder to the query
+//   builder.
+// outline: latest, oldest, query, toBase, toSql, orderBy, select, join
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import java.time.Duration;

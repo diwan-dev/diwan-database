@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests the lazy hasOne read: the first matching row, null results and null parent keys.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Tests the session commit path on SQLite and PostgreSQL, including failure kinds and
+//   messages.
+// --- about end ---
 package org.aristonis.diwan.database.jdbc;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

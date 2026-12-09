@@ -1,3 +1,8 @@
+// --- about start ---
+// desc: Builds the query-builder errors and the grammar states that should never be reached.
+// outline: invalidColumnList, invalidWhereOperator, invalidDatePart, invalidChunkSize,
+//   orderByRequired, invalidCursorToken
+// --- about end ---
 package org.aristonis.diwan.database.exception.internal;
 
 import java.util.Collections;

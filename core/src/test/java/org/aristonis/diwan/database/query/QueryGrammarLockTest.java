@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests that the base grammar refuses the key-level lock strengths it cannot write.
+// --- about end ---
 package org.aristonis.diwan.database.query;
 
 import static org.aristonis.diwan.database.query.ErrorAsserts.assertCode;

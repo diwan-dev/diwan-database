@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Tests that a failed commit rolls back and restores the connection, and that a busy
+//   database fails as concurrency.
+// --- about end ---
 package org.aristonis.diwan.database.jdbc;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

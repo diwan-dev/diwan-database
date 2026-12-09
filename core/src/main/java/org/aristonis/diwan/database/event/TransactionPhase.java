@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: The four moments of a transaction level that connection events report.
+// outline: BEGINNING, COMMITTING, COMMITTED, ROLLED_BACK
+// --- about end ---
 package org.aristonis.diwan.database.event;
 
 import org.aristonis.diwan.database.Internal;

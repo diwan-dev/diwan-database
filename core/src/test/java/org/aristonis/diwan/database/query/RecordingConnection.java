@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Test helper that records each statement of a stub connection and answers from a script.
+// --- about end ---
 package org.aristonis.diwan.database.query;
 
 import java.lang.reflect.Proxy;

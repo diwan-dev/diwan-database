@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests the English plural and snake-case rules of Inflector.
+// --- about end ---
 package org.aristonis.diwan.database.support;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

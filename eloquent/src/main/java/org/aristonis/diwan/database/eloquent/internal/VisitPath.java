@@ -1,3 +1,8 @@
+// --- about start ---
+// desc: Tracks the models a recursive walk over loaded relations is inside of, so the walk ends
+//   on a cycle.
+// outline: enter, leave, contains, markDone, isDone, modelsOf
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.internal;
 
 import org.aristonis.diwan.database.Internal;

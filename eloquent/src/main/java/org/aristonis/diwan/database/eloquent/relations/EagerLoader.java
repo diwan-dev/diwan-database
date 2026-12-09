@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Eager loads relations onto parent models, including the loadMissing variant.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
 import java.util.ArrayList;

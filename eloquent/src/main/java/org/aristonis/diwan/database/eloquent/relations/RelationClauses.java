@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Forwards the common where, orderBy, select and limit calls to the relation's query.
+// outline: where, orderBy, select, limit, take, withTrashed
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
 import java.util.Collection;

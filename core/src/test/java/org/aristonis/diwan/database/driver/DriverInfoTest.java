@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests the driver info value for database name and version, capability lookup and equality.
+// --- about end ---
 package org.aristonis.diwan.database.driver;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests upsert and insertOrIgnore through a model: ids, timestamps and the update list.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

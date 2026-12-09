@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests the markers that flag public types and getters as not part of the public API.
+// --- about end ---
 package org.aristonis.diwan.database;
 
 import static org.junit.jupiter.api.Assertions.assertTrue;

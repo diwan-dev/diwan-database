@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Tests detach on a belongsToMany relation: pivot conditions, parent key and chunked id
+//   lists.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

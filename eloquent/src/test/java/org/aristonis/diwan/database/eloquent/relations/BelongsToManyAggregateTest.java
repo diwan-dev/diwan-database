@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Tests aggregate subselects over a belongsToMany relation: counts, sums, maxima and
+//   existence.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
 import org.aristonis.diwan.database.eloquent.exception.RelationNotFoundException;

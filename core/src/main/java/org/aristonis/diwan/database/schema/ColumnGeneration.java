@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Describes how a generated column gets its value: stored or virtual, and its expression.
+// outline: isStored, expression
+// --- about end ---
 package org.aristonis.diwan.database.schema;
 
 import java.util.Objects;

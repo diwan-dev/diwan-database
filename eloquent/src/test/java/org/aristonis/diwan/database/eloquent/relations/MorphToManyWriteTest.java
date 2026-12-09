@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests that morph-to-many writes always carry the relation's type.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
 import static org.aristonis.diwan.database.eloquent.ErrorAsserts.assertCode;

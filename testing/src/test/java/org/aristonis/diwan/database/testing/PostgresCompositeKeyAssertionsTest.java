@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests the composite-key model assertions against a throwaway PostgreSQL server.
+// --- about end ---
 package org.aristonis.diwan.database.testing;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;

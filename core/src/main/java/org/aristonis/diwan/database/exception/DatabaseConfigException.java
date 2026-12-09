@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Reports a configuration value that is missing or invalid.
+// outline: connection, key
+// --- about end ---
 package org.aristonis.diwan.database.exception;
 
 import java.util.Collections;

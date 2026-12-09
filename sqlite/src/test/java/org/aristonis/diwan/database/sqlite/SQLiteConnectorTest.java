@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Tests the connector's URL building, memory and file databases, and foreign key
+//   enforcement.
+// --- about end ---
 package org.aristonis.diwan.database.sqlite;
 
 import static org.aristonis.diwan.database.sqlite.ManagerFixtures.createUsers;

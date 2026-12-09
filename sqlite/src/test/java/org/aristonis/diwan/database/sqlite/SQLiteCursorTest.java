@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests that streamed and mapped cursors release their session on close and on failure.
+// --- about end ---
 package org.aristonis.diwan.database.sqlite;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests that two JVMs preparing the same PostgreSQL template build it once.
+// --- about end ---
 package org.aristonis.diwan.database.testing;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

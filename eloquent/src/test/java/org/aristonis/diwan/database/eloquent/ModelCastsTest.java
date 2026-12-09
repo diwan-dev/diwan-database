@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests the model-level halves of the primitive cast scenarios.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import static org.aristonis.diwan.database.eloquent.FakeDb.row;

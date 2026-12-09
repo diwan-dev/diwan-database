@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests the map and JSON forms of a model: hidden, visible and appended keys.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import static org.aristonis.diwan.database.eloquent.ErrorAsserts.assertCode;

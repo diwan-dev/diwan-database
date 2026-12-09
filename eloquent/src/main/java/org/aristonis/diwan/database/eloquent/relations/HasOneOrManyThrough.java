@@ -1,3 +1,9 @@
+// --- about start ---
+// desc: Holds the shared part of the through relations, which reach rows through an intermediate
+//   table.
+// outline: getFirstKeyName, getForeignKeyName, getLocalKeyName, throughParentSoftDeletes,
+//   withTrashedParents
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
 import java.util.ArrayList;

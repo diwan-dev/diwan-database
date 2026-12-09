@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests eager loading of morph-to relations, with one query per owner type.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

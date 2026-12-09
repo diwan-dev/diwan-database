@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests that date where-clauses with an unknown operator match no rows or are refused.
+// --- about end ---
 package org.aristonis.diwan.database.sqlite;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

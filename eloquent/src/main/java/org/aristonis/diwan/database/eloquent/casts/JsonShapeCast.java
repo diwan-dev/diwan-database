@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Implements the collection and object casts, which require a JSON array or object.
+// outline: get, set, serialize, compare
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.casts;
 
 import java.util.List;

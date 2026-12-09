@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests relation aggregate SQL on a composite-key parent and refusal of default keys.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

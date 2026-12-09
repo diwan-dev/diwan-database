@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests row locks between two PostgreSQL sessions, including skip locked and shared locks.
+// --- about end ---
 package org.aristonis.diwan.database.pgsql;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

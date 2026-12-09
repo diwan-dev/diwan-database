@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Tests thread-bound transactions: root writes join and commit, failures roll back, and
+//   levels are tracked.
+// --- about end ---
 package org.aristonis.diwan.database.jdbc;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

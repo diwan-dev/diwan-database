@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Signals that a model class has no relation with the given name.
+// outline: getModelClass, getRelation, getKnownRelations
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.exception;
 
 import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;

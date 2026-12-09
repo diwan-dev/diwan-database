@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests the isolation and read-only guard of a transaction: order, restore and retries.
+// --- about end ---
 package org.aristonis.diwan.database;
 
 import static org.aristonis.diwan.database.FakeDriver.failure;

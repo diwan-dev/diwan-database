@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests restarting identity and serial sequences on PostgreSQL across schemas and tables.
+// --- about end ---
 package org.aristonis.diwan.database.pgsql;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

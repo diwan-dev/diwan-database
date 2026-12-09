@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests that check constraints and generated columns are carried through a table rebuild.
+// --- about end ---
 package org.aristonis.diwan.database.sqlite;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

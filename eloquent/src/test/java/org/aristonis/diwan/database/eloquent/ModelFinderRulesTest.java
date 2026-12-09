@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests finders and creators with enum values, withCasts, unique-id keys and date casts.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import org.aristonis.diwan.database.eloquent.exception.ModelNotFoundException;

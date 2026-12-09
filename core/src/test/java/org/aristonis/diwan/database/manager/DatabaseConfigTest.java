@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests reading typed values, defaults and error messages of a database config.
+// --- about end ---
 package org.aristonis.diwan.database.manager;
 
 import org.aristonis.diwan.database.exception.DatabaseConfigException;

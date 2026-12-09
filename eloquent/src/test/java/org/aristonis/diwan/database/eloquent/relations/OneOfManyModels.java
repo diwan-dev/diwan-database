@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Test helper that defines the models and SQLite database of one-of-many tests.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
 import java.lang.reflect.InvocationTargetException;

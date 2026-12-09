@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests that model-layer exceptions sit in the exception package under a Diwan root.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.exception;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

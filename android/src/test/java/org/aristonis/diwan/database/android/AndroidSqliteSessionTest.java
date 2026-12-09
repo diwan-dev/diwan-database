@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests the Android SQLite session: bindings, savepoints, refused input and discard.
+// --- about end ---
 package org.aristonis.diwan.database.android;
 
 import static org.junit.Assert.assertArrayEquals;

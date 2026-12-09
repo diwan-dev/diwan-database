@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests that a factory creates composite-key models with one insert naming every key column.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import static org.aristonis.diwan.database.eloquent.FakeDb.row;

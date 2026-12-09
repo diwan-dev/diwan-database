@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests applying, removing and copying global scopes on a query builder.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import org.aristonis.diwan.database.Rows;

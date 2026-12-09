@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Holds one query joined to its builder by union or union all.
+// outline: query, isAll
+// --- about end ---
 package org.aristonis.diwan.database.query;
 
 /**

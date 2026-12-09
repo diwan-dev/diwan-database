@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests the pivot, timestamp, table and key column getters of a belongsToMany relation.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
 import static org.aristonis.diwan.database.eloquent.ErrorAsserts.assertCode;

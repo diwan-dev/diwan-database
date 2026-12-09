@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Applies the value and operator rules to a clause before the builder records it.
+// --- about end ---
 package org.aristonis.diwan.database.query;
 
 import org.aristonis.diwan.database.Expression;

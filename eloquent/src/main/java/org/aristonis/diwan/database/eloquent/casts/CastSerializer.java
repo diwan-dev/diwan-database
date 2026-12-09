@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Defines the contract that controls how a cast attribute appears in map and JSON output.
+// outline: serialize
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.casts;
 
 import org.aristonis.diwan.database.eloquent.exception.InvalidCastException;

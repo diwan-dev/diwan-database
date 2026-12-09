@@ -1,3 +1,8 @@
+// --- about start ---
+// desc: Maps connection names to query factories so each model reaches its named database.
+// outline: of, register, hasConnection, resolve, setDefault, getDefault, resetDefault,
+//   Installation
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import java.util.Objects;

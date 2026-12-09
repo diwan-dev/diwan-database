@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests base grammar SQL for select, wheres, names, nesting and raw fragments.
+// --- about end ---
 package org.aristonis.diwan.database.query;
 
 import org.aristonis.diwan.database.Expression;

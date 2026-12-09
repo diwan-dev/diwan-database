@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Tests saveOrFail on models whose owners touch their own owners, including every statement
+//   of the touch chain.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

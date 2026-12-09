@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Implements the driver contract over JDBC connections taken from a JdbcConnectionProvider.
+// outline: JdbcDriver, open, info, exactDecimalDigits
+// --- about end ---
 package org.aristonis.diwan.database.jdbc;
 
 import java.sql.Connection;

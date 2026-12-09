@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Tests the strict decimal cast on PostgreSQL, which keeps every digit; skipped when server
+//   binaries are missing.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import static org.aristonis.diwan.database.eloquent.FakeDb.row;

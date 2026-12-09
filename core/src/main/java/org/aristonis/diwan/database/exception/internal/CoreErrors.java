@@ -1,3 +1,8 @@
+// --- about start ---
+// desc: Builds the errors of the small core areas: seeding, configuration and stored values.
+// outline: seederCycle, missingConfigKey, instantNotRepresentable, nonFiniteBinding,
+//   configReadFailed, dateNotRepresentable
+// --- about end ---
 package org.aristonis.diwan.database.exception.internal;
 
 import java.util.Collections;

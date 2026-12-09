@@ -1,3 +1,8 @@
+// --- about start ---
+// desc: Validates and holds the matched pairs of key columns of a relation declared with key
+//   lists.
+// outline: of, single, foreign, other, size, isMultiPair, refusal
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.internal;
 
 import org.aristonis.diwan.database.Internal;

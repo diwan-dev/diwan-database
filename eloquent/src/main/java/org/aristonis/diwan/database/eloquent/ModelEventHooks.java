@@ -1,3 +1,9 @@
+// --- about start ---
+// desc: Runs a model protected event hooks, then its registered listeners, for each lifecycle
+//   event.
+// outline: saving, creating, updating, deleting, retrieved, withoutEvents, saveQuietly,
+//   deleteQuietly
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import java.util.Map;

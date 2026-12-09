@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Defines the method that supplies the stored value of an enum constant.
+// outline: value
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.casts;
 
 /**

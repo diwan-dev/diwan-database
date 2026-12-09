@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Writes the on conflict clause shared by every database grammar that supports upsert.
+// --- about end ---
 package org.aristonis.diwan.database.query;
 
 import org.aristonis.diwan.database.Expression;

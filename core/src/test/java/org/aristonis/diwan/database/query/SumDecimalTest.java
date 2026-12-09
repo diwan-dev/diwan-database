@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests sumDecimal against a real SQLite file, whose sums come back as doubles.
+// --- about end ---
 package org.aristonis.diwan.database.query;
 
 import static org.aristonis.diwan.database.query.ErrorAsserts.assertCode;

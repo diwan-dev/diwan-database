@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Opens sessions on one database for Diwan Database.
+// outline: open, info, exactDecimalDigits
+// --- about end ---
 package org.aristonis.diwan.database.driver;
 
 import org.aristonis.diwan.database.exception.DriverException;

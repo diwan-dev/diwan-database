@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Streams the rows of one JDBC result set, reading one row ahead.
+// outline: iterator, hasNext, next, close, isClosed
+// --- about end ---
 package org.aristonis.diwan.database.jdbc;
 
 import java.sql.PreparedStatement;

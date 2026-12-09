@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Describes the Eloquent relations package: relation types, the name map and the exceptions.
+// --- about end ---
 /**
  * Eloquent relations: the relation types a model declares, their name map, and their exceptions.
  *

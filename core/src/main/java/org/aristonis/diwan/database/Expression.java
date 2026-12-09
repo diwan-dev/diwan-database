@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Holds SQL text that goes into a statement as written and is never bound.
+// outline: raw, sql, CURRENT_DATE, CURRENT_TIMESTAMP, NULL
+// --- about end ---
 package org.aristonis.diwan.database;
 
 import org.aristonis.diwan.database.exception.internal.QueryErrors;

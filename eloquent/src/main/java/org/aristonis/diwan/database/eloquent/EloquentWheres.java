@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Forwards the where clauses of the Eloquent builder to the wrapped query builder.
+// outline: where, orWhere, whereNot, whereColumn, whereRaw, whereIn, whereNull, whereBetween
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import java.time.Instant;

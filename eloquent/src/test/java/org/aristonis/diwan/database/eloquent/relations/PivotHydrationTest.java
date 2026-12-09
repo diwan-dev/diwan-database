@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Tests pivot hydration on belongsToMany read paths: pivot columns move into a pivot object
+//   linked to its parent.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

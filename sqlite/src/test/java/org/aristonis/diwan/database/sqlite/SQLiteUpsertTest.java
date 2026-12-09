@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests insert-or-ignore, upsert and update-or-insert forms, and the SQLite version gate.
+// --- about end ---
 package org.aristonis.diwan.database.sqlite;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

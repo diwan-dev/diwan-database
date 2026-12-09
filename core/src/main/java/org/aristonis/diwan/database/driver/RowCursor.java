@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Streams the rows of one read one at a time while its statement stays open.
+// outline: iterator, hasNext, next, close, isClosed
+// --- about end ---
 package org.aristonis.diwan.database.driver;
 
 import org.aristonis.diwan.database.exception.DiwanDatabaseException;

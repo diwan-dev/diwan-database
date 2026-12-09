@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Describes the eloquent JSON package: the codec contract, its exception and the standard
+//   codec.
+// --- about end ---
 /**
  * The JSON codec behind the model JSON casts and model serialization.
  *

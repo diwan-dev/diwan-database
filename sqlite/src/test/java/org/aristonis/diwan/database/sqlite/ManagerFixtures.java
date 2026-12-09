@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Test helper that builds a SQLite manager and a users table for the manager tests.
+// --- about end ---
 package org.aristonis.diwan.database.sqlite;
 
 import java.util.Map;

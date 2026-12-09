@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests dirty checks of the encrypted casts through the dirty ladder with a fake encrypter.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import static org.aristonis.diwan.database.eloquent.EncryptedCastTest.longs;

@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Test helper that builds configs and managers for the manager and seeding tests.
+// --- about end ---
 package org.aristonis.diwan.database.manager;
 
 /** Builds configs and managers for the manager and seeding tests. */

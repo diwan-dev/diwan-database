@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Implements the json, array and json:unicode casts, which store values as JSON text.
+// outline: get, set, serialize, compare
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.casts;
 
 import java.math.BigDecimal;

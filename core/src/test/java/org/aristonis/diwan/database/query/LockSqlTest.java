@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests row lock SQL over the base grammar and over a grammar that needs a transaction.
+// --- about end ---
 package org.aristonis.diwan.database.query;
 
 import static org.aristonis.diwan.database.query.ErrorAsserts.assertCode;

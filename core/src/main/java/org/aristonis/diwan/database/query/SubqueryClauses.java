@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Adds subquery sources and union clauses to the builder.
+// outline: fromSub, fromRaw, selectSub, union, unionAll
+// --- about end ---
 package org.aristonis.diwan.database.query;
 
 import org.aristonis.diwan.database.Expression;

@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests how a factory builds models from its definition, state and override rules.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import static org.aristonis.diwan.database.eloquent.FakeDb.row;

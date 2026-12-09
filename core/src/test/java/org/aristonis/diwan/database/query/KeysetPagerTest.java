@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests keyset paging SQL, descending forms, offsets, caps and by-id iteration.
+// --- about end ---
 package org.aristonis.diwan.database.query;
 
 import static org.aristonis.diwan.database.query.ErrorAsserts.assertCode;

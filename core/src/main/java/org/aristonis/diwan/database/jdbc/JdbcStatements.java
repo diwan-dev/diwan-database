@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Prepares statements, binds their values and reads their rows for a JdbcSession.
+// --- about end ---
 package org.aristonis.diwan.database.jdbc;
 
 import java.math.BigDecimal;

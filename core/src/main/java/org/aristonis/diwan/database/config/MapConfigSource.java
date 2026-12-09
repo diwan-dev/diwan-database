@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Reads configuration values written in code and held in a map.
+// outline: of, get, keys
+// --- about end ---
 package org.aristonis.diwan.database.config;
 
 import java.util.Collections;

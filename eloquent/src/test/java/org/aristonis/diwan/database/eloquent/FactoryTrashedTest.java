@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests that trashed() stores a deleted-at timestamp for soft-deleting models.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

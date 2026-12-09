@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Parses the lock_wait connection option into a number of milliseconds.
+// outline: KEY, parseMillis
+// --- about end ---
 package org.aristonis.diwan.database.config;
 
 import java.util.Locale;

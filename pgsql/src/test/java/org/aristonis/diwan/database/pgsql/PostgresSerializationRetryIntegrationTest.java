@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests serialization-failure retries of SERIALIZABLE transactions against real PostgreSQL.
+// --- about end ---
 package org.aristonis.diwan.database.pgsql;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Tests the recognition of unique, concurrency and lost-connection failures across
+//   databases.
+// --- about end ---
 package org.aristonis.diwan.database.jdbc;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

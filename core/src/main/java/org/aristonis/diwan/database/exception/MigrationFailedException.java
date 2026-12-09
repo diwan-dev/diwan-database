@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Reports that a migration failed, with the work that finished before it.
+// outline: migration, direction, phase, completed
+// --- about end ---
 package org.aristonis.diwan.database.exception;
 
 import org.aristonis.diwan.database.Internal;

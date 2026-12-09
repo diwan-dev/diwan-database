@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests the retry attempt value: its kind, attempt number and refusal of bad input.
+// --- about end ---
 package org.aristonis.diwan.database;
 
 import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;

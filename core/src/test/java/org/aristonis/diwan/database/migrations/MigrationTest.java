@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests the default values of a migration and that each default can be overridden.
+// --- about end ---
 package org.aristonis.diwan.database.migrations;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

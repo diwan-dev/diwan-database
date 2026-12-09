@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Defines the PostgreSQL advisory lock keys that template mode takes on its run connection.
+// --- about end ---
 package org.aristonis.diwan.database.testing;
 
 import java.util.Optional;

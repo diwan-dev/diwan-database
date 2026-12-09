@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Reads configuration values from environment variables.
+// outline: system, of, get, keys
+// --- about end ---
 package org.aristonis.diwan.database.config;
 
 import java.util.HashMap;

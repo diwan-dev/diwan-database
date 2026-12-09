@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Tests that a transaction raw SQL opens inside a session ends with it, and an earlier one
+//   stays.
+// --- about end ---
 package org.aristonis.diwan.database.android;
 
 import static org.junit.Assert.assertEquals;

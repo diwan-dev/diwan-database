@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests truncating many tables on Android, with and without cascade over foreign keys.
+// --- about end ---
 package org.aristonis.diwan.database.android;
 
 import static org.junit.Assert.assertEquals;

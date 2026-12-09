@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests that a model as an Arrayable returns a fresh map, leaving out collections and pages.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import static org.aristonis.diwan.database.eloquent.FakeDb.row;

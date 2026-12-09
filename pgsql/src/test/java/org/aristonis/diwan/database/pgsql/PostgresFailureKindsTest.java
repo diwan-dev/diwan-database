@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests the exception kind Diwan raises for each PostgreSQL failure class.
+// --- about end ---
 package org.aristonis.diwan.database.pgsql;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

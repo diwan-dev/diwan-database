@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Splits a list of keys into consecutive chunks of a bounded size.
+// outline: chunks
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.internal;
 
 import org.aristonis.diwan.database.Internal;

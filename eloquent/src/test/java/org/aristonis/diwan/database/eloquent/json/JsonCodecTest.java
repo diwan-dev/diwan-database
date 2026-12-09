@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests the strict JSON codec: accepted input, failure codes, depth limit and escapes.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.json;
 
 import org.aristonis.diwan.database.eloquent.exception.JsonException;

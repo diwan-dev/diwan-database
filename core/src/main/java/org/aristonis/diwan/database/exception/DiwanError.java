@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Describes a database failure in the same terms on every database, with a stable code.
+// outline: of, code, key, table, columns
+// --- about end ---
 package org.aristonis.diwan.database.exception;
 
 import java.io.IOException;

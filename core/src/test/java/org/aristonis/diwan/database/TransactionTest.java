@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Tests the transaction callback: commit, rollback, savepoints, rollback-only
+//   state and retries.
+// --- about end ---
 package org.aristonis.diwan.database;
 
 import org.aristonis.diwan.database.exception.DiwanDatabaseException;

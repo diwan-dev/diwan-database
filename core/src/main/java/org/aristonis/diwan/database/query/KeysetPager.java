@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Pages by several key columns at once, comparing them as one ordered tuple.
+// outline: next
+// --- about end ---
 package org.aristonis.diwan.database.query;
 
 import java.util.ArrayList;

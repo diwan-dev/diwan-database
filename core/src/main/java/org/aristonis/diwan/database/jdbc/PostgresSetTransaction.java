@@ -1,3 +1,8 @@
+// --- about start ---
+// desc: Sets the isolation level and read-only mode of a PostgreSQL transaction in one SET
+//   TRANSACTION statement.
+// outline: guard
+// --- about end ---
 package org.aristonis.diwan.database.jdbc;
 
 import java.sql.Connection;

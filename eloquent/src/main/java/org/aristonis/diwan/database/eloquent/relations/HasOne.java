@@ -1,3 +1,8 @@
+// --- about start ---
+// desc: Implements a one-to-one relation whose related row holds the foreign key, such as a
+//   profile.
+// outline: first, getResults, latestOfMany, ofMany, oldestOfMany, withDefault
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
 import java.util.Collections;

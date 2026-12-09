@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Test helper that provides the shared database, models and recording observer for events.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import org.aristonis.diwan.database.Rows;

@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: The error codes of diwan-database, in the diwan.database namespace.
+// outline: namespace, caseName, kind, contextKeys, driverCode
+// --- about end ---
 package org.aristonis.diwan.database.exception;
 
 import java.util.Arrays;

@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Starts queries on one connection, with the grammar and processor of its database.
+// outline: of, table, query, truncate, restartIdentities, connection, grammar, processor
+// --- about end ---
 package org.aristonis.diwan.database.query;
 
 import java.util.ArrayList;

@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests that a root with only a write driver runs every statement on that one driver.
+// --- about end ---
 package org.aristonis.diwan.database;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

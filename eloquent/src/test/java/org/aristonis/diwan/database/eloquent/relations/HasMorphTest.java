@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests polymorphic relation reads filtered by a morph type and a foreign key.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
 import org.aristonis.diwan.database.eloquent.exception.RelationNotFoundException;

@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests the lazy hasOneThrough read: null and default results and the default model.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

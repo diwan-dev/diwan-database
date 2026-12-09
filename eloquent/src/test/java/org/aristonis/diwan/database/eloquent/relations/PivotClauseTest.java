@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Tests that recorded pivot conditions compile to the expected core query on the SQLite and
+//   PostgreSQL grammars.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
 import static org.aristonis.diwan.database.eloquent.ErrorAsserts.assertCode;

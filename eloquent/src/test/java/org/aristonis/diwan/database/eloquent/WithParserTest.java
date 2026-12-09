@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests how the with() parser registers dot-path relations and splits column lists.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

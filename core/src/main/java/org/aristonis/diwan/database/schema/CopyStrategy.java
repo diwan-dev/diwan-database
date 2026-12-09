@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: How a database server copies a template when it creates a database from one.
+// outline: FILE_COPY, WAL_LOG
+// --- about end ---
 package org.aristonis.diwan.database.schema;
 
 /**

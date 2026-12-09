@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests the inverse pivot checks, guessing and chaperone behaviour.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
 import org.aristonis.diwan.database.eloquent.exception.RelationNotFoundException;

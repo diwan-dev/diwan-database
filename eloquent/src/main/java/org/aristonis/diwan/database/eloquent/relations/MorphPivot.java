@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Represents a row of a morph-to-many join table and knows its morph type and value.
+// outline: getMorphClass, getMorphType, setKeysForSaveQuery
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
 import java.util.Map;

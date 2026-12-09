@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Tests the find-or-create family on a hasManyThrough relation: lookups, unlinked creates
+//   and unique violations.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
 import org.aristonis.diwan.database.Rows;

@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests writes that take a subquery or a join: insert-using, update and joined delete.
+// --- about end ---
 package org.aristonis.diwan.database.query;
 
 import org.aristonis.diwan.database.Expression;

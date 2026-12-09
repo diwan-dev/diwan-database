@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Tests loading config from properties files and classpath resources, and the errors for
+//   missing paths.
+// --- about end ---
 package org.aristonis.diwan.database.config;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

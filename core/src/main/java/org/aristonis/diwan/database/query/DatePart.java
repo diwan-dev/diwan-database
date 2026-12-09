@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Lists the parts of a date or time that a date-based condition compares.
+// outline: DATE, TIME, DAY, MONTH, YEAR, sqlName
+// --- about end ---
 package org.aristonis.diwan.database.query;
 
 import java.util.Locale;

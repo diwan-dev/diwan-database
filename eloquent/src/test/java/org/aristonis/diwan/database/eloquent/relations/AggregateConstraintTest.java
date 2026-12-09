@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Tests the constraint closure, function allow-list and column forms of relation
+//   aggregates.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
 import org.aristonis.diwan.database.eloquent.exception.RelationNotFoundException;

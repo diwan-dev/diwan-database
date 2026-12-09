@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests that chunked and lazy reads visit every row once, in order, and honour the limit.
+// --- about end ---
 package org.aristonis.diwan.database.sqlite;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

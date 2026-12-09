@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: The column types a blueprint can declare, one constant per type.
+// outline: STRING, TEXT, INTEGER, BIG_INTEGER, DECIMAL, JSON, isInteger, isTemporal
+// --- about end ---
 package org.aristonis.diwan.database.schema;
 
 /**

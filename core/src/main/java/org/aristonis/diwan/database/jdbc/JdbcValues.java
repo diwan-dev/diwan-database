@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Converts values read from JDBC into the types the driver value contract allows.
+// --- about end ---
 package org.aristonis.diwan.database.jdbc;
 
 import java.sql.Array;

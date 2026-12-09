@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests joins, subqueries, unions and update or delete joins against PostgreSQL.
+// --- about end ---
 package org.aristonis.diwan.database.pgsql;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests migration run, rollback and lock waiting on PostgreSQL with blog-style migrations.
+// --- about end ---
 package org.aristonis.diwan.database.pgsql;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

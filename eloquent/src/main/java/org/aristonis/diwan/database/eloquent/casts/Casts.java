@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Provides the factory methods that return each built-in cast.
+// outline: of, integer, string, decimal, date, datetime, json, enumOf
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.casts;
 
 import java.math.RoundingMode;

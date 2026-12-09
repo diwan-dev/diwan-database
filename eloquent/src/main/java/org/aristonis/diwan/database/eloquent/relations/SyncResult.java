@@ -1,3 +1,8 @@
+// --- about start ---
+// desc: Reports what a sync or toggle changed in a join table: keys attached, detached and
+//   updated.
+// outline: getAttached, getDetached, getUpdated, isEmpty
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
 import java.util.ArrayList;

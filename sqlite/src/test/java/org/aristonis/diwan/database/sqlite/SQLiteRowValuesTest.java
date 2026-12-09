@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests how row values are read back as long, double, boolean and null types.
+// --- about end ---
 package org.aristonis.diwan.database.sqlite;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

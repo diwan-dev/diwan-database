@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Records which migrations ran and in which batch.
+// outline: getRan, getMigrations, getLast, log, delete, getNextBatchNumber, createRepository
+// --- about end ---
 package org.aristonis.diwan.database.migrations;
 
 import org.aristonis.diwan.database.exception.internal.MigrationErrors;

@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests the binary casts: 16-byte storage, strict ULID text, failures and dirty checks.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import static org.aristonis.diwan.database.eloquent.FakeDb.row;

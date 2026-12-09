@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Tests the pivot accessor name and pivot class of a belongsToMany relation, and where each
+//   accessor puts the pivot.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
 import static org.aristonis.diwan.database.eloquent.ErrorAsserts.assertCode;

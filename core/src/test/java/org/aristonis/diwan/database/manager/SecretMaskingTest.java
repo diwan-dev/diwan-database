@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests that passwords and secret-looking values are masked in string forms and masks.
+// --- about end ---
 package org.aristonis.diwan.database.manager;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

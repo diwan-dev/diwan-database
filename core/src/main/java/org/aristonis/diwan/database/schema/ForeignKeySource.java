@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Describes the key another table points at, so a blueprint can add the matching column.
+// outline: foreignKey, table, keyName, keyKind, KeyKind, INTEGER, UUID
+// --- about end ---
 package org.aristonis.diwan.database.schema;
 
 /**

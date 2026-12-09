@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Marks a type or member that is not part of the public API and may change in any release.
+// --- about end ---
 package org.aristonis.diwan.database;
 
 import java.lang.annotation.Documented;

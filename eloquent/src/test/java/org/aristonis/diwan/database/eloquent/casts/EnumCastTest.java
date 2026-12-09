@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests the enum cast for named and backed enums, unknown values and null.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.casts;
 
 import org.aristonis.diwan.database.eloquent.exception.InvalidCastException;

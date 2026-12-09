@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests the Java types that aggregate and numeric columns read back as on PostgreSQL.
+// --- about end ---
 package org.aristonis.diwan.database.pgsql;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

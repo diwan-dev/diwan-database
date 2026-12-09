@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests the core module descriptor: its required modules and its exported packages.
+// --- about end ---
 package org.aristonis.diwan.database;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;

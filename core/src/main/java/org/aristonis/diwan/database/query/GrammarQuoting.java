@@ -1,3 +1,8 @@
+// --- about start ---
+// desc: Quotes identifiers, table names and parameters for the query grammar.
+// outline: wrap, wrapTable, wrapAliasedValue, wrapAliasedTable, wrapSegments, wrapValue,
+//   columnize, parameterize
+// --- about end ---
 package org.aristonis.diwan.database.query;
 
 import org.aristonis.diwan.database.Expression;

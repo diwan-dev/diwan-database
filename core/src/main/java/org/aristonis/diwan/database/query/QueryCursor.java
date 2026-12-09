@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Streams the rows of one read one at a time while its statement stays open.
+// outline: iterator, stream, map, close, isClosed, isEmpty, findFirst
+// --- about end ---
 package org.aristonis.diwan.database.query;
 
 import java.util.Iterator;

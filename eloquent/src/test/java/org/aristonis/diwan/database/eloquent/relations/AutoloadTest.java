@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Tests automatic eager loading when a read on one model loads the relation for the whole
+//   result.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

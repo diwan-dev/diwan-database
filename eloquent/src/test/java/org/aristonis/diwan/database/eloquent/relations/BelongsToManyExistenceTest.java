@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Tests has and whereHas constraints on a belongsToMany relation, with custom keys and
+//   closures.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;

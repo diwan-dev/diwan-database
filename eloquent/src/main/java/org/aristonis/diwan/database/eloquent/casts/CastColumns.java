@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Holds the columns that a cast writes when one attribute spans several columns.
+// outline: of, columns
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.casts;
 
 import java.util.Collections;

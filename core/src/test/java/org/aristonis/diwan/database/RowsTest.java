@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests the read-only list of result rows: list behaviour, column helpers and conversions.
+// --- about end ---
 package org.aristonis.diwan.database;
 
 import org.aristonis.diwan.collection.EnumerableList;

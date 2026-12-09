@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests reading large objects, old date types, XML and arrays as plain Java values.
+// --- about end ---
 package org.aristonis.diwan.database.jdbc;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;

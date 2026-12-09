@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Keeps the listeners that a DatabaseManager builder collected, in registration order.
+// --- about end ---
 package org.aristonis.diwan.database.manager;
 
 import java.util.ArrayList;

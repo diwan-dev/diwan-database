@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Tests partial indexes: the condition written to SQL, reported back, and kept through
+//   rebuilds.
+// --- about end ---
 package org.aristonis.diwan.database.sqlite;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

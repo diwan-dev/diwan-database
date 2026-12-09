@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Tests that a migration lock held by another process makes a second migrator wait or
+//   fail.
+// --- about end ---
 package org.aristonis.diwan.database.sqlite;
 
 import static org.aristonis.diwan.database.sqlite.ManagerFixtures.createUsers;

@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests models against a throwaway PostgreSQL server.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import org.aristonis.diwan.database.eloquent.exception.MassAssignmentException;

@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests that a rollback whose record cannot be removed does not leave half of it done.
+// --- about end ---
 package org.aristonis.diwan.database.migrations;
 
 import org.aristonis.diwan.database.exception.MigrationFailedException;

@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests which connection nested factory writes use, and the depth limit for cycles.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import static org.aristonis.diwan.database.eloquent.FakeDb.row;

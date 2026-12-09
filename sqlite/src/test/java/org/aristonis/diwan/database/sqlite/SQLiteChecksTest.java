@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Tests check constraints and generated columns on SQLite, including refusals for
+//   unsupported changes.
+// --- about end ---
 package org.aristonis.diwan.database.sqlite;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

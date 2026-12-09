@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: The root of every package error of diwan-database.
+// outline: of
+// --- about end ---
 package org.aristonis.diwan.database.exception;
 
 import java.util.Map;

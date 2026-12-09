@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Writes the base multi-table truncate statement that database grammars build on.
+// --- about end ---
 package org.aristonis.diwan.database.query;
 
 import java.util.Collections;

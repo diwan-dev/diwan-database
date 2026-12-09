@@ -1,3 +1,8 @@
+// --- about start ---
+// desc: Refuses a rollback or reset that would reach records whose migrations were not
+//   supplied.
+// outline: names
+// --- about end ---
 package org.aristonis.diwan.database.exception;
 
 import org.aristonis.diwan.database.Internal;

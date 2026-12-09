@@ -1,3 +1,8 @@
+// --- about start ---
+// desc: Asserts the rows of a database, failing with a message that names the table and columns.
+// outline: of, assertHas, assertMissing, assertCount, assertEmpty, assertModelExists,
+//   assertModelMissing, assertSoftDeleted
+// --- about end ---
 package org.aristonis.diwan.database.testing;
 
 import java.util.LinkedHashMap;

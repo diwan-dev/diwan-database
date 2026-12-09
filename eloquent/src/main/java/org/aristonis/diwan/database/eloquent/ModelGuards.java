@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Applies the mass-assignment rules, so fill sets only the keys a model allows.
+// outline: fill, forceFill, isFillable, isGuarded, unguarded, totallyGuarded
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import org.aristonis.diwan.database.eloquent.exception.MassAssignmentException;

@@ -1,3 +1,9 @@
+// --- about start ---
+// desc: Holds the current and original attribute values, the changes, the dirty checks and typed
+//   getters.
+// outline: getAttribute, setAttribute, getAttributes, getOriginal, syncOriginal, syncChanges,
+//   isDirty, getChanges
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import java.math.BigDecimal;

@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests that loadMissing on a model or collection reads only unloaded relations.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

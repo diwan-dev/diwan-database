@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Tests the has, doesntHave and whereHas existence queries of relations, including aliases
+//   of self relations.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
 import org.aristonis.diwan.database.eloquent.exception.RelationNotFoundException;

@@ -121,6 +121,8 @@ tasks.jacocoTestCoverageVerification {
 
 tasks.check {
     dependsOn(perJdk, tasks.jacocoTestCoverageVerification, tasks.javadoc)
+    // Root tasks by path: every module's check also verifies the about headers.
+    dependsOn(":aboutHeaders", ":aboutHeadersSelfTest")
 }
 
 // Maven Central through the Central Portal. The upload stops at "validated"; a person publishes it

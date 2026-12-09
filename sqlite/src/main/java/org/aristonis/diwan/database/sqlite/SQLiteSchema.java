@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Builds the schema builder that uses the SQLite schema grammar.
+// outline: of
+// --- about end ---
 package org.aristonis.diwan.database.sqlite;
 
 import org.aristonis.diwan.database.Connection;

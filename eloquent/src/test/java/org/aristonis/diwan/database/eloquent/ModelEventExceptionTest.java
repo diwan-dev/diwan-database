@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests that a throwing listener reaches the caller, stops later listeners and rolls back.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

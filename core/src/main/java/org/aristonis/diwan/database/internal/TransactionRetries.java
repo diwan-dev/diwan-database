@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Runs a transaction callback again after a concurrency failure, on a root connection or
+//   a held session.
+// --- about end ---
 package org.aristonis.diwan.database.internal;
 
 import java.util.function.Supplier;

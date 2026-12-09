@@ -1,3 +1,8 @@
+// --- about start ---
+// desc: Compares the ids given with the join table and attaches, detaches and updates the
+//   difference.
+// outline: sync, syncWithPivotValues, syncWithoutDetaching, toggle
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
 import java.util.ArrayList;

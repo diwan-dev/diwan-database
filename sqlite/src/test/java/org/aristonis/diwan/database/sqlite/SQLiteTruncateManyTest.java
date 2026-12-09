@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Tests truncating several tables at once, including foreign keys, cascades and ids
+//   restarting.
+// --- about end ---
 package org.aristonis.diwan.database.sqlite;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

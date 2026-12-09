@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests that every main source file of every module stays within the project size limit.
+// --- about end ---
 package org.aristonis.diwan.database;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

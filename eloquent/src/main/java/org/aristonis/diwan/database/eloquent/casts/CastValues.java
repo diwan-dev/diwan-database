@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Converts raw attribute values to numbers, booleans, exact decimals and moments.
+// outline: decimal, toInstant, parseInstant, toLong, toBigDecimal, toBoolean
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.casts;
 
 import java.math.BigDecimal;

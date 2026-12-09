@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests saveOrFail and binding a model query to a transaction's connection.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import static org.aristonis.diwan.database.eloquent.FakeDb.row;

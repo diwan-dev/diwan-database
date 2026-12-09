@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: The column a foreignId call adds, with chained modifiers and a reference.
+// outline: constrained, references, nullable, defaultValue, unique, index, unsigned, comment
+// --- about end ---
 package org.aristonis.diwan.database.schema;
 
 import java.util.Collections;

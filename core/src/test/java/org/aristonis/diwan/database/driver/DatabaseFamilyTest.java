@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests recognition of the database family from product names and driver info.
+// --- about end ---
 package org.aristonis.diwan.database.driver;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

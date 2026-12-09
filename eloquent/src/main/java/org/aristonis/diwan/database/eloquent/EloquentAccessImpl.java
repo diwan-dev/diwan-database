@@ -1,3 +1,8 @@
+// --- about start ---
+// desc: Gives the relation package access to the model package members that are not public.
+// outline: newCollection, copy, touches, autoload, compositeKeyOf, markExisting, newQueryOn,
+//   relationMap
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import java.util.List;

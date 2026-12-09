@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Test helper that builds the through-relation database and a log of the selects its factory
+//   runs.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
 import java.sql.DriverManager;

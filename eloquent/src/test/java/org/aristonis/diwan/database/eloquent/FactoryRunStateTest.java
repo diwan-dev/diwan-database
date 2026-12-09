@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests which cursors and random seeds each terminal call shares or resets.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

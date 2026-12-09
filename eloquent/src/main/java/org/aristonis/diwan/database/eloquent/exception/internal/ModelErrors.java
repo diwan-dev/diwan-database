@@ -1,3 +1,9 @@
+// --- about start ---
+// desc: Builds the model-layer errors for keys, soft deletes, scopes, persistence state and
+//   connections.
+// outline: invalidCompositeKey, singleKeyRequired, softDeletesNotEnabled, invalidGlobalScope,
+//   modelNotPersisted, noConnectionForModel, relationNotLoaded, emptyInsert
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.exception.internal;
 
 import org.aristonis.diwan.database.Internal;

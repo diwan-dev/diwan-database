@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests local scopes: grouping of OR clauses, argument binding and null refusal.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

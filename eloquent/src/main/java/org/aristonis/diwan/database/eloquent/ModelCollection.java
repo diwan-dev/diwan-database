@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Provides a read-only list of models with helpers to find, load and aggregate relations.
+// outline: find, contains, modelKeys, fresh, load, loadMissing, loadCount, loadAggregate
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import java.util.ArrayList;

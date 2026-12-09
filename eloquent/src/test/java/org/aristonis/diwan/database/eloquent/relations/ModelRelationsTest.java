@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests reading, setting and resetting the loaded relations of a model.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
 import org.aristonis.diwan.database.eloquent.exception.RelationNotFoundException;

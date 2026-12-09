@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests the result contract: lazy results, cursors, plucks and first-row lookups.
+// --- about end ---
 package org.aristonis.diwan.database.sqlite;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

@@ -1,3 +1,8 @@
+// --- about start ---
+// desc: Builds the errors of the connection, transaction, cursor and session layers.
+// outline: unsupportedByDriver, transactionRequired, cursorClosed, cursorAlreadyOpen,
+//   cursorWrongThread, cursorAlreadyIterated
+// --- about end ---
 package org.aristonis.diwan.database.exception.internal;
 
 import java.util.Collections;

@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests that a raw transaction begun inside a session on SQLite ends normally.
+// --- about end ---
 package org.aristonis.diwan.database.jdbc;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;

@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests the base exception's message, string form, context, cause and serialization.
+// --- about end ---
 package org.aristonis.diwan.database.exception;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

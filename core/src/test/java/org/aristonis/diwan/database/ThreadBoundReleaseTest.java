@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Tests that the thread binding of a root transaction is released however the
+//   transaction ends.
+// --- about end ---
 package org.aristonis.diwan.database;
 
 import static org.aristonis.diwan.database.FakeDriver.failure;

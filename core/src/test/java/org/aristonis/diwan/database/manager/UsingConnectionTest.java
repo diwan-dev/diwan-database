@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests the temporary connection override: scope, nesting, restore and thread isolation.
+// --- about end ---
 package org.aristonis.diwan.database.manager;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

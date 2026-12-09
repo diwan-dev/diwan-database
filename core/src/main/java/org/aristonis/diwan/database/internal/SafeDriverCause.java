@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Stands in for a driver exception whose text must stay out of the cause chain.
+// --- about end ---
 package org.aristonis.diwan.database.internal;
 
 import java.sql.SQLException;

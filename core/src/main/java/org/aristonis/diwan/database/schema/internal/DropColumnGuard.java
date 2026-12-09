@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Refuses to drop a column that an index or foreign key still uses, before any SQL runs.
+// outline: check
+// --- about end ---
 package org.aristonis.diwan.database.schema.internal;
 
 import org.aristonis.diwan.database.Internal;

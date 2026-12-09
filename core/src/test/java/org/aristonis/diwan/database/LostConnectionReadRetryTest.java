@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Tests that select, selectOne and scalar retry once on a new session after a lost
+//   connection.
+// --- about end ---
 package org.aristonis.diwan.database;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

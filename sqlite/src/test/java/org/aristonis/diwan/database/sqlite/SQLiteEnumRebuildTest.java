@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Tests that enum check constraints survive table rebuilds, renames and other rebuilt
+//   changes.
+// --- about end ---
 package org.aristonis.diwan.database.sqlite;
 
 import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;

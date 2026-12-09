@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests dirty checks of the hashed cast through the dirty ladder.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import static org.aristonis.diwan.database.eloquent.HashedCastTest.stored;

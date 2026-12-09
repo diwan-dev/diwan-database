@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Describes one transaction level that began, is committing, committed or rolled back.
+// outline: connectionName, level, isSavepoint
+// --- about end ---
 package org.aristonis.diwan.database.event;
 
 import org.aristonis.diwan.database.exception.DiwanDatabaseException;

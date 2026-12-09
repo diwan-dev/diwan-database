@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests the database commands of Schema and the hooks of SchemaGrammar.
+// --- about end ---
 package org.aristonis.diwan.database.schema;
 
 import static org.aristonis.diwan.database.schema.ErrorAsserts.assertCode;

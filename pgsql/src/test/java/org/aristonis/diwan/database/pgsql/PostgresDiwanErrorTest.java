@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests the Diwan error raised for PostgreSQL constraint violations.
+// --- about end ---
 package org.aristonis.diwan.database.pgsql;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

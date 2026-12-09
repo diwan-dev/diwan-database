@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Holds the key logic of composite-key models: declaration checks, key building and
+//   refusals.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import java.util.ArrayList;

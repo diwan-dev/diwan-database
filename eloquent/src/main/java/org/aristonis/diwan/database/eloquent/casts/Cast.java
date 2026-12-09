@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Defines the contract that converts one model attribute between its stored and Java forms.
+// outline: get, set, handlesNull
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.casts;
 
 import org.aristonis.diwan.database.eloquent.exception.InvalidCastException;

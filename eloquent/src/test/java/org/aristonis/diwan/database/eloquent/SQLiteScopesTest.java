@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Tests writes of a scoped query on SQLite, checking that tenant and soft-delete conditions
+//   reach every statement.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import org.aristonis.diwan.database.Rows;

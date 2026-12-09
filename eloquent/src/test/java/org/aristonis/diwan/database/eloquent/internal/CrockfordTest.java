@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests the Crockford base-32 encoding, bounds, strict decoding and locale independence.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.internal;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;

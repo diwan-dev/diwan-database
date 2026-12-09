@@ -100,6 +100,43 @@ tasks.register("codeSize") {
     }
 }
 
+// About-header check: every Java file must carry its about header. The directories are fixed from the root
+// because android is only a project when an Android SDK is present, yet its files must still be checked.
+// The checker writes the marker only on success, so a clean tree is up to date on the next run.
+val aboutJava = System.getProperty("java.home") + "/bin/java"
+val aboutRoot = rootDir
+val aboutDirs = listOf("core", "eloquent", "sqlite", "pgsql", "testing", "android")
+    .flatMap { module ->
+        File(aboutRoot, "$module/src").listFiles().orEmpty()
+            .map { File(it, "java") }
+            .filter { it.isDirectory }
+            .map { it.relativeTo(aboutRoot).invariantSeparatorsPath }
+            .sorted()
+    } + listOf("scripts")
+val aboutMarker = layout.buildDirectory.file("about-headers/ok").get().asFile
+val aboutSelfTestMarker = layout.buildDirectory.file("about-headers/self-test-ok").get().asFile
+
+tasks.register<Exec>("aboutHeaders") {
+    group = "verification"
+    description = "Checks the about header of every Java file."
+    workingDir = aboutRoot
+    aboutDirs.forEach { dir -> inputs.files(fileTree(File(aboutRoot, dir)) { include("**/*.java") }) }
+    inputs.file(File(aboutRoot, "scripts/AboutHeaders.java"))
+    outputs.file(aboutMarker)
+    commandLine(listOf(aboutJava, "scripts/AboutHeaders.java", "--stamp", aboutMarker.absolutePath) + aboutDirs)
+}
+
+tasks.register<Exec>("aboutHeadersSelfTest") {
+    group = "verification"
+    description = "Runs the about-header checker against its fixtures."
+    workingDir = aboutRoot
+    inputs.file(File(aboutRoot, "scripts/AboutHeaders.java"))
+    inputs.dir(File(aboutRoot, "scripts/about-fixtures"))
+    outputs.file(aboutSelfTestMarker)
+    commandLine(aboutJava, "scripts/AboutHeaders.java", "--stamp", aboutSelfTestMarker.absolutePath,
+        "--expect", "scripts/about-fixtures")
+}
+
 // Compile classpath, not runtime: the testing module's JUnit API is compile-only, and the API
 // listing in scripts/api-diff.sh must load the exact versions the build uses.
 listOf("core", "sqlite", "pgsql", "eloquent", "testing").forEach { name ->

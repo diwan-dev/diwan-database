@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Tests that altering an existing table keeps its rows and applies the new column, key
+//   and default rules.
+// --- about end ---
 package org.aristonis.diwan.database.sqlite;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

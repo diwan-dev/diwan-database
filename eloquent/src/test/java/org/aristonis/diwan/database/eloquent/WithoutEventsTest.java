@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Tests that withoutEvents mutes listeners of the calling thread only and always restores
+//   the mute level.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests cursor pagination SQL for mixed orders, expressions, empty pages and unions.
+// --- about end ---
 package org.aristonis.diwan.database.query;
 
 import static org.aristonis.diwan.database.query.ErrorAsserts.assertCode;

@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Test helper that runs in a child process and holds the migration lock for the process
+//   tests.
+// --- about end ---
 package org.aristonis.diwan.database.sqlite;
 
 import java.io.File;

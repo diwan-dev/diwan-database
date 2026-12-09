@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Tests has and whereHas closures against a throwaway PostgreSQL: grouping, limits, or-where
+//   and bindings.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
 import static org.aristonis.diwan.database.eloquent.ErrorAsserts.assertCode;

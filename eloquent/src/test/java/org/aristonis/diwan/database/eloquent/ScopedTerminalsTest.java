@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Tests the leak guard for global scopes: every terminal of a tenant-scoped builder is
+//   checked for scoping.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import static org.aristonis.diwan.database.eloquent.FakeDb.row;

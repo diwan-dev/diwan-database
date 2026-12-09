@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Turns Android SQLite exceptions into driver failures, with the codes and kinds Diwan
+//   reports.
+// --- about end ---
 package org.aristonis.diwan.database.android;
 
 import android.database.sqlite.SQLiteConstraintException;

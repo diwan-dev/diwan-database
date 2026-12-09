@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests relations on SQLite: lazy SQL and string keys chunked at 900.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

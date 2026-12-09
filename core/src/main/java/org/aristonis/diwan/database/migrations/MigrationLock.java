@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Keeps two processes from migrating the same database at once.
+// outline: acquire, release
+// --- about end ---
 package org.aristonis.diwan.database.migrations;
 
 /**

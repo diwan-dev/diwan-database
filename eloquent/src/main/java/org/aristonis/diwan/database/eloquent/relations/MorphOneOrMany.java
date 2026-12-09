@@ -1,3 +1,8 @@
+// --- about start ---
+// desc: Holds the shared part of the morph-one and morph-many relations, with a type and an id
+//   column.
+// outline: getMorphClass, getMorphType, getMorphTypeName
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
 import java.util.ArrayList;

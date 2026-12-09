@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Tests that transaction settings do not leak: query-only is off on every physical
+//   connection after failures.
+// --- about end ---
 package org.aristonis.diwan.database.jdbc;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

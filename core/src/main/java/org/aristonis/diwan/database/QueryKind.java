@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Tells which Connection method ran a statement.
+// outline: SELECT, SELECT_ONE, SCALAR, CURSOR, INSERT, UPDATE, DELETE, AFFECTING
+// --- about end ---
 package org.aristonis.diwan.database;
 
 /** Tells which {@link Connection} method ran a statement. */

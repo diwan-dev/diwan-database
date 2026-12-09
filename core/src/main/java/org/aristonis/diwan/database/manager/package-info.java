@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Builds named connections from configuration on first use and hands out their query, schema
+//   and migrator objects.
+// --- about end ---
 /**
  * Builds named connections from configuration the first time they are used and hands out the
  * query, schema and migrator objects of each.

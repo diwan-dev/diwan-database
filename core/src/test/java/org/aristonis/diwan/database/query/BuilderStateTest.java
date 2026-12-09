@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests builder state: binding order, where operators, aliases and null handling.
+// --- about end ---
 package org.aristonis.diwan.database.query;
 
 import org.aristonis.diwan.database.Expression;

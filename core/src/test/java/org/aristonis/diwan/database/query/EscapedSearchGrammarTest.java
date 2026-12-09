@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests search clauses built by a grammar that escapes the search text.
+// --- about end ---
 package org.aristonis.diwan.database.query;
 
 import static org.aristonis.diwan.database.query.ErrorAsserts.assertCode;

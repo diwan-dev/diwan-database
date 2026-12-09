@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests the SQL, bindings and query counts of composite-key finders on two grammars.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

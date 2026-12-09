@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Tests the package layout: every exception sits in the exception package and extends a
+//   root.
+// --- about end ---
 package org.aristonis.diwan.database.exception;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

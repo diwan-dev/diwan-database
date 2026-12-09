@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Checks and dispatches the create and drop database commands of Schema.
+// --- about end ---
 package org.aristonis.diwan.database.schema;
 
 import org.aristonis.diwan.database.Connection;

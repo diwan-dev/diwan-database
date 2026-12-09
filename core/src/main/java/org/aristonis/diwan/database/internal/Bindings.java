@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Checks binding values against the types every driver must accept, and copies them.
+// outline: copyArrays
+// --- about end ---
 package org.aristonis.diwan.database.internal;
 
 import org.aristonis.diwan.database.Internal;

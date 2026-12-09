@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests the restartingIdentities option on SQLite and the name checks of its restart query.
+// --- about end ---
 package org.aristonis.diwan.database.testing;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

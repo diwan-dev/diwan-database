@@ -1,3 +1,8 @@
+// --- about start ---
+// desc: Holds the state that every part of a blueprint shares: table, columns and commands.
+// outline: table, columns, commands, isCreating, isTemporary, DEFAULT_STRING_LENGTH,
+//   MAX_FLOAT_PRECISION
+// --- about end ---
 package org.aristonis.diwan.database.schema;
 
 import org.aristonis.diwan.database.exception.internal.SchemaErrors;

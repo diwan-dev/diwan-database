@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests the global scope registry: naming, replacement and refusal of null arguments.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import org.aristonis.diwan.database.eloquent.scope.Scope;

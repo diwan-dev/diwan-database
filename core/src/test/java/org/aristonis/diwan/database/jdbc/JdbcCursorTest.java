@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Tests the JDBC cursor: forward-only streaming, closing when exhausted and refusing a
+//   closed read.
+// --- about end ---
 package org.aristonis.diwan.database.jdbc;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

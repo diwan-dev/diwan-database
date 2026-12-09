@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Loads relation aggregate columns onto models that have a composite primary key.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
 import java.util.ArrayList;

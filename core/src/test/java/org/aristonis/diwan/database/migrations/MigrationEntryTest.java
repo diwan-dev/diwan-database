@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests migration entry value semantics and validation of names and batches.
+// --- about end ---
 package org.aristonis.diwan.database.migrations;
 
 import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;

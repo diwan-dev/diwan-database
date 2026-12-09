@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: One index of a table as the database reports it.
+// outline: name, columns, isUnique, isPrimary, orders, collations, where
+// --- about end ---
 package org.aristonis.diwan.database.schema;
 
 import java.util.ArrayList;

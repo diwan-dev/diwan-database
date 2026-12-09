@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Test helper that lists the query builder clauses EloquentBuilder does not forward.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 /**

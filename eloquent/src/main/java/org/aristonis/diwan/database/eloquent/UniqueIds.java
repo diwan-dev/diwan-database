@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Generates the UUID version 7 and ULID unique string keys of models.
+// outline: standard, uuid7, ulid
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import java.security.SecureRandom;

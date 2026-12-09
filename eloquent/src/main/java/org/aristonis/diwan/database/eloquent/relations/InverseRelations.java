@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Checks and guesses inverse relation names for the chaperone setting, by name only.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
 import org.aristonis.diwan.database.eloquent.exception.RelationNotFoundException;

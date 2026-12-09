@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Represents a row of a many-to-many join table as a model, with its pivot columns.
+// outline: of, getRelatedModel, getPivotParent, getTable, refresh, setPivotKeys
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
 import java.util.Collections;

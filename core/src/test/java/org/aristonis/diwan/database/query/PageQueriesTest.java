@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests count and paginate queries, including grouped, distinct and union shapes.
+// --- about end ---
 package org.aristonis.diwan.database.query;
 
 import static org.aristonis.diwan.database.query.ErrorAsserts.assertCode;

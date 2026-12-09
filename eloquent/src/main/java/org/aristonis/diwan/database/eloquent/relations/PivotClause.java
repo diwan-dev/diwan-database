@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Records one pivot-table condition so it can be replayed in the same order on any query.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
 import java.util.ArrayList;

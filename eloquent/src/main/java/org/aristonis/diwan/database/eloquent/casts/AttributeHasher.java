@@ -1,3 +1,8 @@
+// --- about start ---
+// desc: Defines the hook that hashes the text of a hashed cast attribute and recognizes hashed
+//   text.
+// outline: hash, isHashed, isCurrent
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.casts;
 
 /**

@@ -1,3 +1,8 @@
+// --- about start ---
+// desc: Signals that a polymorphic relation met a model class or type string the morph map does
+//   not cover.
+// outline: model
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.exception;
 
 import org.aristonis.diwan.database.eloquent.Model;

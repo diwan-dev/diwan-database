@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests transactions, auto-commit and busy retries through a Hikari connection pool.
+// --- about end ---
 package org.aristonis.diwan.database.sqlite;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

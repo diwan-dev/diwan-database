@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests the map-backed config source for lookup, prefix listing and copying of its map.
+// --- about end ---
 package org.aristonis.diwan.database.config;
 
 import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;

@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Holds the built-in int, float, string and bool casts.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.casts;
 
 import org.aristonis.diwan.database.eloquent.exception.InvalidCastException;

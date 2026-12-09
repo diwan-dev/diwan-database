@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Describes how a text column compares and sorts its values, portable or named.
+// outline: BINARY, of, name, isPortable
+// --- about end ---
 package org.aristonis.diwan.database.schema;
 
 import java.util.Objects;

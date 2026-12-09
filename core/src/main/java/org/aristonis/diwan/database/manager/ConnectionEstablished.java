@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Describes a connection that a DatabaseManager has just built.
+// outline: connectionName, driver, connection, toString
+// --- about end ---
 package org.aristonis.diwan.database.manager;
 
 import java.util.Objects;

@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Tests restoreOrCreate and createOrRestore when a unique index refuses the insert, in and
+//   out of a transaction.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import org.aristonis.diwan.database.Rows;

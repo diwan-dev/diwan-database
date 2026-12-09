@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests key collection, chunking and the budget limit of load aggregate queries.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
 import org.aristonis.diwan.database.eloquent.exception.RelationNotFoundException;

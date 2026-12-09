@@ -1,3 +1,8 @@
+// --- about start ---
+// desc: Reads the column definitions of a SQLite table, with their collations and generated
+//   expressions.
+// outline: read, refuseTemporary, collation, generation
+// --- about end ---
 package org.aristonis.diwan.database.sqlite;
 
 import java.util.HashMap;

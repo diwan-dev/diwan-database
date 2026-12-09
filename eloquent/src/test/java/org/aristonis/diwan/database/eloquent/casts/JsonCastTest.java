@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests the JSON cast: decoding, encoding, unsupported types and malformed data.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.casts;
 
 import org.aristonis.diwan.database.eloquent.exception.InvalidCastException;

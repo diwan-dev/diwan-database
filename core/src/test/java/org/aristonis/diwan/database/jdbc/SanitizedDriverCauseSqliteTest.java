@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Tests that the driver cause is kept or sanitized, keeping codes and constraint text but
+//   not database text.
+// --- about end ---
 package org.aristonis.diwan.database.jdbc;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

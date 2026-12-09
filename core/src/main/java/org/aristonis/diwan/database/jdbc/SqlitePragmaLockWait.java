@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Sets the SQLite busy_timeout pragma as the lock wait of a transaction.
+// outline: guard, statement, exactDecimalDigits
+// --- about end ---
 package org.aristonis.diwan.database.jdbc;
 
 import java.sql.Connection;

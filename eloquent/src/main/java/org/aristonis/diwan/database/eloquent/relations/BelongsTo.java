@@ -1,3 +1,8 @@
+// --- about start ---
+// desc: Implements the inverse of a has-one or has-many relation, where the model holds the
+//   foreign key.
+// outline: associate, dissociate, getResults, touch, withDefault
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
 import java.util.ArrayList;

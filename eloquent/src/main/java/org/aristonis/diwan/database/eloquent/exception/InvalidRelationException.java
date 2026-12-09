@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Signals that a model class's relations map failed its one-time check.
+// outline: getModelClass, getRelation, getReason
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.exception;
 
 import org.aristonis.diwan.database.Internal;

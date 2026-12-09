@@ -1,3 +1,8 @@
+// --- about start ---
+// desc: Implements the strict decimal cast, which refuses or rounds values that do not fit the
+//   scale.
+// outline: get, set, serialize, compare
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.casts;
 
 import java.math.BigDecimal;

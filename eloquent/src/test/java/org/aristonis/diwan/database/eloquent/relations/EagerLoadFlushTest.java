@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests that without and withOnly remove eager loads from a builder before it runs.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

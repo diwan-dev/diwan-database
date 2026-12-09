@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests that finders accept a composite key only of the key size and run no SQL otherwise.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import static org.aristonis.diwan.database.eloquent.ErrorAsserts.assertCode;

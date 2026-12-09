@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Declares the configuration methods a model overrides, and the getters that read them.
+// outline: table, primaryKey, compositeKey, fillable, guarded, casts, accessors, softDeletes
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import java.util.ArrayList;

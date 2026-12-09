@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Holds the afterCommit and afterRollback callbacks of one transaction attempt.
+// --- about end ---
 package org.aristonis.diwan.database.internal;
 
 import java.util.ArrayList;

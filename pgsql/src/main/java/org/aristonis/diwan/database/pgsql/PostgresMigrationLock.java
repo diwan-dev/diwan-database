@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Keeps two processes from migrating one PostgreSQL database at once, with an advisory lock.
+// outline: PostgresMigrationLock, DEFAULT_NAME, DEFAULT_WAIT_SECONDS, acquire, release, explain
+// --- about end ---
 package org.aristonis.diwan.database.pgsql;
 
 import java.nio.charset.StandardCharsets;

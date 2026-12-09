@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Receives the events of a DatabaseManager, as opposed to the events of one connection.
+// outline: connectionEstablished
+// --- about end ---
 package org.aristonis.diwan.database.manager;
 
 import org.aristonis.diwan.database.exception.DiwanDatabaseException;

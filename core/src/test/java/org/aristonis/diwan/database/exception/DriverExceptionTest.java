@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests the driver exception's SQL state, vendor code, failure kinds and cause.
+// --- about end ---
 package org.aristonis.diwan.database.exception;
 
 import org.aristonis.diwan.database.driver.DriverFailureKind;

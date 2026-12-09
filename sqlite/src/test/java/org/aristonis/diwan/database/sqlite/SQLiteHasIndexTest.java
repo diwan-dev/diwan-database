@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests that index lookups match names, columns, uniqueness and primary keys.
+// --- about end ---
 package org.aristonis.diwan.database.sqlite;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

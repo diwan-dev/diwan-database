@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Tests the SQL and bindings of a single-key model's paging and aggregate loads, written out
+//   in full.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import static org.aristonis.diwan.database.eloquent.FakeDb.row;

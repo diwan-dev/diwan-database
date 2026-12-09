@@ -1,3 +1,9 @@
+// --- about start ---
+// desc: Runs every statement on the session of one transaction and nests further transactions
+//   through savepoints.
+// outline: afterCommit, canDeferUntilCommit, afterRollback, transaction, beginTransaction,
+//   pretend
+// --- about end ---
 package org.aristonis.diwan.database.internal;
 
 import org.aristonis.diwan.database.event.TransactionPhase;

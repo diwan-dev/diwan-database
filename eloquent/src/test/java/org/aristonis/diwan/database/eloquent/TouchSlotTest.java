@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Tests that derived models share one touches slot, kept separate from the relation registry
+//   slot.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

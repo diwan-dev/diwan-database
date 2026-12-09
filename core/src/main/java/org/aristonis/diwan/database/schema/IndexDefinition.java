@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: An index or unique index of a blueprint, built with chained calls such as where and asc.
+// outline: where, whereNull, whereNotNull, asc, desc, collate, columns
+// --- about end ---
 package org.aristonis.diwan.database.schema;
 
 import org.aristonis.diwan.database.exception.DiwanDatabaseException;

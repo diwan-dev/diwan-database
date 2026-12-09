@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests models on a second named connection, behind a table prefix, and without a key.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import static org.aristonis.diwan.database.eloquent.FakeDb.row;

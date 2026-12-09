@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests that a bad stored value never shows in an exception message in the cause chain.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.casts;
 
 import org.aristonis.diwan.database.eloquent.exception.InvalidCastException;

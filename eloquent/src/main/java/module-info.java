@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Declares the eloquent module, the packages it exports and its dependency on the database
+//   module.
+// --- about end ---
 /**
  * Diwan Database Eloquent: models, casts and relations over the query builder.
  *

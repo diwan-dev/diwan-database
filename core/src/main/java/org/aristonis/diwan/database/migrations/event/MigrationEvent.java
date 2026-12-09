@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Describes one migration being run or undone, for MigrationListener.
+// outline: direction, name, batch, isPretend, connectionName
+// --- about end ---
 package org.aristonis.diwan.database.migrations.event;
 
 import org.aristonis.diwan.database.Internal;

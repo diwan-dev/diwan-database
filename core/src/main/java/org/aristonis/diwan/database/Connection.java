@@ -1,3 +1,8 @@
+// --- about start ---
+// desc: Sends SQL to one database and manages transactions on it.
+// outline: builder, statement, affectingStatement, insert, select, transaction, beginTransaction,
+//   pretend
+// --- about end ---
 package org.aristonis.diwan.database;
 
 import org.aristonis.diwan.database.exception.internal.ConnectionErrors;

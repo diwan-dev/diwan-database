@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Builds the statements that create and drop a database, quoting every name it uses.
+// --- about end ---
 package org.aristonis.diwan.database.pgsql;
 
 import java.util.Collections;

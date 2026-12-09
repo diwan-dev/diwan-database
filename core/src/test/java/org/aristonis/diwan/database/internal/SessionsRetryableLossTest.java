@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests which failures count as a retryable connection loss.
+// --- about end ---
 package org.aristonis.diwan.database.internal;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;

@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Reports a statement that broke a foreign key constraint, as classified by the driver.
+// --- about end ---
 package org.aristonis.diwan.database.exception;
 
 import java.util.List;

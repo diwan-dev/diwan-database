@@ -1,3 +1,9 @@
+// --- about start ---
+// desc: Forwards the escaped text-search clauses of the Eloquent builder, such as contains and
+//   starts with.
+// outline: whereContains, whereNotContains, whereStartsWith, whereNotStartsWith, whereEndsWith,
+//   whereNotEndsWith
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import org.aristonis.diwan.database.query.Builder;

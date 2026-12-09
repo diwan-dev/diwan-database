@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Tests the blueprint extras: raw indexes, temporary tables, foreign id constraints and
+//   rebuilds.
+// --- about end ---
 package org.aristonis.diwan.database.sqlite;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

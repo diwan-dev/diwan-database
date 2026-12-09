@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests sumDecimal on the Eloquent builder over a real SQLite database.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

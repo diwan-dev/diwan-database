@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests what a migration listener sees and what happens when it throws.
+// --- about end ---
 package org.aristonis.diwan.database.migrations;
 
 import org.aristonis.diwan.database.exception.MigrationFailedException;

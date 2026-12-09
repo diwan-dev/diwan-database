@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests fillable and guarded mass assignment, silent discards and forceFill.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import org.aristonis.diwan.database.eloquent.exception.MassAssignmentException;

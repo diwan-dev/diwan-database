@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests parsing of cast specification strings, alias resolution and the parse cache.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.casts;
 
 import static org.aristonis.diwan.database.eloquent.ErrorAsserts.assertCode;

@@ -1,3 +1,8 @@
+// --- about start ---
+// desc: Connects to SQLite databases and provides the SQLite connector under the driver name
+//   sqlite.
+// outline: DRIVER, connect, query, schema, close, lock, jdbcUrl, databaseFile
+// --- about end ---
 package org.aristonis.diwan.database.sqlite;
 
 import org.aristonis.diwan.database.sqlite.SingleConnectionDataSource;

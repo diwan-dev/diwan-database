@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests the default and overridden table, key, encrypter, hasher and touches settings.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

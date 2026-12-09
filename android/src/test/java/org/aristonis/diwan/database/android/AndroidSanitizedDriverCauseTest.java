@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests that sanitized driver causes keep the error code and leave the value out of traces.
+// --- about end ---
 package org.aristonis.diwan.database.android;
 
 import static org.junit.Assert.assertEquals;

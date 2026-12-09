@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Lists how strongly a locked select holds the rows it reads.
+// outline: UPDATE, NO_KEY_UPDATE, SHARE, KEY_SHARE
+// --- about end ---
 package org.aristonis.diwan.database.query;
 
 import org.aristonis.diwan.database.exception.DiwanDatabaseException;

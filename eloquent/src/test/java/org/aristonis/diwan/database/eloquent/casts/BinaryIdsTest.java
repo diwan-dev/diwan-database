@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests the UUID and ULID byte helpers, strict ULID text and null argument handling.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.casts;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;

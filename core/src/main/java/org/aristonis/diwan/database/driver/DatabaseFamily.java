@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Groups databases whose SQL and error codes behave alike.
+// outline: SQLITE, POSTGRESQL, MYSQL, SQLSERVER, ORACLE, OTHER, of
+// --- about end ---
 package org.aristonis.diwan.database.driver;
 
 import java.util.Locale;

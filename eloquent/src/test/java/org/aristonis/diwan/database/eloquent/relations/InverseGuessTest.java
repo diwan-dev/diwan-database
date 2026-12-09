@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests the guessing of inverse relation names from parent and owner models.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
 import org.aristonis.diwan.database.eloquent.exception.RelationNotFoundException;

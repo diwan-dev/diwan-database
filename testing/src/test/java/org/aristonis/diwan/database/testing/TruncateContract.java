@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Test helper that states what every truncate-mode test class must satisfy on any database.
+// --- about end ---
 package org.aristonis.diwan.database.testing;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

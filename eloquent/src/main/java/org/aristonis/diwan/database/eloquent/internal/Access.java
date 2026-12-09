@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Holds the two internal bridges that the model and relation packages register into.
+// outline: setEloquent, eloquent, setRelations, relations
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.internal;
 
 import org.aristonis.diwan.database.Internal;

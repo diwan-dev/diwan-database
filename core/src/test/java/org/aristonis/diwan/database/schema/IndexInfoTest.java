@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests the IndexInfo value holder for its constructors, equality and column lists.
+// --- about end ---
 package org.aristonis.diwan.database.schema;
 
 import static org.aristonis.diwan.database.schema.ErrorAsserts.assertCode;

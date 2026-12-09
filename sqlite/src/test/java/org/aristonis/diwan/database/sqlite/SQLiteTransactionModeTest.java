@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Tests transaction modes under contention: immediate, deferred, rollback and busy
+//   timeouts.
+// --- about end ---
 package org.aristonis.diwan.database.sqlite;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

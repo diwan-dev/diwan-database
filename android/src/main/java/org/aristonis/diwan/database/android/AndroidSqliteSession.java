@@ -1,3 +1,8 @@
+// --- about start ---
+// desc: Runs statements, transactions and savepoints for one session over the shared Android
+//   SQLiteDatabase.
+// outline: lockWait, query, cursor, update, execute, begin, commit, rollback
+// --- about end ---
 package org.aristonis.diwan.database.android;
 
 import android.database.Cursor;

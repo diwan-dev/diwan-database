@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: The read-only list of rows that queries return.
+// outline: get, size, values, keyed, toMaps
+// --- about end ---
 package org.aristonis.diwan.database.internal;
 
 import java.util.ArrayList;

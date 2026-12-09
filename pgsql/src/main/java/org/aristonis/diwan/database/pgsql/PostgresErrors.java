@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Builds the errors of the PostgreSQL module, with codes from the database error code enum.
+// --- about end ---
 package org.aristonis.diwan.database.pgsql;
 
 import java.util.Collections;

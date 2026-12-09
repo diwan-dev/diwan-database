@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Implements the binary:uuid and binary:ulid casts, which store an identifier as 16 bytes.
+// outline: get, set, serialize
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.casts;
 
 import java.util.Map;

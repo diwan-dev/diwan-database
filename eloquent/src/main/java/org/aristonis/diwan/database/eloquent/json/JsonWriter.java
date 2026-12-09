@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Writes plain Java values as compact JSON text.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.json;
 
 import org.aristonis.diwan.database.eloquent.exception.JsonException;

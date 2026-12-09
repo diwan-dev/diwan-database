@@ -1,3 +1,8 @@
+// --- about start ---
+// desc: Implements the relation package's side of the internal bridge for eager loads and
+//   aggregates.
+// outline: addAggregate, addExistence, load, loadAggregate, loadMissing, touchOwners, resolve
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
 import java.util.Collection;

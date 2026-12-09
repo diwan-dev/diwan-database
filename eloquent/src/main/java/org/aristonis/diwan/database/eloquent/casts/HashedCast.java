@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Implements the hashed cast, which stores a string as the text the hasher returns.
+// outline: get, set
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.casts;
 
 import java.util.Map;

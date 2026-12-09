@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests global scopes and soft deletes on PostgreSQL, including scoped reads and rollback.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

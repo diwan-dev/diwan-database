@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: One condition of a partial index's WHERE clause, passed to a grammar as an attribute.
+// outline: column, kind, value, Kind
+// --- about end ---
 package org.aristonis.diwan.database.schema.grammar;
 
 import org.aristonis.diwan.database.Internal;

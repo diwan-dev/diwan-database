@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Holds the shared checks that casts run around model-supplied hooks and raw column text.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.casts;
 
 import org.aristonis.diwan.database.eloquent.Model;

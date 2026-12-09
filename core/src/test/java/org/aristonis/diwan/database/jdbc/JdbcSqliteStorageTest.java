@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests how SQLite stores date-times, zoned values, decimals and non-finite numbers.
+// --- about end ---
 package org.aristonis.diwan.database.jdbc;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Tests the conversion of instants and offset or zoned date-times to UTC micros in serial
+//   values.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

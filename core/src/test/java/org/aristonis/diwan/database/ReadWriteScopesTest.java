@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests that reads in a transaction, scope, session or bound thread stay on the write side.
+// --- about end ---
 package org.aristonis.diwan.database;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

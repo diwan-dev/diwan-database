@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests that column collation is written, reported and kept through a rebuild.
+// --- about end ---
 package org.aristonis.diwan.database.sqlite;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

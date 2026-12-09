@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests that pretend mode reports the statements it would run, with no time spent.
+// --- about end ---
 package org.aristonis.diwan.database;
 
 import org.aristonis.diwan.database.event.QueryExecuted;

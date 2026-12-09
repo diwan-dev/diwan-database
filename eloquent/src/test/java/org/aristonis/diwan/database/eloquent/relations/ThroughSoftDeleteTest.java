@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Tests hasManyThrough relations over a soft-deleting through model, hiding trashed through
+//   parents on every path.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
 import static org.aristonis.diwan.database.eloquent.ErrorAsserts.assertCode;

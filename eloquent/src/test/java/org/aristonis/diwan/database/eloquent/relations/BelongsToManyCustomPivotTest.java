@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests that pivot writes of a relation with a custom pivot class fire its model events.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

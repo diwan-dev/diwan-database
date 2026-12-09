@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests transaction lock-wait timeouts and retries against a real PostgreSQL server.
+// --- about end ---
 package org.aristonis.diwan.database.pgsql;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

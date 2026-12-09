@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Checks migration names and migrations-table names before they reach the database.
+// outline: checkName, checkTable, checkGroup
+// --- about end ---
 package org.aristonis.diwan.database.migrations.internal;
 
 import org.aristonis.diwan.database.exception.internal.MigrationErrors;

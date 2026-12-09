@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests that each column type is created with its PostgreSQL type and refusals.
+// --- about end ---
 package org.aristonis.diwan.database.pgsql;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

@@ -1,3 +1,8 @@
+// --- about start ---
+// desc: Holds the lock wait, attempt count, isolation and read-only settings of one transaction.
+// outline: none, lockWait, attempts, isolation, readOnly, withLockWait, withIsolation,
+//   withReadOnly
+// --- about end ---
 package org.aristonis.diwan.database;
 
 import org.aristonis.diwan.database.exception.internal.MigrationErrors;

@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests the migration repository's table operations and batch rules on SQLite.
+// --- about end ---
 package org.aristonis.diwan.database.migrations;
 
 import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;

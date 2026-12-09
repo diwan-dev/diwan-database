@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests that SQLite constraint violations raise their own exception and failure kind.
+// --- about end ---
 package org.aristonis.diwan.database.jdbc;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

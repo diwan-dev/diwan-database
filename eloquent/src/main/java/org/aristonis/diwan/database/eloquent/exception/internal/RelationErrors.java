@@ -1,3 +1,9 @@
+// --- about start ---
+// desc: Builds the relation-layer errors for bad relation definitions and wrong relation call
+//   arguments.
+// outline: modelKeyMissing, invalidOfmanyAlias, unknownAggregateFunction, invalidMorphTarget,
+//   invalidPivotColumn, invalidPivotClass, duplicateRelation, relationTypeMismatch
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.exception.internal;
 
 import java.util.Collections;

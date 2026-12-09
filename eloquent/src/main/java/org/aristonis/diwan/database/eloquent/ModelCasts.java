@@ -1,3 +1,8 @@
+// --- about start ---
+// desc: Applies the casts of a model when attributes are read and written, and decides dirtiness
+//   with them.
+// outline: getAttribute, setAttribute, getOriginal, getCasts, mergeCasts, hasCast
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import java.time.temporal.Temporal;

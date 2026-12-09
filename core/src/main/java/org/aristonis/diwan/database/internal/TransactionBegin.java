@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Begins the outermost transaction on a session, or a savepoint inside an external one.
+// --- about end ---
 package org.aristonis.diwan.database.internal;
 
 import org.aristonis.diwan.database.TransactionOptions;

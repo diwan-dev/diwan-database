@@ -1,3 +1,8 @@
+// --- about start ---
+// desc: Serializes a model to a map or JSON, shaped by its hidden, visible and appended
+//   attributes.
+// outline: toMap, toJson, getHidden, makeHidden, makeVisible, append, setAppends, withoutAppends
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import java.util.ArrayList;

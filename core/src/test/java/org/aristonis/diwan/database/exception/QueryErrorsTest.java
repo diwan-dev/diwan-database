@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests that query-building errors build the matching exception with the right code.
+// --- about end ---
 package org.aristonis.diwan.database.exception;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests the composite-key factory contract on PostgreSQL.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import org.aristonis.diwan.database.Connection;

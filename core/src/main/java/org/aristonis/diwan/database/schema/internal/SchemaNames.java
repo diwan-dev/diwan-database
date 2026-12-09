@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Checks table, column and index names before they reach a grammar.
+// outline: check
+// --- about end ---
 package org.aristonis.diwan.database.schema.internal;
 
 import org.aristonis.diwan.database.Internal;

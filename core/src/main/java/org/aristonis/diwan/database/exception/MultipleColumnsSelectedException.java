@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Reports that a scalar read returned a row with more than one column.
+// --- about end ---
 package org.aristonis.diwan.database.exception;
 
 import org.aristonis.diwan.database.Connection;

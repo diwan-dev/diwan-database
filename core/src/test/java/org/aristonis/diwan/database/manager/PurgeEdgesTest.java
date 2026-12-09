@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests purging a connection with an open transaction and one whose pool is dead.
+// --- about end ---
 package org.aristonis.diwan.database.manager;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

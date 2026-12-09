@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Adds the order, limit, offset and page clauses to the builder.
+// outline: orderBy, orderByDesc, latest, oldest, orderByRaw, limit, offset, forPage
+// --- about end ---
 package org.aristonis.diwan.database.query;
 
 import org.aristonis.diwan.database.Internal;

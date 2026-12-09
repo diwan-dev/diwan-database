@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Tests that reads and writes go to their own files and that schema checks use the write
+//   file.
+// --- about end ---
 package org.aristonis.diwan.database.sqlite;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

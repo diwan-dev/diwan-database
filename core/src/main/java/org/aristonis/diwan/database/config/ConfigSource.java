@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: A read-only source of string configuration values addressed by dot-separated keys.
+// outline: get, keys, require
+// --- about end ---
 package org.aristonis.diwan.database.config;
 
 import java.util.Objects;

@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests the option rules of the refresh extension that need no PostgreSQL server.
+// --- about end ---
 package org.aristonis.diwan.database.testing;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

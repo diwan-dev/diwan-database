@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests that the Android connector builds named connections over the application's helper.
+// --- about end ---
 package org.aristonis.diwan.database.android;
 
 import static org.junit.Assert.assertEquals;

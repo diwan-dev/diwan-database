@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Holds the strength and wait mode of the row lock on a select.
+// outline: strength, lockWait, timeoutMillis
+// --- about end ---
 package org.aristonis.diwan.database.query;
 
 import java.util.Objects;

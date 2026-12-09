@@ -1,3 +1,8 @@
+// --- about start ---
+// desc: Splits a SQLite create table statement into tokens and into its column and constraint
+//   parts.
+// outline: tokenize, parts, isTableConstraint, hasWord, Kind, Token
+// --- about end ---
 package org.aristonis.diwan.database.sqlite;
 
 import org.aristonis.diwan.database.Internal;

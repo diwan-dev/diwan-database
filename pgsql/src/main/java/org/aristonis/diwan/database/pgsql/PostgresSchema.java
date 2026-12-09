@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Builds a schema builder for PostgreSQL with the PostgreSQL schema grammar.
+// outline: of
+// --- about end ---
 package org.aristonis.diwan.database.pgsql;
 
 import org.aristonis.diwan.database.Connection;

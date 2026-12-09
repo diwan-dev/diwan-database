@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests how a model declares a composite key and what its key accessors answer.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

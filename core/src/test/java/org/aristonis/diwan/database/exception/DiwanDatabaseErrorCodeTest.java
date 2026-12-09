@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests the error code enum's naming, uniqueness, kinds and context keys.
+// --- about end ---
 package org.aristonis.diwan.database.exception;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

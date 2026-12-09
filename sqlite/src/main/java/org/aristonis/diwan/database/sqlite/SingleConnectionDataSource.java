@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Provides a data source over one JDBC connection, lent to one session at a time.
+// outline: getConnection, close
+// --- about end ---
 package org.aristonis.diwan.database.sqlite;
 
 import org.aristonis.diwan.database.Internal;

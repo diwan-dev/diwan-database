@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests the transaction phases a listener hears for callbacks, scopes and retries.
+// --- about end ---
 package org.aristonis.diwan.database;
 
 import org.aristonis.diwan.database.event.ConnectionListener;

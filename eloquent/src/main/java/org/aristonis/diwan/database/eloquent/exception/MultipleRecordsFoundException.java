@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Signals that a sole lookup matched more than one row.
+// outline: getCount
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.exception;
 
 import java.util.LinkedHashMap;

@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Holds the named connection configs and the name of the default one.
+// outline: builder, from, defaultConnection, connection, names
+// --- about end ---
 package org.aristonis.diwan.database.manager;
 
 import org.aristonis.diwan.database.exception.DatabaseConfigException;

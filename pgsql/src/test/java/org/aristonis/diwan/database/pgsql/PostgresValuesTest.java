@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests values written and read back on PostgreSQL under several JVM time zones.
+// --- about end ---
 package org.aristonis.diwan.database.pgsql;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

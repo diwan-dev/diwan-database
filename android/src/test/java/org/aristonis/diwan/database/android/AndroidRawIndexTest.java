@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests that raw indexes and temporary tables survive a table rebuild on Android.
+// --- about end ---
 package org.aristonis.diwan.database.android;
 
 import static org.junit.Assert.assertEquals;

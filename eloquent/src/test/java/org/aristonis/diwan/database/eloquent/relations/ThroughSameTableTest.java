@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Tests that a through relation whose tables repeat is refused, naming the relation before
+//   any query runs.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
 import static org.aristonis.diwan.database.eloquent.ErrorAsserts.assertCode;

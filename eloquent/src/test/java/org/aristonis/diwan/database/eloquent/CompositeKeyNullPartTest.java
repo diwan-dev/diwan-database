@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests that a null key column in the last row of a page stops keyset paging with a message.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import static org.aristonis.diwan.database.eloquent.FakeDb.row;

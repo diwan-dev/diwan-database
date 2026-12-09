@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests transaction settings inside a held session, with refusals under auto-commit off.
+// --- about end ---
 package org.aristonis.diwan.database.jdbc;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

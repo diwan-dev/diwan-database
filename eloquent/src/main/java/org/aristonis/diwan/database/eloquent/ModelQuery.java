@@ -1,3 +1,8 @@
+// --- about start ---
+// desc: Is the entry point of one model class: it makes instances and starts Eloquent builder
+//   queries.
+// outline: of, on, using, events, make, query, all, find
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import org.aristonis.diwan.database.eloquent.ModelEvents;

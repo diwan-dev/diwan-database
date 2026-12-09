@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests that a session leaving a transaction open keeps its connection out of the pool.
+// --- about end ---
 package org.aristonis.diwan.database.pgsql;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

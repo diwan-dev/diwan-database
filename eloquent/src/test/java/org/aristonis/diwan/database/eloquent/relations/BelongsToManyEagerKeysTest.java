@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests eager key chunking for belongsToMany on SQLite, with bound and inline keys.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

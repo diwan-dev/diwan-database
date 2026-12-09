@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Splits a SQLite script into its single statements.
+// outline: split
+// --- about end ---
 package org.aristonis.diwan.database.driver.sqlite;
 
 import java.util.ArrayList;

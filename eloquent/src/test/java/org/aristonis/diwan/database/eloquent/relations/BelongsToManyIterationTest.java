@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests chunk, each, lazy and cursor iteration of a belongsToMany relation.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
 import static org.aristonis.diwan.database.eloquent.ErrorAsserts.assertCode;

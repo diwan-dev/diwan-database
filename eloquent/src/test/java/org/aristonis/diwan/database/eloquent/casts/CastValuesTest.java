@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests the value conversions used by the casts: decimal, long, BigDecimal and boolean.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.casts;
 
 import static org.aristonis.diwan.database.eloquent.ErrorAsserts.assertCode;

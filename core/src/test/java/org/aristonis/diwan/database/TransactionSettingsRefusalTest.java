@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests that isolation and read-only are refused on nested or externally begun transactions.
+// --- about end ---
 package org.aristonis.diwan.database;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

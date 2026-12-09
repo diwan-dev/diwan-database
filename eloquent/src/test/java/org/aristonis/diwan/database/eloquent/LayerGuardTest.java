@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests the layer chain: plain attribute behaviour without casts, and file size limits.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import static org.aristonis.diwan.database.eloquent.FakeDb.row;

@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Tests that each column type maps to its SQLite type, with defaults, increments and enum
+//   refusals.
+// --- about end ---
 package org.aristonis.diwan.database.sqlite;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

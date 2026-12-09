@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests the events of a transaction the caller owns, where Diwan only has a savepoint.
+// --- about end ---
 package org.aristonis.diwan.database;
 
 import org.aristonis.diwan.database.exception.DiwanDatabaseException;

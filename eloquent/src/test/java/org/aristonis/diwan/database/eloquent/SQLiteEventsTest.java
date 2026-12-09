@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Tests model events on SQLite: lifecycle order, vetoes, rollback after a listener write,
+//   retrieved and quiet writes.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import java.sql.SQLException;

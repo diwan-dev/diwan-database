@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Processes PostgreSQL query results, including the generated key of an insert.
+// outline: PostgresProcessor, processInsertGetId
+// --- about end ---
 package org.aristonis.diwan.database.pgsql;
 
 import java.util.List;

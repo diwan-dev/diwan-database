@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Builds the connection, query factory and schema builder of one kind of database.
+// outline: driver, connect, query, schema
+// --- about end ---
 package org.aristonis.diwan.database.manager;
 
 import org.aristonis.diwan.database.exception.DatabaseConfigException;

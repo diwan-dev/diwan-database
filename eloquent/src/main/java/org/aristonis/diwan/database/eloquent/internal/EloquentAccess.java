@@ -1,3 +1,9 @@
+// --- about start ---
+// desc: Declares the calls the relation package makes into the model package's package-private
+//   members.
+// outline: newCollection, copy, aliases, touches, fireSaved, swapFactory, compositeKeyOf,
+//   autoload
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.internal;
 
 import org.aristonis.diwan.database.Internal;

@@ -1,3 +1,8 @@
+// --- about start ---
+// desc: Declares what the one-of-many join needs from the relation it joins.
+// outline: filterOneOfManySubQuery, oneOfManyAlias, oneOfManyPartition, prepareOneOfManySubQuery,
+//   relatedQualifier
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
 import java.util.List;

@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests the encrypted casts on a model: null handling, storage, serialization and failures.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import static org.aristonis.diwan.database.eloquent.ErrorAsserts.assertCode;

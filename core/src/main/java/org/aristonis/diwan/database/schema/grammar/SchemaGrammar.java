@@ -1,3 +1,8 @@
+// --- about start ---
+// desc: Turns a blueprint into SQL for one database; each database module extends it.
+// outline: compile, compileCommand, compileCreate, compileAdd, compileDrop, compileRename,
+//   compileChange, checkSql
+// --- about end ---
 package org.aristonis.diwan.database.schema.grammar;
 
 import java.util.ArrayList;

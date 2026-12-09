@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Declares the index, key, check, drop and rename commands of a blueprint.
+// outline: foreignId, index, unique, primary, foreign, dropIndex, check, renameColumn
+// --- about end ---
 package org.aristonis.diwan.database.schema;
 
 import org.aristonis.diwan.database.Expression;

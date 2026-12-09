@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Turns SQLite query_only on for a read-only transaction and off when it ends.
+// outline: guard
+// --- about end ---
 package org.aristonis.diwan.database.jdbc;
 
 import java.sql.Connection;

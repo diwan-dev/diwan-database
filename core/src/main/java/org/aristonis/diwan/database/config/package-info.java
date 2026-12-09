@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Reads configuration values through one small interface shared by all config adapters.
+// --- about end ---
 /**
  * Reads configuration values through one small interface, so the same code runs on a server, on
  * Android and in a test.

@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Tests that a relation built over key lists needs at least two column pairs and refuses
+//   fewer.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
 import static org.aristonis.diwan.database.eloquent.ErrorAsserts.assertCode;

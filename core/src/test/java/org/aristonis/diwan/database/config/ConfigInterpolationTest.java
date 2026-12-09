@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Tests that config values with ${name} references are resolved from the source, with
+//   fallbacks and literal escapes.
+// --- about end ---
 package org.aristonis.diwan.database.config;
 
 import java.util.Optional;

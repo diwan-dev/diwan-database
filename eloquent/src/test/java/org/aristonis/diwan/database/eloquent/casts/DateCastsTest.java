@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests the date and time casts: dirty checks, storage forms and round trips.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.casts;
 
 import org.aristonis.diwan.database.eloquent.exception.InvalidCastException;

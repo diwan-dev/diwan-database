@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Tests that index column order, descending order and collation are written and kept
+//   through rebuilds.
+// --- about end ---
 package org.aristonis.diwan.database.sqlite;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

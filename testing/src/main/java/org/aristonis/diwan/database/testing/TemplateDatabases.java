@@ -1,3 +1,8 @@
+// --- about start ---
+// desc: Runs the template-mode lifecycle of each test: prepares the run, gives each test a copy,
+//   removes it.
+// outline: close
+// --- about end ---
 package org.aristonis.diwan.database.testing;
 
 import java.util.concurrent.atomic.AtomicLong;

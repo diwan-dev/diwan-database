@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests that a manager-backed resolver builds each connection when a model first reaches it.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import static org.aristonis.diwan.database.eloquent.FakeDb.row;

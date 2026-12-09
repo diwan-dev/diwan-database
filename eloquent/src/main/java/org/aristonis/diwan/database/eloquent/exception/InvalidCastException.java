@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Signals that a cast could not be parsed, applied or reversed for a model attribute.
+// outline: getModelClass, getKey, getCastName
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.exception;
 
 import java.util.LinkedHashMap;

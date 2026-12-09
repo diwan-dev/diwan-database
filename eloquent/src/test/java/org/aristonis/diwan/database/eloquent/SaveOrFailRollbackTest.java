@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests that saveOrFail puts the model back as it was when its transaction rolls back.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import static org.aristonis.diwan.database.eloquent.FakeDb.row;

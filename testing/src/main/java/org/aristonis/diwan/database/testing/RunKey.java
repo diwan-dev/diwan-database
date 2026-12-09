@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Identifies one owner object in the root store by identity.
+// --- about end ---
 package org.aristonis.diwan.database.testing;
 
 /** A root-store key: one owner object, compared by identity, and what is recorded for it. */

@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Reads the PostgreSQL server version, for the checks that depend on it.
+// --- about end ---
 package org.aristonis.diwan.database.pgsql;
 
 import org.aristonis.diwan.database.Connection;

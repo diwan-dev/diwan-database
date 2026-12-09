@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests PostgreSQL connector URL building, options and migration lock naming.
+// --- about end ---
 package org.aristonis.diwan.database.pgsql;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;

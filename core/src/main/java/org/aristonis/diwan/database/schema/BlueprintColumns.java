@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Declares the column types of a blueprint, one method per type.
+// outline: id, string, decimal, instant, timestamps, json, integer, binary
+// --- about end ---
 package org.aristonis.diwan.database.schema;
 
 import java.util.ArrayList;

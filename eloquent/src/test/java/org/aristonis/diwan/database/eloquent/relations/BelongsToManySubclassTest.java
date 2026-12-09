@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests that overridden hooks of a belongsToMany subclass replace the default behaviour.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

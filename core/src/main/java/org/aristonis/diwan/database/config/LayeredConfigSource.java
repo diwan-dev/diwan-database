@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Reads configuration from several sources, taking the first layer that has a key.
+// outline: of, get, keys
+// --- about end ---
 package org.aristonis.diwan.database.config;
 
 import java.util.ArrayList;

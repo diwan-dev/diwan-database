@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests that exact integer values in a raw where list are inlined and others refused.
+// --- about end ---
 package org.aristonis.diwan.database.query;
 
 import org.aristonis.diwan.database.Expression;

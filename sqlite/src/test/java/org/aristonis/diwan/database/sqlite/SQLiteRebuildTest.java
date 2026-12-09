@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Tests that table rebuilds keep rows, indexes, keys and counters across add, drop and
+//   rename changes.
+// --- about end ---
 package org.aristonis.diwan.database.sqlite;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

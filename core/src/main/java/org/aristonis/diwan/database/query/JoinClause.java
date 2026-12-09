@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Holds the conditions of one join, built like a where clause that compiles after on.
+// outline: on, orOn, where, orWhere, whereNull, whereIn, getType, getTable
+// --- about end ---
 package org.aristonis.diwan.database.query;
 
 import org.aristonis.diwan.database.Expression;

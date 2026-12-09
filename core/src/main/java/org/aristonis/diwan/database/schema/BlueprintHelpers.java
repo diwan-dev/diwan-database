@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Adds the helper columns of a blueprint: ids, soft deletes, morphs and drops.
+// outline: uuid, ulid, softDeletes, rememberToken, morphs, nullableMorphs, dropSoftDeletes
+// --- about end ---
 package org.aristonis.diwan.database.schema;
 
 import org.aristonis.diwan.database.exception.DiwanDatabaseException;

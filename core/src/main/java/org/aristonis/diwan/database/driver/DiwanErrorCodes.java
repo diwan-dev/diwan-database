@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Maps a failure kind to its stable Diwan error code.
+// outline: UNKNOWN, LOCK_WAIT_RESERVED, codeOf, kindOf
+// --- about end ---
 package org.aristonis.diwan.database.driver;
 
 import java.util.Optional;

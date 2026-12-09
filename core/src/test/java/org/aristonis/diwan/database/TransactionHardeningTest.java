@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Tests transaction hardening: scope cleanup, callback connection refusal and
+//   deadlock retries.
+// --- about end ---
 package org.aristonis.diwan.database;
 
 import org.aristonis.diwan.database.exception.DiwanDatabaseException;

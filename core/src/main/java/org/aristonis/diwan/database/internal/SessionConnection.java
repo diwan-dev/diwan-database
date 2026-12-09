@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: A connection held to one driver session for the life of a session callback.
+// outline: transaction, beginTransaction, pretend, exactDecimalDigits, transactionLevel
+// --- about end ---
 package org.aristonis.diwan.database.internal;
 
 import org.aristonis.diwan.database.Connection;

@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Tests the driver-manager data source for masked string form, unknown URL failure and
+//   unwrap.
+// --- about end ---
 package org.aristonis.diwan.database.jdbc;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

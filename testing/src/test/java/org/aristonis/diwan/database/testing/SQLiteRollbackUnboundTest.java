@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests rollback mode against a SQLite file with transactions not bound to the thread.
+// --- about end ---
 package org.aristonis.diwan.database.testing;
 
 import org.aristonis.diwan.database.Connection;

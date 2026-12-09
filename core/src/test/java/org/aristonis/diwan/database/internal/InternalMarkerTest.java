@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests that every public class in the internal package carries the internal marker.
+// --- about end ---
 package org.aristonis.diwan.database.internal;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

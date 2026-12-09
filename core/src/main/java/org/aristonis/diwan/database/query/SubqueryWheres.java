@@ -1,3 +1,8 @@
+// --- about start ---
+// desc: Adds where conditions that compare with a subquery, with in and exists subqueries, and row
+//   values.
+// outline: whereIn, whereNotIn, whereExists, whereNotExists, whereRowValues, orWhereRowValues
+// --- about end ---
 package org.aristonis.diwan.database.query;
 
 import org.aristonis.diwan.database.Expression;

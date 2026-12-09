@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests migration checksums: stability across line endings and refusal of edited migrations.
+// --- about end ---
 package org.aristonis.diwan.database.migrations;
 
 import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;

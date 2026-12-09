@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Tests that a global scope changing eager loads, casts, aggregates or the row hook is
+//   refused by every terminal.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import org.aristonis.diwan.database.eloquent.EloquentAggregates;

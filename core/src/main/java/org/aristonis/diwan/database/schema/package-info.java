@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Describes table building with a Blueprint and running it through a Schema.
+// --- about end ---
 /**
  * Schema building: describe tables with a {@link org.aristonis.diwan.database.schema.Blueprint}
  * and run them through a {@link org.aristonis.diwan.database.schema.Schema}.

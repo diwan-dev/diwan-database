@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Saves or creates a related model and links it to the parent in the join table.
+// outline: create, createOrFirst, firstOrCreate, save, saveMany, updateOrCreate
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
 import java.util.ArrayList;

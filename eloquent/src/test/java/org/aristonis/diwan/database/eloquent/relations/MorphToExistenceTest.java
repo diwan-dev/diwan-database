@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests whereHasMorph and hasMorph existence queries on morph-to relations.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
 import static org.aristonis.diwan.database.eloquent.ErrorAsserts.assertCode;

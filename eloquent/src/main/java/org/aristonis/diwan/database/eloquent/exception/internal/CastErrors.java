@@ -1,3 +1,8 @@
+// --- about start ---
+// desc: Builds the cast-layer errors, one factory method per error code.
+// outline: invalidCastDefinition, castHookMissing, castNotResolved, invalidBinaryId,
+//   valueNotConvertible, invalidCastColumns
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.exception.internal;
 
 import java.util.Collections;

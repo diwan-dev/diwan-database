@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests union SQL against golden strings.
+// --- about end ---
 package org.aristonis.diwan.database.query;
 
 import static org.aristonis.diwan.database.query.RecordingConnection.row;

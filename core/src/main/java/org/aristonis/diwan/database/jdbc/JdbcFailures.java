@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Translates JDBC failures into driver exceptions without exposing database text.
+// outline: translate
+// --- about end ---
 package org.aristonis.diwan.database.jdbc;
 
 import java.sql.SQLException;

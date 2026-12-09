@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Tests how pivot rows are built, what they report, and the guards that refuse writes
+//   without a key value.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
 import static org.aristonis.diwan.database.eloquent.ErrorAsserts.assertCode;

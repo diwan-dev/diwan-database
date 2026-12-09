@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Reports a schema change in a transaction that needs foreign key enforcement off, which
+//   must be set before the transaction starts.
+// --- about end ---
 package org.aristonis.diwan.database.exception;
 
 import java.util.LinkedHashMap;

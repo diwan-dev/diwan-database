@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Keeps the named savepoints of one JDBC session and which of them survive a rollback or
+//   release.
+// --- about end ---
 package org.aristonis.diwan.database.jdbc;
 
 import java.sql.Savepoint;

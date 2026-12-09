@@ -1,3 +1,8 @@
+// --- about start ---
+// desc: Connects Diwan to Android's SQLite through a helper the application supplies, as driver
+//   android.
+// outline: DRIVER, of, driver, connect, lock, query, schema
+// --- about end ---
 package org.aristonis.diwan.database.android;
 
 import android.database.sqlite.SQLiteOpenHelper;

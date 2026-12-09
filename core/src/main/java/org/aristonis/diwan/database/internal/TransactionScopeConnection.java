@@ -1,3 +1,8 @@
+// --- about start ---
+// desc: Implements the transaction scope: the outer level owns the session, deeper levels own
+//   savepoints.
+// outline: commit, close
+// --- about end ---
 package org.aristonis.diwan.database.internal;
 
 import org.aristonis.diwan.database.event.TransactionPhase;

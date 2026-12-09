@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Converts values SQLite has no type for into the text that SQLite drivers store.
+// outline: toStorage, refuseNonFinite
+// --- about end ---
 package org.aristonis.diwan.database.driver.sqlite;
 
 import org.aristonis.diwan.database.exception.DiwanDatabaseException;

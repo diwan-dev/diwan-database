@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Tests the public read methods of each relation kind: the finders, iterators and pages per
+//   kind.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;

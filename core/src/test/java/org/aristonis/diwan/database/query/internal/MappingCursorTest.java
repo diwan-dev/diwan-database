@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests the single-use mapping cursor: iteration, streams, failures and closing.
+// --- about end ---
 package org.aristonis.diwan.database.query.internal;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

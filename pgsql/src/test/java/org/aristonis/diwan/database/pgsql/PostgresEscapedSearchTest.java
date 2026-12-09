@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests escaped LIKE search patterns, case modes and boolean options on PostgreSQL.
+// --- about end ---
 package org.aristonis.diwan.database.pgsql;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

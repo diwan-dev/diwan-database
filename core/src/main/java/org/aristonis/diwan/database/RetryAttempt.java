@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Describes one failed run that will be run again, for a retry policy to judge.
+// outline: kind, failure, attempt, maxAttempts
+// --- about end ---
 package org.aristonis.diwan.database;
 
 import org.aristonis.diwan.database.exception.internal.ConnectionErrors;

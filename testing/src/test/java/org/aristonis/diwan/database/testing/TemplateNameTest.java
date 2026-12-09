@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Tests that template-mode database names are stable per migration list and safe
+//   identifiers.
+// --- about end ---
 package org.aristonis.diwan.database.testing;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

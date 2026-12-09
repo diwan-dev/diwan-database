@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Tests that reads route to the read driver and writes and other statements to the
+//   write driver.
+// --- about end ---
 package org.aristonis.diwan.database;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

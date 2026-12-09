@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests collation names, the portable mapping and refusals for unmapped collations.
+// --- about end ---
 package org.aristonis.diwan.database.schema;
 
 import static org.aristonis.diwan.database.schema.ErrorAsserts.assertCode;

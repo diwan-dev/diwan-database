@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Tests several total-time handlers on one connection, including one that reads
+//   the query log.
+// --- about end ---
 package org.aristonis.diwan.database;
 
 import org.aristonis.diwan.database.event.ConnectionEvents;

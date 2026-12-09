@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Runs the page loops behind the chunk and lazy methods, each page on a fresh copy of a
+//   snapshot.
+// --- about end ---
 package org.aristonis.diwan.database.query;
 
 import java.util.Collections;

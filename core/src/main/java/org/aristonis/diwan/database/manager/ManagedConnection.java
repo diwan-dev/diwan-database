@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Holds one named connection of a DatabaseManager, built on first use and closed once.
+// --- about end ---
 package org.aristonis.diwan.database.manager;
 
 import java.util.Objects;

@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Test helper that defines the managers, migrations and data sources of the PostgreSQL
+//   template tests.
+// --- about end ---
 package org.aristonis.diwan.database.testing;
 
 import java.lang.reflect.InvocationTargetException;

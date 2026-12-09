@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Documents the internal bridges between the Eloquent packages.
+// --- about end ---
 /**
  * Internal bridges between the Eloquent packages: not API, and may change in any release.
  *

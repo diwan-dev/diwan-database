@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Holds the one root JDBC connection of a template run and lends it to the run's copies.
+// outline: open, close
+// --- about end ---
 package org.aristonis.diwan.database.testing;
 
 import java.sql.SQLException;

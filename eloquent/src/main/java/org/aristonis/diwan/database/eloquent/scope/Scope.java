@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Defines a query constraint that applies to every query on a model.
+// outline: apply, extend
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.scope;
 
 import org.aristonis.diwan.database.eloquent.EloquentBuilder;

@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests helper: a SQLite connection source that records the SQL statements sent through it.
+// --- about end ---
 package org.aristonis.diwan.database.jdbc;
 
 import java.io.PrintWriter;

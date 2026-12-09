@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Adds inner, left, right and cross joins on a table or a subquery to the builder.
+// outline: join, joinWhere, joinSub, leftJoin, rightJoin, crossJoin, crossJoinSub
+// --- about end ---
 package org.aristonis.diwan.database.query;
 
 import org.aristonis.diwan.database.Expression;

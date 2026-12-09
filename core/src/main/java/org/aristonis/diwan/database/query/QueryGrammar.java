@@ -1,3 +1,8 @@
+// --- about start ---
+// desc: Compiles a builder into SQL for one database and holds the quoting helpers.
+// outline: compileSelect, compileInsert, compileUpdate, compileDelete, compileTruncate,
+//   prepareBindings, substituteBindingsIntoRawSql, escape
+// --- about end ---
 package org.aristonis.diwan.database.query;
 
 import org.aristonis.diwan.database.Expression;

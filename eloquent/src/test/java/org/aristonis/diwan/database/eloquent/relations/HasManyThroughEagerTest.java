@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Tests eager loading of a hasManyThrough relation: matching, the hidden through key and
+//   refusals.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
 import static org.aristonis.diwan.database.eloquent.ErrorAsserts.assertCode;

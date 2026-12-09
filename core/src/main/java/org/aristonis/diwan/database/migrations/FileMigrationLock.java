@@ -1,3 +1,8 @@
+// --- about start ---
+// desc: Keeps two processes from migrating one file-based database, using an operating system lock
+//   file beside it.
+// outline: FileMigrationLock, acquire, release
+// --- about end ---
 package org.aristonis.diwan.database.migrations;
 
 import org.aristonis.diwan.database.exception.internal.MigrationErrors;

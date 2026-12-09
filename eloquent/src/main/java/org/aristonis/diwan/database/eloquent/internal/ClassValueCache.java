@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Implements the per-class cache on top of ClassValue, storing each value on its class.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.internal;
 
 import java.util.function.Function;

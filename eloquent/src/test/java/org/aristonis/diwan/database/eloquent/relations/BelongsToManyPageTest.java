@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests offset, simple and cursor pagination of a belongsToMany relation.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
 import static org.aristonis.diwan.database.eloquent.ErrorAsserts.assertCode;

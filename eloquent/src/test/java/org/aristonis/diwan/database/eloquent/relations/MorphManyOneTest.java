@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests that the one-row read of a morph-many relation keeps its clauses once.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

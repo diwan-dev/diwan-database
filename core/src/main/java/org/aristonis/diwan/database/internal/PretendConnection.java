@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Records every statement as a logged query instead of sending it, and opens no session.
+// outline: pretend, transaction, beginTransaction, withStatementLockWait
+// --- about end ---
 package org.aristonis.diwan.database.internal;
 
 import org.aristonis.diwan.database.LoggedQuery;

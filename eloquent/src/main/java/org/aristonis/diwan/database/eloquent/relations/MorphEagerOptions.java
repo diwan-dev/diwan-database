@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Holds the eager options of one morph-to model class, such as relations and counts to load.
+// outline: constrain, morphWith, morphWithCount
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
 import java.util.ArrayList;

@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests that groupWheresAt regroups only the where list, adding parentheses where needed.
+// --- about end ---
 package org.aristonis.diwan.database.query;
 
 import static org.aristonis.diwan.database.query.ErrorAsserts.assertCode;

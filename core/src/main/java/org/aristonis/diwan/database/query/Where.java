@@ -1,3 +1,8 @@
+// --- about start ---
+// desc: Defines one condition of a where clause, as the builder records it and the grammar
+//   compiles it.
+// outline: Basic, Raw, Like, In, Null, Between, DateBased, Nested
+// --- about end ---
 package org.aristonis.diwan.database.query;
 
 import org.aristonis.diwan.database.Expression;

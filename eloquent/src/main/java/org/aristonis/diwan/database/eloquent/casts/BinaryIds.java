@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Builds the 16 bytes that a binary cast stores for an identifier, for use in where clauses.
+// outline: uuidBytes, ulidBytes
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.casts;
 
 import java.nio.ByteBuffer;

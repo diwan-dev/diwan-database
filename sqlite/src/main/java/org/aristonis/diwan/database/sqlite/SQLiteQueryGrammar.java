@@ -1,3 +1,9 @@
+// --- about start ---
+// desc: Compiles query builder statements into SQLite SQL, including upserts, locks and
+//   truncation.
+// outline: eagerKeyChunkSize, inlineKeyChunkSize, getOperators, compileUpsert, compileUpdate,
+//   compileDelete, compileTruncate, prepareBindings
+// --- about end ---
 package org.aristonis.diwan.database.sqlite;
 
 import java.time.Instant;

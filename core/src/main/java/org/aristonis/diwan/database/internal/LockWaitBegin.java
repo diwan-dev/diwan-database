@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Starts the outermost transaction of a session with its per-transaction settings, and
+//   restores them.
+// --- about end ---
 package org.aristonis.diwan.database.internal;
 
 import java.util.ArrayList;

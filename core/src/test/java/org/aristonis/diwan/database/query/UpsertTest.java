@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests the SQL and bindings of upsert and updateOrInsert over the shared upsert form.
+// --- about end ---
 package org.aristonis.diwan.database.query;
 
 import org.aristonis.diwan.database.Expression;

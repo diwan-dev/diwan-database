@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests the wording of driver failure messages, including the code, key and column suffixes.
+// --- about end ---
 package org.aristonis.diwan.database.driver;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

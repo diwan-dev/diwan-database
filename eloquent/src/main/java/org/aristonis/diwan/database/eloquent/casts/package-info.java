@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Describes the eloquent casts package: the cast contract and the built-in casts.
+// --- about end ---
 /**
  * Attribute casts for Eloquent models: the cast contract and the built-in casts.
  *

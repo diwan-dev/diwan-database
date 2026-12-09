@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Defines one registered listener and the deferred and routed wrappers that carry it.
+// outline: handle, isDeferred, afterCommit, canDefer, deferredObserver, Deferred, Routed
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import org.aristonis.diwan.database.Internal;

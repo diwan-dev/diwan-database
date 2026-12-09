@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Holds the settings fixed by the connection builder and the events shared by the
+//   connection family.
+// --- about end ---
 package org.aristonis.diwan.database.internal;
 
 import org.aristonis.diwan.database.Internal;

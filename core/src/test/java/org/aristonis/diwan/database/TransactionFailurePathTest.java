@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Tests that failures while a transaction starts or ends leave the connection
+//   clean or drop the session.
+// --- about end ---
 package org.aristonis.diwan.database;
 
 import org.aristonis.diwan.database.driver.DriverFailureKind;

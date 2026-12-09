@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Signals that text is not valid JSON or that a value cannot be written as JSON.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.exception;
 
 import java.util.Collections;

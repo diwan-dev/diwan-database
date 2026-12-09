@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Runs relation actions on a loaded model, such as loading aggregates and touching owners.
+// outline: loadCount, loadMax, loadExists, loadAggregate, touchOwners, withoutTouching, push
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import java.util.ArrayList;

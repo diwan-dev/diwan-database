@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests composite-key finders, deletes and key clauses on SQLite that once hit wrong rows.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

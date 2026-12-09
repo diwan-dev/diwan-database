@@ -1,3 +1,8 @@
+// --- about start ---
+// desc: Test helper that starts one throwaway PostgreSQL cluster per test JVM and gives each
+//   caller a fresh database.
+// outline: PostgresServer, newDatabase, newDatabaseName, dataSource
+// --- about end ---
 package org.aristonis.diwan.database.pgsql.fixtures;
 
 import java.io.ByteArrayOutputStream;

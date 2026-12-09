@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Tests that the config exception carries its invalid-config code with the connection and
+//   key given.
+// --- about end ---
 package org.aristonis.diwan.database.exception;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

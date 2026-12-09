@@ -1,3 +1,8 @@
+// --- about start ---
+// desc: Implements the inverse of a morph relation, where a type column and an id column name the
+//   owner.
+// outline: associate, dissociate, getMorphType, getResults, touch, withDefault
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
 import java.util.ArrayList;

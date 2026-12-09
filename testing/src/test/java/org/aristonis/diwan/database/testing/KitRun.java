@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Test helper that runs fixture test classes through the test engine as one root store.
+// --- about end ---
 package org.aristonis.diwan.database.testing;
 
 import static org.junit.platform.engine.discovery.DiscoverySelectors.selectClass;

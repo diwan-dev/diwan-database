@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Holds one row of the migrations table: a migration that ran, its batch and its checksum.
+// outline: name, batch, checksum
+// --- about end ---
 package org.aristonis.diwan.database.migrations;
 
 import org.aristonis.diwan.database.exception.internal.MigrationErrors;

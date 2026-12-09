@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests how related models read through belongsToMany serialize, with their pivot data.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

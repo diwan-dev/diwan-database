@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Provides the find-or-create methods of the through relations.
+// outline: findOrNew, firstOrCreate, firstOrNew, updateOrCreate, createOrFirst
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
 import java.util.Collections;

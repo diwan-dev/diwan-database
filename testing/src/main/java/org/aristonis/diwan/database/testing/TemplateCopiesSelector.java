@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Chooses the template copy engine of a run from the database its root connection is on.
+// --- about end ---
 package org.aristonis.diwan.database.testing;
 
 import org.aristonis.diwan.database.exception.DiwanDatabaseException;

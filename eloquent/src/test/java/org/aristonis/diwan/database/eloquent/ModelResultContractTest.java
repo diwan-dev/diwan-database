@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests that every model result is an Enumerable: collections, key lists and cursors.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

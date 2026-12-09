@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Mutes model events on the current thread for withoutEvents, counting nested calls.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 /**

@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: One schema change, applied by up and undone by down.
+// outline: name, up, down, withinTransaction, shouldRun, checksum
+// --- about end ---
 package org.aristonis.diwan.database.migrations;
 
 import org.aristonis.diwan.database.exception.MigrationChecksumException;

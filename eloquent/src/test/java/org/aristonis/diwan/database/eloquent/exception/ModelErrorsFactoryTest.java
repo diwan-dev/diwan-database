@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests the model error factories: code, kind, context and message of each error.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.exception;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

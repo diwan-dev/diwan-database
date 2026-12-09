@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Decides whether a failed call is run again, set on the connection builder.
+// outline: DEFAULT, NEVER, shouldRetry
+// --- about end ---
 package org.aristonis.diwan.database;
 
 /**

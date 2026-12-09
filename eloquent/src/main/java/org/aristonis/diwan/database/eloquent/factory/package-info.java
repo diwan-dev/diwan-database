@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Documents the model factories package.
+// --- about end ---
 /**
  * Model factories: build models, or insert rows, from a base definition and layered states.
  *

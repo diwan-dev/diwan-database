@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests the model-not-found, multiple-records and mass-assignment errors.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.exception;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

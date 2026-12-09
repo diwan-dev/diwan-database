@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests the JDBC connection against SQLite for reads, writes, row counts and binding types.
+// --- about end ---
 package org.aristonis.diwan.database.jdbc;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;

@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Adds the whereBelongsTo condition that matches the builder's foreign key to the owners'
+//   keys.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
 import java.util.ArrayList;

@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests when a cursor reopens on a new session after its connection is lost.
+// --- about end ---
 package org.aristonis.diwan.database;
 
 import static org.aristonis.diwan.database.FakeDriver.failure;

@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Adds relation existence conditions such as has and whereHas to a query.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
 import org.aristonis.diwan.database.eloquent.exception.RelationNotFoundException;

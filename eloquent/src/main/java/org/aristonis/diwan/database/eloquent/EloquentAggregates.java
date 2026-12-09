@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Adds relation aggregate methods to the Eloquent builder as correlated subselect columns.
+// outline: withCount, withExists, withMax, withMin, withSum, withAvg, withAggregate, withCasts
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import org.aristonis.diwan.database.Internal;

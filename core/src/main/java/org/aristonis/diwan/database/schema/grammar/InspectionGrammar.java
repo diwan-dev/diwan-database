@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Builds the queries and listings that read a database's schema.
+// outline: indexes, columns, foreignKeys, compileTableExists, compileTables, compileViews
+// --- about end ---
 package org.aristonis.diwan.database.schema.grammar;
 
 import java.util.List;

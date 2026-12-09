@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Runs statements and transaction commands on one physical connection.
+// outline: query, cursor, update, execute, begin, commit, rollback, close
+// --- about end ---
 package org.aristonis.diwan.database.driver;
 
 import org.aristonis.diwan.database.exception.internal.ConnectionErrors;

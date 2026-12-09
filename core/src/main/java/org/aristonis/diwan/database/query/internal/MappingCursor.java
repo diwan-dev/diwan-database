@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Implements the query cursor by reading driver rows through a mapper.
+// outline: iterator, stream, map, close, isClosed
+// --- about end ---
 package org.aristonis.diwan.database.query.internal;
 
 import java.util.Iterator;

@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests the ColumnInfo value holder for optional fields, equality and string form.
+// --- about end ---
 package org.aristonis.diwan.database.schema;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

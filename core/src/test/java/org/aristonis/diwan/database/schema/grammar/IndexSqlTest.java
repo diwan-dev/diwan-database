@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests the SQL written for index parts, collations, conditions and literal numbers.
+// --- about end ---
 package org.aristonis.diwan.database.schema.grammar;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

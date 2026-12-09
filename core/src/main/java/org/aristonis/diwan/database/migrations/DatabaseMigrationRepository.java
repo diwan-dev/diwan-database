@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Keeps the migrations table through a Schema and its connection.
+// outline: on, group, getRan, getMigrations, log, setChecksum, delete, createRepository
+// --- about end ---
 package org.aristonis.diwan.database.migrations;
 
 import org.aristonis.diwan.database.exception.internal.ConnectionErrors;

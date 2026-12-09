@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests that SQL run inside a listener fires no events and is not written to the query log.
+// --- about end ---
 package org.aristonis.diwan.database;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

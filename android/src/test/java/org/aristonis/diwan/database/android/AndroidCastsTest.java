@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests casts over Android's SQLiteDatabase: stored forms read back and save as expected.
+// --- about end ---
 package org.aristonis.diwan.database.android;
 
 import static org.junit.Assert.assertArrayEquals;

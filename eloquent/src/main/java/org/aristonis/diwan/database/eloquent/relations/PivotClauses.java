@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Declares the conditions on the pivot table of a many-to-many relation.
+// outline: orWherePivot, orderByPivot, wherePivot, wherePivotIn, withPivotValue
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
 import java.util.ArrayList;

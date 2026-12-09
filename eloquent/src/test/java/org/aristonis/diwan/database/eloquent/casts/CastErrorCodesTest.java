@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests the error codes that cast failures carry for bad stored and input values.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.casts;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Times the three ways of giving a test a clean PostgreSQL database.
+// --- about end ---
 package org.aristonis.diwan.database.testing;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

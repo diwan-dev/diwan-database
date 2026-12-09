@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Tests that firstOrCreate and updateOrCreate on a many-to-many relation match only
+//   untrashed related rows.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
 import org.aristonis.diwan.database.Rows;

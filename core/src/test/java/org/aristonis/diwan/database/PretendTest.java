@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests that pretend mode records statements and bindings without touching the database.
+// --- about end ---
 package org.aristonis.diwan.database;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

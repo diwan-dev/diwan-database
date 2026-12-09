@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Builds the SQL for one migrations table, seen from one group.
+// outline: isReadable, ran, latest, log, group, checksums, setChecksum, delete
+// --- about end ---
 package org.aristonis.diwan.database.migrations.internal;
 
 import java.util.Arrays;

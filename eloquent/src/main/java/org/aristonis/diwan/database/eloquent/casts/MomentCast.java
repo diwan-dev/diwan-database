@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Implements the datetime, datetime:F and timestamp casts, which read and write moments.
+// outline: get, set, compare, serialize
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.casts;
 
 import org.aristonis.diwan.database.eloquent.exception.InvalidCastException;

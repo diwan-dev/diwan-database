@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests cursors over a connection: streaming, early close, failures and session release.
+// --- about end ---
 package org.aristonis.diwan.database;
 
 import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;

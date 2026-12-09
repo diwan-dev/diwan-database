@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Tests the order and fate of transaction callbacks across commit, rollback and savepoint
+//   levels.
+// --- about end ---
 package org.aristonis.diwan.database.internal;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

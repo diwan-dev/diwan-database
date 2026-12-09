@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Adapts any JDBC data source to the Diwan Database driver interface.
+// --- about end ---
 /**
  * Adapts any JDBC data source to the Diwan Database driver interface.
  *

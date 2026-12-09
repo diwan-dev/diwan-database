@@ -1,3 +1,8 @@
+// --- about start ---
+// desc: Holds the global scopes, local scopes and soft-delete filters of the Eloquent builder.
+// outline: withGlobalScope, withoutGlobalScope, withoutGlobalScopes, scope, scopes, withTrashed,
+//   withoutTrashed, onlyTrashed
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import org.aristonis.diwan.database.eloquent.exception.internal.ModelErrors;

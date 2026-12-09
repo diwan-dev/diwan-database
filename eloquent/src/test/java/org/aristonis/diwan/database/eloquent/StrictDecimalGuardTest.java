@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Tests the strict decimal cast on a connection that keeps 15 digits exactly, as SQLite
+//   does.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import static org.aristonis.diwan.database.eloquent.FakeDb.row;

@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests that a composite-key model refuses each path needing one key column before SQL.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import static org.aristonis.diwan.database.eloquent.FakeDb.row;

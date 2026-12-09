@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests chunk, each and chunkById paging: order checks, page visits and stop rules.
+// --- about end ---
 package org.aristonis.diwan.database.query;
 
 import static org.aristonis.diwan.database.query.ErrorAsserts.assertCode;

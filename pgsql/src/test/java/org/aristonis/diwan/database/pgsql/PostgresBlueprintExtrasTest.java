@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests temporary tables, raw indexes, table comments and foreign ids on PostgreSQL.
+// --- about end ---
 package org.aristonis.diwan.database.pgsql;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

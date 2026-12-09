@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests eager key chunking of a hasManyThrough relation on SQLite.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Tests that reads after a lost connection are not retried inside a transaction,
+//   session or pretend.
+// --- about end ---
 package org.aristonis.diwan.database;
 
 import static org.aristonis.diwan.database.FakeDriver.failure;

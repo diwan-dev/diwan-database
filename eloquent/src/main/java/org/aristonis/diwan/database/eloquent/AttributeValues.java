@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Converts and compares raw attribute values for the model layers.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import java.math.BigDecimal;

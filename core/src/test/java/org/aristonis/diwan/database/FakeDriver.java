@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Test helper that fakes a scriptable driver, records every call and counts open sessions.
+// --- about end ---
 package org.aristonis.diwan.database;
 
 import java.util.ArrayList;

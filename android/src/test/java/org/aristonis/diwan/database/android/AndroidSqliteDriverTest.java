@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests the Android SQLite driver's info, its helper database and the refusal of null.
+// --- about end ---
 package org.aristonis.diwan.database.android;
 
 import static org.junit.Assert.assertEquals;

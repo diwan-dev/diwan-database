@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Defines the contract that converts between JSON text and plain Java values.
+// outline: encode, decode, encodeUnescaped
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.json;
 
 import org.aristonis.diwan.database.eloquent.exception.JsonException;

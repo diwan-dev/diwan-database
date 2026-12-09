@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests the search forwarders on the eloquent builder, their options and null refusals.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

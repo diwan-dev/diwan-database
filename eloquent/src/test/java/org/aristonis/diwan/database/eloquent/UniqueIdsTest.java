@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Tests the UUID v7 and ULID generators and the refusal of a model that generates no unique
+//   id.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

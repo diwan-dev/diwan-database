@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Tests repeated losses, failing discards, unsafe loss kinds, and drivers reusing
+//   closed sessions.
+// --- about end ---
 package org.aristonis.diwan.database;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

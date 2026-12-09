@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests the SQL compiled for creating and dropping databases and the version refusals.
+// --- about end ---
 package org.aristonis.diwan.database.pgsql;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

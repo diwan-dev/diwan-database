@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Builds the subquery chain of a one-of-many relation and joins it to the relation query.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
 import java.util.ArrayList;

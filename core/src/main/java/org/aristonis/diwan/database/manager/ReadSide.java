@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Holds the settings that a connection overrides for its read side.
+// outline: host, port, database, username, password, url, isEmpty
+// --- about end ---
 package org.aristonis.diwan.database.manager;
 
 import org.aristonis.diwan.database.exception.DatabaseConfigException;

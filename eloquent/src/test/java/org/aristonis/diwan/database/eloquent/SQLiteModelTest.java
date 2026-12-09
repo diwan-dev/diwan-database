@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Tests models against a real in-memory SQLite database whose tables the schema builder
+//   creates.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import org.aristonis.diwan.database.eloquent.exception.MassAssignmentException;

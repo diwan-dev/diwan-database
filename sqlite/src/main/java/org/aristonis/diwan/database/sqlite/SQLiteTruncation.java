@@ -1,3 +1,8 @@
+// --- about start ---
+// desc: Empties tables with foreign key enforcement switched off, and refuses a truncate that
+//   leaves violations.
+// outline: run
+// --- about end ---
 package org.aristonis.diwan.database.sqlite;
 
 import java.util.AbstractMap;

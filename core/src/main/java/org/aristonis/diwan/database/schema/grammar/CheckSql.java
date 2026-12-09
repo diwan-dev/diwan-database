@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Writes the condition of a table check command for a grammar.
+// --- about end ---
 package org.aristonis.diwan.database.schema.grammar;
 
 import org.aristonis.diwan.database.Internal;

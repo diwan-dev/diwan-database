@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Describes one checked statement on its way to a session, and how a recording connection
+//   answers it.
+// --- about end ---
 package org.aristonis.diwan.database.internal;
 
 import java.util.List;

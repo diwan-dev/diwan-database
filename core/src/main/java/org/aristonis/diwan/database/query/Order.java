@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Defines one entry of an order by clause: a column, raw SQL or a subquery.
+// outline: Column, Raw, Sub
+// --- about end ---
 package org.aristonis.diwan.database.query;
 
 /**

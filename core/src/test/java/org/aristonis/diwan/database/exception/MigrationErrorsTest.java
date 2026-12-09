@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests that migration errors build the matching code, context and cause.
+// --- about end ---
 package org.aristonis.diwan.database.exception;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

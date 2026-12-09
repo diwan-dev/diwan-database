@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Holds the accessor and mutator pair that reads and writes one model attribute.
+// outline: of, get, set, getter, setter, shouldCache, withoutObjectCaching, isCaching
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.casts;
 
 import java.util.Map;

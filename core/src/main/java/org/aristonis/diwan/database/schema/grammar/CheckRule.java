@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: One typed rule of a table check, passed to a grammar as a command attribute.
+// outline: Kind, kind, values, greaterThan, in, between, length
+// --- about end ---
 package org.aristonis.diwan.database.schema.grammar;
 
 import org.aristonis.diwan.database.Internal;

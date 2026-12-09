@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Tests building a migrator: sorting, argument checks, known connections and the transaction
+//   guard.
+// --- about end ---
 package org.aristonis.diwan.database.migrations;
 
 import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;

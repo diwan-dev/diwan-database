@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Splits flat dot-separated keys into the child segments below a prefix.
+// --- about end ---
 package org.aristonis.diwan.database.config;
 
 import java.util.Collection;

@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Tests changing column definitions, indexes and keys, and the refusals for missing or
+//   unsafe changes.
+// --- about end ---
 package org.aristonis.diwan.database.sqlite;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests the composite key value: equality across integer widths, defensive copy, refusals.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

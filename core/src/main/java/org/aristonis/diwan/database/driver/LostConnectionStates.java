@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Tells whether a SQL state means the connection to the database is gone.
+// outline: isLost
+// --- about end ---
 package org.aristonis.diwan.database.driver;
 
 import org.aristonis.diwan.database.Internal;

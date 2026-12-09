@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests insert of a composite-key model: no generated key, refusal when a part is missing.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

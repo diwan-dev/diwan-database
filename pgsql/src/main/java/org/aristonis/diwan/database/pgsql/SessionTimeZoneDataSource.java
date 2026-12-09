@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Wraps a data source and runs SET TIME ZONE on every connection it hands out.
+// --- about end ---
 package org.aristonis.diwan.database.pgsql;
 
 import java.io.PrintWriter;

@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Holds the immutable relation settings of one factory: links, recycle pool, mode, seed
+//   and exclusions.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.factory;
 
 import java.util.ArrayList;

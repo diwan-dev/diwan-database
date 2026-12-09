@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests the morph query methods on SQLite against posts and videos that both own comments.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

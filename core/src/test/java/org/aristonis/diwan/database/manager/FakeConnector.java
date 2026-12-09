@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Test helper that counts what the manager asks of a connector and runs no SQL.
+// --- about end ---
 package org.aristonis.diwan.database.manager;
 
 import java.util.List;

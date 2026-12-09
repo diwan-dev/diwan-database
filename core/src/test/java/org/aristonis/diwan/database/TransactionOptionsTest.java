@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests validation, rounding and chaining of transaction options.
+// --- about end ---
 package org.aristonis.diwan.database;
 
 import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;

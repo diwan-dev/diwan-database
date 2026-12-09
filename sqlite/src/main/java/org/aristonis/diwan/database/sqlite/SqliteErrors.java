@@ -1,3 +1,10 @@
+// --- about start ---
+// desc: Builds the errors of the SQLite module for database files, table rebuilds and schema
+//   changes.
+// outline: inMemoryDatabaseHasNoFile, templateFileNotFound, invalidFilePath,
+//   databaseFileFailed, foreignKeysRestoreFailed, autoIncrementPrimaryKeyConflict,
+//   rawColumnWithoutDefinition, unsupportedSchemaChange
+// --- about end ---
 package org.aristonis.diwan.database.sqlite;
 
 import java.util.Collections;

@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests that two result columns with one label are refused on Android's SQLiteDatabase.
+// --- about end ---
 package org.aristonis.diwan.database.android;
 
 import static org.junit.Assert.assertThrows;

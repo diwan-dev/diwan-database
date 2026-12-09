@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Test helper that is the child JVM of the multi-process PostgreSQL template test.
+// --- about end ---
 package org.aristonis.diwan.database.testing;
 
 import java.io.BufferedReader;

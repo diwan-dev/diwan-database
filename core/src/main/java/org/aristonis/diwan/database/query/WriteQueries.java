@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Runs the write methods: insert, update, increment, decrement, delete and truncate.
+// outline: insert, insertGetId, upsert, update, increment, decrement, delete, truncate
+// --- about end ---
 package org.aristonis.diwan.database.query;
 
 import org.aristonis.diwan.database.Expression;

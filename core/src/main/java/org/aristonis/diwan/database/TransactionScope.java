@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Holds a transaction open until it is committed or closed, for try-with-resources.
+// outline: commit, close
+// --- about end ---
 package org.aristonis.diwan.database;
 
 import org.aristonis.diwan.database.exception.DiwanDatabaseException;

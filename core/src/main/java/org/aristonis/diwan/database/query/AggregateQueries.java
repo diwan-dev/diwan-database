@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Runs the aggregate functions count, min, max, sum and average on a copy of the builder.
+// outline: count, min, max, sum, avg, average, getCountForPagination, sumDecimal
+// --- about end ---
 package org.aristonis.diwan.database.query;
 
 import java.math.BigDecimal;

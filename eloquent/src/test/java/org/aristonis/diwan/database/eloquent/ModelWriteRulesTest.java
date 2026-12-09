@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests writes on SQLite: dirty state, timestamps, joins and odd column names.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import static org.aristonis.diwan.database.eloquent.FakeDb.row;

@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests the table listings, hasColumns and hasIndex that Schema builds on the grammar.
+// --- about end ---
 package org.aristonis.diwan.database.schema;
 
 import static org.aristonis.diwan.database.schema.ErrorAsserts.assertCode;

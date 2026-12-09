@@ -1,3 +1,8 @@
+// --- about start ---
+// desc: The default retry rule: retries a failed call, except a lost connection the server refused
+//   or broke.
+// outline: shouldRetry
+// --- about end ---
 package org.aristonis.diwan.database;
 
 import java.util.Arrays;

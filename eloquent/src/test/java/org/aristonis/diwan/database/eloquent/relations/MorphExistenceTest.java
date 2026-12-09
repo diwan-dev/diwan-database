@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests that existence queries on morph relations keep the type condition.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

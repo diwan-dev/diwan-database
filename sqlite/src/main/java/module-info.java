@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Declares the module of Diwan Database for SQLite, with its grammars and connector.
+// --- about end ---
 /** Diwan Database for SQLite: the SQLite query and schema grammars and the connector. */
 module org.aristonis.diwan.database.sqlite {
     requires transitive org.aristonis.diwan.database;

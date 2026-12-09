@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Tests that a layered config source returns the first layer's value and merges keys across
+//   layers.
+// --- about end ---
 package org.aristonis.diwan.database.config;
 
 import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;

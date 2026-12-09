@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Replaces driver exceptions in a failure with safe copies, so the cause chain drops
+//   their text.
+// --- about end ---
 package org.aristonis.diwan.database.internal;
 
 import java.sql.SQLException;

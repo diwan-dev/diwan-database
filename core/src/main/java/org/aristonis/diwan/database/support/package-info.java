@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Holds internal helpers shared by the library's modules, such as the Inflector.
+// --- about end ---
 /**
  * Internal helpers shared by the library's modules, such as the English {@link
  * org.aristonis.diwan.database.support.Inflector}.

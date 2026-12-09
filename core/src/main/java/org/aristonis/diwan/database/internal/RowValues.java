@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Converts a row value to a requested Java type under the rules the row type documents.
+// --- about end ---
 package org.aristonis.diwan.database.internal;
 
 import java.math.BigDecimal;

@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests lock waits on the root connection while thread-bound transactions are on.
+// --- about end ---
 package org.aristonis.diwan.database.pgsql;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

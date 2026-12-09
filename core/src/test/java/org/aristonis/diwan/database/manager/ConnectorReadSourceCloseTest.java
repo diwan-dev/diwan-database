@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests that a connector's read source is closed when the manager releases the connection.
+// --- about end ---
 package org.aristonis.diwan.database.manager;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

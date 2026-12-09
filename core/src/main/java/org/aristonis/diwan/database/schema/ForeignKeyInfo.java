@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: One foreign key of a table as the database reports it.
+// outline: columns, foreignTable, foreignColumns, onUpdate, onDelete
+// --- about end ---
 package org.aristonis.diwan.database.schema;
 
 import java.util.ArrayList;

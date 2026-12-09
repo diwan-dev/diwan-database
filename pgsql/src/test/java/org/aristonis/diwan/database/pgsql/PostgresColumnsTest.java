@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests the column metadata PostgreSQL reports: types, defaults, collations and comments.
+// --- about end ---
 package org.aristonis.diwan.database.pgsql;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

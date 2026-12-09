@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests the timed row lock and statement lock limits against a real PostgreSQL server.
+// --- about end ---
 package org.aristonis.diwan.database.pgsql;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

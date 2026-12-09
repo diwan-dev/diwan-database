@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests that a listener is shared by the root, its sessions and its transactions.
+// --- about end ---
 package org.aristonis.diwan.database;
 
 import org.aristonis.diwan.database.event.Registration;

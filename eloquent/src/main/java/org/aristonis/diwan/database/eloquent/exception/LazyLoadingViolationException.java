@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Signals a lazy load while lazy loading is prevented.
+// outline: getModelClass, getRelation
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.exception;
 
 import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;

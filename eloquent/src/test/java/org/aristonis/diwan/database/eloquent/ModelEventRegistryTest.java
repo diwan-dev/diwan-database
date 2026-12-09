@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests registering, forgetting and looking up listeners in the shared class registry.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import org.aristonis.diwan.database.eloquent.ModelEvents;

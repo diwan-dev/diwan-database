@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests cursor token encoding and decoding, including refusal of malformed tokens.
+// --- about end ---
 package org.aristonis.diwan.database.query;
 
 import static org.aristonis.diwan.database.query.ErrorAsserts.assertCode;

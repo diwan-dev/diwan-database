@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests that a relation declared with an or reads only its own parent's rows on SQLite.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

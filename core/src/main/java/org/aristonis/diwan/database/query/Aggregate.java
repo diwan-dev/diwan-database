@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Holds the aggregate function a query computes instead of its columns, such as count.
+// outline: function, columns
+// --- about end ---
 package org.aristonis.diwan.database.query;
 
 import org.aristonis.diwan.database.Expression;

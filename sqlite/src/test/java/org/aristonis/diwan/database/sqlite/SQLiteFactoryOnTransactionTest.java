@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Tests that factories and schema builders bound to a transaction commit or roll back
+//   with it.
+// --- about end ---
 package org.aristonis.diwan.database.sqlite;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

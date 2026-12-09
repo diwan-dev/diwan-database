@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Tests the relation read hooks, the default read query and eager completion, keeping
+//   existing behaviour.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

@@ -1,3 +1,9 @@
+// --- about start ---
+// desc: Builds the migration errors: lock failures, name and batch rules, checksum rules and
+//   table fit.
+// outline: missingDigestAlgorithm, checksumsUnsupported, invalidLockWait,
+//   migrationLockAlreadyHeld, migrationLockFailed, migrationLockTimeout
+// --- about end ---
 package org.aristonis.diwan.database.exception.internal;
 
 import java.util.Collections;

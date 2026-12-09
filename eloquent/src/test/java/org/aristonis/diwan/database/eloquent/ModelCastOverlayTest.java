@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests the per-instance cast overlay that mergeCasts adds on top of the class casts.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import static org.aristonis.diwan.database.eloquent.ErrorAsserts.assertCode;

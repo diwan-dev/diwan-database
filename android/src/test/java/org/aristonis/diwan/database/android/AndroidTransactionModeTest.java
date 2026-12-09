@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests that the transaction_mode option picks the begin call Android sessions use.
+// --- about end ---
 package org.aristonis.diwan.database.android;
 
 import static org.junit.Assert.assertEquals;

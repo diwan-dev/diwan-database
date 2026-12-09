@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Applies a lock wait on a JDBC connection in the way the detected database does it.
+// outline: guard, statement, exactDecimalDigits
+// --- about end ---
 package org.aristonis.diwan.database.jdbc;
 
 import java.sql.Connection;

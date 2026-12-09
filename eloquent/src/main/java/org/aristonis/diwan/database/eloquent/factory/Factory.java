@@ -1,3 +1,8 @@
+// --- about start ---
+// desc: Defines the immutable fluent model factory that makes, creates and inserts models from
+//   a definition and states.
+// outline: of, definition, state, sequence, make, create, raw, insert
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.factory;
 
 import java.time.Instant;

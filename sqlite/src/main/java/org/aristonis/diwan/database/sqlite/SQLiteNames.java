@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Recognises the SQLite target names that stand for an in-memory database.
+// outline: isMemoryTarget
+// --- about end ---
 package org.aristonis.diwan.database.sqlite;
 
 import java.util.Locale;

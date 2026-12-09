@@ -1,3 +1,8 @@
+// --- about start ---
+// desc: Holds one escaped text-search condition: a column that contains, starts with or ends with
+//   text.
+// outline: column, anchor, caseSensitive, options, not, Anchor
+// --- about end ---
 package org.aristonis.diwan.database.query;
 
 import org.aristonis.diwan.database.Internal;

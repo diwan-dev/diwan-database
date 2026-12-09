@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests lazy reads of one-of-many relations on SQLite, with ties and scopes.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
 import static org.aristonis.diwan.database.eloquent.ErrorAsserts.assertCode;

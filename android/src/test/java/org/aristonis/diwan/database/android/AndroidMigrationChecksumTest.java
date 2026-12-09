@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests that a migration checksum is recorded and an edited migration is refused on Android.
+// --- about end ---
 package org.aristonis.diwan.database.android;
 
 import static org.junit.Assert.assertEquals;

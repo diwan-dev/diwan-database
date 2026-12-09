@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests how often a registered scope is applied: once per terminal and once per eager chunk.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import org.aristonis.diwan.database.eloquent.EloquentBuilder;

@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests dirty tracking, original values, attribute maps and typed getters on a model.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import static org.aristonis.diwan.database.eloquent.FakeDb.row;

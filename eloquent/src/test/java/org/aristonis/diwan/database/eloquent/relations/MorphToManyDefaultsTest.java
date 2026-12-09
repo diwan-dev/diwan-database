@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests the default and overridden names of morph-to-many relations.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
 import static org.aristonis.diwan.database.eloquent.ErrorAsserts.assertCode;

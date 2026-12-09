@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Signals a mass assignment that names an attribute the model does not allow.
+// outline: dropped
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.exception;
 
 import java.util.ArrayList;

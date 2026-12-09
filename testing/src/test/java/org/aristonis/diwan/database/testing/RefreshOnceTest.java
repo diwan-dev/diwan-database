@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests that migrations run once across test classes that share one root store.
+// --- about end ---
 package org.aristonis.diwan.database.testing;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

@@ -1,3 +1,8 @@
+// --- about start ---
+// desc: Provides the protected relation builders, relation lookup and loaded relations of a model.
+// outline: hasOne, hasMany, belongsTo, relation, getRelation, relationLoaded, setRelation, load,
+//   loadMissing
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import java.util.ArrayList;

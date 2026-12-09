@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests a schema built from the column helpers, then trimmed by a later migration.
+// --- about end ---
 package org.aristonis.diwan.database.migrations;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

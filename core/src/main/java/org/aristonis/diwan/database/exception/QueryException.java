@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Reports a statement the database refused, with the connection name, SQL and bindings.
+// outline: getConnectionName, getSql, getBindings, sqlState, vendorCode, isConcurrencyFailure
+// --- about end ---
 package org.aristonis.diwan.database.exception;
 
 import org.aristonis.diwan.database.Connection;

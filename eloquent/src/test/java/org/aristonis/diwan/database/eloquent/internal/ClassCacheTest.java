@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests the per-class cache: one value per class, computed once, and null checks.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.internal;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

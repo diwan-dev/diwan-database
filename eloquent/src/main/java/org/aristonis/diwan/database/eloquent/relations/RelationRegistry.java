@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Caches the checked relations map of one model class.
+// outline: names, resolve
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
 import org.aristonis.diwan.database.eloquent.exception.InvalidRelationException;

@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests the instant cast against in-memory SQLite, including its fail-fast checks.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import static org.aristonis.diwan.database.eloquent.ErrorAsserts.assertCode;

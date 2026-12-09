@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Signals that a relation names a model class with no registered query entry.
+// outline: getModelClassName
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.exception;
 
 import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;

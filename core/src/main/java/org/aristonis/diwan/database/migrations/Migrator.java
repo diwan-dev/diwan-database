@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Runs migrations and rolls them back in batches.
+// outline: builder, run, fresh, rollback, rollbackSteps, rollbackBatch, reset, status
+// --- about end ---
 package org.aristonis.diwan.database.migrations;
 
 import org.aristonis.diwan.database.exception.internal.ConnectionErrors;

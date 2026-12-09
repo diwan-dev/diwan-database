@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests that the closures of has and whereHas run inside the existence subquery.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
 import static org.aristonis.diwan.database.eloquent.ErrorAsserts.assertCode;

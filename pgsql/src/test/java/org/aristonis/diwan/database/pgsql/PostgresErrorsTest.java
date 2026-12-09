@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests that the PostgreSQL error builders produce the matching error messages.
+// --- about end ---
 package org.aristonis.diwan.database.pgsql;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

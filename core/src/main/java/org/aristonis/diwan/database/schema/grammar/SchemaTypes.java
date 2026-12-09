@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Holds the quoting, literal and column-type hooks of the schema grammar layers.
+// outline: driverName, maxIdentifierLength, column, type, wrap, wrapTable, literal, columnize
+// --- about end ---
 package org.aristonis.diwan.database.schema.grammar;
 
 import java.math.BigDecimal;

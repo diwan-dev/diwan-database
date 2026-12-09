@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: One column of a blueprint with its modifiers, each returning the definition.
+// outline: nullable, defaultValue, useCurrent, unique, index, primary, check, comment
+// --- about end ---
 package org.aristonis.diwan.database.schema;
 
 import org.aristonis.diwan.database.Expression;

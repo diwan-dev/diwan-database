@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Holds the schema changes written as classes and the table that records which ones ran.
+// --- about end ---
 /**
  * Migrations: schema changes written as classes, and the table that records which ones ran.
  *

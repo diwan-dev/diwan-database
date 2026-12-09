@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Tests composite-key relation chunks on SQLite, where 452 parents with two key columns need
+//   two chunks.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import java.sql.SQLException;

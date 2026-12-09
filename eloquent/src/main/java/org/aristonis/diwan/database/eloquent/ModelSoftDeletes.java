@@ -1,3 +1,8 @@
+// --- about start ---
+// desc: Keeps soft-deleted rows for a model that opts in, stamping a deleted-at column instead.
+// outline: trashed, forceDelete, restore, isForceDeleting, restoreQuietly, forceDeleteQuietly,
+//   getDeletedAtColumn
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import java.time.Instant;

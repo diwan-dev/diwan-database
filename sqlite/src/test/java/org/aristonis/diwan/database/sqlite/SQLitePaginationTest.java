@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Tests offset and simple pagination, totals, and cursor walks with one or two order
+//   columns.
+// --- about end ---
 package org.aristonis.diwan.database.sqlite;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

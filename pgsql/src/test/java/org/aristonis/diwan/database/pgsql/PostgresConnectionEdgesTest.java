@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests connector search path, duplicate column labels and deadlock retry on PostgreSQL.
+// --- about end ---
 package org.aristonis.diwan.database.pgsql;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

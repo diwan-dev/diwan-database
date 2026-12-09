@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests owner-side writes of list-keyed belongsTo relations: associate, dissociate, touch.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;

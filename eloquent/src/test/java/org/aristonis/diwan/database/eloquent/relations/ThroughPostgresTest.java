@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Tests through relations against a throwaway PostgreSQL: lazy SQL, existence aliases and
+//   aggregates.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

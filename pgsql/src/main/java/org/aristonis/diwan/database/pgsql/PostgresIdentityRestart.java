@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Moves the sequences owned by table columns just past their highest committed value.
+// --- about end ---
 package org.aristonis.diwan.database.pgsql;
 
 import java.util.ArrayList;

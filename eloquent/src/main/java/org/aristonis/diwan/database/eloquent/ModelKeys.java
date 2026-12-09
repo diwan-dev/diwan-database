@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Reads a model key details so a migration can add a matching foreign column.
+// outline: of, foreignKey, table, keyName, keyKind
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import java.util.Objects;

@@ -1,3 +1,8 @@
+// --- about start ---
+// desc: Holds, per thread, the model classes whose owner touches are switched off inside a
+//   scope.
+// outline: run, isIgnoring, isActive
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.internal;
 
 import org.aristonis.diwan.database.Internal;

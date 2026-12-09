@@ -1,3 +1,8 @@
+// --- about start ---
+// desc: Runs queries, updates and transactions on one JDBC connection that one thread uses at a
+//   time.
+// outline: query, cursor, update, execute, begin, commit, rollback, savepoint
+// --- about end ---
 package org.aristonis.diwan.database.jdbc;
 
 import java.lang.reflect.InvocationTargetException;

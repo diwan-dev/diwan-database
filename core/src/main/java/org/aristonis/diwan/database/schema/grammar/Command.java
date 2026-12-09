@@ -1,3 +1,8 @@
+// --- about start ---
+// desc: One step a blueprint asks a grammar to compile, such as creating a table or adding a
+//   column.
+// outline: CREATE, ADD, CHANGE, DROP, RENAME, UNIQUE, FOREIGN, CHECK
+// --- about end ---
 package org.aristonis.diwan.database.schema.grammar;
 
 import org.aristonis.diwan.database.exception.DiwanDatabaseException;

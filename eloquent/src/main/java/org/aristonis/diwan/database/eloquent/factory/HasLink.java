@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Holds one request to create children under each created model, by a has or has-attached
+//   link.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.factory;
 
 import java.util.ArrayList;

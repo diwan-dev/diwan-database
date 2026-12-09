@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests that a seed run inside a transaction rolls back every row when it fails.
+// --- about end ---
 package org.aristonis.diwan.database.sqlite;
 
 import static org.aristonis.diwan.database.sqlite.ManagerFixtures.createUsers;

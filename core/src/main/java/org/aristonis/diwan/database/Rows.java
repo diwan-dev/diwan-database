@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: A read-only list of result rows in the order the database returned them.
+// outline: values, keyed, toMaps, of
+// --- about end ---
 package org.aristonis.diwan.database;
 
 import java.util.ArrayList;

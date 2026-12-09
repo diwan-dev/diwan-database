@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests the SQL, selected columns and results of the lazy belongsToMany read.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
 import org.aristonis.diwan.database.eloquent.exception.LazyLoadingViolationException;

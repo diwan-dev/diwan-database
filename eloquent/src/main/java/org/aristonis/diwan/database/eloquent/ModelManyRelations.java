@@ -1,3 +1,8 @@
+// --- about start ---
+// desc: Provides the protected belongsToMany builders that a model many-to-many relation methods
+//   call.
+// outline: belongsToMany
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import java.util.Arrays;

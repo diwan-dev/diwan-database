@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Runs one migration of a Migrator, for real or as a pretend, and records it.
+// outline: pretendOne, apply
+// --- about end ---
 package org.aristonis.diwan.database.migrations.internal;
 
 import org.aristonis.diwan.database.Internal;

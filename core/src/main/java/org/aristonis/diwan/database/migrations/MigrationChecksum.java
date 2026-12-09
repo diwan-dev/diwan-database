@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Computes the checksum that a Migration can declare through its checksum method.
+// outline: LENGTH, of
+// --- about end ---
 package org.aristonis.diwan.database.migrations;
 
 import org.aristonis.diwan.database.exception.internal.MigrationErrors;

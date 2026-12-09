@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Wraps one test's copied database together with the manager open on it.
+// --- about end ---
 package org.aristonis.diwan.database.testing;
 
 import java.util.function.Consumer;

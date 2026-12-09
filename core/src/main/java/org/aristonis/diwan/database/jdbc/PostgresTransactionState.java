@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Reads the PostgreSQL driver's transaction state by reflection, so the core needs no driver
+//   dependency.
+// --- about end ---
 package org.aristonis.diwan.database.jdbc;
 
 import java.lang.reflect.InvocationTargetException;

@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Tests model destroy and forceDestroy on soft-deleting and plain models, with their SQL and
+//   transactions.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import org.aristonis.diwan.database.Rows;

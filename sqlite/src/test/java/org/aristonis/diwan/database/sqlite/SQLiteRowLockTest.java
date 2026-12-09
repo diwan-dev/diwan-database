@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests that row lock queries run without a transaction and that lock waits are refused.
+// --- about end ---
 package org.aristonis.diwan.database.sqlite;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

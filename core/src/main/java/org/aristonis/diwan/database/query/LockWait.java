@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Lists what a locked select does when another transaction holds a conflicting lock.
+// outline: WAIT, NOWAIT, SKIP_LOCKED
+// --- about end ---
 package org.aristonis.diwan.database.query;
 
 import org.aristonis.diwan.database.exception.DiwanDatabaseException;

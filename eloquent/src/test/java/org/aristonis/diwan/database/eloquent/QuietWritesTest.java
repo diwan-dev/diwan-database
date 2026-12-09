@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests that each quiet write method runs its write and no listener, even a vetoing one.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

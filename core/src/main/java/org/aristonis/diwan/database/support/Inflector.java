@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Guesses English plurals and snake case names for table and column names.
+// outline: plural, snake
+// --- about end ---
 package org.aristonis.diwan.database.support;
 
 import java.util.HashMap;

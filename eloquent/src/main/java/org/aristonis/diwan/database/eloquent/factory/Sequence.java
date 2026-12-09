@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Holds a list of attribute entries that a factory cycles through, one entry per model.
+// outline: of, byIndex, crossJoin, and, size
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.factory;
 
 import java.util.ArrayList;

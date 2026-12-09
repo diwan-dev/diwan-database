@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests index presence checks on PostgreSQL by name, columns and type.
+// --- about end ---
 package org.aristonis.diwan.database.pgsql;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

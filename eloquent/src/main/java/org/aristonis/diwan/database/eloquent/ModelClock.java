@@ -1,3 +1,8 @@
+// --- about start ---
+// desc: Supplies the clock that models read their timestamps from, truncated to whole
+//   microseconds.
+// outline: system, of, fixed, now
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import java.time.Clock;

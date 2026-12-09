@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests reads, pivot access and pivot writes of morph-to-many relations.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
 import static org.aristonis.diwan.database.eloquent.ErrorAsserts.assertCode;

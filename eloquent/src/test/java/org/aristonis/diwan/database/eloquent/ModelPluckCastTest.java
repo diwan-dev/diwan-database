@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests that pluck and value return the accessor value, then the cast, else the raw value.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

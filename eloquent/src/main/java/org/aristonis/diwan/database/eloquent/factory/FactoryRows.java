@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Builds the attribute rows of a factory from its definition, for layers and state
+//   layers.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.factory;
 
 import java.time.Instant;

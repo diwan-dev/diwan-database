@@ -1,3 +1,8 @@
+// --- about start ---
+// desc: Implements a many-to-many relation that reads and writes related rows through a pivot
+//   table.
+// outline: get, getResults, newPivot
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
 import java.util.ArrayList;

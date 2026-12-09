@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests that defaults, keyword column names and key drops survive a table rebuild.
+// --- about end ---
 package org.aristonis.diwan.database.sqlite;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

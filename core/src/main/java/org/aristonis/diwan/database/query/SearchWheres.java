@@ -1,3 +1,8 @@
+// --- about start ---
+// desc: Adds the escaped text-search conditions: contains, starts with and ends with.
+// outline: whereContains, orWhereContains, whereNotContains, orWhereNotContains, whereStartsWith,
+//   whereNotStartsWith, whereEndsWith, whereNotEndsWith
+// --- about end ---
 package org.aristonis.diwan.database.query;
 
 import java.util.Collections;

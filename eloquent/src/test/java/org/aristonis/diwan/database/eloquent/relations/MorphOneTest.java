@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests that a morph-one relation returns the first matching row and its defaults.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

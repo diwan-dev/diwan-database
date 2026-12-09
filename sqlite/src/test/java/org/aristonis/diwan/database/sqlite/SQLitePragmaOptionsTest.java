@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Tests that busy timeout, synchronous and foreign key options from the URL reach the
+//   database.
+// --- about end ---
 package org.aristonis.diwan.database.sqlite;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

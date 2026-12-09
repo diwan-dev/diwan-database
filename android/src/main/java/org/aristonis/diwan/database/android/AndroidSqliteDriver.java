@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Provides a driver over Android's SQLiteDatabase, for Android 9 (API 28) and later.
+// outline: of, open, info, exactDecimalDigits
+// --- about end ---
 package org.aristonis.diwan.database.android;
 
 import android.database.sqlite.SQLiteDatabase;

@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests the column type helpers, their defaults and the type groups of Blueprint.
+// --- about end ---
 package org.aristonis.diwan.database.schema;
 
 import org.aristonis.diwan.database.Expression;

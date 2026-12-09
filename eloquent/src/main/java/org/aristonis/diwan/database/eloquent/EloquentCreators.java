@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Forwards the key clauses, creators and bulk writes of the Eloquent builder.
+// outline: whereKey, make, create, firstOrCreate, updateOrCreate, update, delete, upsert
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import org.aristonis.diwan.database.eloquent.exception.MassAssignmentException;

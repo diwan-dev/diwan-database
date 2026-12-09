@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests model listeners registered via events().afterCommit() across commit and rollback.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import org.aristonis.diwan.database.eloquent.ModelEvents;

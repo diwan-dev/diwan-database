@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests how Blueprint turns changed columns into change commands and refuses misuse.
+// --- about end ---
 package org.aristonis.diwan.database.schema;
 
 import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;

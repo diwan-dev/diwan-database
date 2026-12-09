@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Builds the errors that the connection manager reports.
+// --- about end ---
 package org.aristonis.diwan.database.manager;
 
 import java.util.Collections;

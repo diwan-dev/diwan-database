@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests that create and createMany store rows, set keys and honour vetoing hooks.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

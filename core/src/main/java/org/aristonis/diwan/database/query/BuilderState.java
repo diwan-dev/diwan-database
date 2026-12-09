@@ -1,3 +1,9 @@
+// --- about start ---
+// desc: Holds the state of a builder: its clauses and bindings, the getters, and the SQL it
+//   compiles to.
+// outline: toSql, toRawSql, addBinding, getBindings, getConnection, getGrammar, getProcessor,
+//   getWheres
+// --- about end ---
 package org.aristonis.diwan.database.query;
 
 import org.aristonis.diwan.database.Expression;

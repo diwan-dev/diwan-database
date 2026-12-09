@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Tests the query exception's fields, the masking of binding values and concurrency
+//   detection.
+// --- about end ---
 package org.aristonis.diwan.database.exception;
 
 import org.aristonis.diwan.database.Connection;

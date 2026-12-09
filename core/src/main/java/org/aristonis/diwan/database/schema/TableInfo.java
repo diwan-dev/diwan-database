@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: One table as the database reports it, with its name and schema.
+// outline: name, schema
+// --- about end ---
 package org.aristonis.diwan.database.schema;
 
 import java.util.Objects;

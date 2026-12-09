@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests that a connection session uses one driver session and handles its failures.
+// --- about end ---
 package org.aristonis.diwan.database;
 
 import org.aristonis.diwan.database.exception.DiwanDatabaseException;

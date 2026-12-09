@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Reads the constraint name, table and columns of a constraint failure.
+// outline: key, table, columns, postgres, sqlite
+// --- about end ---
 package org.aristonis.diwan.database.driver;
 
 import java.lang.reflect.Method;

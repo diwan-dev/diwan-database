@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests that dot-path names are kept as given in aggregate and alias with() entries.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

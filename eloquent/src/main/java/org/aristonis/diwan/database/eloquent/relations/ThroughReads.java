@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Provides the finder, iterator and page reads of the through relations.
+// outline: find, first, get, findSole, paginate, chunk
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
 import java.util.Collection;

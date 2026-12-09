@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Builds the message of a driver failure from its SQL state, vendor code and kinds.
+// outline: message, suffix, sqliteCodeName
+// --- about end ---
 package org.aristonis.diwan.database.driver;
 
 import java.util.ArrayList;

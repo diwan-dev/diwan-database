@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Adds the select, from, group by and having clauses to the builder.
+// outline: select, addSelect, selectRaw, distinct, lock, from, groupBy, having
+// --- about end ---
 package org.aristonis.diwan.database.query;
 
 import org.aristonis.diwan.database.Expression;

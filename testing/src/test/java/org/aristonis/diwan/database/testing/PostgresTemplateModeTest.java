@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Tests template mode on PostgreSQL: one template per migration list, one copy per test,
+//   sweeps.
+// --- about end ---
 package org.aristonis.diwan.database.testing;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

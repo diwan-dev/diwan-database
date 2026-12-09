@@ -1,3 +1,8 @@
+// --- about start ---
+// desc: Orders tables so that each comes before the listed tables it refers to, from their
+//   foreign keys.
+// outline: childrenFirst, hasRestrictWithin, referencedTables, key, Ref
+// --- about end ---
 package org.aristonis.diwan.database.sqlite;
 
 import java.util.ArrayList;

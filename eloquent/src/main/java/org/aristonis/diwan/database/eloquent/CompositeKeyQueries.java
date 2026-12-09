@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Builds the where groups and chunk sizes for models with a composite key.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import java.util.ArrayList;

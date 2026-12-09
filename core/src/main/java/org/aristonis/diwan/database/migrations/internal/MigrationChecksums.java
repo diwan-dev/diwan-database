@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Compares the checksums that migrations declare with the ones the migrations table holds.
+// outline: declared, validate, adopt, repair, clear
+// --- about end ---
 package org.aristonis.diwan.database.migrations.internal;
 
 import org.aristonis.diwan.database.exception.internal.MigrationErrors;

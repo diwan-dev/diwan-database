@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests rebinding a schema builder to a connection of another database kind.
+// --- about end ---
 package org.aristonis.diwan.database.schema;
 
 import static org.aristonis.diwan.database.schema.ErrorAsserts.assertCode;

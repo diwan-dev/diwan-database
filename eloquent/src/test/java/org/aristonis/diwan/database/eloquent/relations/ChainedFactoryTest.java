@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Tests that forwarders chained inside a relation factory apply on lazy, eager and
+//   existence paths.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

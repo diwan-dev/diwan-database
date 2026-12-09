@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests typed, name-based access to one result row: lookup, conversions and value equality.
+// --- about end ---
 package org.aristonis.diwan.database;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

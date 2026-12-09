@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests migration checksums and repair on PostgreSQL, including runs under the lock.
+// --- about end ---
 package org.aristonis.diwan.database.pgsql;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

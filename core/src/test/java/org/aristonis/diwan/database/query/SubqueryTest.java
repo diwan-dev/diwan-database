@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests subquery SQL against golden strings in every slot.
+// --- about end ---
 package org.aristonis.diwan.database.query;
 
 import org.aristonis.diwan.database.Expression;

@@ -1,3 +1,8 @@
+// --- about start ---
+// desc: Prints the public and protected API of each public class, including inherited members, for
+//   a classes directory.
+// outline: main
+// --- about end ---
 import java.io.IOException;
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Field;

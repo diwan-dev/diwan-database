@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests that a settings guard restores only what it applied.
+// --- about end ---
 package org.aristonis.diwan.database;
 
 import static org.aristonis.diwan.database.FakeDriver.failure;

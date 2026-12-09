@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Tests that relation failures carry their error codes and context, including invalid ofMany
+//   and key errors.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

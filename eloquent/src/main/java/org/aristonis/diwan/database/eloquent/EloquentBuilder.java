@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Runs a query on one model table that returns models, built over the core query builder.
+// outline: hydrate, get, first, find, findOrFail, pluck, chunk, cursor, paginate
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import org.aristonis.diwan.collection.Enumerable;

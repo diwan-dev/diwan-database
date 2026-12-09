@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests upsert on Android, which needs SQLite 3.24, and insertOrIgnore on every version.
+// --- about end ---
 package org.aristonis.diwan.database.android;
 
 import static org.junit.Assert.assertEquals;

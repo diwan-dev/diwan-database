@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Converts moments to and from whole microseconds for instant columns.
+// outline: toMicros, now, read
+// --- about end ---
 package org.aristonis.diwan.database.values;
 
 import org.aristonis.diwan.database.exception.DiwanDatabaseException;

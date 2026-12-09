@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Keeps the one cursor that may be open on a borrowed session, shared by every connection
+//   on it.
+// --- about end ---
 package org.aristonis.diwan.database.internal;
 
 import org.aristonis.diwan.database.exception.internal.ConnectionErrors;

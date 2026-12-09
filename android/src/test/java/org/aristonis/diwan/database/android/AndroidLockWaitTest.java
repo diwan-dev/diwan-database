@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests that a lock wait sets the busy timeout for one transaction and restores it after.
+// --- about end ---
 package org.aristonis.diwan.database.android;
 
 import static org.junit.Assert.assertEquals;

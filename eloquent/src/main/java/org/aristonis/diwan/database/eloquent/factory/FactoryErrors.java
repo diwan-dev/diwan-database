@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Builds the errors that the model factories throw.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.factory;
 
 import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;

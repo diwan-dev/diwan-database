@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests global scopes and soft deletes over Android's SQLiteDatabase.
+// --- about end ---
 package org.aristonis.diwan.database.android;
 
 import static org.junit.Assert.assertEquals;

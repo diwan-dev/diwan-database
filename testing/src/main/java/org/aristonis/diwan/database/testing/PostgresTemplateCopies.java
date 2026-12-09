@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Creates and drops template-mode test databases on PostgreSQL from one shared template.
+// outline: prepare, sweep, createCopy, dropCopy, close
+// --- about end ---
 package org.aristonis.diwan.database.testing;
 
 import java.util.HashMap;

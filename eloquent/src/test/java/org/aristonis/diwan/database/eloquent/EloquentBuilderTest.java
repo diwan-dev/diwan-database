@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests the eloquent builder's forwarders, hydration, find and first helpers.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import org.aristonis.diwan.database.eloquent.exception.ModelNotFoundException;

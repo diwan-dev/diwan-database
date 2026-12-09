@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests the decimal cast: scale, rounding, plain text output and bad data.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.casts;
 
 import org.aristonis.diwan.database.eloquent.exception.InvalidCastException;

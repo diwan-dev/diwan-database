@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests results of model queries: pluck, subquery lists, aggregates, keys and bulk deletes.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import static org.aristonis.diwan.database.eloquent.FakeDb.row;

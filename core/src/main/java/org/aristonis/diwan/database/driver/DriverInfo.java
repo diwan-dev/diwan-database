@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Describes the database behind a driver: its name, version and capabilities.
+// outline: databaseName, databaseVersion, capabilities, supports
+// --- about end ---
 package org.aristonis.diwan.database.driver;
 
 import java.util.Collections;

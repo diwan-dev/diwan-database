@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests template mode end to end with a fake copy engine over SQLite files.
+// --- about end ---
 package org.aristonis.diwan.database.testing;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

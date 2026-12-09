@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Touches the owners a model names in its touches() method.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
 import org.aristonis.diwan.database.eloquent.exception.InvalidRelationException;

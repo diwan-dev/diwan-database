@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Marks a position in a cursor-paginated result from the order column values of one row.
+// outline: decode, encode, parameter, parameters, pointsToNextItems, pointsToPreviousItems
+// --- about end ---
 package org.aristonis.diwan.database.query;
 
 import java.math.BigDecimal;

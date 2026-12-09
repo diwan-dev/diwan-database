@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Implements the date and date:F casts for calendar dates.
+// outline: get, set, compare, serialize
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.casts;
 
 import org.aristonis.diwan.database.eloquent.exception.InvalidCastException;

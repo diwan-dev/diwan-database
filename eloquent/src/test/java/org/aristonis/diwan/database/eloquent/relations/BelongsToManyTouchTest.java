@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests which related rows get updated_at when a belongsToMany pivot write touches them.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
 import org.aristonis.diwan.database.eloquent.exception.InvalidRelationException;

@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Holds the bodies of the model assertions, the only code that loads the model layer.
+// --- about end ---
 package org.aristonis.diwan.database.testing;
 
 import java.util.ArrayList;

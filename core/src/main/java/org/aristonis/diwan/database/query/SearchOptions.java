@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Holds the settings of an escaped text search, such as whether it respects case.
+// outline: caseSensitive, withCaseSensitive, isCaseSensitive
+// --- about end ---
 package org.aristonis.diwan.database.query;
 
 import org.aristonis.diwan.database.exception.DiwanDatabaseException;

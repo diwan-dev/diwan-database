@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Configures and builds a root connection, with its drivers, retry policy and listeners.
+// outline: name, driver, dataSource, readDriver, connectionProvider, retryPolicy, listener, build
+// --- about end ---
 package org.aristonis.diwan.database;
 
 import org.aristonis.diwan.database.exception.internal.ConnectionErrors;

@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests creating, copying from a template and dropping SQLite database files.
+// --- about end ---
 package org.aristonis.diwan.database.sqlite;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

@@ -1,3 +1,8 @@
+// --- about start ---
+// desc: Holds the shared part of the has-one and has-many relations, where related rows hold the
+//   key.
+// outline: create, createMany, getForeignKeyName, getLocalKeyName, save, saveMany, withoutInverse
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
 import java.util.ArrayList;

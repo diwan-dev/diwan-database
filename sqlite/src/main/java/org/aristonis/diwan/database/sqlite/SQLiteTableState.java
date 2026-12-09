@@ -1,3 +1,8 @@
+// --- about start ---
+// desc: Holds the shape of one SQLite table while a blueprint changes it, read once from the
+//   live table.
+// outline: load, addColumn, changeColumn, renameColumn, dropColumn, addIndex, settle, Column
+// --- about end ---
 package org.aristonis.diwan.database.sqlite;
 
 import org.aristonis.diwan.database.sqlite.SQLiteSchemaGrammar;

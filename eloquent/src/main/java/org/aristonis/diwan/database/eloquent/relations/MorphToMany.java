@@ -1,3 +1,8 @@
+// --- about start ---
+// desc: Implements a polymorphic many-to-many relation that shares one pivot table across parent
+//   types.
+// outline: as, using, withPivot, withTimestamps, wherePivot, orderByPivot
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
 import java.util.Collection;

@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Documents the PostgreSQL support package: its grammars, processor and advisory-lock
+//   migration lock.
+// --- about end ---
 /**
  * PostgreSQL support: the schema grammar that turns a blueprint into PostgreSQL SQL, the query
  * grammar and processor, and a migration lock built on advisory locks.

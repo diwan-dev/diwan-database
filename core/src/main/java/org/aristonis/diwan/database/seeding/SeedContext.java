@@ -1,3 +1,8 @@
+// --- about start ---
+// desc: Gives a seeder the connection, query and schema of one run, and lets it call other
+//   seeders.
+// outline: manager, connection, query, schema, call, callOnce, callSilent
+// --- about end ---
 package org.aristonis.diwan.database.seeding;
 
 import org.aristonis.diwan.database.exception.DiwanDatabaseException;

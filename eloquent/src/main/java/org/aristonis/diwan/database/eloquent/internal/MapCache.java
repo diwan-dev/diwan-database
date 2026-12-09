@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Implements the per-class cache with a strong concurrent map for platforms without
+//   ClassValue.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.internal;
 
 import java.util.Objects;

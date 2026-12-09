@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests the listener chain, its event table and mute counter, without a database.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import org.aristonis.diwan.database.eloquent.ModelObserver;

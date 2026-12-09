@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests the statements sent for read-only transactions and for each isolation level.
+// --- about end ---
 package org.aristonis.diwan.database.jdbc;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

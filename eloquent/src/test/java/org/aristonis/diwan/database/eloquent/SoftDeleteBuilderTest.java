@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Tests the soft-delete builder extensions: scoped reads, bulk writes, restores and
+//   destroys.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import org.aristonis.diwan.database.Rows;

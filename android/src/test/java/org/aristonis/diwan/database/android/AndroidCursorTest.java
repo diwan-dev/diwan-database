@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Tests cursor reads on Android: row order, lifetime, writes during iteration and thread
+//   use.
+// --- about end ---
 package org.aristonis.diwan.database.android;
 
 import static org.junit.Assert.assertEquals;

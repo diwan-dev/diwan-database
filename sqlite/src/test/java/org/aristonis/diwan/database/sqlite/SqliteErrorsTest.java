@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests the context and kind attached to each SQLite error the package raises.
+// --- about end ---
 package org.aristonis.diwan.database.sqlite;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

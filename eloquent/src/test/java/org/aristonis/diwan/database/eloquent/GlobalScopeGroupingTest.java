@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests that global scope clauses group with the caller's clauses, never widening them.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

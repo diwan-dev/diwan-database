@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Tests that a model bound to the root connection writes inside the transaction its thread
+//   has open.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

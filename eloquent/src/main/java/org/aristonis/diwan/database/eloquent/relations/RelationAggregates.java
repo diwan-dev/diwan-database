@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Adds one aggregate subselect per relation to a query.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
 import java.util.ArrayList;

@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests that a single shared connection serializes sessions and closes cleanly.
+// --- about end ---
 package org.aristonis.diwan.database.sqlite;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

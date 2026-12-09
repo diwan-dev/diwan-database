@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests the bulk insert path, which writes rows in one statement without model events.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

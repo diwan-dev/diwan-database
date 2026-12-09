@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests that withoutTouching and withoutTouchingOn stop only the owners named in the scope.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

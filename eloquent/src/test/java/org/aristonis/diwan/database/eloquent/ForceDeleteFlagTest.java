@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests that the force-delete flag clears on every outcome, so the next delete soft-deletes.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import org.aristonis.diwan.database.Rows;

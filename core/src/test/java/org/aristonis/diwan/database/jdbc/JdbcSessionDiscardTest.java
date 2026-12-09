@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests the session discard path: aborts, rollbacks and connection release.
+// --- about end ---
 package org.aristonis.diwan.database.jdbc;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

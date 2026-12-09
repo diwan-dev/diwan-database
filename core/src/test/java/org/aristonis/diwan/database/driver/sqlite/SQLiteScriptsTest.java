@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Tests splitting SQLite script text into statements while keeping trigger bodies, strings
+//   and comments intact.
+// --- about end ---
 package org.aristonis.diwan.database.driver.sqlite;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

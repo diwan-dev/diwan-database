@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests a realistic sequence of belongsToMany writes: attach, sync, update and detach.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

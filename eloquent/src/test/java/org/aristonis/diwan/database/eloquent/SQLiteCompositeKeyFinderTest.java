@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests the composite-key finder contract on an in-memory SQLite database.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import java.sql.SQLException;

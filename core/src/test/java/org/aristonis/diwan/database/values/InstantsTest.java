@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests conversion of moments to and from the microseconds a database stores.
+// --- about end ---
 package org.aristonis.diwan.database.values;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

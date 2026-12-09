@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests index names, primary keys, foreign keys and drop commands built by Blueprint.
+// --- about end ---
 package org.aristonis.diwan.database.schema;
 
 import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;

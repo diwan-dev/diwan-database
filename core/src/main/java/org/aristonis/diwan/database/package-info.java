@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Defines the Connection API that every part of Diwan Database sends SQL through.
+// --- about end ---
 /**
  * Defines the {@link org.aristonis.diwan.database.Connection} API every part of Diwan Database sends
  * SQL through.

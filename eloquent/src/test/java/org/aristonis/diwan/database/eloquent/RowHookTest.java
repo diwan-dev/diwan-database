@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests a users-table model that loads its posts by name.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import static org.aristonis.diwan.database.eloquent.FakeDb.row;

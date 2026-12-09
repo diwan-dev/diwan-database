@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Tests the error messages and codes that the SQLite driver raises for unique, foreign
+//   key, check and not-null violations.
+// --- about end ---
 package org.aristonis.diwan.database.sqlite;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

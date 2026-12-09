@@ -1,3 +1,8 @@
+// --- about start ---
+// desc: Implements a one-to-many relation whose related rows hold the foreign key, such as
+//   comments.
+// outline: getResults, one
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
 import java.util.List;

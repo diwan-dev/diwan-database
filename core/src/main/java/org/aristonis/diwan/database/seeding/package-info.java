@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Runs seeders, the classes that fill a database with starting data.
+// --- about end ---
 /**
  * Runs seeders: classes that fill a database with starting data.
  *

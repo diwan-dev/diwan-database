@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests the refusals of template mode that need no copy engine.
+// --- about end ---
 package org.aristonis.diwan.database.testing;
 
 import static org.junit.jupiter.api.Assertions.assertThrows;

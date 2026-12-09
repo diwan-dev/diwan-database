@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Is the base class of every model, one row of one table with its persistence.
+// outline: save, update, delete, refresh, fresh, replicate, touch, is
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import org.aristonis.diwan.database.eloquent.exception.MassAssignmentException;

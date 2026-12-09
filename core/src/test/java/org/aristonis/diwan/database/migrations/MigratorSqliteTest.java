@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests running, stepping, failing and rolling back migrations on SQLite.
+// --- about end ---
 package org.aristonis.diwan.database.migrations;
 
 import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;

@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Tests truncating tables whose self-referencing or restricting keys would block the
+//   truncate.
+// --- about end ---
 package org.aristonis.diwan.database.sqlite;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

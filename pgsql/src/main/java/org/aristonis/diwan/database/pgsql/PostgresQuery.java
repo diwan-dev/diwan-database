@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Builds a query factory for PostgreSQL with the PostgreSQL grammar and processor.
+// outline: of
+// --- about end ---
 package org.aristonis.diwan.database.pgsql;
 
 import java.util.Objects;

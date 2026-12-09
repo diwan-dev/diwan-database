@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Carries the eager loads and captured results of one relation back to the eager loader.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
 import java.util.Collections;

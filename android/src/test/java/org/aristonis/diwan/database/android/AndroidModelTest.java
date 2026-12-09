@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests models over Android's SQLiteDatabase: CRUD, timestamps, mass assignment and reads.
+// --- about end ---
 package org.aristonis.diwan.database.android;
 
 import static org.junit.Assert.assertEquals;

@@ -1,3 +1,8 @@
+// --- about start ---
+// desc: Compiles the where clause and each condition type for the query grammar.
+// outline: compileWheres, compileWhere, whereRaw, whereBasic, whereLike, whereIn, whereNull,
+//   whereBetween
+// --- about end ---
 package org.aristonis.diwan.database.query;
 
 import java.math.BigDecimal;

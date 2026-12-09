@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests that an outermost BEGIN retries once on a new session after a lost connection.
+// --- about end ---
 package org.aristonis.diwan.database;
 
 import static org.aristonis.diwan.database.FakeDriver.failure;

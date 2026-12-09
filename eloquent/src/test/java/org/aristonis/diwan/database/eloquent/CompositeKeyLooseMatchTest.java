@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests loose key matching on composite keys in collection lookups and fresh().
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

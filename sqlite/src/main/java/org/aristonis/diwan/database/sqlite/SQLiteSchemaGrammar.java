@@ -1,3 +1,9 @@
+// --- about start ---
+// desc: Writes SQLite schema SQL for tables, columns, indexes and foreign keys, and manages
+//   database files.
+// outline: compile, driverName, indexes, columns, foreignKeys, withoutForeignKeyConstraints,
+//   createDatabase, dropDatabaseIfExists
+// --- about end ---
 package org.aristonis.diwan.database.sqlite;
 
 import org.aristonis.diwan.database.Internal;

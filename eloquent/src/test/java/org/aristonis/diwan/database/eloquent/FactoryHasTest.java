@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests has(), which creates child models with the foreign key set to the parent.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

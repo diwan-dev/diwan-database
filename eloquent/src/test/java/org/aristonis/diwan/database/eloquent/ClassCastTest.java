@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests class casts and the per-instance object cache of the cast layer.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import static org.aristonis.diwan.database.eloquent.FakeDb.row;
