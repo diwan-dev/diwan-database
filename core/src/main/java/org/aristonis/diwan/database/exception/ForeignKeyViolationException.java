@@ -10,7 +10,7 @@ import org.aristonis.diwan.database.exception.DriverException;
  */
 public final class ForeignKeyViolationException extends QueryException {
 
-    private static final long serialVersionUID = 1L;
+    private static final long serialVersionUID = 2L;
 
     /**
      * Creates a foreign key failure from the driver failure that caused it.

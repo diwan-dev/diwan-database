@@ -17,6 +17,7 @@ import org.aristonis.diwan.database.eloquent.casts.CastComparator;
 import org.aristonis.diwan.database.eloquent.casts.Casts;
 import org.aristonis.diwan.database.eloquent.exception.InvalidCastException;
 import org.aristonis.diwan.database.eloquent.internal.ClassCache;
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
 
 /**
  * The cast layer of {@link Model}: applies the casts from {@link #casts()} when attributes are
@@ -361,7 +362,8 @@ abstract class ModelCasts extends ModelAttributes {
         } catch (InvalidCastException e) {
             throw e;
         } catch (RuntimeException e) {
-            throw new InvalidCastException(getClass(), key, Casts.typeName(cast), e);
+            throw new InvalidCastException(DiwanDatabaseErrorCode.CAST_FAILED, getClass(), key,
+                    Casts.typeName(cast), e);
         }
     }
 
@@ -374,7 +376,8 @@ abstract class ModelCasts extends ModelAttributes {
         } catch (InvalidCastException e) {
             throw e;
         } catch (RuntimeException e) {
-            throw new InvalidCastException(getClass(), key, Casts.typeName(cast), e);
+            throw new InvalidCastException(DiwanDatabaseErrorCode.CAST_FAILED, getClass(), key,
+                    Casts.typeName(cast), e);
         }
     }
 
@@ -405,7 +408,8 @@ abstract class ModelCasts extends ModelAttributes {
         try {
             return Casts.resolve(cast);
         } catch (IllegalArgumentException e) {
-            throw new InvalidCastException(getClass(), key, specOf(cast), e);
+            throw new InvalidCastException(DiwanDatabaseErrorCode.CAST_FAILED, getClass(), key,
+                    specOf(cast), e);
         }
     }
 
@@ -424,7 +428,8 @@ abstract class ModelCasts extends ModelAttributes {
         try {
             declared = Objects.requireNonNull(casts(), "casts");
         } catch (IllegalArgumentException e) {
-            throw new InvalidCastException(getClass(), ALL_CASTS, "casts()", e);
+            throw new InvalidCastException(DiwanDatabaseErrorCode.CAST_FAILED, getClass(), ALL_CASTS,
+                    "casts()", e);
         }
         Map<String, Cast<?>> resolved = new LinkedHashMap<>();
         for (Map.Entry<String, Cast<?>> entry : declared.entrySet()) {
@@ -433,7 +438,8 @@ abstract class ModelCasts extends ModelAttributes {
             try {
                 resolved.put(key, Casts.resolve(cast));
             } catch (IllegalArgumentException e) {
-                throw new InvalidCastException(getClass(), key, specOf(cast), e);
+                throw new InvalidCastException(DiwanDatabaseErrorCode.CAST_FAILED, getClass(), key,
+                    specOf(cast), e);
             }
         }
         if (softDeletes()) {

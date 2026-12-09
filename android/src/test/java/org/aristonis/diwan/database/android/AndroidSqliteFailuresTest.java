@@ -93,9 +93,10 @@ public class AndroidSqliteFailuresTest {
         DriverException busy = AndroidSqliteFailures.translate(
                 new SQLiteDatabaseLockedException("database is locked (code 5 SQLITE_BUSY)"));
 
-        assertEquals("Database failure (SQL state unknown, vendor code 5): concurrency, SQLITE_BUSY"
+        assertEquals("diwan.database.CONCURRENCY_FAILURE: Database failure (SQL state unknown, vendor code 5):"
+                + " concurrency, SQLITE_BUSY"
                 + " [DWN-TXN-0001 concurrency]", busy.getMessage());
-        assertEquals(DriverFailureMessages.message(EnumSet.of(DriverFailureKind.CONCURRENCY), null, 5, "SQLITE_BUSY",
+        assertEquals("diwan.database.CONCURRENCY_FAILURE: " + DriverFailureMessages.message(EnumSet.of(DriverFailureKind.CONCURRENCY), null, 5, "SQLITE_BUSY",
                 busy.error()), busy.getMessage());
     }
 }

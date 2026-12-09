@@ -49,8 +49,11 @@ Always:
 - Use the `tx` connection inside `db.transaction(tx -> ...)`.
 - Keep an Android transaction, and a cursor, on the thread that opened it.
 - Import exceptions from `org.aristonis.diwan.database.exception` and
-  `org.aristonis.diwan.database.eloquent.exception`. `DatabaseException` is the parent of every
-  database, driver, migration and model failure. Never import from an `internal` package: those
+  `org.aristonis.diwan.database.eloquent.exception`. Every public exception extends one of two roots
+  under `DiwanException`: `DiwanDatabaseException` (package errors) or `DiwanDatabaseDriverException`
+  (driver failures: `QueryException` and its subtypes). Branch on `errorCode()` or `error().code()`,
+  never on message text. Plain `IllegalArgumentException` and `IllegalStateException` remain only for
+  checks that have no code yet. Never import from an `internal` package: those
   classes are `@Internal`, not exported from the Java module, and may change in any release.
 
 Never:

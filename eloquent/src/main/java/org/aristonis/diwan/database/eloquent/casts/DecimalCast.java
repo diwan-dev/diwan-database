@@ -1,6 +1,7 @@
 package org.aristonis.diwan.database.eloquent.casts;
 
 import org.aristonis.diwan.database.eloquent.exception.InvalidCastException;
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.Map;
@@ -48,17 +49,17 @@ final class DecimalCast implements Cast<Object>, CastComparator, CastSerializer<
 
     @Override
     public Object get(Model model, String key, Object raw, Map<String, Object> attributes) {
-        return raw == null ? null : round(model, key, raw);
+        return raw == null ? null : round(DiwanDatabaseErrorCode.CAST_DATA_UNREADABLE, model, key, raw);
     }
 
     @Override
     public Object set(Model model, String key, Object value, Map<String, Object> attributes) {
-        return value == null ? null : round(model, key, value).toPlainString();
+        return value == null ? null : round(DiwanDatabaseErrorCode.CAST_FAILED, model, key, value).toPlainString();
     }
 
     @Override
     public Object serialize(Model model, String key, Object value, Map<String, Object> attributes) {
-        return value == null ? null : round(model, key, value).toPlainString();
+        return value == null ? null : round(DiwanDatabaseErrorCode.CAST_FAILED, model, key, value).toPlainString();
     }
 
     @Override
@@ -67,13 +68,14 @@ final class DecimalCast implements Cast<Object>, CastComparator, CastSerializer<
             return originalRaw == currentRaw;
         }
         try {
-            return round(model, key, originalRaw).compareTo(round(model, key, currentRaw)) == 0;
+            return round(DiwanDatabaseErrorCode.CAST_DATA_UNREADABLE, model, key, originalRaw)
+                    .compareTo(round(DiwanDatabaseErrorCode.CAST_DATA_UNREADABLE, model, key, currentRaw)) == 0;
         } catch (InvalidCastException e) {
             return false;
         }
     }
 
-    private BigDecimal round(Model model, String key, Object raw) {
+    private BigDecimal round(DiwanDatabaseErrorCode code, Model model, String key, Object raw) {
         try {
             if (!(raw instanceof Number) && !(raw instanceof String)) {
                 throw new IllegalArgumentException("Not a number: a " + raw.getClass().getSimpleName());
@@ -88,7 +90,7 @@ final class DecimalCast implements Cast<Object>, CastComparator, CastSerializer<
             }
             return decimal.setScale(scale, RoundingMode.HALF_UP);
         } catch (IllegalArgumentException | ArithmeticException e) {
-            throw PrimitiveCasts.invalid(model, key, name, e);
+            throw PrimitiveCasts.invalid(code, model, key, name, e);
         }
     }
 }

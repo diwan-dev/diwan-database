@@ -14,6 +14,7 @@ import org.aristonis.diwan.database.Row;
 import org.aristonis.diwan.database.exception.QueryException;
 import org.aristonis.diwan.database.exception.UniqueConstraintViolationException;
 import org.aristonis.diwan.database.exception.ForeignKeyCheckException;
+import org.aristonis.diwan.database.exception.ForeignKeysOffRequiredException;
 import org.aristonis.diwan.database.schema.IndexInfo;
 import org.aristonis.diwan.database.schema.Schema;
 import org.junit.jupiter.api.BeforeEach;
@@ -222,7 +223,7 @@ class SQLiteRebuildTest {
 
     @Test
     void insideACallersTransactionAReferencedTableIsNotRebuilt() {
-        IllegalStateException thrown = assertThrows(IllegalStateException.class, () -> db.transaction(tx -> {
+        ForeignKeysOffRequiredException thrown = assertThrows(ForeignKeysOffRequiredException.class, () -> db.transaction(tx -> {
             SQLiteSchema.of(tx).table("posts", table -> table.dropForeign(Arrays.asList("user_id")));
             return null;
         }));

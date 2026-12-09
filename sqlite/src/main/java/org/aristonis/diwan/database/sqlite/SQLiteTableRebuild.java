@@ -215,7 +215,7 @@ final class SQLiteTableRebuild {
             return;
         }
         if (!grammar.referencingTables(connection, state.table).isEmpty()) {
-            throw new ForeignKeysOffRequiredException("Table " + state.table + " must be rebuilt, and other tables point at"
+            throw new ForeignKeysOffRequiredException(state.table, "Table " + state.table + " must be rebuilt, and other tables point at"
                     + " it; inside a transaction with foreign keys on, SQLite would apply their delete actions."
                     + " Run the change outside the transaction, through Schema.withoutForeignKeyConstraints, or in a"
                     + " migration");

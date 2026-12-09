@@ -9,6 +9,7 @@ import android.database.sqlite.SQLiteOpenHelper;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Supplier;
+import org.aristonis.diwan.database.exception.DatabaseConfigException;
 import org.aristonis.diwan.database.manager.ConnectionConfig;
 import org.aristonis.diwan.database.manager.DatabaseConfig;
 import org.aristonis.diwan.database.manager.DatabaseManager;
@@ -130,7 +131,7 @@ public class AndroidConnectorTest {
         ConnectionConfig config = ConnectionConfig.builder("app").driver("android")
                 .read(r -> r.database("x")).build();
 
-        IllegalArgumentException thrown = assertThrows(IllegalArgumentException.class,
+        DatabaseConfigException thrown = assertThrows(DatabaseConfigException.class,
                 () -> connector.connect(config, null));
 
         assertTrue(thrown.getMessage().contains("app"));

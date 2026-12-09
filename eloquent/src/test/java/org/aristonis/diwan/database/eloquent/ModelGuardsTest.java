@@ -40,7 +40,7 @@ class ModelGuardsTest {
         assertTrue(post.totallyGuarded());
         MassAssignmentException e = assertThrows(MassAssignmentException.class,
                 () -> post.fill(row("title", "x")));
-        assertEquals("Add [title] to fillable property to allow mass assignment on ["
+        assertEquals("diwan.database.MASS_ASSIGNMENT: Add [title] to fillable property to allow mass assignment on ["
                 + BlogPost.class.getName() + "].", e.getMessage());
     }
 
@@ -51,7 +51,7 @@ class ModelGuardsTest {
 
         MassAssignmentException e = assertThrows(MassAssignmentException.class,
                 () -> user.fill(row("name", "Ann", "role", "x", "level", 2)));
-        assertEquals("Add fillable property [role, level] to allow mass assignment on ["
+        assertEquals("diwan.database.MASS_ASSIGNMENT: Add fillable property [role, level] to allow mass assignment on ["
                 + User.class.getName() + "].", e.getMessage());
     }
 

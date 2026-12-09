@@ -1,6 +1,10 @@
 package org.aristonis.diwan.database.eloquent.exception;
 
 import org.aristonis.diwan.database.Internal;
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.Objects;
 
 /**
@@ -14,11 +18,13 @@ import java.util.Objects;
  * same error and the factories do not run again.
  *
  * <p>The message names the model class, the relation and the reason; it carries no attribute
- * value. Instances are immutable after construction.
+ * value. The error code is {@code diwan.database.INVALID_RELATION}, of kind {@code USAGE}; its
+ * context holds {@code model} only, because the relation may be {@code null} and stays on
+ * {@link #getRelation()}. Instances are immutable after construction.
  */
-public final class InvalidRelationException extends IllegalStateException {
+public final class InvalidRelationException extends DiwanDatabaseException {
 
-    private static final long serialVersionUID = 1L;
+    private static final long serialVersionUID = 2L;
 
     /** The model class. */
     private final transient Class<?> modelClass;
@@ -62,11 +68,19 @@ public final class InvalidRelationException extends IllegalStateException {
      */
     @Internal
     public InvalidRelationException(Class<?> modelClass, String relation, String reason, Throwable cause) {
-        super(message(Objects.requireNonNull(modelClass, "modelClass"), relation,
-                Objects.requireNonNull(reason, "reason")), cause);
+        super(DiwanDatabaseErrorCode.INVALID_RELATION,
+                message(Objects.requireNonNull(modelClass, "modelClass"), relation,
+                        Objects.requireNonNull(reason, "reason")),
+                context(modelClass), cause);
         this.modelClass = modelClass;
         this.relation = relation;
         this.reason = reason;
+    }
+
+    private static Map<String, Object> context(Class<?> modelClass) {
+        Map<String, Object> context = new LinkedHashMap<>();
+        context.put("model", modelClass.getName());
+        return context;
     }
 
     private static String message(Class<?> modelClass, String relation, String reason) {

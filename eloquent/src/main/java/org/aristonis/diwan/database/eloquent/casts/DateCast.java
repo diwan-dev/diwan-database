@@ -9,6 +9,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import org.aristonis.diwan.database.eloquent.Model;
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
 
 /**
  * The {@code date} and {@code date:F} casts.
@@ -70,7 +71,7 @@ final class DateCast implements Cast<Object>, CastComparator, CastSerializer<Obj
             return null;
         }
         if (!(value instanceof LocalDate)) {
-            throw new InvalidCastException(model.getClass(), key, name,
+            throw new InvalidCastException(DiwanDatabaseErrorCode.CAST_FAILED, model.getClass(), key, name,
                     new IllegalArgumentException("Not a LocalDate: " + value.getClass().getSimpleName()));
         }
         return format.format((LocalDate) value);
@@ -90,7 +91,7 @@ final class DateCast implements Cast<Object>, CastComparator, CastSerializer<Obj
         if (value instanceof Long || value instanceof Integer) {
             if (!isStored) {
                 // A bare number given to set() has no agreed unit; refusing beats guessing.
-                throw new InvalidCastException(model.getClass(), key, name,
+                throw new InvalidCastException(DiwanDatabaseErrorCode.CAST_FAILED, model.getClass(), key, name,
                         new IllegalArgumentException("A number is ambiguous for a date"));
             }
             return MomentCast.readStored(model, key, value, name).atOffset(ZoneOffset.UTC).toLocalDate();

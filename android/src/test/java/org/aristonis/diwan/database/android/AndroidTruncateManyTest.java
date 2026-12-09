@@ -7,7 +7,7 @@ import android.database.sqlite.SQLiteDatabase;
 import java.util.List;
 import java.util.Map;
 import org.aristonis.diwan.database.Connection;
-import org.aristonis.diwan.database.exception.DatabaseException;
+import org.aristonis.diwan.database.exception.DiwanDatabaseDriverException;
 import org.aristonis.diwan.database.query.QueryFactory;
 import org.aristonis.diwan.database.sqlite.SQLiteQuery;
 import org.junit.After;
@@ -56,7 +56,7 @@ public class AndroidTruncateManyTest {
 
     @Test
     public void aReferringTableOutsideTheListFailsAndRollsBack() {
-        assertThrows(DatabaseException.class, () -> query.truncate(List.of("invoices", "lines")));
+        assertThrows(DiwanDatabaseDriverException.class, () -> query.truncate(List.of("invoices", "lines")));
 
         assertEquals(1L, query.table("invoices").count());
         assertEquals(1L, query.table("lines").count());
@@ -103,7 +103,7 @@ public class AndroidTruncateManyTest {
 
     @Test
     public void withoutCascadeAReferringTableStillFailsAndRollsBack() {
-        assertThrows(DatabaseException.class, () -> query.truncate(List.of("invoices"), false));
+        assertThrows(DiwanDatabaseDriverException.class, () -> query.truncate(List.of("invoices"), false));
 
         assertEquals(1L, query.table("invoices").count());
     }
@@ -118,12 +118,12 @@ public class AndroidTruncateManyTest {
         query.truncate(List.of("categories", "invoices", "lines", "notes"));
 
         assertEquals(0L, query.table("categories").count());
-        assertThrows(DatabaseException.class, () -> query.table("categories").insert(Map.of("parent_id", 99)));
+        assertThrows(DiwanDatabaseDriverException.class, () -> query.table("categories").insert(Map.of("parent_id", 99)));
     }
 
     @Test
     public void aReferringTableOutsideTheListStillFailsWithForeignKeysOff() {
-        assertThrows(DatabaseException.class, () -> query.truncate(List.of("invoices", "lines")));
+        assertThrows(DiwanDatabaseDriverException.class, () -> query.truncate(List.of("invoices", "lines")));
 
         assertEquals(1L, query.table("notes").count());
         assertEquals(1L, query.table("invoices").count());

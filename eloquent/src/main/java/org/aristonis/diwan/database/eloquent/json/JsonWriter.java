@@ -1,6 +1,7 @@
 package org.aristonis.diwan.database.eloquent.json;
 
 import org.aristonis.diwan.database.eloquent.exception.JsonException;
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
 import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.util.List;
@@ -55,7 +56,7 @@ final class JsonWriter {
         boolean isFirst = true;
         for (Map.Entry<?, ?> entry : map.entrySet()) {
             if (!(entry.getKey() instanceof String)) {
-                throw new JsonException("Object keys must be strings, got "
+                throw new JsonException(DiwanDatabaseErrorCode.JSON_ENCODE_FAILED, "Object keys must be strings, got "
                         + (entry.getKey() == null ? "null" : entry.getKey().getClass().getName()));
             }
             if (!isFirst) {
@@ -85,7 +86,8 @@ final class JsonWriter {
     // the stack runs out — no identity set is needed to detect it.
     private static void checkDepth(int depth) {
         if (depth > JsonParser.MAX_DEPTH) {
-            throw new JsonException("Nesting deeper than " + JsonParser.MAX_DEPTH + " levels (cyclic structure?)");
+            throw new JsonException(DiwanDatabaseErrorCode.JSON_ENCODE_FAILED,
+                    "Nesting deeper than " + JsonParser.MAX_DEPTH + " levels (cyclic structure?)");
         }
     }
 
@@ -98,7 +100,8 @@ final class JsonWriter {
         } else if (number instanceof Double || number instanceof Float) {
             double d = number.doubleValue();
             if (Double.isNaN(d) || Double.isInfinite(d)) {
-                throw new JsonException("Non-finite " + number.getClass().getName() + " cannot be encoded");
+                throw new JsonException(DiwanDatabaseErrorCode.JSON_ENCODE_FAILED,
+                        "Non-finite " + number.getClass().getName() + " cannot be encoded");
             }
             out.append(number.toString());
         } else {
@@ -137,6 +140,7 @@ final class JsonWriter {
     }
 
     private static JsonException unsupported(Object value) {
-        return new JsonException("Unsupported type " + value.getClass().getName());
+        return new JsonException(DiwanDatabaseErrorCode.JSON_ENCODE_FAILED,
+                "Unsupported type " + value.getClass().getName());
     }
 }

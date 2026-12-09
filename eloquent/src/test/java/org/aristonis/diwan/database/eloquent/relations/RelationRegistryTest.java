@@ -1,6 +1,7 @@
 package org.aristonis.diwan.database.eloquent.relations;
 
 import org.aristonis.diwan.database.eloquent.exception.InvalidRelationException;
+import org.aristonis.diwan.database.eloquent.exception.UnregisteredModelException;
 import org.aristonis.diwan.database.eloquent.exception.RelationNotFoundException;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
@@ -252,7 +253,7 @@ class RelationRegistryTest {
     void unregisteredRelatedRejected() {
         PointsAtOrphan model = PointsAtOrphan.QUERY.on(db.db).newModel();
 
-        IllegalStateException typed = assertThrows(IllegalStateException.class, model::orphans);
+        UnregisteredModelException typed = assertThrows(UnregisteredModelException.class, model::orphans);
         InvalidRelationException named = assertThrows(InvalidRelationException.class,
                 () -> model.relation("orphans"));
 

@@ -114,11 +114,11 @@ class MigratorBuildTest {
 
         assertEquals("MigrationResult[a, RAN, batch 1]", result.toString());
         assertEquals("MigrationStatus[a, PENDING, batch 0]", status.toString());
-        assertEquals("Migration b failed while running down", failure.getMessage());
+        assertEquals("diwan.database.MIGRATION_FAILED: Migration b failed while running down", failure.getMessage());
         assertEquals("b", failure.migration());
         assertEquals(MigrationFailedException.Direction.DOWN, failure.direction());
         assertEquals(Collections.singletonList(result), failure.completed());
         assertEquals(MigrationFailedException.Phase.MIGRATION, failure.phase());
-        assertEquals("Migration c failed while recording up", recording.getMessage());
+        assertEquals("diwan.database.MIGRATION_FAILED: Migration c failed while recording up", recording.getMessage());
     }
 }

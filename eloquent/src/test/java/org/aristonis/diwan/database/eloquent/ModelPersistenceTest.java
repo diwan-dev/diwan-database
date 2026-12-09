@@ -299,7 +299,7 @@ class ModelPersistenceTest {
         User user = existing();
 
         ModelNotFoundException e = assertThrows(ModelNotFoundException.class, user::refresh);
-        assertEquals("No query results for model [" + User.class.getName() + "].", e.getMessage());
+        assertEquals("diwan.database.MODEL_NOT_FOUND: No query results for model [" + User.class.getName() + "].", e.getMessage());
         assertFalse(user.fresh().isPresent());
         User fresh = users.newModel();
         assertSame(fresh, fresh.refresh());

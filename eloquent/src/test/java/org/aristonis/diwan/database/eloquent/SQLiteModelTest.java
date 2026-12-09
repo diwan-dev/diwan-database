@@ -184,7 +184,7 @@ class SQLiteModelTest {
     void massAssignmentAndForceFill() {
         MassAssignmentException e = assertThrows(MassAssignmentException.class,
                 () -> TestModels.BlogPost.QUERY.on(db).make(row("title", "x")));
-        assertTrue(e.getMessage().startsWith("Add [title] to fillable property"));
+        assertTrue(e.getMessage().contains("Add [title] to fillable property"));
 
         Account forced = accounts.forceCreate(row("name", "F", "email", "f@x", "id", 40));
         assertEquals(40L, forced.getKey());
@@ -227,7 +227,7 @@ class SQLiteModelTest {
 
         ModelNotFoundException many = assertThrows(ModelNotFoundException.class,
                 () -> accounts.query().findOrFail(Arrays.asList(1, 2, 7, 9)));
-        assertEquals("No query results for model [" + Account.class.getName() + "] 7, 9", many.getMessage());
+        assertEquals("diwan.database.MODEL_NOT_FOUND: No query results for model [" + Account.class.getName() + "] (2 ids).", many.getMessage());
         assertThrows(ModelNotFoundException.class, () -> accounts.where("name", "nobody").firstOrFail());
         assertThrows(MultipleRecordsFoundException.class, () -> accounts.query().sole());
         assertEquals("user2", accounts.where("votes", 2).sole().getAttribute("name"));

@@ -9,7 +9,7 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
 import org.aristonis.diwan.database.Connection;
-import org.aristonis.diwan.database.exception.DatabaseException;
+import org.aristonis.diwan.database.exception.DiwanDatabaseDriverException;
 import org.aristonis.diwan.database.manager.ConnectionConfig;
 import org.aristonis.diwan.database.migrations.DatabaseMigrationRepository;
 import org.aristonis.diwan.database.query.QueryFactory;
@@ -127,7 +127,7 @@ class SQLiteReadWriteTest {
         ConnectionConfig readOnly = ConnectionConfig.builder("ro").driver("sqlite").url(url).build();
         Connection second = connector.connect(readOnly, null);
 
-        assertThrows(DatabaseException.class, () -> second.statement("insert into t (id, name) values (1, 'x')"));
+        assertThrows(DiwanDatabaseDriverException.class, () -> second.statement("insert into t (id, name) values (1, 'x')"));
         assertEquals(0L, rowsIn(readFile));
     }
 }

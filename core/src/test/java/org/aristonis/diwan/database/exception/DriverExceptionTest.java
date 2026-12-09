@@ -26,7 +26,7 @@ class DriverExceptionTest {
         DriverException failure = new DriverException(
                 "insert failed", "23505", 1062, cause, EnumSet.noneOf(DriverFailureKind.class));
 
-        assertEquals("insert failed", failure.getMessage());
+        assertEquals("diwan.core.UNKNOWN: insert failed", failure.getMessage());
         assertEquals("23505", failure.sqlState().orElseThrow());
         assertEquals(1062, failure.vendorCode());
         assertSame(cause, failure.getCause());
@@ -137,5 +137,64 @@ class DriverExceptionTest {
         withNull.add(null);
 
         assertThrows(NullPointerException.class, () -> new DriverException("x", null, 0, null, withNull));
+    }
+
+    @Test
+    void aNullMessageBecomesTheFixedText() {
+        DriverException failure = new DriverException(
+                null, "23505", 0, null, EnumSet.of(DriverFailureKind.UNIQUE_VIOLATION));
+
+        assertEquals("diwan.database.UNIQUE_VIOLATION: Database failure", failure.getMessage());
+        assertEquals("Database failure", failure.detail());
+    }
+
+    @Test
+    void detailIsTheMessageWithoutTheCodePrefix() {
+        DriverException failure = new DriverException(
+                "insert failed", "23505", 0, null, EnumSet.noneOf(DriverFailureKind.class));
+
+        assertEquals("insert failed", failure.detail());
+    }
+
+    @Test
+    void aUniqueViolationCarriesItsDriverCodeAndNoContext() {
+        DriverException failure = new DriverException(
+                "dup", "23505", 0, null, EnumSet.of(DriverFailureKind.UNIQUE_VIOLATION));
+
+        assertEquals(DiwanDatabaseErrorCode.UNIQUE_VIOLATION, failure.errorCode());
+        assertTrue(failure.context().isEmpty());
+        assertEquals("DWN-CST-0001", failure.error().code());
+    }
+
+    @Test
+    void anUnknownFailureNamesTheCauseTypeInItsContext() {
+        DriverException withCause = new DriverException(
+                "odd", null, 0, new java.io.IOException("x"), EnumSet.noneOf(DriverFailureKind.class));
+        DriverException withoutCause = new DriverException(
+                "odd", null, 0, null, EnumSet.noneOf(DriverFailureKind.class));
+
+        assertEquals(org.aristonis.diwan.contracts.error.DiwanCoreErrorCode.UNKNOWN, withCause.errorCode());
+        assertEquals("java.io.IOException", withCause.context().get("causeType"));
+        assertEquals(DriverException.class.getName(), withoutCause.context().get("causeType"));
+    }
+
+    @Test
+    void serializationKeepsTheErrorAndTheCode() throws Exception {
+        DriverException original = new DriverException(
+                "dup", "23505", 1062, null, EnumSet.of(DriverFailureKind.UNIQUE_VIOLATION));
+        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        try (ObjectOutputStream out = new ObjectOutputStream(bytes)) {
+            out.writeObject(original);
+        }
+
+        DriverException copy;
+        try (ObjectInputStream in = new ObjectInputStream(new ByteArrayInputStream(bytes.toByteArray()))) {
+            copy = (DriverException) in.readObject();
+        }
+
+        assertEquals(original.error(), copy.error());
+        assertEquals(original.errorCode(), copy.errorCode());
+        assertEquals(original.getMessage(), copy.getMessage());
+        assertEquals(original.detail(), copy.detail());
     }
 }

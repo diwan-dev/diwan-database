@@ -17,6 +17,9 @@ import org.aristonis.diwan.database.driver.DriverFailureMessages;
 /**
  * Reports a statement the database refused, with the connection name, SQL and bindings.
  *
+ * <p>The code and the {@link #error()} are those of the driver failure, such as
+ * {@code diwan.database.UNIQUE_VIOLATION} (kind DATA) or {@code diwan.core.UNKNOWN}.
+ *
  * <p>The message is {@code SQL: <sql> (Connection: <name>, SQL state <state>, vendor code <code>)},
  * where the state is {@code unknown} when the database gave none. The binding values and the
  * database's own error text ({@code Reason: ...}) are appended only when the connection was built
@@ -42,9 +45,9 @@ import org.aristonis.diwan.database.driver.DriverFailureMessages;
  *
  * <p>Instances are immutable after construction and safe to share between threads.
  */
-public class QueryException extends DatabaseException {
+public class QueryException extends DiwanDatabaseDriverException {
 
-    private static final long serialVersionUID = 2L;
+    private static final long serialVersionUID = 3L;
 
     /** The name of the connection the statement ran on, never {@code null}. */
     private final String connectionName;
@@ -74,7 +77,8 @@ public class QueryException extends DatabaseException {
      */
     public QueryException(
             String connectionName, String sql, List<?> bindings, DriverException cause, boolean showBindings) {
-        super(message(connectionName, sql, bindings, cause, showBindings), cause);
+        super(errorOf(cause), message(connectionName, sql, bindings, cause, showBindings), cause,
+                causeTypeOf(cause));
         this.connectionName = connectionName;
         this.sql = sql;
         this.bindings = Bindings.copyArrays(bindings);
@@ -82,6 +86,15 @@ public class QueryException extends DatabaseException {
         this.sqlState = cause.sqlState().orElse(null);
         this.vendorCode = cause.vendorCode();
         this.concurrencyFailure = cause.isConcurrencyFailure();
+    }
+
+    private static DiwanError errorOf(DriverException cause) {
+        return Objects.requireNonNull(cause, "cause").error();
+    }
+
+    private static String causeTypeOf(DriverException cause) {
+        Object causeType = cause.context().get("causeType");
+        return causeType != null ? causeType.toString() : null;
     }
 
     // PostgreSQL refuses CREATE INDEX CONCURRENTLY, VACUUM and the like inside a transaction.

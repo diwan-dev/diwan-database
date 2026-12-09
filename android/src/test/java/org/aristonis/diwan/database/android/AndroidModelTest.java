@@ -160,7 +160,7 @@ public class AndroidModelTest {
                 () -> Post.QUERY.on(db).make(row("title", "x")));
         Account forced = accounts.forceCreate(row("name", "F", "email", "f@x", "id", 40));
 
-        assertTrue(e.getMessage().startsWith("Add [title] to fillable property"));
+        assertTrue(e.getMessage().contains("Add [title] to fillable property"));
         assertEquals(Long.valueOf(40), accounts.findOrFail(40).getLong("id"));
         assertTrue(forced.exists());
     }

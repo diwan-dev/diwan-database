@@ -1,17 +1,24 @@
 package org.aristonis.diwan.database.eloquent.exception;
 
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.Objects;
 
 /**
  * Thrown when a relation names a model class that has no {@code ModelQuery.of(...)} entry yet.
  *
  * <p>Internal: the relation registry tells this failure apart from a broken relation map, so it is
- * not cached and a later registration of the class is seen. Callers see it as an
- * {@link IllegalStateException}. Application code must not catch it by this type.
+ * not cached and a later registration of the class is seen. Application code must not catch it by
+ * this type.
+ *
+ * <p>The error code is {@code diwan.database.MODEL_NOT_REGISTERED}, of kind {@code USAGE}; its
+ * context holds {@code model}.
  */
-public final class UnregisteredModelException extends IllegalStateException {
+public final class UnregisteredModelException extends DiwanDatabaseException {
 
-    private static final long serialVersionUID = 1L;
+    private static final long serialVersionUID = 2L;
 
     /** The class with no entry, kept by name so the exception stays serialisable. */
     private final String modelClassName;
@@ -32,9 +39,17 @@ public final class UnregisteredModelException extends IllegalStateException {
      * @param cause the error that stopped the class from being found or linked, or {@code null}
      */
     public UnregisteredModelException(Class<?> modelClass, Throwable cause) {
-        super("Model [" + Objects.requireNonNull(modelClass, "modelClass").getName()
-                + "] has no ModelQuery.of(...) entry to create instances with", cause);
+        super(DiwanDatabaseErrorCode.MODEL_NOT_REGISTERED,
+                "Model [" + Objects.requireNonNull(modelClass, "modelClass").getName()
+                        + "] has no ModelQuery.of(...) entry to create instances with",
+                context(modelClass), cause);
         this.modelClassName = modelClass.getName();
+    }
+
+    private static Map<String, Object> context(Class<?> modelClass) {
+        Map<String, Object> context = new LinkedHashMap<>();
+        context.put("model", modelClass.getName());
+        return context;
     }
 
     /**

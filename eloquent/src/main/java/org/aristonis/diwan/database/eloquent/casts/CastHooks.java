@@ -2,6 +2,7 @@ package org.aristonis.diwan.database.eloquent.casts;
 
 import org.aristonis.diwan.database.eloquent.Model;
 import org.aristonis.diwan.database.eloquent.exception.InvalidCastException;
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
 
 /**
  * Checks shared by the casts that call a model-supplied hook: the missing-hook error, the
@@ -80,7 +81,8 @@ final class CastHooks {
         try {
             return JsonCasts.textOf(raw);
         } catch (IllegalArgumentException e) {
-            throw new InvalidCastException(JsonCasts.modelClass(model), key, castName, e);
+            throw new InvalidCastException(DiwanDatabaseErrorCode.CAST_DATA_UNREADABLE, JsonCasts.modelClass(model), key,
+                    castName, e);
         }
     }
 }

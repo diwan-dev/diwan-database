@@ -8,7 +8,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import org.aristonis.diwan.database.Connection;
-import org.aristonis.diwan.database.exception.DatabaseException;
+import org.aristonis.diwan.database.exception.DiwanDatabaseDriverException;
 import org.aristonis.diwan.database.query.QueryFactory;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -62,12 +62,12 @@ class SQLiteTruncateManyTest {
     void foreignKeysStayEnforcedAfterwards() {
         db.truncate(List.of("invoices", "lines", "notes"));
 
-        assertThrows(DatabaseException.class, () -> db.table("lines").insert(Map.of("invoice_id", 99, "cents", 1)));
+        assertThrows(DiwanDatabaseDriverException.class, () -> db.table("lines").insert(Map.of("invoice_id", 99, "cents", 1)));
     }
 
     @Test
     void aTableOutsideTheListThatStillRefersFailsAndRollsBack() {
-        assertThrows(DatabaseException.class, () -> db.truncate(List.of("invoices", "lines")));
+        assertThrows(DiwanDatabaseDriverException.class, () -> db.truncate(List.of("invoices", "lines")));
 
         assertEquals(1L, db.table("invoices").count());
         assertEquals(1L, db.table("lines").count());
@@ -128,7 +128,7 @@ class SQLiteTruncateManyTest {
 
     @Test
     void withoutCascadeOnlyTheListedTablesAreEmptied() {
-        assertThrows(DatabaseException.class, () -> db.truncate(List.of("invoices"), false));
+        assertThrows(DiwanDatabaseDriverException.class, () -> db.truncate(List.of("invoices"), false));
 
         assertEquals(1L, db.table("invoices").count());
         assertEquals(1L, db.table("lines").count());

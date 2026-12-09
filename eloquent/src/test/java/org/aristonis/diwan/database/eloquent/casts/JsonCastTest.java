@@ -20,6 +20,7 @@ import java.util.Map;
 import org.aristonis.diwan.database.eloquent.Model;
 import org.aristonis.diwan.database.eloquent.json.JsonCodec;
 import org.aristonis.diwan.database.eloquent.exception.JsonException;
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
 import org.junit.jupiter.api.Test;
 
 class JsonCastTest {
@@ -61,6 +62,26 @@ class JsonCastTest {
         Object value = json.get(null, "data", raw, NO_ATTRIBUTES);
 
         assertEquals(Map.of("name", "café"), value);
+    }
+
+    @Test
+    void unsupportedStoredColumnTypeIsUnreadableData() {
+        InvalidCastException e = assertThrows(InvalidCastException.class,
+                () -> json.get(null, "data", 5L, NO_ATTRIBUTES));
+
+        assertSame(DiwanDatabaseErrorCode.CAST_DATA_UNREADABLE, e.errorCode());
+        assertEquals("data", e.context().get("key"));
+        assertEquals(2, e.context().size());
+        assertTrue(e.context().containsKey("cast"));
+    }
+
+    @Test
+    void malformedStoredTextIsUnreadableData() {
+        InvalidCastException e = assertThrows(InvalidCastException.class,
+                () -> json.get(null, "data", "{\"a\": ", NO_ATTRIBUTES));
+
+        assertSame(DiwanDatabaseErrorCode.CAST_DATA_UNREADABLE, e.errorCode());
+        assertTrue(e.getCause() instanceof JsonException);
     }
 
     @Test

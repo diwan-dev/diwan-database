@@ -9,7 +9,6 @@ import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.ObjectInputStream;
 import java.io.ObjectOutputStream;
-import java.lang.reflect.Field;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.EnumSet;
@@ -121,18 +120,6 @@ class DiwanErrorMappingTest {
         assertEquals("DWN-CST-0001", failure.error().code());
         assertFalse(failure.error().key().isPresent());
         assertTrue(failure.error().columns().isEmpty());
-    }
-
-    @Test
-    void anErrorFieldMissingFromAnOldStreamIsDerivedFromTheKinds() throws Exception {
-        DriverException failure = new DriverException("m", "40001", 0, null,
-                EnumSet.of(DriverFailureKind.CONCURRENCY));
-        Field field = DriverException.class.getDeclaredField("error");
-        field.setAccessible(true);
-        field.set(failure, null);
-
-        assertEquals("DWN-TXN-0001", failure.error().code());
-        assertFalse(failure.error().key().isPresent());
     }
 
     private static DriverException roundTrip(DriverException failure) throws Exception {

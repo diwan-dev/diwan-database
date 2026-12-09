@@ -283,7 +283,7 @@ class SQLiteConnectorTest {
     void aMissingDatabaseNamesTheConnectionAndKey() {
         ConnectionConfig config = ConnectionConfig.builder("main").driver("sqlite").build();
 
-        IllegalArgumentException e = assertThrows(IllegalArgumentException.class, () -> SQLiteConnector.jdbcUrl(config));
+        DatabaseConfigException e = assertThrows(DatabaseConfigException.class, () -> SQLiteConnector.jdbcUrl(config));
 
         assertTrue(e.getMessage().contains("main") && e.getMessage().contains("database"), e.getMessage());
     }
@@ -293,7 +293,7 @@ class SQLiteConnectorTest {
         ConnectionConfig config = ConnectionConfig.builder("main").driver("sqlite").database("x.db")
                 .option("foreign_keys", "maybe").build();
 
-        IllegalArgumentException e = assertThrows(IllegalArgumentException.class, () -> SQLiteConnector.jdbcUrl(config));
+        DatabaseConfigException e = assertThrows(DatabaseConfigException.class, () -> SQLiteConnector.jdbcUrl(config));
 
         assertTrue(e.getMessage().contains("foreign_keys"), e.getMessage());
     }
@@ -486,7 +486,7 @@ class SQLiteConnectorTest {
         ConnectionConfig config = ConnectionConfig.builder("main").driver("sqlite").database(write.toString())
                 .read(side -> side.database(":memory:")).build();
 
-        IllegalArgumentException e = assertThrows(IllegalArgumentException.class,
+        DatabaseConfigException e = assertThrows(DatabaseConfigException.class,
                 () -> new SQLiteConnector().connect(config, null));
 
         assertTrue(e.getMessage().contains("main"), e.getMessage());
@@ -499,7 +499,7 @@ class SQLiteConnectorTest {
         ConnectionConfig config = ConnectionConfig.builder("main").driver("sqlite").database(write.toString())
                 .read(side -> side.url("jdbc:sqlite:file:r?mode=memory&cache=shared")).build();
 
-        IllegalArgumentException e = assertThrows(IllegalArgumentException.class,
+        DatabaseConfigException e = assertThrows(DatabaseConfigException.class,
                 () -> new SQLiteConnector().connect(config, null));
 
         assertTrue(e.getMessage().contains("main"), e.getMessage());

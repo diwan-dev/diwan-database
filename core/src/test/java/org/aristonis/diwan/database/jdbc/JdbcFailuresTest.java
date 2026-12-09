@@ -136,7 +136,8 @@ class JdbcFailuresTest {
     void busyMessageNamesTheKind() {
         DriverException busy = translate(null, 5, "SQLite");
 
-        assertEquals("Database failure (SQL state unknown, vendor code 5): concurrency, SQLITE_BUSY"
+        assertEquals("diwan.database.CONCURRENCY_FAILURE: Database failure (SQL state unknown, vendor code 5):"
+                + " concurrency, SQLITE_BUSY"
                 + " [DWN-TXN-0001 concurrency]", busy.getMessage());
     }
 

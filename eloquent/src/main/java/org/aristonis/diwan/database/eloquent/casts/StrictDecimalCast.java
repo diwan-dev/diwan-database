@@ -5,6 +5,7 @@ import java.math.RoundingMode;
 import java.util.Map;
 import java.util.Objects;
 import java.util.OptionalInt;
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
 import org.aristonis.diwan.database.exception.DriverException;
 import org.aristonis.diwan.database.eloquent.Model;
 import org.aristonis.diwan.database.eloquent.exception.InvalidCastException;
@@ -80,7 +81,7 @@ final class StrictDecimalCast implements Cast<Object>, CastComparator, CastSeria
 
     @Override
     public Object get(Model model, String key, Object raw, Map<String, Object> attributes) {
-        return raw == null ? null : fit(model, key, raw);
+        return raw == null ? null : fit(DiwanDatabaseErrorCode.CAST_DATA_UNREADABLE, model, key, raw);
     }
 
     @Override
@@ -88,14 +89,14 @@ final class StrictDecimalCast implements Cast<Object>, CastComparator, CastSeria
         if (value == null) {
             return null;
         }
-        BigDecimal fitted = fit(model, key, value);
+        BigDecimal fitted = fit(DiwanDatabaseErrorCode.CAST_FAILED, model, key, value);
         guardExactDigits(model, key, fitted);
         return fitted.toPlainString();
     }
 
     @Override
     public Object serialize(Model model, String key, Object value, Map<String, Object> attributes) {
-        return value == null ? null : fit(model, key, value).toPlainString();
+        return value == null ? null : fit(DiwanDatabaseErrorCode.CAST_FAILED, model, key, value).toPlainString();
     }
 
     @Override
@@ -104,24 +105,25 @@ final class StrictDecimalCast implements Cast<Object>, CastComparator, CastSeria
             return originalRaw == currentRaw;
         }
         try {
-            return fit(model, key, originalRaw).compareTo(fit(model, key, currentRaw)) == 0;
+            return fit(DiwanDatabaseErrorCode.CAST_DATA_UNREADABLE, model, key, originalRaw)
+                    .compareTo(fit(DiwanDatabaseErrorCode.CAST_DATA_UNREADABLE, model, key, currentRaw)) == 0;
         } catch (InvalidCastException e) {
             return false;
         }
     }
 
-    private BigDecimal fit(Model model, String key, Object raw) {
+    private BigDecimal fit(DiwanDatabaseErrorCode code, Model model, String key, Object raw) {
         BigDecimal decimal;
         try {
             decimal = CastValues.toBigDecimal(Objects.requireNonNull(raw, "raw"));
         } catch (IllegalArgumentException e) {
-            throw PrimitiveCasts.invalid(model, key, name, e);
+            throw PrimitiveCasts.invalid(code, model, key, name, e);
         }
         long wholeLimit = (long) precision - scale;
         String tooWide = "more than " + wholeLimit + " integer digits";
         // Before setScale, so an exponent such as 1E999999999 is never expanded.
         if (wholeDigits(decimal) > wholeLimit) {
-            throw PrimitiveCasts.invalid(model, key, name, tooWide);
+            throw PrimitiveCasts.invalid(code, model, key, name, tooWide);
         }
         if (decimal.signum() != 0 && CastValues.roundsToZero(decimal, scale)) {
             // Far below the scale: a stand-in of the same sign rounds the same way without a huge division.
@@ -131,10 +133,10 @@ final class StrictDecimalCast implements Cast<Object>, CastComparator, CastSeria
         try {
             rounded = decimal.setScale(scale, mode);
         } catch (ArithmeticException e) {
-            throw PrimitiveCasts.invalid(model, key, name, "more decimals than scale " + scale);
+            throw PrimitiveCasts.invalid(code, model, key, name, "more decimals than scale " + scale);
         }
         if (wholeDigits(rounded) > wholeLimit) {
-            throw PrimitiveCasts.invalid(model, key, name, tooWide);
+            throw PrimitiveCasts.invalid(code, model, key, name, tooWide);
         }
         return rounded;
     }
@@ -150,7 +152,7 @@ final class StrictDecimalCast implements Cast<Object>, CastComparator, CastSeria
         }
         int digits = fitted.signum() == 0 ? 1 : fitted.precision();
         if (digits > limit.getAsInt()) {
-            throw PrimitiveCasts.invalid(model, key, name, "has " + digits + " significant digits; this database keeps "
+            throw PrimitiveCasts.invalid(DiwanDatabaseErrorCode.CAST_FAILED, model, key, name, "has " + digits + " significant digits; this database keeps "
                     + limit.getAsInt() + " exactly");
         }
     }

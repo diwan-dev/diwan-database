@@ -6,6 +6,7 @@ import java.math.RoundingMode;
 import java.util.Map;
 import java.util.Objects;
 import org.aristonis.diwan.database.eloquent.Model;
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
 
 /**
  * Holds the built-in {@code int}, {@code float}, {@code string} and {@code bool} casts.
@@ -35,33 +36,42 @@ final class PrimitiveCasts {
     /** Text a negative zero reads as. */
     private static final String NEGATIVE_ZERO_TEXT = "-0";
 
+    /** The code of a stored value the cast cannot read. */
+    private static final DiwanDatabaseErrorCode UNREADABLE = DiwanDatabaseErrorCode.CAST_DATA_UNREADABLE;
+
     private PrimitiveCasts() {
     }
 
     /**
      * Builds the exception for a value the cast cannot convert.
      *
+     * @param code {@code CAST_DATA_UNREADABLE} for a stored value, {@code CAST_FAILED} for a caller's value
      * @param model the owning model, or null when the cast is used on its own
      * @param key the attribute key
      * @param name the cast name
      * @param cause the conversion failure; only its type enters the message
      * @return the exception to throw
      */
-    static InvalidCastException invalid(Model model, String key, String name, Throwable cause) {
-        return new InvalidCastException(model == null ? null : model.getClass(), key, name, cause);
+    static InvalidCastException invalid(DiwanDatabaseErrorCode code, Model model, String key, String name,
+            Throwable cause) {
+        return new InvalidCastException(code,
+                model == null ? null : model.getClass(), key, name, cause);
     }
 
     /**
      * Builds the failure for a value that broke a named rule.
      *
+     * @param code {@code CAST_DATA_UNREADABLE} for a stored value, {@code CAST_FAILED} for a caller's value
      * @param model the model, or null when not known
      * @param key the attribute key
      * @param name the cast name
      * @param reason a fixed sentence naming the rule, never the value
      * @return the exception to throw
      */
-    static InvalidCastException invalid(Model model, String key, String name, String reason) {
-        return new InvalidCastException(model == null ? null : model.getClass(), key, name, reason, null);
+    static InvalidCastException invalid(DiwanDatabaseErrorCode code, Model model, String key, String name,
+            String reason) {
+        return new InvalidCastException(code,
+                model == null ? null : model.getClass(), key, name, reason, null);
     }
 
     /** Reads whole numbers as {@code Long}, truncating a fraction. */
@@ -79,12 +89,12 @@ final class PrimitiveCasts {
 
         @Override
         public Object get(Model model, String key, Object raw, Map<String, Object> attributes) {
-            return raw == null ? null : convert(model, key, raw);
+            return raw == null ? null : convert(UNREADABLE, model, key, raw);
         }
 
         @Override
         public Object set(Model model, String key, Object value, Map<String, Object> attributes) {
-            return value == null ? null : convert(model, key, value);
+            return value == null ? null : convert(DiwanDatabaseErrorCode.CAST_FAILED, model, key, value);
         }
 
         @Override
@@ -98,17 +108,17 @@ final class PrimitiveCasts {
                 return originalRaw == currentRaw;
             }
             try {
-                return convert(model, key, originalRaw).equals(convert(model, key, currentRaw));
+                return convert(UNREADABLE, model, key, originalRaw).equals(convert(UNREADABLE, model, key, currentRaw));
             } catch (InvalidCastException e) {
                 return false;
             }
         }
 
-        private Long convert(Model model, String key, Object raw) {
+        private Long convert(DiwanDatabaseErrorCode code, Model model, String key, Object raw) {
             try {
                 return truncate(raw);
             } catch (IllegalArgumentException | ArithmeticException e) {
-                throw invalid(model, key, name, e);
+                throw invalid(code, model, key, name, e);
             }
         }
 
@@ -148,12 +158,12 @@ final class PrimitiveCasts {
 
         @Override
         public Object get(Model model, String key, Object raw, Map<String, Object> attributes) {
-            return raw == null ? null : convert(model, key, raw);
+            return raw == null ? null : convert(UNREADABLE, model, key, raw);
         }
 
         @Override
         public Object set(Model model, String key, Object value, Map<String, Object> attributes) {
-            return value == null ? null : convert(model, key, value);
+            return value == null ? null : convert(DiwanDatabaseErrorCode.CAST_FAILED, model, key, value);
         }
 
         @Override
@@ -167,7 +177,7 @@ final class PrimitiveCasts {
                 return originalRaw == currentRaw;
             }
             try {
-                return equivalent(convert(model, key, originalRaw), convert(model, key, currentRaw));
+                return equivalent(convert(UNREADABLE, model, key, originalRaw), convert(UNREADABLE, model, key, currentRaw));
             } catch (InvalidCastException e) {
                 return false;
             }
@@ -196,11 +206,11 @@ final class PrimitiveCasts {
             return Math.abs(a - b) <= FLOAT_ULP_TOLERANCE * Math.ulp(larger);
         }
 
-        private Double convert(Model model, String key, Object raw) {
+        private Double convert(DiwanDatabaseErrorCode code, Model model, String key, Object raw) {
             try {
                 return toDouble(raw);
             } catch (IllegalArgumentException e) {
-                throw invalid(model, key, name, e);
+                throw invalid(code, model, key, name, e);
             }
         }
 
@@ -255,12 +265,12 @@ final class PrimitiveCasts {
 
         @Override
         public Object get(Model model, String key, Object raw, Map<String, Object> attributes) {
-            return raw == null ? null : convert(model, key, raw);
+            return raw == null ? null : convert(UNREADABLE, model, key, raw);
         }
 
         @Override
         public Object set(Model model, String key, Object value, Map<String, Object> attributes) {
-            return value == null ? null : convert(model, key, value);
+            return value == null ? null : convert(DiwanDatabaseErrorCode.CAST_FAILED, model, key, value);
         }
 
         @Override
@@ -274,7 +284,7 @@ final class PrimitiveCasts {
                 return originalRaw == currentRaw;
             }
             try {
-                return convert(model, key, originalRaw).equals(convert(model, key, currentRaw));
+                return convert(UNREADABLE, model, key, originalRaw).equals(convert(UNREADABLE, model, key, currentRaw));
             } catch (InvalidCastException e) {
                 return false;
             }
@@ -283,13 +293,14 @@ final class PrimitiveCasts {
         /**
          * Converts a scalar to its text; the class Javadoc says how it reads.
          *
+         * @param code {@code CAST_DATA_UNREADABLE} for a stored value, {@code CAST_FAILED} for a caller's value
          * @param model the owning model, or null when the cast is used on its own
          * @param key the attribute key
          * @param raw the value to convert
          * @return the text form of the value
          * @throws InvalidCastException when the value is not a scalar
          */
-        private String convert(Model model, String key, Object raw) {
+        private String convert(DiwanDatabaseErrorCode code, Model model, String key, Object raw) {
             if (raw instanceof String) {
                 return (String) raw;
             }
@@ -305,7 +316,7 @@ final class PrimitiveCasts {
             if (raw instanceof Number || raw instanceof Character) {
                 return raw.toString();
             }
-            throw invalid(model, key, name,
+            throw invalid(code, model, key, name,
                     new IllegalArgumentException("Not a scalar: a " + raw.getClass().getSimpleName()));
         }
 
@@ -350,12 +361,12 @@ final class PrimitiveCasts {
 
         @Override
         public Object get(Model model, String key, Object raw, Map<String, Object> attributes) {
-            return raw == null ? null : convert(model, key, raw);
+            return raw == null ? null : convert(UNREADABLE, model, key, raw);
         }
 
         @Override
         public Object set(Model model, String key, Object value, Map<String, Object> attributes) {
-            return value == null ? null : convert(model, key, value);
+            return value == null ? null : convert(DiwanDatabaseErrorCode.CAST_FAILED, model, key, value);
         }
 
         @Override
@@ -369,17 +380,17 @@ final class PrimitiveCasts {
                 return originalRaw == currentRaw;
             }
             try {
-                return convert(model, key, originalRaw).equals(convert(model, key, currentRaw));
+                return convert(UNREADABLE, model, key, originalRaw).equals(convert(UNREADABLE, model, key, currentRaw));
             } catch (InvalidCastException e) {
                 return false;
             }
         }
 
-        private Boolean convert(Model model, String key, Object raw) {
+        private Boolean convert(DiwanDatabaseErrorCode code, Model model, String key, Object raw) {
             try {
                 return CastValues.toBoolean(raw);
             } catch (IllegalArgumentException e) {
-                throw invalid(model, key, name, e);
+                throw invalid(code, model, key, name, e);
             }
         }
     }

@@ -84,7 +84,7 @@ default) or `manager.seed(DatabaseSeeder::new, SeedOptions.defaults().inTransact
 - Name from a fixed string, never from the class name or compiled bytecode: R8 changes them.
 - When raw DDL is unavoidable, run it through `schema.connection()` so it joins the migration's
   transaction, and report the missing builder call.
-- `MigrationChecksumException` means a ran migration changed. Nothing ran. Restore the file and
+- `MigrationChecksumException` (a coded `DiwanDatabaseException`, not an `IllegalStateException`) means a ran migration changed. Nothing ran. Restore the file and
   add a new migration; repair only as recovery.
 - `change()` replaces the whole column definition. Restate every modifier you keep.
 - `index(...)` and `unique(...)` return an `IndexDefinition`: chain `.where("outcome", "STARTED")`, `.whereNull(...)`, `.whereNotNull(...)`, `.desc(...)` or `.collate(...)` on it. Column-level `.index()` takes none of these.
@@ -98,7 +98,7 @@ default) or `manager.seed(DatabaseSeeder::new, SeedOptions.defaults().inTransact
   ```
 - The migrator refuses to run inside your own transaction.
 - On several processes, plug in a lock: `.lock(new PostgresMigrationLock(dataSource))`.
-- Rollback with a recorded migration missing from your list throws `MissingMigrationsException`.
+- Rollback with a recorded migration missing from your list throws `MissingMigrationsException` (a coded `DiwanDatabaseException`).
 - `migrator.fresh()` drops every view and table (migrations table included), then runs. For test and local
   databases only. `schema.getTables()`, `getTableListing()` and `getViews()` return real names (with the
   prefix); `dropAllTables()` / `dropAllViews()` keep `spatial_ref_sys`, `android_metadata` and `room_master_table`, and on

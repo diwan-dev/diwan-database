@@ -1,6 +1,7 @@
 package org.aristonis.diwan.database.eloquent.json;
 
 import org.aristonis.diwan.database.eloquent.exception.JsonException;
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
 import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.util.ArrayList;
@@ -35,7 +36,7 @@ final class JsonParser {
 
     static Object parse(String text) {
         if (text == null) {
-            throw new JsonException("Cannot decode null text");
+            throw new JsonException(DiwanDatabaseErrorCode.JSON_DECODE_FAILED, "Cannot decode null text");
         }
         JsonParser parser = new JsonParser(text);
         parser.skipWhitespace();
@@ -300,6 +301,7 @@ final class JsonParser {
     }
 
     private JsonException error(String reason, int at) {
-        return new JsonException("Invalid JSON at position " + at + ": " + reason);
+        return new JsonException(DiwanDatabaseErrorCode.JSON_DECODE_FAILED,
+                "Invalid JSON at position " + at + ": " + reason);
     }
 }

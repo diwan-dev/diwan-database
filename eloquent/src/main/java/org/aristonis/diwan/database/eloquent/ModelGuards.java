@@ -2,9 +2,9 @@ package org.aristonis.diwan.database.eloquent;
 
 import org.aristonis.diwan.database.eloquent.exception.MassAssignmentException;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.function.Supplier;
@@ -105,8 +105,7 @@ abstract class ModelGuards extends ModelRelationActions {
             if (isFillable(key)) {
                 setAttribute(key, entry.getValue());
             } else if (totallyGuarded || prevent) {
-                throw new MassAssignmentException(String.format(Locale.ROOT,
-                        "Add [%s] to fillable property to allow mass assignment on [%s].", key, getClass().getName()));
+                throw new MassAssignmentException(getClass(), Collections.singletonList(key));
             }
         }
         if (candidates.size() != values.size() && prevent) {
@@ -116,9 +115,7 @@ abstract class ModelGuards extends ModelRelationActions {
                     dropped.add(key);
                 }
             }
-            throw new MassAssignmentException(String.format(Locale.ROOT,
-                    "Add fillable property [%s] to allow mass assignment on [%s].", String.join(", ", dropped),
-                    getClass().getName()));
+            throw MassAssignmentException.dropped(getClass(), dropped);
         }
         return self();
     }

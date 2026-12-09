@@ -9,8 +9,18 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 - Automatic eager loading: `ModelQuery.automaticallyEagerLoadRelationships(true)` groups the models of a multi-model result, so the first read of a relation that is not loaded loads it for the whole result in one query, and nested reads batch too. `ModelCollection.withRelationshipAutoloading()` turns it on for one result.
+- `DiwanDatabaseErrorCode`, the error-code enum of the package (namespace `diwan.database`, 28 codes); a driver code carries its `DWN-...` code through `driverCode()`.
+- `DiwanDatabaseException` (package errors) and `DiwanDatabaseDriverException` (driver failures: `DriverException`, `QueryException`, `UniqueConstraintViolationException`, `ForeignKeyViolationException`) are the two roots of every public exception, both under `DiwanException` from `diwan-contracts`.
+- Every exception has `errorCode()` and `context()`.
+- `QueryException.error()` returns the driver error directly, so a caller no longer casts the cause.
 
 ### Changed
+- **BREAKING**: `DatabaseException` and `EloquentException` are removed. Catch `DiwanDatabaseException` or `DiwanDatabaseDriverException`, or `DiwanException` for both.
+- **BREAKING**: `DatabaseConfigException`, `InvalidCastException`, `MigrationChecksumException`, `MissingMigrationsException`, `ForeignKeysOffRequiredException`, `InvalidRelationException` and `UnregisteredModelException` no longer extend `IllegalArgumentException` or `IllegalStateException`; a `catch` of the JDK type no longer sees them.
+- **BREAKING**: every exception message starts with its error code. Code that matches message text must branch on `errorCode()` instead.
+- **BREAKING**: the message of `ModelNotFoundException` no longer lists the ids; it carries the model and the count.
+- **BREAKING**: the constructors of `ForeignKeysOffRequiredException` and `MassAssignmentException` changed.
+- **BREAKING**: requires `org.aristonis:diwan-contracts:0.2.0`.
 - Eager loading keeps the related models once: the result of a one-chunk eager query and each parent's matched group are wrapped read-only instead of copied, and query results (`get`, `findMany`, `fresh`) are no longer copied into their `ModelCollection`. Results, order and read-only behaviour are unchanged.
 
 ## [0.7.0] - 2026-12-08

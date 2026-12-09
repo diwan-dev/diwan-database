@@ -5,8 +5,10 @@ import org.aristonis.diwan.database.migrations.Migration;
 import org.aristonis.diwan.database.migrations.MigrationResult;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Objects;
 
 /**
@@ -18,13 +20,16 @@ import java.util.Objects;
  * fails after a migration without a transaction, or after one on another connection, leaves the
  * change applied and unrecorded.
  *
+ * <p>Its code is {@code diwan.database.MIGRATION_FAILED}, of kind {@code ENVIRONMENT}; the context holds
+ * {@code migration}, {@code direction} and {@code phase}.
+ *
  * <p>The message names the migration, direction and phase only. Details are in the cause, subject
  * to the connection's rules on showing values; SQL that a migration writes itself may still contain
  * literal values, so do not send the cause chain to an untrusted place.
  */
-public final class MigrationFailedException extends DatabaseException {
+public final class MigrationFailedException extends DiwanDatabaseException {
 
-    private static final long serialVersionUID = 1L;
+    private static final long serialVersionUID = 2L;
 
     /** Which method of the migration failed. */
     public enum Direction {
@@ -66,13 +71,23 @@ public final class MigrationFailedException extends DatabaseException {
     @Internal
     public MigrationFailedException(String migration, Direction direction, Phase phase, List<MigrationResult> completed,
             RuntimeException cause) {
-        super("Migration " + migration + " failed while "
-                + (phase == Phase.RECORD ? "recording " : "running ") + direction.name().toLowerCase(Locale.ROOT),
-                cause);
-        this.migration = Objects.requireNonNull(migration, "migration");
-        this.direction = Objects.requireNonNull(direction, "direction");
-        this.phase = Objects.requireNonNull(phase, "phase");
+        super(DiwanDatabaseErrorCode.MIGRATION_FAILED,
+                "Migration " + migration + " failed while "
+                        + (phase == Phase.RECORD ? "recording " : "running ")
+                        + direction.name().toLowerCase(Locale.ROOT),
+                context(migration, direction, phase), cause);
+        this.migration = migration;
+        this.direction = direction;
+        this.phase = phase;
         this.completed = Collections.unmodifiableList(new ArrayList<>(completed));
+    }
+
+    private static Map<String, Object> context(String migration, Direction direction, Phase phase) {
+        Map<String, Object> context = new LinkedHashMap<>();
+        context.put("migration", Objects.requireNonNull(migration, "migration"));
+        context.put("direction", Objects.requireNonNull(direction, "direction").name());
+        context.put("phase", Objects.requireNonNull(phase, "phase").name());
+        return context;
     }
 
     /**

@@ -15,6 +15,7 @@ import java.util.Map;
 import java.util.Objects;
 import org.aristonis.diwan.database.eloquent.Model;
 import org.aristonis.diwan.database.eloquent.TimestampFormat;
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
 
 /**
  * The {@code datetime}, {@code datetime:F} and {@code timestamp} casts.
@@ -107,7 +108,7 @@ final class MomentCast implements Cast<Object>, CastComparator, CastSerializer<O
             return value;
         }
         if (!(value instanceof Instant)) {
-            throw new InvalidCastException(model.getClass(), key, name,
+            throw new InvalidCastException(DiwanDatabaseErrorCode.CAST_FAILED, model.getClass(), key, name,
                     new IllegalArgumentException("Not an Instant: " + value.getClass().getSimpleName()));
         }
         return (format != null ? format : ISO_MICROS).format((Instant) value);
@@ -117,7 +118,7 @@ final class MomentCast implements Cast<Object>, CastComparator, CastSerializer<O
         if (value instanceof Long || value instanceof Integer) {
             if (!isTimestamp) {
                 // A bare number could be seconds, millis or micros; refusing beats guessing.
-                throw new InvalidCastException(model.getClass(), key, name,
+                throw new InvalidCastException(DiwanDatabaseErrorCode.CAST_FAILED, model.getClass(), key, name,
                         new IllegalArgumentException("A number is ambiguous for a datetime"));
             }
             return Instant.ofEpochSecond(((Number) value).longValue());
@@ -143,18 +144,23 @@ final class MomentCast implements Cast<Object>, CastComparator, CastSerializer<O
         }
         if (value instanceof Instant || value instanceof OffsetDateTime || value instanceof LocalDateTime
                 || value instanceof String) {
-            return readStored(model, key, value, castName);
+            return readMoment(DiwanDatabaseErrorCode.CAST_FAILED, model, key, value, castName);
         }
-        throw new InvalidCastException(model.getClass(), key, castName,
+        throw new InvalidCastException(DiwanDatabaseErrorCode.CAST_FAILED, model.getClass(), key, castName,
                 new IllegalArgumentException("Not a moment: " + value.getClass().getSimpleName()));
     }
 
     /** Reads a stored value as a moment; a {@code Long} or {@code Integer} is microseconds. */
     static Instant readStored(Model model, String key, Object raw, String castName) {
+        return readMoment(DiwanDatabaseErrorCode.CAST_DATA_UNREADABLE, model, key, raw, castName);
+    }
+
+    private static Instant readMoment(DiwanDatabaseErrorCode code, Model model, String key, Object raw,
+            String castName) {
         try {
             return CastValues.toInstant(raw, model.getDateFormat());
         } catch (RuntimeException e) {
-            throw new InvalidCastException(model.getClass(), key, castName, e);
+            throw new InvalidCastException(code, model.getClass(), key, castName, e);
         }
     }
 }

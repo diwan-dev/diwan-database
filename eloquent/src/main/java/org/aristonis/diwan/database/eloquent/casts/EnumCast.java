@@ -6,6 +6,7 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.Objects;
 import org.aristonis.diwan.database.eloquent.Model;
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
 
 /**
  * The enum cast: stores a constant's {@link BackedValue#value()} when it has one, its
@@ -54,7 +55,7 @@ final class EnumCast implements Cast<Object>, CastComparator, CastSerializer<Obj
         if (raw == null) {
             return null;
         }
-        return resolve(model, key, raw);
+        return resolve(model, key, raw, DiwanDatabaseErrorCode.CAST_DATA_UNREADABLE);
     }
 
     @Override
@@ -62,7 +63,7 @@ final class EnumCast implements Cast<Object>, CastComparator, CastSerializer<Obj
         if (value == null) {
             return null;
         }
-        return storedValue(resolve(model, key, value));
+        return storedValue(resolve(model, key, value, DiwanDatabaseErrorCode.CAST_FAILED));
     }
 
     @Override
@@ -82,11 +83,12 @@ final class EnumCast implements Cast<Object>, CastComparator, CastSerializer<Obj
         return original != null && original == find(currentRaw);
     }
 
-    private Object resolve(Model model, String key, Object value) {
+    private Object resolve(Model model, String key, Object value, DiwanDatabaseErrorCode code) {
         Object constant = find(value);
         if (constant == null) {
             // Only the types: the stored value can be personal data and must not reach logs (ADR 0005).
-            throw new InvalidCastException(model == null ? null : model.getClass(), key, castName,
+            throw new InvalidCastException(code, model == null ? null : model.getClass(), key,
+                    castName,
                     new IllegalArgumentException("No constant of " + enumType.getName()
                             + " has the given "
                             + (value == null ? "null" : value.getClass().getSimpleName()) + " value"));

@@ -14,6 +14,7 @@ import org.aristonis.diwan.database.eloquent.casts.Casts;
 import org.aristonis.diwan.database.eloquent.exception.InvalidCastException;
 import org.aristonis.diwan.database.eloquent.internal.VisitPath;
 import org.aristonis.diwan.database.eloquent.exception.JsonException;
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
 
 /**
  * The serialization layer of {@link Model}: the map and JSON forms, shaped by the hidden, visible
@@ -291,7 +292,8 @@ abstract class ModelSerialization extends ModelAccessors {
         } catch (InvalidCastException e) {
             throw e;
         } catch (RuntimeException e) {
-            throw new InvalidCastException(getClass(), key, Casts.typeName(cast), e);
+            throw new InvalidCastException(DiwanDatabaseErrorCode.CAST_FAILED, getClass(), key,
+                    Casts.typeName(cast), e);
         }
     }
 
@@ -306,7 +308,8 @@ abstract class ModelSerialization extends ModelAccessors {
         try {
             return SerialValues.MOMENT_FORMAT.format(CastValues.toInstant(raw, getDateFormat()));
         } catch (RuntimeException e) {
-            throw new InvalidCastException(getClass(), key, DATETIME, e);
+            throw new InvalidCastException(DiwanDatabaseErrorCode.CAST_DATA_UNREADABLE, getClass(), key,
+                    DATETIME, e);
         }
     }
 

@@ -100,10 +100,7 @@ final class DriverCauseSanitizer {
     }
 
     private static DriverException rebuild(DriverException failure, Walk walk) {
-        DriverException copy = new DriverException(failure.getMessage(), failure.sqlState().orElse(null),
-                failure.vendorCode(), failure.databaseMessage().orElse(null), safe(failure.getCause(), walk),
-                failure.kinds(), failure.error().key().orElse(null), failure.error().table().orElse(null),
-                failure.error().columns(), failure.isFromServer());
+        DriverException copy = failure.withCause(safe(failure.getCause(), walk));
         copy.setStackTrace(failure.getStackTrace());
         BUILT.put(copy, Boolean.TRUE);
         for (Throwable suppressed : failure.getSuppressed()) {

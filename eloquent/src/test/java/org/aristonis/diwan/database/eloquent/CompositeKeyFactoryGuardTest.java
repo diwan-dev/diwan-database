@@ -171,11 +171,13 @@ class CompositeKeyFactoryGuardTest {
 
     // A relation refusal arrives wrapped by the relation check, with the composite refusal as cause.
     private void assertRefused(Executable call) {
-        Throwable refusal = assertThrows(IllegalStateException.class, call);
+        Throwable refusal = assertThrows(RuntimeException.class, call);
         while (refusal instanceof InvalidRelationException) {
             refusal = refusal.getCause();
         }
 
+        assertTrue(refusal instanceof IllegalStateException || refusal instanceof InvalidRelationException,
+                String.valueOf(refusal));
         assertTrue(refusal.getMessage().contains(ProductLevelPrice.class.getName()), refusal.getMessage());
         assertTrue(refusal.getMessage().contains("use getKeyNames()"), refusal.getMessage());
     }

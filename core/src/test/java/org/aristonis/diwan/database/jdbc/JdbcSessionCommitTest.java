@@ -109,7 +109,7 @@ class JdbcSessionCommitTest {
 
         assertTrue(failure.isConcurrencyFailure());
         assertTrue(failure.kinds().contains(DriverFailureKind.CONCURRENCY));
-        assertEquals(DriverFailureMessages.message(failure.kinds(), failure.sqlState().orElse(null), SQLITE_BUSY,
+        assertEquals("diwan.database.CONCURRENCY_FAILURE: " + DriverFailureMessages.message(failure.kinds(), failure.sqlState().orElse(null), SQLITE_BUSY,
                 "SQLITE_BUSY", failure.error()), failure.getMessage());
         assertFalse(isAutoCommit);
         session.rollback();

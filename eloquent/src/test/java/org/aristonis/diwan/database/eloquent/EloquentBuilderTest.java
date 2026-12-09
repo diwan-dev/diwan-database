@@ -125,17 +125,17 @@ class EloquentBuilderTest {
     @Test
     void missingModelsThrowNoQueryResultsMessage() {
         ModelNotFoundException one = assertThrows(ModelNotFoundException.class, () -> users.findOrFail(5));
-        assertEquals("No query results for model [" + User.class.getName() + "] 5", one.getMessage());
+        assertEquals("diwan.database.MODEL_NOT_FOUND: No query results for model [" + User.class.getName() + "] (1 id).", one.getMessage());
         assertEquals(Collections.singletonList("5"), one.getIds());
         assertEquals(User.class.getName(), one.getModel());
 
         fake.returns("select * from \"users\" where \"users\".\"id\" in (?, ?, ?)", row("id", 2L));
         ModelNotFoundException many = assertThrows(ModelNotFoundException.class,
                 () -> users.query().findOrFail(Arrays.asList(1, 2, 3)));
-        assertEquals("No query results for model [" + User.class.getName() + "] 1, 3", many.getMessage());
+        assertEquals("diwan.database.MODEL_NOT_FOUND: No query results for model [" + User.class.getName() + "] (2 ids).", many.getMessage());
 
         ModelNotFoundException first = assertThrows(ModelNotFoundException.class, () -> users.query().firstOrFail());
-        assertEquals("No query results for model [" + User.class.getName() + "].", first.getMessage());
+        assertEquals("diwan.database.MODEL_NOT_FOUND: No query results for model [" + User.class.getName() + "].", first.getMessage());
         assertThrows(ModelNotFoundException.class, () -> users.query().sole());
     }
 
@@ -145,7 +145,7 @@ class EloquentBuilderTest {
 
         MultipleRecordsFoundException e = assertThrows(MultipleRecordsFoundException.class,
                 () -> users.query().sole());
-        assertEquals("2 records were found.", e.getMessage());
+        assertEquals("diwan.database.MULTIPLE_RECORDS_FOUND: 2 records were found.", e.getMessage());
         assertEquals(2, e.getCount());
     }
 

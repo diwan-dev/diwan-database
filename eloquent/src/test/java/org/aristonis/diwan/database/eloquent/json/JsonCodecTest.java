@@ -1,6 +1,8 @@
 package org.aristonis.diwan.database.eloquent.json;
 
 import org.aristonis.diwan.database.eloquent.exception.JsonException;
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
@@ -50,6 +52,32 @@ class JsonCodecTest {
     @Test
     void rejectsNullText() {
         assertThrows(JsonException.class, () -> codec.decode(null));
+    }
+
+    @Test
+    void decodeFailuresCarryTheDecodeCode() {
+        JsonException nullText = assertThrows(JsonException.class, () -> codec.decode(null));
+        JsonException badText = assertThrows(JsonException.class, () -> codec.decode("{\"a\" x}"));
+
+        assertSame(DiwanDatabaseErrorCode.JSON_DECODE_FAILED, nullText.errorCode());
+        assertSame(DiwanDatabaseErrorCode.JSON_DECODE_FAILED, badText.errorCode());
+        assertTrue(badText.context().isEmpty());
+        assertTrue(badText.getMessage().startsWith("diwan.database.JSON_DECODE_FAILED: "), badText.getMessage());
+    }
+
+    @Test
+    void encodeFailuresCarryTheEncodeCode() {
+        Map<Object, Object> badKey = new HashMap<>();
+        badKey.put(1, "v");
+
+        JsonException nan = assertThrows(JsonException.class, () -> codec.encode(Double.NaN));
+        JsonException key = assertThrows(JsonException.class, () -> codec.encode(badKey));
+        JsonException type = assertThrows(JsonException.class, () -> codec.encode(new Object()));
+
+        assertSame(DiwanDatabaseErrorCode.JSON_ENCODE_FAILED, nan.errorCode());
+        assertSame(DiwanDatabaseErrorCode.JSON_ENCODE_FAILED, key.errorCode());
+        assertSame(DiwanDatabaseErrorCode.JSON_ENCODE_FAILED, type.errorCode());
+        assertTrue(type.context().isEmpty());
     }
 
     @Test

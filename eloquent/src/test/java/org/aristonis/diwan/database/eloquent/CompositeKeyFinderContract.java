@@ -155,11 +155,12 @@ abstract class CompositeKeyFinderContract {
     }
 
     @Test
-    void findOrFailMissThrowsModelNotFoundWithKeyInMessage() {
+    void findOrFailMissThrowsModelNotFoundWithTheKeyOnGetIdsOnly() {
         ModelNotFoundException thrown = assertThrows(ModelNotFoundException.class,
                 () -> prices.findOrFail(CompositeKey.of(9, 9)));
 
-        assertTrue(thrown.getMessage().contains("[9, 9]"));
+        assertTrue(thrown.getIds().contains("[9, 9]"));
+        assertFalse(thrown.getMessage().contains("[9, 9]"));
         assertTrue(thrown.getMessage().contains(ProductLevelPrice.class.getName()));
     }
 
@@ -263,8 +264,9 @@ abstract class CompositeKeyFinderContract {
         ModelNotFoundException thrown = assertThrows(ModelNotFoundException.class,
                 () -> prices.query().findOrFail(Arrays.asList(CompositeKey.of(1, 1), CompositeKey.of(9, 9))));
 
-        assertTrue(thrown.getMessage().contains("[9, 9]"));
-        assertFalse(thrown.getMessage().contains("[1, 1]"));
+        assertTrue(thrown.getIds().contains("[9, 9]"));
+        assertFalse(thrown.getIds().contains("[1, 1]"));
+        assertFalse(thrown.getMessage().contains("[9, 9]"));
     }
 
     @Test

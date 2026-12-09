@@ -172,7 +172,7 @@ FR32. Inside pretend, reads return no rows, row counts are 0, `statement`, `inse
 ### Errors
 
 FR33. Any database failure, including a failure to obtain a connection, is raised as an unchecked
-`QueryException` carrying the connection name, the SQL, the bindings, the SQL state, the vendor
+`QueryException`, a `DiwanDatabaseDriverException` with an error code, carrying the connection name, the SQL, the bindings, the SQL state, the vendor
 code, whether it is a concurrency failure, and the original cause.
 
 FR34. A unique-key violation is raised as `UniqueConstraintViolationException`, a subtype of

@@ -1,6 +1,10 @@
 package org.aristonis.diwan.database.eloquent.exception;
 
 import org.aristonis.diwan.database.eloquent.Model;
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.Objects;
 
 /**
@@ -12,11 +16,12 @@ import java.util.Objects;
  * missing or is not a {@link Model}. The message names the class or the string and tells the
  * caller to add it to the map.
  *
- * <p>Instances are immutable after construction.
+ * <p>The error code is {@code diwan.database.MORPH_NOT_MAPPED}, of kind {@code CONFIG}; its context
+ * holds {@code model}. Instances are immutable after construction.
  */
-public class ClassMorphViolationException extends EloquentException {
+public class ClassMorphViolationException extends DiwanDatabaseException {
 
-    private static final long serialVersionUID = 1L;
+    private static final long serialVersionUID = 2L;
 
     /** The class name or type string that failed. */
     private final String model;
@@ -28,9 +33,17 @@ public class ClassMorphViolationException extends EloquentException {
      * @throws NullPointerException if {@code model} is {@code null}
      */
     public ClassMorphViolationException(String model) {
-        super("No morph alias is defined for [" + Objects.requireNonNull(model, "model")
-                + "]; add it with MorphMap.morphMap.");
+        super(DiwanDatabaseErrorCode.MORPH_NOT_MAPPED,
+                "No morph alias is defined for [" + Objects.requireNonNull(model, "model")
+                        + "]; add it with MorphMap.morphMap.",
+                context(model));
         this.model = model;
+    }
+
+    private static Map<String, Object> context(String model) {
+        Map<String, Object> context = new LinkedHashMap<>();
+        context.put("model", model);
+        return context;
     }
 
     /**

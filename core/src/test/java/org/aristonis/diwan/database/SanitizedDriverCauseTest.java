@@ -83,6 +83,20 @@ class SanitizedDriverCauseTest {
     }
 
     @Test
+    void anUnmappedFailureKeepsTheOriginalCauseTypeWhenSanitized() {
+        DriverException unmapped = new DriverException("driver failure", STATE, VENDOR_CODE, DATABASE_TEXT, raw,
+                EnumSet.noneOf(DriverFailureKind.class));
+        FakeDriver driver = new FakeDriver().failsOn(SQL, unmapped);
+        QueryException plain = assertThrows(QueryException.class, () -> connection(driver, false).insert(SQL, SECRET));
+        QueryException sanitized = assertThrows(QueryException.class,
+                () -> connection(driver, true).insert(SQL, SECRET));
+
+        assertEquals(SQLException.class.getName(), sanitized.context().get("causeType"));
+        assertEquals(plain.errorCode(), sanitized.errorCode());
+        assertEquals(plain.context().get("causeType"), sanitized.context().get("causeType"));
+    }
+
+    @Test
     void keepsTheRawDriverExceptionAsTheCauseByDefault() {
         FakeDriver driver = new FakeDriver().failsOn(SQL, driverFailure(raw));
 
@@ -346,5 +360,16 @@ class SanitizedDriverCauseTest {
                 () -> assertThrows(QueryException.class, () -> connection(driver, true).insert(SQL, SECRET)));
 
         assertFalse(printed(error).contains(SECRET));
+    }
+
+    @Test
+    void sanitizingKeepsTheDriverFailureMessageWithoutASecondCodePrefix() {
+        String before = failInsert(false).getCause().getMessage();
+
+        String after = failInsert(true).getCause().getMessage();
+
+        assertEquals(before, after);
+        assertEquals("diwan.database.UNIQUE_VIOLATION: driver failure 23505", after);
+        assertEquals(after.indexOf("diwan.database."), after.lastIndexOf("diwan.database."));
     }
 }

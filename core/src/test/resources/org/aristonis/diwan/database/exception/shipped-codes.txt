@@ -1,0 +1,30 @@
+# Every code shipped in a release. A shipped code never changes or goes away.
+# Add new codes at the end.
+diwan.database.INVALID_CONFIG CONFIG -
+diwan.database.MULTIPLE_COLUMNS_SELECTED USAGE -
+diwan.database.LISTENER_FAILED USAGE causeType
+diwan.database.MIGRATION_FAILED ENVIRONMENT migration,direction,phase
+diwan.database.FOREIGN_KEY_CHECK_FAILED DATA table,referencedTable,rowCount
+diwan.database.FOREIGN_KEYS_OFF_REQUIRED USAGE table
+diwan.database.MIGRATION_CHECKSUM_MISMATCH USAGE count
+diwan.database.MIGRATIONS_MISSING CONFIG count
+diwan.database.MODEL_NOT_FOUND DATA model,count
+diwan.database.MULTIPLE_RECORDS_FOUND DATA count
+diwan.database.RELATION_NOT_FOUND USAGE model,relation
+diwan.database.INVALID_RELATION USAGE model
+diwan.database.MODEL_NOT_REGISTERED USAGE model
+diwan.database.LAZY_LOADING_VIOLATION USAGE model,relation
+diwan.database.MASS_ASSIGNMENT USAGE model,attributes
+diwan.database.MORPH_NOT_MAPPED CONFIG model
+diwan.database.JSON_ENCODE_FAILED USAGE -
+diwan.database.JSON_DECODE_FAILED DATA -
+diwan.database.CAST_FAILED USAGE key,cast
+diwan.database.CAST_DATA_UNREADABLE DATA key,cast
+diwan.database.UNIQUE_VIOLATION DATA -
+diwan.database.FOREIGN_KEY_VIOLATION DATA -
+diwan.database.CHECK_VIOLATION DATA -
+diwan.database.NOT_NULL_VIOLATION DATA -
+diwan.database.CONCURRENCY_FAILURE TRANSIENT -
+diwan.database.COMMIT_OUTCOME_UNKNOWN ENVIRONMENT -
+diwan.database.CONNECTION_LOST TRANSIENT -
+diwan.database.QUERY_CANCELLED USAGE -

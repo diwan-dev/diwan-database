@@ -4,6 +4,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
 import org.aristonis.diwan.database.eloquent.Model;
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
 
 /**
  * The {@code binary:uuid} and {@code binary:ulid} casts: an identifier stored as exactly 16 bytes,
@@ -57,7 +58,8 @@ final class BinaryCast<T> implements Cast<T>, CastSerializer<T> {
             return null;
         }
         if (!(raw instanceof byte[]) || ((byte[]) raw).length != BYTES) {
-            throw PrimitiveCasts.invalid(model, key, CAST_NAME, storedReason(raw));
+            throw PrimitiveCasts.invalid(DiwanDatabaseErrorCode.CAST_DATA_UNREADABLE, model, key, CAST_NAME,
+                    storedReason(raw));
         }
         byte[] bytes = (byte[]) raw;
         return (T) (format == Format.UUID ? BinaryIds.uuidOf(bytes) : BinaryIds.ulidOf(bytes));
@@ -69,7 +71,7 @@ final class BinaryCast<T> implements Cast<T>, CastSerializer<T> {
             return null;
         }
         if (!format.type.isInstance(value)) {
-            throw PrimitiveCasts.invalid(model, key, CAST_NAME,
+            throw PrimitiveCasts.invalid(DiwanDatabaseErrorCode.CAST_FAILED, model, key, CAST_NAME,
                     "expected a " + format.typeName + ", got a "
                             + value.getClass().getSimpleName());
         }
@@ -80,7 +82,7 @@ final class BinaryCast<T> implements Cast<T>, CastSerializer<T> {
             return BinaryIds.ulidBytes((String) value);
         } catch (IllegalArgumentException e) {
             // The cause is dropped on purpose: the fixed reason is the whole message.
-            throw PrimitiveCasts.invalid(model, key, CAST_NAME, BinaryIds.BAD_ULID);
+            throw PrimitiveCasts.invalid(DiwanDatabaseErrorCode.CAST_FAILED, model, key, CAST_NAME, BinaryIds.BAD_ULID);
         }
     }
 

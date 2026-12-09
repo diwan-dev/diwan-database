@@ -10,6 +10,7 @@ import java.util.Objects;
 import org.aristonis.diwan.database.eloquent.Model;
 import org.aristonis.diwan.database.eloquent.json.JsonCodec;
 import org.aristonis.diwan.database.eloquent.exception.JsonException;
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
 
 /**
  * The {@code json}, {@code array} and {@code json:unicode} casts.
@@ -57,7 +58,8 @@ final class JsonCasts implements Cast<Object>, CastComparator, CastSerializer<Ob
         try {
             text = textOf(raw);
         } catch (IllegalArgumentException e) {
-            throw new InvalidCastException(modelClass(model), key, castName, e);
+            throw new InvalidCastException(DiwanDatabaseErrorCode.CAST_DATA_UNREADABLE, modelClass(model), key,
+                    castName, e);
         }
         if (text == null || text.isEmpty()) {
             return null;
@@ -65,7 +67,8 @@ final class JsonCasts implements Cast<Object>, CastComparator, CastSerializer<Ob
         try {
             return codecOf(model).decode(text);
         } catch (JsonException e) {
-            throw new InvalidCastException(modelClass(model), key, castName, e);
+            throw new InvalidCastException(DiwanDatabaseErrorCode.CAST_DATA_UNREADABLE, modelClass(model), key,
+                    castName, e);
         }
     }
 

@@ -20,6 +20,7 @@ import java.util.concurrent.TimeUnit;
 import org.aristonis.diwan.database.eloquent.casts.Cast;
 import org.aristonis.diwan.database.eloquent.casts.Casts;
 import org.aristonis.diwan.database.eloquent.exception.InvalidCastException;
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
 import org.junit.jupiter.api.Test;
 
 /** The per-instance cast overlay: {@code mergeCasts} on top of the class casts. */
@@ -190,6 +191,8 @@ class ModelCastOverlayTest {
         InvalidCastException e = assertThrows(InvalidCastException.class,
                 () -> user.mergeCasts(Map.of("flag", "no_such_cast")));
 
+        assertEquals(DiwanDatabaseErrorCode.CAST_FAILED, e.errorCode());
+        assertEquals("flag", e.context().get("key"));
         assertTrue(e.getMessage().contains("flag"));
         assertTrue(user.castOverlay().isEmpty());
     }

@@ -44,7 +44,7 @@ class QueryExceptionTest {
                 "main", "select * from users where email = ?", Arrays.<Object>asList("ana@example.com"),
                 failure("42P01"), false);
 
-        assertEquals("SQL: select * from users where email = ? (Connection: main, SQL state 42P01, vendor code 7)"
+        assertEquals("diwan.core.UNKNOWN: SQL: select * from users where email = ? (Connection: main, SQL state 42P01, vendor code 7)"
                 + " [DWN-UNK-0000]", error.getMessage());
         assertFalse(error.getMessage().contains("ana@example.com"));
     }
@@ -62,7 +62,7 @@ class QueryExceptionTest {
     void namesAMissingSqlStateAsUnknown() {
         QueryException error = new QueryException("main", "select 1", Arrays.asList(), failure(null), false);
 
-        assertEquals("SQL: select 1 (Connection: main, SQL state unknown, vendor code 7)"
+        assertEquals("diwan.core.UNKNOWN: SQL: select 1 (Connection: main, SQL state unknown, vendor code 7)"
                 + " [DWN-UNK-0000]", error.getMessage());
     }
 
@@ -139,5 +139,71 @@ class QueryExceptionTest {
 
         assertFalse(copy.databaseMessage().isPresent());
         assertFalse(new String(bytes.toByteArray(), java.nio.charset.StandardCharsets.ISO_8859_1).contains("ana@"));
+    }
+
+    @Test
+    void errorAndCodeComeFromTheDriverFailure() {
+        DriverException cause = failure("23505", DriverFailureKind.UNIQUE_VIOLATION);
+
+        QueryException error = new QueryException("main", "insert into t values (?)", Arrays.<Object>asList(1),
+                cause, false);
+
+        assertEquals(cause.error(), error.error());
+        assertEquals(DiwanDatabaseErrorCode.UNIQUE_VIOLATION, error.errorCode());
+        assertTrue(error.context().isEmpty());
+    }
+
+    @Test
+    void anUnknownFailureCopiesTheCauseTypeFromTheDriverFailure() {
+        DriverException cause = failure("42P01");
+
+        QueryException error = new QueryException("main", "select 1", Arrays.asList(), cause, false);
+
+        assertEquals(org.aristonis.diwan.contracts.error.DiwanCoreErrorCode.UNKNOWN, error.errorCode());
+        assertEquals(cause.context().get("causeType"), error.context().get("causeType"));
+    }
+
+    @Test
+    void serializationKeepsTheErrorAndTheCode() throws Exception {
+        QueryException original = new QueryException("main", "insert into t values (?)",
+                Arrays.<Object>asList(1), failure("23505", DriverFailureKind.UNIQUE_VIOLATION), false);
+        java.io.ByteArrayOutputStream bytes = new java.io.ByteArrayOutputStream();
+        try (java.io.ObjectOutputStream out = new java.io.ObjectOutputStream(bytes)) {
+            out.writeObject(original);
+        }
+
+        QueryException copy;
+        try (java.io.ObjectInputStream in = new java.io.ObjectInputStream(
+                new java.io.ByteArrayInputStream(bytes.toByteArray()))) {
+            copy = (QueryException) in.readObject();
+        }
+
+        assertEquals(original.error(), copy.error());
+        assertEquals(original.errorCode(), copy.errorCode());
+        assertEquals(original.getMessage(), copy.getMessage());
+    }
+
+    @Test
+    void multipleColumnsSelectedCarriesItsCodeAndNoContext() {
+        MultipleColumnsSelectedException error = new MultipleColumnsSelectedException("select a, b from t");
+
+        assertEquals(DiwanDatabaseErrorCode.MULTIPLE_COLUMNS_SELECTED, error.errorCode());
+        assertTrue(error.context().isEmpty());
+        assertTrue(error.getMessage().startsWith("diwan.database.MULTIPLE_COLUMNS_SELECTED: "));
+    }
+
+    @Test
+    void listenerFailedNamesTheCauseType() {
+        ListenerFailedException error = new ListenerFailedException("x", new IllegalStateException("y"));
+
+        assertEquals(DiwanDatabaseErrorCode.LISTENER_FAILED, error.errorCode());
+        assertEquals("java.lang.IllegalStateException", error.context().get("causeType"));
+    }
+
+    @Test
+    void listenerFailedWithoutACauseNamesItsOwnClass() {
+        ListenerFailedException error = new ListenerFailedException("x", null);
+
+        assertEquals(ListenerFailedException.class.getName(), error.context().get("causeType"));
     }
 }

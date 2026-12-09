@@ -141,9 +141,9 @@ class PostgresConnectorTest {
 
     @Test
     void aMissingHostOrDatabaseNamesTheConnection() {
-        IllegalArgumentException noHost = assertThrows(IllegalArgumentException.class,
+        DatabaseConfigException noHost = assertThrows(DatabaseConfigException.class,
                 () -> PostgresConnector.jdbcUrl(pg().database("d").build()));
-        IllegalArgumentException noDatabase = assertThrows(IllegalArgumentException.class,
+        DatabaseConfigException noDatabase = assertThrows(DatabaseConfigException.class,
                 () -> PostgresConnector.jdbcUrl(pg().host("h").build()));
 
         assertTrue(noHost.getMessage().contains("main") && noHost.getMessage().contains("host"));
@@ -258,7 +258,7 @@ class PostgresConnectorTest {
 
     @Test
     void anInvalidTimezoneIsRefusedNamingTheOptionWithoutEchoingIt() {
-        IllegalArgumentException error = assertThrows(IllegalArgumentException.class, () -> new PostgresConnector()
+        DatabaseConfigException error = assertThrows(DatabaseConfigException.class, () -> new PostgresConnector()
                 .connect(pg().host("h").database("d").option("timezone", "UTC'; drop table x").build(), null));
 
         assertTrue(error.getMessage().contains("timezone"));

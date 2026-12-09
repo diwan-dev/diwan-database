@@ -4,10 +4,15 @@ import org.aristonis.diwan.database.Internal;
 import org.aristonis.diwan.database.migrations.Migrator;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Refuses a run because a migration that already ran no longer matches the checksum recorded for it.
+ *
+ * <p>Its code is {@code diwan.database.MIGRATION_CHECKSUM_MISMATCH}, of kind {@code USAGE}; the
+ * context holds {@code count}.
  *
  * <p>A migration that was edited after it ran has not changed the database it already changed, so
  * the code and the schema have drifted apart. The message lists every such migration with the
@@ -15,9 +20,9 @@ import java.util.List;
  * a new migration for the change; {@link Migrator#repairChecksums(List)} is for recovery only.
  * Nothing ran when this is thrown.
  */
-public final class MigrationChecksumException extends IllegalStateException {
+public final class MigrationChecksumException extends DiwanDatabaseException {
 
-    private static final long serialVersionUID = 1L;
+    private static final long serialVersionUID = 2L;
 
     /** Longest part of a name shown in the message. */
     private static final int MAX_SHOWN = 191;
@@ -32,8 +37,14 @@ public final class MigrationChecksumException extends IllegalStateException {
      */
     @Internal
     public MigrationChecksumException(List<Mismatch> mismatches) {
-        super(message(mismatches));
+        super(DiwanDatabaseErrorCode.MIGRATION_CHECKSUM_MISMATCH, message(mismatches), context(mismatches));
         this.mismatches = new ArrayList<>(mismatches);
+    }
+
+    private static Map<String, Object> context(List<Mismatch> found) {
+        Map<String, Object> context = new LinkedHashMap<>();
+        context.put("count", Integer.valueOf(found.size()));
+        return context;
     }
 
     private static String message(List<Mismatch> found) {

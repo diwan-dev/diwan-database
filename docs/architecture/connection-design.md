@@ -327,11 +327,15 @@ use after the callback returns.
 
 ## 9. Errors
 
+Every public exception extends `DiwanException` through one of two roots and carries `errorCode()` and `context()`. Its message starts with the code.
+
 | Exception | Extends | When |
 |---|---|---|
-| `QueryException` | `RuntimeException` | any `DriverException`, also a failure to open a session; carries connection name, SQL, bindings, SQL state, vendor code, cause and `isConcurrencyFailure()` |
-| `UniqueConstraintViolationException` | `QueryException` | the driver flags a unique violation |
-| `MultipleColumnsSelectedException` | `RuntimeException` | a `scalar` row has more than one column |
+| `DiwanDatabaseDriverException` | `DiwanException` | root of driver failures; `error()` returns the driver error |
+| `QueryException` | `DiwanDatabaseDriverException` | any `DriverException`, also a failure to open a session; carries connection name, SQL, bindings, SQL state, vendor code, cause and `isConcurrencyFailure()` |
+| `UniqueConstraintViolationException`, `ForeignKeyViolationException` | `QueryException` | the driver flags that violation |
+| `DiwanDatabaseException` | `DiwanException` | root of package errors, coded by `DiwanDatabaseErrorCode` |
+| `MultipleColumnsSelectedException` | `DiwanDatabaseException` | a `scalar` row has more than one column |
 | `IllegalArgumentException` | JDK | unsupported binding type or null bindings, before any SQL runs; `attempts` below 1 |
 | `IllegalStateException` | JDK | a scope, callback connection or recorder used after it ended; a rollback-only transaction; a root call inside its own transaction in strict mode with thread binding off |
 

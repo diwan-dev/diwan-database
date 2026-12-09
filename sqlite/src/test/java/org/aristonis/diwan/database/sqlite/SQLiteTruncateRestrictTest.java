@@ -8,7 +8,7 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
 import org.aristonis.diwan.database.Connection;
-import org.aristonis.diwan.database.exception.DatabaseException;
+import org.aristonis.diwan.database.exception.DiwanDatabaseDriverException;
 import org.aristonis.diwan.database.exception.ForeignKeyViolationException;
 import org.aristonis.diwan.database.query.QueryFactory;
 import org.junit.jupiter.api.BeforeEach;
@@ -99,7 +99,7 @@ class SQLiteTruncateRestrictTest {
 
     @Test
     void insideATransactionASelfReferencingRestrictKeyStillFails() {
-        assertThrows(DatabaseException.class, () -> connection.transaction(tx -> {
+        assertThrows(DiwanDatabaseDriverException.class, () -> connection.transaction(tx -> {
             SQLiteQuery.of(tx).truncate(List.of("categories", "templates"));
             return null;
         }));
