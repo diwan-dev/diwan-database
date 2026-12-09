@@ -7,4 +7,4 @@
 - [ ] A test fails without this change and passes with it
 - [ ] `./gradlew check` passes
 - [ ] Javadoc for new public members
-- [ ] CHANGELOG.md updated, if a user can see the change
+- [ ] CHANGELOG_UNRELEASED.md updated, if a user can see the change

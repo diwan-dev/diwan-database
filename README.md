@@ -146,7 +146,7 @@ Report a vulnerability privately through [GitHub private vulnerability reporting
 
 ## Project
 
-- [Changelog](CHANGELOG.md) and [releases](https://github.com/diwan-dev/diwan-database/releases)
+- [Changelog](CHANGELOG.md), [unreleased changes](CHANGELOG_UNRELEASED.md) and [releases](https://github.com/diwan-dev/diwan-database/releases)
 - [Roadmap](ROADMAP.md): what is planned next
 - License: MIT, see [LICENSE](LICENSE).
 - Contributing: see [CONTRIBUTING.md](CONTRIBUTING.md) and the [code of conduct](CODE_OF_CONDUCT.md). Build and test with `./gradlew check`; Javadoc and docs follow the
