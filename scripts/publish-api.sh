@@ -1,5 +1,5 @@
 #!/bin/sh
-# Copies build/api into <docs-repo>/docs/api/<target>/ and refreshes versions.json and alias pages.
+# Copies build/api into <docs-repo>/docs/api/database/<target>/ and refreshes versions.json and alias pages there.
 # Usage: scripts/publish-api.sh <docs-repo-path> <dev|x.y.z>
 set -eu
 
@@ -19,7 +19,7 @@ fi
 [ -f "$build/index.html" ] || { echo "no build at $build; run ./gradlew apiDocs first" >&2; exit 1; }
 [ -d "$docs_repo/docs" ] || { echo "not a docs repo (no docs/ folder): $docs_repo" >&2; exit 1; }
 
-api="$docs_repo/docs/api"
+api="$docs_repo/docs/api/database"
 mkdir -p "$api"
 if [ "$target" = dev ]; then
   rm -rf "${api:?}/dev"
