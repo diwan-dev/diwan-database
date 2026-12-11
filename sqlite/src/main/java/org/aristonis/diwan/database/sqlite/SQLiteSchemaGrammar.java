@@ -6,7 +6,6 @@
 // --- about end ---
 package org.aristonis.diwan.database.sqlite;
 
-import org.aristonis.diwan.database.Internal;
 import org.aristonis.diwan.database.sqlite.SQLiteSqlTokens;
 import org.aristonis.diwan.database.sqlite.SQLiteTableRebuild;
 import org.aristonis.diwan.database.sqlite.SQLiteTableState;

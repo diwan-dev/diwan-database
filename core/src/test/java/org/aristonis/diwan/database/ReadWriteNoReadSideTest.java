@@ -6,7 +6,6 @@ package org.aristonis.diwan.database;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import java.util.Arrays;
-import java.util.List;
 import org.aristonis.diwan.database.driver.DriverFailureKind;
 import org.aristonis.diwan.database.query.QueryCursor;
 import org.junit.jupiter.api.Test;

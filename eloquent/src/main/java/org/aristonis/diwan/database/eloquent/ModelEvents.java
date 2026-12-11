@@ -5,7 +5,6 @@
 package org.aristonis.diwan.database.eloquent;
 
 import org.aristonis.diwan.database.eloquent.ModelObserver;
-import org.aristonis.diwan.database.Internal;
 import org.aristonis.diwan.database.eloquent.EventEntry;
 import org.aristonis.diwan.database.eloquent.EventListeners;
 import org.aristonis.diwan.database.eloquent.Model;

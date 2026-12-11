@@ -12,7 +12,6 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
-import org.aristonis.diwan.database.eloquent.relations.BtmWriteModels.TsRole;
 import org.aristonis.diwan.database.eloquent.relations.BtmWriteModels.TsUser;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;

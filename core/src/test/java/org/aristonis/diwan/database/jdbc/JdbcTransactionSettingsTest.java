@@ -22,7 +22,6 @@ import org.aristonis.diwan.database.TransactionIsolation;
 import org.aristonis.diwan.database.TransactionOptions;
 import org.aristonis.diwan.database.exception.DriverException;
 import org.junit.jupiter.api.AfterEach;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 

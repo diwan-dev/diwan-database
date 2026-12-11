@@ -17,7 +17,6 @@ import org.aristonis.diwan.database.eloquent.Model;
 import org.aristonis.diwan.database.eloquent.internal.Access;
 import org.aristonis.diwan.database.eloquent.internal.EloquentAccess;
 import org.aristonis.diwan.database.eloquent.exception.UnregisteredModelException;
-import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 
 /**
  * The checked {@code relations()} map of one model class, cached on the class's

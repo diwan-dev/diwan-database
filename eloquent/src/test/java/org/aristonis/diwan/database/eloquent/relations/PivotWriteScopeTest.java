@@ -11,7 +11,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.sql.SQLException;
 import java.util.Collections;
-import java.util.List;
 import java.util.Map;
 import org.aristonis.diwan.database.eloquent.ScopeFixtures;
 import org.aristonis.diwan.database.eloquent.ScopeFixtures.Role;

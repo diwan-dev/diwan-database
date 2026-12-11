@@ -4,7 +4,6 @@
 // --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
-import org.aristonis.diwan.database.Internal;
 
 /**
  * The lifecycle events of a model. A halting event runs before the change and a listener can veto

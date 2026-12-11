@@ -4,7 +4,6 @@
 // --- about end ---
 package org.aristonis.diwan.database.sqlite;
 
-import org.aristonis.diwan.database.Internal;
 import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import java.io.PrintWriter;
 import java.sql.Array;
