@@ -1,11 +1,13 @@
 // --- about start ---
 // desc: Reports a failure raised by a driver, with the database's SQL state, vendor code and
 //   kind.
-// outline: withCause, sqlState, vendorCode, kinds, isUniqueViolation, isForeignKeyViolation
+// outline: withCause, withDataReason, dataReason, sqlState, vendorCode, kinds, isUniqueViolation,
+//   isForeignKeyViolation
 // --- about end ---
 package org.aristonis.diwan.database.exception;
 
 import org.aristonis.diwan.database.Internal;
+import org.aristonis.diwan.database.driver.DataReason;
 import org.aristonis.diwan.database.driver.DriverFailureKind;
 import java.util.Collections;
 import java.util.EnumSet;
@@ -66,6 +68,8 @@ public final class DriverException extends DiwanDatabaseDriverException {
      * answer. Stored inverted so that a stream written before it existed reads as from the server.
      */
     private final boolean isClientSide;
+    /** Why the database refused a value, or {@code null} when this is not a data exception. */
+    private final DataReason dataReason;
 
     /**
      * Creates a driver failure.
@@ -168,9 +172,10 @@ public final class DriverException extends DiwanDatabaseDriverException {
         this.databaseMessage = databaseMessage;
         this.kinds = copy;
         this.isClientSide = !isFromServer;
+        this.dataReason = null;
     }
 
-    private DriverException(DriverException origin, Throwable cause) {
+    private DriverException(DriverException origin, Throwable cause, DataReason dataReason) {
         super(origin.error(), origin.detail, cause, causeTypeOf(origin));
         this.detail = origin.detail;
         this.sqlState = origin.sqlState;
@@ -178,6 +183,7 @@ public final class DriverException extends DiwanDatabaseDriverException {
         this.databaseMessage = origin.databaseMessage;
         this.kinds = origin.kinds.clone();
         this.isClientSide = origin.isClientSide;
+        this.dataReason = dataReason;
     }
 
     /**
@@ -188,7 +194,18 @@ public final class DriverException extends DiwanDatabaseDriverException {
      */
     @Internal
     public DriverException withCause(Throwable cause) {
-        return new DriverException(this, cause);
+        return new DriverException(this, cause, dataReason);
+    }
+
+    /**
+     * Returns a copy of this failure that carries the reason of a data exception.
+     *
+     * @param reason the reason, or {@code null} for none
+     * @return the copy, with the same cause, code, detail and context as this failure
+     */
+    @Internal
+    public DriverException withDataReason(DataReason reason) {
+        return new DriverException(this, getCause(), reason);
     }
 
     private static String causeTypeOf(DriverException origin) {
@@ -267,6 +284,20 @@ public final class DriverException extends DiwanDatabaseDriverException {
     @Internal
     public String detail() {
         return detail;
+    }
+
+    /**
+     * Returns why the database refused a value.
+     *
+     * <p>Only a failure that the driver classified as a data exception can have a reason, and only
+     * when the database's SQL state or result code names one; SQLite has no code for overflow or
+     * division by zero, so it reports none for them.
+     *
+     * @return the reason, or an empty optional when this is not a data exception or the driver
+     *     found no reason
+     */
+    public Optional<DataReason> dataReason() {
+        return Optional.ofNullable(dataReason);
     }
 
     /**

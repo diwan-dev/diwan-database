@@ -1,6 +1,6 @@
 // --- about start ---
 // desc: Reads the constraint name, table and columns of a constraint failure.
-// outline: key, table, columns, postgres, sqlite
+// outline: key, table, columns, postgres, sqlite, sqliteLeadToken, sqliteMessageStartsWith
 // --- about end ---
 package org.aristonis.diwan.database.driver;
 
@@ -34,10 +34,15 @@ public final class ConstraintDetails {
     private static final String SERVER_ERROR_METHOD = "getServerErrorMessage";
 
     private static final int MAX_NAME_LENGTH = 128;
+    // The text is read from its start, after the optional "[SQLITE_...] description (" lead the
+    // SQLite JDBC driver adds, so a marker echoed inside a name is never taken for the constraint text.
+    private static final String SQLITE_LEAD = "^(?:\\[[A-Z_0-9]+\\] [^()]*\\()?";
+    private static final Pattern SQLITE_LEAD_PATTERN = Pattern.compile(SQLITE_LEAD);
+    private static final Pattern SQLITE_LEAD_TOKEN = Pattern.compile("^\\[([A-Z_0-9]+)\\]");
     private static final Pattern SQLITE_COLUMNS = Pattern.compile(
-            "(?:UNIQUE|NOT NULL) constraint failed: ([^()]*?)(?: \\(code .*)?\\)?\\s*$");
+            SQLITE_LEAD + "(?:UNIQUE|NOT NULL) constraint failed: ([^()]*?)(?: \\(code .*)?\\)?\\s*$");
     private static final Pattern SQLITE_CHECK = Pattern.compile(
-            "CHECK constraint failed: (.*?)(?: \\(code .*|\\)\\s*$|\\s*$)");
+            SQLITE_LEAD + "CHECK constraint failed: (.*?)(?: \\(code .*|\\)\\s*$|\\s*$)");
 
     private final String key;
     private final List<String> columns;
@@ -144,6 +149,37 @@ public final class ConstraintDetails {
             return new ConstraintDetails(clean(check.group(1)), Collections.<String>emptyList(), null);
         }
         return none();
+    }
+
+    /**
+     * Reads the result code name the SQLite JDBC driver writes at the start of its message, such as
+     * {@code SQLITE_CONSTRAINT_UNIQUE} from {@code [SQLITE_CONSTRAINT_UNIQUE] ...}.
+     *
+     * @param message the error text, may be {@code null}
+     * @return the token without brackets, or an empty optional when the text does not start with one
+     */
+    public static Optional<String> sqliteLeadToken(String message) {
+        if (message == null) {
+            return Optional.empty();
+        }
+        Matcher token = SQLITE_LEAD_TOKEN.matcher(message);
+        return token.find() ? Optional.of(token.group(1)) : Optional.empty();
+    }
+
+    /**
+     * Tells whether the inner SQLite message starts with a marker, after the optional driver lead, so a
+     * marker echoed later in a name or value never counts.
+     *
+     * @param message the error text, may be {@code null}
+     * @param marker the text the inner SQLite message must start with
+     * @return {@code true} if the inner message starts with {@code marker}
+     */
+    public static boolean sqliteMessageStartsWith(String message, String marker) {
+        if (message == null) {
+            return false;
+        }
+        Matcher lead = SQLITE_LEAD_PATTERN.matcher(message);
+        return lead.find() && message.startsWith(marker, lead.end());
     }
 
     private static String singleTable(String list) {

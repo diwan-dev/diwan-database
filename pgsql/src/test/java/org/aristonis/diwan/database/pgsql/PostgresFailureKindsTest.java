@@ -77,6 +77,8 @@ class PostgresFailureKindsTest {
             done.countDown();
             holder.get(10, TimeUnit.SECONDS);
             assertTrue(driverFailure(error).isConcurrencyFailure());
+            assertTrue(driverFailure(error).kinds().contains(DriverFailureKind.LOCK_WAIT_TIMEOUT));
+            assertEquals("DWN-TXN-0002", driverFailure(error).error().code());
         } finally {
             done.countDown();
             pool.shutdownNow();

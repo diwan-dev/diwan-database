@@ -28,8 +28,6 @@ public final class DriverFailureMessages {
     private static final String UNKNOWN_STATE = "unknown";
     private static final int PRIMARY_CODE_MASK = 0xff;
 
-    private static final int SQLITE_BUSY = 5;
-    private static final int SQLITE_LOCKED = 6;
     private static final int SQLITE_CONSTRAINT = 19;
     private static final int SQLITE_CONSTRAINT_CHECK = 275;
     private static final int SQLITE_CONSTRAINT_NOTNULL = 1299;
@@ -129,10 +127,32 @@ public final class DriverFailureMessages {
 
     private static String exactSqliteName(int code) {
         switch (code) {
-            case SQLITE_BUSY:
+            case SqliteResultCodes.BUSY:
                 return "SQLITE_BUSY";
-            case SQLITE_LOCKED:
+            case SqliteResultCodes.LOCKED:
                 return "SQLITE_LOCKED";
+            case SqliteResultCodes.PERM:
+                return "SQLITE_PERM";
+            case SqliteResultCodes.IOERR:
+                return "SQLITE_IOERR";
+            case SqliteResultCodes.CORRUPT:
+                return "SQLITE_CORRUPT";
+            case SqliteResultCodes.AUTH:
+                return "SQLITE_AUTH";
+            case SqliteResultCodes.NOTADB:
+                return "SQLITE_NOTADB";
+            case SqliteResultCodes.BUSY_TIMEOUT:
+                return "SQLITE_BUSY_TIMEOUT";
+            case SqliteResultCodes.NOMEM:
+                return "SQLITE_NOMEM";
+            case SqliteResultCodes.READONLY:
+                return "SQLITE_READONLY";
+            case SqliteResultCodes.FULL:
+                return "SQLITE_FULL";
+            case SqliteResultCodes.TOOBIG:
+                return "SQLITE_TOOBIG";
+            case SqliteResultCodes.MISMATCH:
+                return "SQLITE_MISMATCH";
             case SQLITE_CONSTRAINT:
                 return "SQLITE_CONSTRAINT";
             case SQLITE_CONSTRAINT_FOREIGNKEY:

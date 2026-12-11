@@ -52,6 +52,42 @@ class DriverFailureMessagesTest {
     }
 
     @Test
+    void theNewlyClassifiedCodesHaveNames() {
+        assertEquals(Optional.of("SQLITE_NOMEM"), DriverFailureMessages.sqliteCodeName(SqliteResultCodes.NOMEM));
+        assertEquals(Optional.of("SQLITE_READONLY"), DriverFailureMessages.sqliteCodeName(SqliteResultCodes.READONLY));
+        assertEquals(Optional.of("SQLITE_FULL"), DriverFailureMessages.sqliteCodeName(SqliteResultCodes.FULL));
+        assertEquals(Optional.of("SQLITE_TOOBIG"), DriverFailureMessages.sqliteCodeName(SqliteResultCodes.TOOBIG));
+        assertEquals(Optional.of("SQLITE_MISMATCH"), DriverFailureMessages.sqliteCodeName(SqliteResultCodes.MISMATCH));
+    }
+
+    @Test
+    void extendedReadOnlyCodesFallBackToThePrimaryName() {
+        assertEquals(Optional.of("SQLITE_READONLY"), DriverFailureMessages.sqliteCodeName(1032));
+        assertEquals(Optional.of("SQLITE_READONLY"), DriverFailureMessages.sqliteCodeName(264));
+    }
+
+    @Test
+    void theNewKindsAreListedInDeclarationOrderAfterTheOldOnes() {
+        Set<DriverFailureKind> kinds = new LinkedHashSet<>(Arrays.asList(DriverFailureKind.DATA_EXCEPTION,
+                DriverFailureKind.READ_ONLY, DriverFailureKind.INSUFFICIENT_RESOURCES,
+                DriverFailureKind.CANCELLED));
+
+        assertEquals("Database failure (SQL state unknown, vendor code 8): cancelled, data exception, "
+                + "read only, insufficient resources, SQLITE_READONLY",
+                DriverFailureMessages.message(kinds, null, 8, "SQLITE_READONLY"));
+    }
+
+    @Test
+    void theNewSuffixesNameTheirCodeAndKind() {
+        assertEquals(" [DWN-DAT-0001 data exception]", DriverFailureMessages.suffix(DiwanError.of(
+                EnumSet.of(DriverFailureKind.DATA_EXCEPTION), null, Collections.<String>emptyList())));
+        assertEquals(" [DWN-ACC-0001 read only]", DriverFailureMessages.suffix(DiwanError.of(
+                EnumSet.of(DriverFailureKind.READ_ONLY), null, Collections.<String>emptyList())));
+        assertEquals(" [DWN-RES-0001 insufficient resources]", DriverFailureMessages.suffix(DiwanError.of(
+                EnumSet.of(DriverFailureKind.INSUFFICIENT_RESOURCES), null, Collections.<String>emptyList())));
+    }
+
+    @Test
     void suffixNamesTheCodeKindKeyAndColumns() {
         DiwanError error = DiwanError.of(EnumSet.of(DriverFailureKind.UNIQUE_VIOLATION),
                 "users_email_unique", Arrays.asList("email"));

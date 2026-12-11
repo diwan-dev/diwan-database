@@ -1,7 +1,8 @@
 // --- about start ---
 // desc: Classifies a driver failure so the core can react without knowing the database.
 // outline: UNIQUE_VIOLATION, CONCURRENCY, FOREIGN_KEY_VIOLATION, CANCELLED, CONNECTION_LOST,
-//   COMMIT_OUTCOME_UNKNOWN, CHECK_VIOLATION, NOT_NULL_VIOLATION
+//   COMMIT_OUTCOME_UNKNOWN, CHECK_VIOLATION, NOT_NULL_VIOLATION, DATA_EXCEPTION, READ_ONLY,
+//   INSUFFICIENT_RESOURCES, LOCK_WAIT_TIMEOUT, ACCESS_DENIED, IO_ERROR, CORRUPTION
 // --- about end ---
 package org.aristonis.diwan.database.driver;
 
@@ -64,5 +65,63 @@ public enum DriverFailureKind {
     CHECK_VIOLATION,
 
     /** Marks a failure caused by a {@code NOT NULL} constraint violation. */
-    NOT_NULL_VIOLATION
+    NOT_NULL_VIOLATION,
+
+    /**
+     * Marks a failure caused by a value the database refuses by its shape or size: too long, out of
+     * range, divided by zero or of the wrong form.
+     *
+     * <p>Retrying the same data fails again, so the data has to change. Only a server-raised
+     * PostgreSQL class 22 failure and the SQLite codes for a too-long or mismatched value report it.
+     */
+    DATA_EXCEPTION,
+
+    /**
+     * Marks a write the database refused because the connection or the database is read-only.
+     *
+     * <p>A retry does not help: the setting that makes the database read-only is outside the call.
+     */
+    READ_ONLY,
+
+    /**
+     * Marks a failure because the database ran out of a resource it needs, such as memory, disk space
+     * or connection slots.
+     *
+     * <p>A retry does not help until the resource is freed.
+     */
+    INSUFFICIENT_RESOURCES,
+
+    /**
+     * Marks a lock that was not available within the time the database allows, such as a busy
+     * SQLite database after its busy timeout or a PostgreSQL {@code lock_timeout} or
+     * {@code NOWAIT} refusal.
+     *
+     * <p>A failure of this kind also carries {@link #CONCURRENCY}, so the retry rules of that kind
+     * apply to it unchanged. It stands apart so that a caller can tell a lock wait from a deadlock or
+     * a serialization failure.
+     */
+    LOCK_WAIT_TIMEOUT,
+
+    /**
+     * Marks a statement refused because the role or the connection lacks the permission for it.
+     *
+     * <p>A retry does not help: the grants or the file permissions have to change.
+     */
+    ACCESS_DENIED,
+
+    /**
+     * Marks a failure of the storage under the database while it read or wrote, such as a disk
+     * error.
+     *
+     * <p>A retry may fail again until the disk is checked; a damaged file is reported as
+     * {@link #CORRUPTION}.
+     */
+    IO_ERROR,
+
+    /**
+     * Marks a database file or page that is damaged or is not a database file.
+     *
+     * <p>A retry does not help: restore the database from a backup.
+     */
+    CORRUPTION
 }

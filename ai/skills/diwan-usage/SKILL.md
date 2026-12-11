@@ -86,8 +86,11 @@ The handler runs on the committing thread inside the write call: only signal the
 - `TransactionScope` from `db.beginTransaction()` rolls back on close unless `commit()` ran.
 - Errors are unchecked and the message hides binding values. Do not log bindings with personal data.
 - Catch `QueryException` and branch on `e.error().code()`, such as `DWN-CST-0001` for a unique
-  violation, or on `e.errorCode()`. `catch (DiwanException e)` covers every Diwan failure, and
+  violation (`DiwanDatabaseDriverErrorCode.UNIQUE_VIOLATION`, via `dwnCode()`), or on `e.errorCode()`,
+  a `DiwanDatabaseErrorCode`. `catch (DiwanException e)` covers every Diwan failure, and
   `errorCode().code()` is its code. Never branch on vendor codes or message text.
+- Three more driver codes: `DWN-DAT-0001` (`DATA_EXCEPTION`, a value too long, out of range or of the wrong form), `DWN-ACC-0001` (`READ_ONLY`, a write on a read-only database or transaction) and `DWN-RES-0001` (`INSUFFICIENT_RESOURCES`, disk full, memory or connection limits). For `DATA_EXCEPTION`, `dataReason()` on `DriverException` or `QueryException` names the reason; SQLite gives only `VALUE_TOO_LONG` and `INVALID_VALUE`, so it returns empty for the rest.
+- Four more driver codes: `DWN-TXN-0002` (`LOCK_WAIT_TIMEOUT`, a lock that was not free in time: a busy SQLite database or a PostgreSQL lock timeout; a retry works as for `CONCURRENCY_FAILURE`), `DWN-ACC-0002` (`ACCESS_DENIED`, a missing permission; a retry does not help), `DWN-STO-0001` (`IO_ERROR`, the storage failed while reading or writing) and `DWN-STO-0002` (`CORRUPTION`, a damaged database file or index; restore from a backup).
 - `error().table()` is an `Optional` naming the table of the failure when the driver can tell. On SQLite it is empty for a foreign key or check failure.
 
   Kotlin:

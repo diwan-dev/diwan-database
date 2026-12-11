@@ -140,9 +140,9 @@ class JdbcFailuresTest {
     void busyMessageNamesTheKind() {
         DriverException busy = translate(null, 5, "SQLite");
 
-        assertEquals("diwan.database.CONCURRENCY_FAILURE: Database failure (SQL state unknown, vendor code 5):"
-                + " concurrency, SQLITE_BUSY"
-                + " [DWN-TXN-0001 concurrency]", busy.getMessage());
+        assertEquals("diwan.database.LOCK_WAIT_TIMEOUT: Database failure (SQL state unknown, vendor code 5):"
+                + " concurrency, lock wait timeout, SQLITE_BUSY"
+                + " [DWN-TXN-0002 lock wait timeout]", busy.getMessage());
     }
 
     @Test
@@ -174,10 +174,11 @@ class JdbcFailuresTest {
     }
 
     @Test
-    void mapsPostgresLockNotAvailableToConcurrencyOnly() {
+    void mapsPostgresLockNotAvailableToLockWaitAndConcurrency() {
         DriverException failure = translate("55P03", 0, "PostgreSQL");
 
         assertTrue(failure.kinds().contains(DriverFailureKind.CONCURRENCY));
+        assertTrue(failure.kinds().contains(DriverFailureKind.LOCK_WAIT_TIMEOUT));
         assertFalse(failure.kinds().contains(DriverFailureKind.CANCELLED));
         assertFalse(failure.kinds().contains(DriverFailureKind.CONNECTION_LOST));
     }
@@ -185,7 +186,7 @@ class JdbcFailuresTest {
     @Test
     void stateTablesGiveTheStableCodes() {
         assertEquals("DWN-TXN-0001", translate("40001", 0, "PostgreSQL").error().code());
-        assertEquals("DWN-TXN-0001", translate(null, 5, "SQLite").error().code());
+        assertEquals("DWN-TXN-0002", translate(null, 5, "SQLite").error().code());
         assertEquals("DWN-QRY-0001", translate("57014", 0, "PostgreSQL").error().code());
         assertEquals("DWN-CNX-0001", translate("08006", 0, "PostgreSQL").error().code());
         assertEquals("DWN-CST-0003", translate("23514", 0, "PostgreSQL").error().code());

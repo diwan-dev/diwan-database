@@ -14,7 +14,7 @@ import org.aristonis.diwan.contracts.error.DiwanException;
 /**
  * The root of every failure reported by a database driver.
  *
- * <p>The code is the {@link DiwanDatabaseErrorCode} that matches the {@link DiwanError} of the
+ * <p>The code is the {@link DiwanDatabaseDriverErrorCode} that matches the {@link DiwanError} of the
  * failure, or {@code diwan.core.UNKNOWN} when the failure has no code of its own. The context is
  * empty, except for {@code diwan.core.UNKNOWN}, which holds the class name of the cause under
  * {@code causeType}. Catch {@link DiwanException} for every Diwan error and
@@ -41,7 +41,7 @@ public abstract class DiwanDatabaseDriverException extends DiwanException {
      */
     DiwanDatabaseDriverException(DiwanError error, String message, Throwable cause, String causeType) {
         super(
-                DiwanDatabaseErrorCode.driverCodeOf(error),
+                DiwanDatabaseDriverErrorCode.driverCodeOf(error),
                 Objects.requireNonNull(message, "message"),
                 contextOf(error, causeType),
                 cause);
@@ -58,7 +58,7 @@ public abstract class DiwanDatabaseDriverException extends DiwanException {
     }
 
     private static Map<String, Object> contextOf(DiwanError error, String causeType) {
-        if (DiwanDatabaseErrorCode.driverCodeOf(error) != DiwanCoreErrorCode.UNKNOWN) {
+        if (DiwanDatabaseDriverErrorCode.driverCodeOf(error) != DiwanCoreErrorCode.UNKNOWN) {
             return Collections.emptyMap();
         }
         Map<String, Object> context = new LinkedHashMap<>();

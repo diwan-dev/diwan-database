@@ -1,6 +1,7 @@
 // --- about start ---
 // desc: Reports a statement the database refused, with the connection name, SQL and bindings.
-// outline: getConnectionName, getSql, getBindings, sqlState, vendorCode, isConcurrencyFailure
+// outline: getConnectionName, getSql, getBindings, sqlState, vendorCode, isConcurrencyFailure,
+//   dataReason
 // --- about end ---
 package org.aristonis.diwan.database.exception;
 
@@ -16,6 +17,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import org.aristonis.diwan.database.driver.DataReason;
 import org.aristonis.diwan.database.driver.DriverFailureMessages;
 
 /**
@@ -67,6 +69,8 @@ public class QueryException extends DiwanDatabaseDriverException {
     private final int vendorCode;
     /** Whether the driver classified the failure as a concurrency failure. */
     private final boolean concurrencyFailure;
+    /** Why the database refused a value, or {@code null} when the driver gave no reason. */
+    private final DataReason dataReason;
 
     /**
      * Creates a query failure from the driver failure that caused it.
@@ -90,6 +94,7 @@ public class QueryException extends DiwanDatabaseDriverException {
         this.sqlState = cause.sqlState().orElse(null);
         this.vendorCode = cause.vendorCode();
         this.concurrencyFailure = cause.isConcurrencyFailure();
+        this.dataReason = cause.dataReason().orElse(null);
     }
 
     private static DiwanError errorOf(DriverException cause) {
@@ -221,5 +226,15 @@ public class QueryException extends DiwanDatabaseDriverException {
      */
     public boolean isConcurrencyFailure() {
         return concurrencyFailure;
+    }
+
+    /**
+     * Returns why the database refused a value, as the driver failure reported it.
+     *
+     * @return the reason, or an empty optional when this is not a data exception or the driver
+     *     found no reason
+     */
+    public Optional<DataReason> dataReason() {
+        return Optional.ofNullable(dataReason);
     }
 }

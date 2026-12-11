@@ -15,6 +15,11 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.util.Arrays;
 import java.util.EnumSet;
 import org.aristonis.diwan.database.exception.DriverException;
+import org.aristonis.diwan.database.driver.DataReason;
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.ObjectInputStream;
+import java.io.ObjectOutputStream;
 import org.aristonis.diwan.database.driver.DriverFailureKind;
 import org.junit.jupiter.api.Test;
 
@@ -153,7 +158,7 @@ class QueryExceptionTest {
                 cause, false);
 
         assertEquals(cause.error(), error.error());
-        assertEquals(DiwanDatabaseErrorCode.UNIQUE_VIOLATION, error.errorCode());
+        assertEquals(DiwanDatabaseDriverErrorCode.UNIQUE_VIOLATION, error.errorCode());
         assertTrue(error.context().isEmpty());
     }
 
@@ -209,5 +214,48 @@ class QueryExceptionTest {
         ListenerFailedException error = new ListenerFailedException("x", null);
 
         assertEquals(ListenerFailedException.class.getName(), error.context().get("causeType"));
+    }
+
+    private static QueryException queryOver(DriverException cause, boolean showBindings) {
+        return new QueryException("main", "insert into t values (?)", Arrays.<Object>asList("x"), cause, showBindings);
+    }
+
+    @Test
+    void hasNoDataReasonWhenTheDriverFailureHasNone() {
+        assertFalse(queryOver(failure("22001"), false).dataReason().isPresent());
+    }
+
+    @Test
+    void forwardsTheDataReasonOfTheDriverFailure() {
+        DriverException cause = failure("22001").withDataReason(DataReason.VALUE_TOO_LONG);
+
+        assertEquals(DataReason.VALUE_TOO_LONG, queryOver(cause, false).dataReason().orElseThrow());
+    }
+
+    @Test
+    void keepsTheDataReasonWhenTheCauseIsReplaced() {
+        DriverException cause = failure("22001").withDataReason(DataReason.INVALID_VALUE)
+                .withCause(new Exception("copy"));
+
+        assertEquals(DataReason.INVALID_VALUE, queryOver(cause, false).dataReason().orElseThrow());
+    }
+
+    @Test
+    void dataReasonSurvivesSerializationWithHiddenAndShownBindings() throws Exception {
+        for (boolean showBindings : new boolean[] {false, true}) {
+            QueryException original = queryOver(
+                    failure("22003").withDataReason(DataReason.NUMERIC_OVERFLOW), showBindings);
+            ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+            try (ObjectOutputStream out = new ObjectOutputStream(bytes)) {
+                out.writeObject(original);
+            }
+
+            QueryException copy;
+            try (ObjectInputStream in = new ObjectInputStream(new ByteArrayInputStream(bytes.toByteArray()))) {
+                copy = (QueryException) in.readObject();
+            }
+
+            assertEquals(DataReason.NUMERIC_OVERFLOW, copy.dataReason().orElseThrow());
+        }
     }
 }

@@ -83,7 +83,9 @@ public class AndroidSqliteFailuresTest {
         assertEquals(2067, unique.vendorCode());
         assertTrue(primary.kinds().contains(DriverFailureKind.UNIQUE_VIOLATION));
         assertTrue(locked.kinds().contains(DriverFailureKind.CONCURRENCY));
+        assertTrue(locked.kinds().contains(DriverFailureKind.LOCK_WAIT_TIMEOUT));
         assertTrue(busyText.kinds().contains(DriverFailureKind.CONCURRENCY));
+        assertFalse(busyText.kinds().contains(DriverFailureKind.LOCK_WAIT_TIMEOUT));
         assertTrue(plain.kinds().isEmpty());
         assertEquals(0, plain.vendorCode());
         assertTrue(silent.kinds().isEmpty());
@@ -96,10 +98,11 @@ public class AndroidSqliteFailuresTest {
         DriverException busy = AndroidSqliteFailures.translate(
                 new SQLiteDatabaseLockedException("database is locked (code 5 SQLITE_BUSY)"));
 
-        assertEquals("diwan.database.CONCURRENCY_FAILURE: Database failure (SQL state unknown, vendor code 5):"
-                + " concurrency, SQLITE_BUSY"
-                + " [DWN-TXN-0001 concurrency]", busy.getMessage());
-        assertEquals("diwan.database.CONCURRENCY_FAILURE: " + DriverFailureMessages.message(EnumSet.of(DriverFailureKind.CONCURRENCY), null, 5, "SQLITE_BUSY",
+        assertEquals("diwan.database.LOCK_WAIT_TIMEOUT: Database failure (SQL state unknown, vendor code 5):"
+                + " concurrency, lock wait timeout, SQLITE_BUSY"
+                + " [DWN-TXN-0002 lock wait timeout]", busy.getMessage());
+        assertEquals("diwan.database.LOCK_WAIT_TIMEOUT: " + DriverFailureMessages.message(
+                EnumSet.of(DriverFailureKind.CONCURRENCY, DriverFailureKind.LOCK_WAIT_TIMEOUT), null, 5, "SQLITE_BUSY",
                 busy.error()), busy.getMessage());
     }
 }

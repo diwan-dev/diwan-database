@@ -38,6 +38,9 @@ class DiwanErrorMappingTest {
         assertEquals("DWN-TXN-0003", codeFor(DriverFailureKind.COMMIT_OUTCOME_UNKNOWN).code());
         assertEquals("DWN-CNX-0001", codeFor(DriverFailureKind.CONNECTION_LOST).code());
         assertEquals("DWN-QRY-0001", codeFor(DriverFailureKind.CANCELLED).code());
+        assertEquals("DWN-RES-0001", codeFor(DriverFailureKind.INSUFFICIENT_RESOURCES).code());
+        assertEquals("DWN-ACC-0001", codeFor(DriverFailureKind.READ_ONLY).code());
+        assertEquals("DWN-DAT-0001", codeFor(DriverFailureKind.DATA_EXCEPTION).code());
         assertEquals("DWN-UNK-0000", codeFor().code());
     }
 
@@ -51,9 +54,42 @@ class DiwanErrorMappingTest {
     }
 
     @Test
-    void theLockWaitCodeIsReservedAndMapsToNoKind() {
-        assertEquals("DWN-TXN-0002", DiwanErrorCodes.LOCK_WAIT_RESERVED);
-        assertFalse(DiwanErrorCodes.kindOf(DiwanErrorCodes.LOCK_WAIT_RESERVED).isPresent());
+    void theLockWaitCodeMapsToTheLockWaitKind() {
+        assertEquals(DriverFailureKind.LOCK_WAIT_TIMEOUT, DiwanErrorCodes.kindOf("DWN-TXN-0002").orElseThrow());
+    }
+
+    @Test
+    void lockWaitWinsOverConcurrencyAndOverEveryLaterKind() {
+        assertEquals("DWN-TXN-0002",
+                codeFor(DriverFailureKind.CONCURRENCY, DriverFailureKind.LOCK_WAIT_TIMEOUT).code());
+        assertEquals("DWN-TXN-0002",
+                codeFor(DriverFailureKind.CONNECTION_LOST, DriverFailureKind.LOCK_WAIT_TIMEOUT).code());
+        assertEquals("DWN-CST-0004",
+                codeFor(DriverFailureKind.LOCK_WAIT_TIMEOUT, DriverFailureKind.NOT_NULL_VIOLATION).code());
+    }
+
+    @Test
+    void theNewStorageAndAccessKindsMapToTheirCodes() {
+        assertEquals("DWN-STO-0002", codeFor(DriverFailureKind.CORRUPTION).code());
+        assertEquals("DWN-STO-0001", codeFor(DriverFailureKind.IO_ERROR).code());
+        assertEquals("DWN-ACC-0002", codeFor(DriverFailureKind.ACCESS_DENIED).code());
+    }
+
+    @Test
+    void appendedStorageAndAccessRowsFollowTheirOrder() {
+        assertEquals("DWN-STO-0002", codeFor(DriverFailureKind.IO_ERROR, DriverFailureKind.CORRUPTION).code());
+        assertEquals("DWN-STO-0001",
+                codeFor(DriverFailureKind.INSUFFICIENT_RESOURCES, DriverFailureKind.IO_ERROR).code());
+        assertEquals("DWN-ACC-0001", codeFor(DriverFailureKind.ACCESS_DENIED, DriverFailureKind.READ_ONLY).code());
+        assertEquals("DWN-ACC-0002",
+                codeFor(DriverFailureKind.DATA_EXCEPTION, DriverFailureKind.ACCESS_DENIED).code());
+        for (DriverFailureKind appended : EnumSet.of(DriverFailureKind.CORRUPTION, DriverFailureKind.IO_ERROR,
+                DriverFailureKind.ACCESS_DENIED)) {
+            assertEquals("DWN-CST-0001", codeFor(appended, DriverFailureKind.UNIQUE_VIOLATION).code());
+            assertEquals("DWN-TXN-0001", codeFor(appended, DriverFailureKind.CONCURRENCY).code());
+            assertEquals("DWN-CNX-0001", codeFor(appended, DriverFailureKind.CONNECTION_LOST).code());
+            assertEquals("DWN-QRY-0001", codeFor(appended, DriverFailureKind.CANCELLED).code());
+        }
     }
 
     @Test
@@ -63,6 +99,44 @@ class DiwanErrorMappingTest {
         assertEquals("DWN-CST-0003",
                 codeFor(DriverFailureKind.NOT_NULL_VIOLATION, DriverFailureKind.CHECK_VIOLATION).code());
         assertEquals("DWN-TXN-0001", codeFor(DriverFailureKind.CANCELLED, DriverFailureKind.CONCURRENCY).code());
+    }
+
+    @Test
+    void commitOutcomeUnknownWinsOverLockWaitAndConcurrency() {
+        assertEquals("DWN-TXN-0003", codeFor(DriverFailureKind.LOCK_WAIT_TIMEOUT,
+                DriverFailureKind.CONCURRENCY, DriverFailureKind.COMMIT_OUTCOME_UNKNOWN).code());
+        assertEquals("DWN-TXN-0003",
+                codeFor(DriverFailureKind.CONCURRENCY, DriverFailureKind.COMMIT_OUTCOME_UNKNOWN).code());
+        assertEquals("DWN-CST-0001",
+                codeFor(DriverFailureKind.COMMIT_OUTCOME_UNKNOWN, DriverFailureKind.UNIQUE_VIOLATION).code());
+    }
+
+    @Test
+    void appendedRowsNeverWinOverAnEarlierRow() {
+        for (DriverFailureKind appended : EnumSet.of(DriverFailureKind.INSUFFICIENT_RESOURCES,
+                DriverFailureKind.READ_ONLY, DriverFailureKind.DATA_EXCEPTION)) {
+            assertEquals("DWN-CST-0001", codeFor(appended, DriverFailureKind.UNIQUE_VIOLATION).code());
+            assertEquals("DWN-CST-0004", codeFor(appended, DriverFailureKind.NOT_NULL_VIOLATION).code());
+            assertEquals("DWN-TXN-0001", codeFor(appended, DriverFailureKind.CONCURRENCY).code());
+            assertEquals("DWN-TXN-0003", codeFor(appended, DriverFailureKind.COMMIT_OUTCOME_UNKNOWN).code());
+            assertEquals("DWN-CNX-0001", codeFor(appended, DriverFailureKind.CONNECTION_LOST).code());
+            assertEquals("DWN-QRY-0001", codeFor(appended, DriverFailureKind.CANCELLED).code());
+        }
+    }
+
+    @Test
+    void amongTheAppendedRowsResourcesThenReadOnlyThenData() {
+        assertEquals("DWN-RES-0001", codeFor(DriverFailureKind.DATA_EXCEPTION, DriverFailureKind.READ_ONLY,
+                DriverFailureKind.INSUFFICIENT_RESOURCES).code());
+        assertEquals("DWN-ACC-0001",
+                codeFor(DriverFailureKind.DATA_EXCEPTION, DriverFailureKind.READ_ONLY).code());
+    }
+
+    @Test
+    void theAppendedCodesMapBackToTheirKind() {
+        assertEquals(DriverFailureKind.INSUFFICIENT_RESOURCES, DiwanErrorCodes.kindOf("DWN-RES-0001").orElseThrow());
+        assertEquals(DriverFailureKind.READ_ONLY, DiwanErrorCodes.kindOf("DWN-ACC-0001").orElseThrow());
+        assertEquals(DriverFailureKind.DATA_EXCEPTION, DiwanErrorCodes.kindOf("DWN-DAT-0001").orElseThrow());
     }
 
     @Test

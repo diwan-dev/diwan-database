@@ -3,6 +3,7 @@
 // --- about end ---
 package org.aristonis.diwan.database.exception;
 
+import org.aristonis.diwan.database.driver.DataReason;
 import org.aristonis.diwan.database.driver.DriverFailureKind;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -164,7 +165,7 @@ class DriverExceptionTest {
         DriverException failure = new DriverException(
                 "dup", "23505", 0, null, EnumSet.of(DriverFailureKind.UNIQUE_VIOLATION));
 
-        assertEquals(DiwanDatabaseErrorCode.UNIQUE_VIOLATION, failure.errorCode());
+        assertEquals(DiwanDatabaseDriverErrorCode.UNIQUE_VIOLATION, failure.errorCode());
         assertTrue(failure.context().isEmpty());
         assertEquals("DWN-CST-0001", failure.error().code());
     }
@@ -199,5 +200,70 @@ class DriverExceptionTest {
         assertEquals(original.errorCode(), copy.errorCode());
         assertEquals(original.getMessage(), copy.getMessage());
         assertEquals(original.detail(), copy.detail());
+    }
+
+    private static DriverException dataFailure() {
+        return new DriverException("too long", "22001", 0, null, EnumSet.noneOf(DriverFailureKind.class));
+    }
+
+    @Test
+    void hasNoDataReasonByDefault() {
+        assertFalse(dataFailure().dataReason().isPresent());
+    }
+
+    @Test
+    void reportsTheDataReasonItWasGiven() {
+        DriverException failure = dataFailure().withDataReason(DataReason.VALUE_TOO_LONG);
+
+        assertEquals(DataReason.VALUE_TOO_LONG, failure.dataReason().orElseThrow());
+    }
+
+    @Test
+    void withDataReasonKeepsTheRestOfTheFailure() {
+        Exception cause = new Exception("raw");
+        DriverException original = new DriverException(
+                "dup", "22001", 7, cause, EnumSet.of(DriverFailureKind.UNIQUE_VIOLATION));
+
+        DriverException copy = original.withDataReason(DataReason.OTHER);
+
+        assertSame(cause, copy.getCause());
+        assertEquals(original.error(), copy.error());
+        assertEquals(original.getMessage(), copy.getMessage());
+        assertEquals("22001", copy.sqlState().orElseThrow());
+        assertEquals(7, copy.vendorCode());
+        assertEquals(original.kinds(), copy.kinds());
+        assertFalse(original.dataReason().isPresent());
+    }
+
+    @Test
+    void withDataReasonNullClearsTheReason() {
+        DriverException failure = dataFailure().withDataReason(DataReason.OTHER).withDataReason(null);
+
+        assertFalse(failure.dataReason().isPresent());
+    }
+
+    @Test
+    void withCauseKeepsTheDataReason() {
+        DriverException failure = dataFailure().withDataReason(DataReason.NUMERIC_OVERFLOW);
+
+        DriverException copy = failure.withCause(new Exception("other"));
+
+        assertEquals(DataReason.NUMERIC_OVERFLOW, copy.dataReason().orElseThrow());
+    }
+
+    @Test
+    void dataReasonSurvivesSerialization() throws Exception {
+        DriverException original = dataFailure().withDataReason(DataReason.DIVISION_BY_ZERO);
+        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        try (ObjectOutputStream out = new ObjectOutputStream(bytes)) {
+            out.writeObject(original);
+        }
+
+        DriverException copy;
+        try (ObjectInputStream in = new ObjectInputStream(new ByteArrayInputStream(bytes.toByteArray()))) {
+            copy = (DriverException) in.readObject();
+        }
+
+        assertEquals(DataReason.DIVISION_BY_ZERO, copy.dataReason().orElseThrow());
     }
 }

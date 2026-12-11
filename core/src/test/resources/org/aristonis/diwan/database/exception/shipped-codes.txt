@@ -20,14 +20,6 @@ diwan.database.JSON_ENCODE_FAILED USAGE -
 diwan.database.JSON_DECODE_FAILED DATA -
 diwan.database.CAST_FAILED USAGE key,cast
 diwan.database.CAST_DATA_UNREADABLE DATA key,cast
-diwan.database.UNIQUE_VIOLATION DATA -
-diwan.database.FOREIGN_KEY_VIOLATION DATA -
-diwan.database.CHECK_VIOLATION DATA -
-diwan.database.NOT_NULL_VIOLATION DATA -
-diwan.database.CONCURRENCY_FAILURE TRANSIENT -
-diwan.database.COMMIT_OUTCOME_UNKNOWN ENVIRONMENT -
-diwan.database.CONNECTION_LOST TRANSIENT -
-diwan.database.QUERY_CANCELLED USAGE -
 diwan.database.UNEXPECTED_DRIVER_RESULT INTERNAL -
 diwan.database.INVALID_COLUMN_LIST USAGE -
 diwan.database.INVALID_DECIMAL_SCALE USAGE scale

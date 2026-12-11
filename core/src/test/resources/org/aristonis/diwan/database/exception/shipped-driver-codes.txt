@@ -1,0 +1,18 @@
+# Every driver code shipped in a release, with the DWN id of the failure class it stands for.
+# A shipped code never changes or goes away. Add new codes at the end.
+# Format: <code> <kind> <context keys or -> <DWN id>
+diwan.database.UNIQUE_VIOLATION DATA - DWN-CST-0001
+diwan.database.FOREIGN_KEY_VIOLATION DATA - DWN-CST-0002
+diwan.database.CHECK_VIOLATION DATA - DWN-CST-0003
+diwan.database.NOT_NULL_VIOLATION DATA - DWN-CST-0004
+diwan.database.CONCURRENCY_FAILURE TRANSIENT - DWN-TXN-0001
+diwan.database.COMMIT_OUTCOME_UNKNOWN ENVIRONMENT - DWN-TXN-0003
+diwan.database.CONNECTION_LOST TRANSIENT - DWN-CNX-0001
+diwan.database.QUERY_CANCELLED USAGE - DWN-QRY-0001
+diwan.database.DATA_EXCEPTION DATA - DWN-DAT-0001
+diwan.database.READ_ONLY ENVIRONMENT - DWN-ACC-0001
+diwan.database.INSUFFICIENT_RESOURCES ENVIRONMENT - DWN-RES-0001
+diwan.database.LOCK_WAIT_TIMEOUT TRANSIENT - DWN-TXN-0002
+diwan.database.ACCESS_DENIED CONFIG - DWN-ACC-0002
+diwan.database.IO_ERROR ENVIRONMENT - DWN-STO-0001
+diwan.database.CORRUPTION ENVIRONMENT - DWN-STO-0002

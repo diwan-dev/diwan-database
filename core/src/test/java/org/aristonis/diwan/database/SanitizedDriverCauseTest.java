@@ -24,6 +24,7 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.List;
+import org.aristonis.diwan.database.driver.DataReason;
 import org.aristonis.diwan.database.driver.DriverFailureKind;
 import org.aristonis.diwan.database.exception.DriverException;
 import org.aristonis.diwan.database.exception.QueryException;
@@ -374,5 +375,17 @@ class SanitizedDriverCauseTest {
         assertEquals(before, after);
         assertEquals("diwan.database.UNIQUE_VIOLATION: driver failure 23505", after);
         assertEquals(after.indexOf("diwan.database."), after.lastIndexOf("diwan.database."));
+    }
+
+    @Test
+    void keepsTheDataReasonWhenSanitized() {
+        DriverException withReason = driverFailure(raw).withDataReason(DataReason.VALUE_TOO_LONG);
+        FakeDriver driver = new FakeDriver().failsOn(SQL, withReason);
+
+        QueryException error = assertThrows(QueryException.class,
+                () -> connection(driver, true).insert(SQL, SECRET));
+
+        assertEquals(DataReason.VALUE_TOO_LONG, error.dataReason().orElseThrow());
+        assertEquals(DataReason.VALUE_TOO_LONG, ((DriverException) error.getCause()).dataReason().orElseThrow());
     }
 }

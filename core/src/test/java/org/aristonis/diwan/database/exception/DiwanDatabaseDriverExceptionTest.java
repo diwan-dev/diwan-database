@@ -50,7 +50,7 @@ class DiwanDatabaseDriverExceptionTest {
     void mappedCodeGivesTheDriverConstantWithEmptyContext() {
         Sample failure = new Sample(errorOf(DriverFailureKind.CONNECTION_LOST), "lost", null, "x.Y");
 
-        assertSame(DiwanDatabaseErrorCode.CONNECTION_LOST, failure.errorCode());
+        assertSame(DiwanDatabaseDriverErrorCode.CONNECTION_LOST, failure.errorCode());
         assertTrue(failure.context().isEmpty());
         assertEquals("diwan.database.CONNECTION_LOST: lost", failure.getMessage());
     }
@@ -97,6 +97,6 @@ class DiwanDatabaseDriverExceptionTest {
         }
 
         assertEquals(failure.error(), copy.error());
-        assertSame(DiwanDatabaseErrorCode.CHECK_VIOLATION, copy.errorCode());
+        assertSame(DiwanDatabaseDriverErrorCode.CHECK_VIOLATION, copy.errorCode());
     }
 }
