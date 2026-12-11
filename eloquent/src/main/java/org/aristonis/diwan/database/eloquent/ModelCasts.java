@@ -109,12 +109,19 @@ abstract class ModelCasts extends ModelAttributes {
      * @return this model
      * @throws NullPointerException if {@code key} is {@code null}
      * @throws InvalidCastException if the cast cannot store the value
+     * @throws org.aristonis.diwan.database.exception.DiwanDatabaseException with code
+     *     {@code DATE_VALUE_NOT_STORABLE} if a number is set on a timestamp column that has no cast
+     *     and cannot store it
      */
     @Override
     public Model setAttribute(String key, Object value) {
         Objects.requireNonNull(key, "key");
         Cast<?> cast = castFor(key);
-        if (cast == null || (value == null && !cast.handlesNull())) {
+        if (cast == null) {
+            putRawAttribute(key, isTimestampColumn(key) ? StoredMoments.forWrite(self(), key, value) : value);
+            return self();
+        }
+        if (value == null && !cast.handlesNull()) {
             putRawAttribute(key, value);
             return self();
         }
@@ -123,6 +130,11 @@ abstract class ModelCasts extends ModelAttributes {
             objectCache.put(key, value);
         }
         return self();
+    }
+
+    // A moment set on a timestamp column without a cast is stored as a save stores it.
+    private boolean isTimestampColumn(String key) {
+        return timestamps() && (key.equals(getCreatedAtColumn()) || key.equals(getUpdatedAtColumn()));
     }
 
     /**

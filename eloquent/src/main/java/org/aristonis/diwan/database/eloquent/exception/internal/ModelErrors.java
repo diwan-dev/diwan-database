@@ -2,7 +2,8 @@
 // desc: Builds the model-layer errors for keys, soft deletes, scopes, persistence state and
 //   connections.
 // outline: invalidCompositeKey, singleKeyRequired, softDeletesNotEnabled, invalidGlobalScope,
-//   modelNotPersisted, noConnectionForModel, relationNotLoaded, emptyInsert
+//   modelNotPersisted, noConnectionForModel, relationNotLoaded, emptyInsert,
+//   dateValueNotStorable
 // --- about end ---
 package org.aristonis.diwan.database.eloquent.exception.internal;
 
@@ -370,5 +371,20 @@ public final class ModelErrors {
      */
     public static DiwanDatabaseException invalidEagerLoadPath(String message) {
         return DiwanDatabaseException.of(DiwanDatabaseErrorCode.INVALID_EAGER_LOAD_PATH, message, new LinkedHashMap<>());
+    }
+
+    /**
+     * Builds the error for a value that cannot be put in the stored form of a model date column.
+     *
+     * @param message the description, without row values or user data
+     * @param model the model class name
+     * @param column the column or attribute name as given
+     * @return the error, ready to throw
+     */
+    public static DiwanDatabaseException dateValueNotStorable(String message, String model, String column) {
+        Map<String, Object> context = new LinkedHashMap<>();
+        context.put("model", model);
+        context.put("column", column);
+        return DiwanDatabaseException.of(DiwanDatabaseErrorCode.DATE_VALUE_NOT_STORABLE, message, context);
     }
 }

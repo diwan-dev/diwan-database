@@ -50,7 +50,11 @@ build plugin.
    (`Connection.getTimeZone()`), else UTC. Zone-less stored values are read in the same zone.
    Serialization stays UTC ISO with `Z`. A model can return `TimestampFormat.INSTANT` to write
    `Instant` values through the query layer, for tables built with instant columns. `getInstant`
-   reads both. The clock is injectable and truncated to microseconds.
+   reads both. The clock is injectable and truncated to microseconds. The model query converts
+   moments bound in wheres, and in bulk writes (update, increment extras, upsert rows), against model
+   date columns into the stored form in the model zone; the query builder stays raw (ADR 0013).
+   A value finer than the stored form has its ranges rewritten and its equality refused
+   (`DATE_VALUE_NOT_STORABLE`).
 9. Dirty rules. A key missing from the original is dirty. `null` equals only `null`. Numbers and
    numeric strings compare by canonical text, so `1`, `1L`, `"1"` and `1.0` are equal and `"1.0"`
    against `1` is dirty, since the comparison is by text. Moments compare as instants whatever

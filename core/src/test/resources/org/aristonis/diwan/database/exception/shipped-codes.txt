@@ -268,3 +268,4 @@ diwan.database.INVALID_CAST_COLUMNS USAGE -
 diwan.database.ROW_VALUE_OUT_OF_RANGE DATA column,expectedType
 diwan.database.CONFIG_READ_FAILED ENVIRONMENT -
 diwan.database.DATABASE_FILE_FAILED ENVIRONMENT -
+diwan.database.DATE_VALUE_NOT_STORABLE USAGE model,column

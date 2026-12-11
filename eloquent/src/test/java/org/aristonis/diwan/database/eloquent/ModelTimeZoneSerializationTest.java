@@ -1,8 +1,8 @@
 // --- about start ---
 // desc: Tests that a model on a zoned connection reads stored wall time in that zone and
-// serializes it as UTC, and pins how moments bind in where clauses.
+// serializes it as UTC, and compares moments in where clauses as the same moment.
 // outline: ZonedEvent, storedWallTextSerializesAsUtcIsoForTimestampAndDatetimeCast,
-// instantInWhereIsBoundAsUtcTextAndStillMatchesDubaiWallText
+// instantInWhereComparesAsTheSameMomentAsTheDubaiWallText
 // --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
@@ -106,17 +106,18 @@ class ModelTimeZoneSerializationTest {
         });
     }
 
-    // Documented limitation: the query builder binds an Instant as UTC text and compares it with
-    // the zone's wall text, so only fromDateTime gives a value in the stored form.
+    // The row's wall text 14:30:00 in Dubai is 10:30:00Z, so an Instant compares as that moment.
     @Test
-    void instantInWhereIsBoundAsUtcTextAndStillMatchesDubaiWallText() {
+    void instantInWhereComparesAsTheSameMomentAsTheDubaiWallText() {
         withDubaiEvents((connection, events) -> {
             ZonedEvent event = insertWall(connection, events);
 
-            List<ZonedEvent> rows = events.where("created_at", ">=", Instant.parse("2026-12-09T12:00:00Z")).get();
+            List<ZonedEvent> later = events.where("created_at", ">=", Instant.parse("2026-12-09T12:00:00Z")).get();
+            List<ZonedEvent> earlier = events.where("created_at", ">=", Instant.parse("2026-12-09T10:00:00Z")).get();
 
-            assertEquals(1, rows.size());
-            assertEquals(event.getKey(), rows.get(0).getKey());
+            assertEquals(0, later.size());
+            assertEquals(1, earlier.size());
+            assertEquals(event.getKey(), earlier.get(0).getKey());
         });
     }
 

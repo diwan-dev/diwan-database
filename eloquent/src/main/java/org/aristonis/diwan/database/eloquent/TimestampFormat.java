@@ -10,7 +10,8 @@ package org.aristonis.diwan.database.eloquent;
 public enum TimestampFormat {
 
     /**
-     * Text in UTC in the model's date format, {@code yyyy-MM-dd HH:mm:ss} by default.
+     * Text in the model's time zone (see {@code ModelConfig.timeZone()}), in the model's date format,
+     * {@code yyyy-MM-dd HH:mm:ss} by default.
      * Fits columns made by {@code Blueprint.timestamps()} on every database.
      */
     TEXT,

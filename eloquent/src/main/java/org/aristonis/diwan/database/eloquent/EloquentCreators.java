@@ -167,10 +167,12 @@ abstract class EloquentCreators<T extends Model> extends EloquentClauses<T> {
      * @param attributes the columns to match, never {@code null}
      * @param values more attributes for a new model, never {@code null}
      * @return the model, never {@code null}
+     * @throws org.aristonis.diwan.database.exception.DiwanDatabaseException with code
+     *     {@code DATE_VALUE_NOT_STORABLE} if a match attribute is a number its date column cannot store
      * @throws MassAssignmentException as {@link Model#fill(Map)}, for a new model
      */
     public final T firstOrNew(Map<String, ?> attributes, Map<String, ?> values) {
-        Optional<T> found = copy().where(attributes).first();
+        Optional<T> found = copy().where(lookup(attributes)).first();
         return found.isPresent() ? found.get() : make(merge(attributes, values));
     }
 
@@ -192,10 +194,12 @@ abstract class EloquentCreators<T extends Model> extends EloquentClauses<T> {
      * @param attributes the columns to match, never {@code null}
      * @param values more attributes for a new model, never {@code null}
      * @return the model, never {@code null}
+     * @throws org.aristonis.diwan.database.exception.DiwanDatabaseException with code
+     *     {@code DATE_VALUE_NOT_STORABLE} if a match attribute is a number its date column cannot store
      * @throws MassAssignmentException as {@link Model#fill(Map)}, for a new model
      */
     public final T firstOrCreate(Map<String, ?> attributes, Map<String, ?> values) {
-        Optional<T> found = copy().where(attributes).first();
+        Optional<T> found = copy().where(lookup(attributes)).first();
         return found.isPresent() ? found.get() : createOrFirst(attributes, values);
     }
 
@@ -207,6 +211,8 @@ abstract class EloquentCreators<T extends Model> extends EloquentClauses<T> {
      * @param attributes the columns to match, never {@code null}
      * @param values more attributes for the new model, never {@code null}
      * @return the model, never {@code null}
+     * @throws org.aristonis.diwan.database.exception.DiwanDatabaseException with code
+     *     {@code DATE_VALUE_NOT_STORABLE} if a match attribute is a number its date column cannot store
      * @throws UniqueConstraintViolationException if the insert is refused and no match is found
      */
     public final T createOrFirst(Map<String, ?> attributes, Map<String, ?> values) {
@@ -218,7 +224,7 @@ abstract class EloquentCreators<T extends Model> extends EloquentClauses<T> {
             }
             return create(merged);
         } catch (UniqueConstraintViolationException e) {
-            Optional<T> found = copy().where(attributes).first();
+            Optional<T> found = copy().where(lookup(attributes)).first();
             if (found.isPresent()) {
                 return found.get();
             }
@@ -232,6 +238,8 @@ abstract class EloquentCreators<T extends Model> extends EloquentClauses<T> {
      * @param attributes the columns to match, never {@code null}
      * @param values the attributes to set, never {@code null}
      * @return the model, never {@code null}
+     * @throws org.aristonis.diwan.database.exception.DiwanDatabaseException with code
+     *     {@code DATE_VALUE_NOT_STORABLE} if a match attribute is a number its date column cannot store
      * @throws MassAssignmentException as {@link Model#fill(Map)}
      */
     public final T updateOrCreate(Map<String, ?> attributes, Map<String, ?> values) {
@@ -240,6 +248,19 @@ abstract class EloquentCreators<T extends Model> extends EloquentClauses<T> {
             found.fill(values).save();
         }
         return found;
+    }
+
+    // The lookup matches what create stores, so a finer moment finds the row it created.
+    private Map<String, ?> lookup(Map<String, ?> attributes) {
+        return attributes == null ? null : StoredMoments.forWrite(model, attributes);
+    }
+
+    private Map<String, ?> written(Map<String, ?> values) {
+        return values == null ? null : StoredMoments.forWrite(model, values);
+    }
+
+    private List<? extends Map<String, ?>> written(List<? extends Map<String, ?>> rows) {
+        return rows == null ? null : StoredMoments.forWriteRows(model, rows);
     }
 
     private static Map<String, Object> merge(Map<String, ?> attributes, Map<String, ?> values) {
@@ -265,12 +286,15 @@ abstract class EloquentCreators<T extends Model> extends EloquentClauses<T> {
      * Updates every matching row, setting {@code updated_at} too when the model keeps
      * timestamps and the values do not name it. No model hooks run.
      *
-     * @param values the columns and values, never {@code null}
+     * @param values the columns and values, never {@code null}; a moment for a date column is
+     *     stored as a save stores it
      * @return the affected rows
+     * @throws org.aristonis.diwan.database.exception.DiwanDatabaseException with code
+     *     {@code DATE_VALUE_NOT_STORABLE} if a number is given for a date column the model cannot store it in
      * @throws org.aristonis.diwan.database.exception.QueryException if the database refuses the update
      */
     public final int update(Map<String, ?> values) {
-        return scoped().update(addUpdatedAtColumn(values));
+        return scoped().update(addUpdatedAtColumn(written(values)));
     }
 
     /**
@@ -300,11 +324,14 @@ abstract class EloquentCreators<T extends Model> extends EloquentClauses<T> {
      *
      * @param column the column, never {@code null}
      * @param amount the amount, never {@code null}
-     * @param extra other columns to set, never {@code null}
+     * @param extra other columns to set, never {@code null}; a moment for a date column is
+     *     stored as a save stores it
      * @return the affected rows
+     * @throws org.aristonis.diwan.database.exception.DiwanDatabaseException with code
+     *     {@code DATE_VALUE_NOT_STORABLE} if a number is given for a date column the model cannot store it in
      */
     public final int increment(String column, Number amount, Map<String, ?> extra) {
-        return scoped().increment(column, amount, addUpdatedAtColumn(extra));
+        return scoped().increment(column, amount, addUpdatedAtColumn(written(extra)));
     }
 
     /**
@@ -334,11 +361,14 @@ abstract class EloquentCreators<T extends Model> extends EloquentClauses<T> {
      *
      * @param column the column, never {@code null}
      * @param amount the amount, never {@code null}
-     * @param extra other columns to set, never {@code null}
+     * @param extra other columns to set, never {@code null}; a moment for a date column is
+     *     stored as a save stores it
      * @return the affected rows
+     * @throws org.aristonis.diwan.database.exception.DiwanDatabaseException with code
+     *     {@code DATE_VALUE_NOT_STORABLE} if a number is given for a date column the model cannot store it in
      */
     public final int decrement(String column, Number amount, Map<String, ?> extra) {
-        return scoped().decrement(column, amount, addUpdatedAtColumn(extra));
+        return scoped().decrement(column, amount, addUpdatedAtColumn(written(extra)));
     }
 
     /**
@@ -479,13 +509,16 @@ abstract class EloquentCreators<T extends Model> extends EloquentClauses<T> {
      * Rows without the key of a model that generates unique ids get one. A model that keeps
      * timestamps gets {@code created_at} and {@code updated_at} on every row, one moment for all
      * of them, unless the row names the column; {@code updated_at} joins the columns that are
-     * updated, {@code created_at} does not.
+     * updated, {@code created_at} does not. A moment for a date column is stored as a save
+     * stores it.
      *
      * @param rows the rows, never {@code null}, all with the same columns
      * @param uniqueBy the columns of the unique index that decides a conflict, never {@code null}
      *     or empty
      * @return the number of rows written, as the database reports it; 0 for no rows
      * @throws NullPointerException if an argument or a row is {@code null}
+     * @throws org.aristonis.diwan.database.exception.DiwanDatabaseException with code
+     *     {@code DATE_VALUE_NOT_STORABLE} if a number is given for a date column the model cannot store it in
      * @throws org.aristonis.diwan.database.exception.DiwanDatabaseException if {@code uniqueBy} is empty or the rows are not alike
      * @throws org.aristonis.diwan.database.exception.DiwanDatabaseException if the database cannot upsert, as SQLite before 3.24
      * @throws org.aristonis.diwan.database.exception.QueryException if the database refuses the statement
@@ -507,6 +540,8 @@ abstract class EloquentCreators<T extends Model> extends EloquentClauses<T> {
      *     {@code updated_at} either
      * @return the number of rows written, as the database reports it; 0 for no rows
      * @throws NullPointerException if {@code rows}, {@code uniqueBy} or a row is {@code null}
+     * @throws org.aristonis.diwan.database.exception.DiwanDatabaseException with code
+     *     {@code DATE_VALUE_NOT_STORABLE} if a number is given for a date column the model cannot store it in
      * @throws org.aristonis.diwan.database.exception.DiwanDatabaseException if {@code uniqueBy} is empty or the rows are not alike
      * @throws org.aristonis.diwan.database.exception.DiwanDatabaseException if the database cannot upsert, as SQLite before 3.24
      * @throws org.aristonis.diwan.database.exception.QueryException if the database refuses the statement
@@ -519,7 +554,7 @@ abstract class EloquentCreators<T extends Model> extends EloquentClauses<T> {
                     ? new ArrayList<>()
                     : new ArrayList<>(Objects.requireNonNull(rows.get(0), "row").keySet());
         }
-        return toBase().upsert(withTimestamps(withUniqueIds(rows)), uniqueBy, withUpdatedAt(columns));
+        return toBase().upsert(withTimestamps(withUniqueIds(written(rows))), uniqueBy, withUpdatedAt(columns));
     }
 
     /**

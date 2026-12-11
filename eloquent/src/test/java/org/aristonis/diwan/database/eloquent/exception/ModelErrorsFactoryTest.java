@@ -278,4 +278,13 @@ class ModelErrorsFactoryTest {
         assertError(e, DiwanDatabaseErrorCode.INVALID_EAGER_LOAD_PATH, ErrorKind.USAGE, context(), "text");
         assertNull(e.getCause());
     }
+
+    @Test
+    void dateValueNotStorableCarriesCodeKindContextAndMessage() {
+        DiwanDatabaseException e = ModelErrors.dateValueNotStorable("text", "java.lang.String", "createdAt");
+
+        assertError(e, DiwanDatabaseErrorCode.DATE_VALUE_NOT_STORABLE, ErrorKind.USAGE,
+                context("model", "java.lang.String", "column", "createdAt"), "text");
+        assertNull(e.getCause());
+    }
 }

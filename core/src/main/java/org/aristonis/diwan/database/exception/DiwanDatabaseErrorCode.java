@@ -660,7 +660,14 @@ public enum DiwanDatabaseErrorCode implements ErrorCode {
     /** A config file, stream or resource could not be read; kind ENVIRONMENT, no context keys. */
     CONFIG_READ_FAILED(ErrorKind.ENVIRONMENT),
     /** A SQLite database file could not be created or deleted; kind ENVIRONMENT, no context keys. */
-    DATABASE_FILE_FAILED(ErrorKind.ENVIRONMENT);
+    DATABASE_FILE_FAILED(ErrorKind.ENVIRONMENT),
+    /**
+     * A value bound against a model date column cannot be put in the column's stored form for that
+     * use: a value finer than the stored form compared with {@code =}, {@code <>}, {@code in} or
+     * {@code not in}, a range on a date pattern that does not sort as text, or a number the column
+     * does not store; kind USAGE, keys model, column.
+     */
+    DATE_VALUE_NOT_STORABLE(ErrorKind.USAGE, "model", "column");
 
     private static final String NAMESPACE = "diwan.database";
 

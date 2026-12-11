@@ -97,9 +97,10 @@ fun find(id: Long): Optional<UnitInfo> {
   is the first of: the model hook `protected ZoneId timeZone()`, the connection option `timezone`,
   then UTC. Read it with `getTimeZone()`.
 - `toMap()` and `toJson()` stay UTC ISO text with `Z`. For display, `instant.atZone(model.getTimeZone())`.
-- A moment in `where(...)` is not converted. Pass `query.newModel().fromDateTime(instant)` (a model
-  bound to the connection; a bare `new Visit()` has no connection and uses UTC) or a `LocalDateTime`
-  in the model's zone.
+- A moment in `where(...)`, `whereIn`, `whereBetween`, a date where, or a bulk write value on a model date
+  column is converted to the stored form in the model's zone. A `String` is sent as written. A value finer
+  than the stored form: a range is rewritten, equality throws `DATE_VALUE_NOT_STORABLE`. Nested closures
+  and `toBase()` stay raw.
 - Changing the zone does not change the rows already stored. Moving them needs a migration.
 - In a repeated DST hour, wall time reads as the earlier moment.
 
@@ -107,8 +108,7 @@ fun find(id: Long): Optional<UnitInfo> {
 @Override protected ZoneId timeZone() { return ZoneId.of("Asia/Dubai"); }
 
 Instant cutoff = Instant.parse("2026-12-01T00:00:00Z");
-ModelQuery<Visit> visits = Visit.query.on(db);
-visits.where("starts_at", ">=", visits.newModel().fromDateTime(cutoff));  // wall time in Asia/Dubai
+Visit.query.on(db).where("created_at", ">=", cutoff);  // compared as wall time in Asia/Dubai
 ```
 
 Kotlin:
@@ -117,8 +117,7 @@ Kotlin:
 override fun timeZone(): ZoneId = ZoneId.of("Asia/Dubai")
 
 val cutoff = Instant.parse("2026-12-01T00:00:00Z")
-val visits = Visit.query.on(db)
-visits.where("starts_at", ">=", visits.newModel().fromDateTime(cutoff))  // wall time in Asia/Dubai
+Visit.query.on(db).where("created_at", ">=", cutoff)  // compared as wall time in Asia/Dubai
 ```
 
 ## Pitfalls
