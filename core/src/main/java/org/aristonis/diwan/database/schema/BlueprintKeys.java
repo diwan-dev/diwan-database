@@ -18,11 +18,11 @@ import java.util.LinkedHashMap;
 
 import java.util.List;
 
-import java.util.Locale;
 
 import java.util.Map;
 
 import java.util.Objects;
+import org.aristonis.diwan.database.internal.AsciiCase;
 
 /** The index, key, check, drop and rename commands of a {@link Blueprint}. */
 abstract class BlueprintKeys extends BlueprintState {
@@ -395,7 +395,7 @@ abstract class BlueprintKeys extends BlueprintState {
             name.append('_').append(column);
         }
         name.append('_').append(type);
-        return name.toString().toLowerCase(Locale.ROOT).replace('-', '_').replace('.', '_');
+        return AsciiCase.lower(name.toString()).replace('-', '_').replace('.', '_');
     }
 
     /**

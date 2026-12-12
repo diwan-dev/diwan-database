@@ -213,6 +213,15 @@ class PostgresValuesTest {
     }
 
     @Test
+    void aJsonbArrayIsReadAsItsElementsText() {
+        Connection db = PostgresServer.newDatabase();
+
+        Row row = db.select("select array['{\"a\": 1}'::jsonb, null] as j").get(0);
+
+        assertEquals(java.util.Arrays.asList("{\"a\": 1}", null), row.get("j"));
+    }
+
+    @Test
     void aNullBindsIntoAnyColumnType() {
         Connection db = PostgresServer.newDatabase();
         db.statement("create table x (u uuid, j jsonb, n numeric, t timestamptz)");

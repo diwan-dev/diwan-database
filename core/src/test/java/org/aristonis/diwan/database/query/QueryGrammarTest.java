@@ -8,7 +8,6 @@ import static org.aristonis.diwan.database.query.ErrorAsserts.assertCode;
 import static org.aristonis.diwan.database.query.TestQueries.db;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
@@ -302,8 +301,9 @@ class QueryGrammarTest {
     }
 
     @Test
-    void theBaseGrammarAddsNoOperatorsAndUsesRandom() {
-        assertTrue(grammar.getOperators().isEmpty());
+    void theBaseGrammarListsTheStandardOperatorsAndUsesRandom() {
+        assertEquals(List.of("=", "<", ">", "<=", ">=", "<>", "!=", "like", "not like", "is", "is not", "&", "|",
+                "^", "<<", ">>"), List.copyOf(grammar.getOperators()));
         assertEquals("RANDOM()", grammar.compileRandom(""));
     }
 
@@ -386,11 +386,5 @@ class QueryGrammarTest {
     void rawSqlOfAQuotedNameWithAQuestionMarkThroughTheBuilder() {
         assertEquals("select \"a?b\" from \"t\" where \"x\" = 1",
                 db().table("t").select("a?b").where("x", 1).toRawSql());
-    }
-
-    @Test
-    void eagerChunkDefaults() {
-        assertEquals(900, grammar.eagerKeyChunkSize());
-        assertEquals(20_000, grammar.inlineKeyChunkSize());
     }
 }

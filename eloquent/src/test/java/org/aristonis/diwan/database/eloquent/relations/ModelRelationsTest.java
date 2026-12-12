@@ -25,8 +25,8 @@ import org.aristonis.diwan.database.eloquent.relations.RelationModels.User;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
 import org.aristonis.diwan.database.exception.DiwanDatabaseException;
+import org.aristonis.diwan.database.eloquent.exception.EloquentErrorCode;
 
 class ModelRelationsTest {
 
@@ -71,7 +71,7 @@ class ModelRelationsTest {
 
     @Test
     void getRelationOfAnUnloadedNameThrows() {
-        DiwanDatabaseException e = assertCode(DiwanDatabaseErrorCode.RELATION_NOT_LOADED, () -> post(1).getRelation("author"));
+        DiwanDatabaseException e = assertCode(EloquentErrorCode.RELATION_NOT_LOADED, () -> post(1).getRelation("author"));
 
         assertTrue(e.getMessage().contains("author"));
         assertTrue(e.getMessage().contains(Post.class.getName()));
@@ -81,7 +81,7 @@ class ModelRelationsTest {
     void badSetRelationValueRejected() {
         Post post = post(1);
 
-        DiwanDatabaseException e = assertCode(DiwanDatabaseErrorCode.INVALID_RELATION_VALUE,
+        DiwanDatabaseException e = assertCode(EloquentErrorCode.INVALID_RELATION_VALUE,
                 () -> post.setRelation("author", "secret-text"));
 
         assertTrue(e.getMessage().contains("java.lang.String"));
@@ -107,7 +107,7 @@ class ModelRelationsTest {
 
         assertEquals(Arrays.asList("author", "comments"), Arrays.asList(post.getRelations().keySet().toArray()));
         assertThrows(UnsupportedOperationException.class, () -> post.getRelations().clear());
-        assertCode(DiwanDatabaseErrorCode.INVALID_RELATION_VALUE, () -> post.setRelations(Map.of("x", 1)));
+        assertCode(EloquentErrorCode.INVALID_RELATION_VALUE, () -> post.setRelations(Map.of("x", 1)));
         assertTrue(post.relationLoaded("author"));
     }
 
@@ -142,8 +142,8 @@ class ModelRelationsTest {
         DiwanDatabaseException many = assertThrows(DiwanDatabaseException.class,
                 () -> post(1).<User>relatedMany("author"));
 
-        assertEquals(DiwanDatabaseErrorCode.RELATION_TYPE_MISMATCH, single.errorCode());
-        assertEquals(DiwanDatabaseErrorCode.RELATION_TYPE_MISMATCH, many.errorCode());
+        assertEquals(EloquentErrorCode.RELATION_TYPE_MISMATCH, single.errorCode());
+        assertEquals(EloquentErrorCode.RELATION_TYPE_MISMATCH, many.errorCode());
         assertEquals("posts", single.context().get("relation"));
         assertEquals("author", many.context().get("relation"));
         assertTrue(single.getMessage().contains("posts"));

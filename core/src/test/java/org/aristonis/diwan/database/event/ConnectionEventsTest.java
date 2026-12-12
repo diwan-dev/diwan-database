@@ -10,7 +10,6 @@ import org.aristonis.diwan.database.LoggedQuery;
 import org.aristonis.diwan.database.QueryKind;
 import org.aristonis.diwan.database.exception.ListenerFailedException;
 import org.aristonis.diwan.database.exception.QueryException;
-import org.aristonis.diwan.database.event.TransactionPhase;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertSame;

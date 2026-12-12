@@ -18,10 +18,10 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import org.aristonis.diwan.database.eloquent.ModelCollection;
-import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.aristonis.diwan.database.eloquent.exception.EloquentErrorCode;
 
 /**
  * Eager loading of a has-many-through relation: matching per parent, the hidden through key,
@@ -75,7 +75,7 @@ class HasManyThroughEagerTest {
 
     @Test
     void eagerLimitIsRefused() {
-        assertCode(DiwanDatabaseErrorCode.LIMIT_IN_EAGER_CONSTRAINT,
+        assertCode(EloquentErrorCode.LIMIT_IN_EAGER_CONSTRAINT,
                 () -> ThroughModels.Country.QUERY.on(db.db).with("posts", q -> q.limit(2)).get());
     }
 
@@ -110,7 +110,7 @@ class HasManyThroughEagerTest {
         List<ThroughModels.Post> results = Collections.singletonList(unread);
         HasManyThrough<ThroughModels.Post> relation = country.posts();
 
-        assertCode(DiwanDatabaseErrorCode.THROUGH_KEY_NOT_RECORDED, () -> relation.match(parents, results, "posts"));
+        assertCode(EloquentErrorCode.THROUGH_KEY_NOT_RECORDED, () -> relation.match(parents, results, "posts"));
     }
 
     @Test

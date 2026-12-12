@@ -11,8 +11,8 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import org.aristonis.diwan.database.Internal;
 import org.aristonis.diwan.database.eloquent.relations.MorphPivot;
-import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
 import org.aristonis.diwan.database.exception.DiwanDatabaseException;
+import org.aristonis.diwan.database.eloquent.exception.EloquentErrorCode;
 
 /**
  * Builds the relation errors: bad relation definitions, wrong arguments to relation calls, and
@@ -28,7 +28,7 @@ public final class RelationErrors {
     }
 
     private static DiwanDatabaseException build(
-            DiwanDatabaseErrorCode code, String message, String... keysAndValues) {
+            EloquentErrorCode code, String message, String... keysAndValues) {
         if (keysAndValues.length == 0) {
             return DiwanDatabaseException.of(code, message, Collections.<String, Object>emptyMap());
         }
@@ -47,7 +47,7 @@ public final class RelationErrors {
      * @return the error, ready to throw
      */
     public static DiwanDatabaseException modelKeyMissing(String message, String model) {
-        return build(DiwanDatabaseErrorCode.MODEL_KEY_MISSING, message, "model", model);
+        return build(EloquentErrorCode.MODEL_KEY_MISSING, message, "model", model);
     }
 
     /**
@@ -61,7 +61,7 @@ public final class RelationErrors {
     public static DiwanDatabaseException modelClassMismatch(
             String message, String expectedModel, String actualModel) {
         return build(
-                DiwanDatabaseErrorCode.MODEL_CLASS_MISMATCH, message, "expectedModel", expectedModel, "actualModel",
+                EloquentErrorCode.MODEL_CLASS_MISMATCH, message, "expectedModel", expectedModel, "actualModel",
                 actualModel);
     }
 
@@ -73,7 +73,7 @@ public final class RelationErrors {
      * @return the error, ready to throw
      */
     public static DiwanDatabaseException relationQueryAlreadyBuilt(String message, String model) {
-        return build(DiwanDatabaseErrorCode.RELATION_QUERY_ALREADY_BUILT, message, "model", model);
+        return build(EloquentErrorCode.RELATION_QUERY_ALREADY_BUILT, message, "model", model);
     }
 
     /**
@@ -83,7 +83,7 @@ public final class RelationErrors {
      * @return the error, ready to throw
      */
     public static DiwanDatabaseException invalidOfmanyAlias(String message) {
-        return build(DiwanDatabaseErrorCode.INVALID_OFMANY_ALIAS, message);
+        return build(EloquentErrorCode.INVALID_OFMANY_ALIAS, message);
     }
 
     /**
@@ -93,7 +93,7 @@ public final class RelationErrors {
      * @return the error, ready to throw
      */
     public static DiwanDatabaseException invalidOfmanyColumns(String message) {
-        return build(DiwanDatabaseErrorCode.INVALID_OFMANY_COLUMNS, message);
+        return build(EloquentErrorCode.INVALID_OFMANY_COLUMNS, message);
     }
 
     /**
@@ -103,7 +103,7 @@ public final class RelationErrors {
      * @return the error, ready to throw
      */
     public static DiwanDatabaseException invalidOfmanyAggregate(String message) {
-        return build(DiwanDatabaseErrorCode.INVALID_OFMANY_AGGREGATE, message);
+        return build(EloquentErrorCode.INVALID_OFMANY_AGGREGATE, message);
     }
 
     /**
@@ -113,7 +113,7 @@ public final class RelationErrors {
      * @return the error, ready to throw
      */
     public static DiwanDatabaseException relationKeyListTooShort(String message) {
-        return build(DiwanDatabaseErrorCode.RELATION_KEY_LIST_TOO_SHORT, message);
+        return build(EloquentErrorCode.RELATION_KEY_LIST_TOO_SHORT, message);
     }
 
     /**
@@ -123,7 +123,7 @@ public final class RelationErrors {
      * @return the error, ready to throw
      */
     public static DiwanDatabaseException associateKeyExpected(String message) {
-        return build(DiwanDatabaseErrorCode.ASSOCIATE_KEY_EXPECTED, message);
+        return build(EloquentErrorCode.ASSOCIATE_KEY_EXPECTED, message);
     }
 
     /**
@@ -133,7 +133,7 @@ public final class RelationErrors {
      * @return the error, ready to throw
      */
     public static DiwanDatabaseException unsupportedRelationConstraint(String message) {
-        return build(DiwanDatabaseErrorCode.UNSUPPORTED_RELATION_CONSTRAINT, message);
+        return build(EloquentErrorCode.UNSUPPORTED_RELATION_CONSTRAINT, message);
     }
 
     /**
@@ -144,7 +144,7 @@ public final class RelationErrors {
      * @return the error, ready to throw
      */
     public static DiwanDatabaseException unknownAggregateFunction(String message, String model) {
-        return build(DiwanDatabaseErrorCode.UNKNOWN_AGGREGATE_FUNCTION, message, "model", model);
+        return build(EloquentErrorCode.UNKNOWN_AGGREGATE_FUNCTION, message, "model", model);
     }
 
     /**
@@ -154,7 +154,7 @@ public final class RelationErrors {
      * @return the error, ready to throw
      */
     public static DiwanDatabaseException invalidAggregateColumn(String message) {
-        return build(DiwanDatabaseErrorCode.INVALID_AGGREGATE_COLUMN, message);
+        return build(EloquentErrorCode.INVALID_AGGREGATE_COLUMN, message);
     }
 
     /**
@@ -164,7 +164,7 @@ public final class RelationErrors {
      * @return the error, ready to throw
      */
     public static DiwanDatabaseException invalidMorphTarget(String message) {
-        return build(DiwanDatabaseErrorCode.INVALID_MORPH_TARGET, message);
+        return build(EloquentErrorCode.INVALID_MORPH_TARGET, message);
     }
 
     /**
@@ -174,7 +174,7 @@ public final class RelationErrors {
      * @return the error, ready to throw
      */
     public static DiwanDatabaseException emptyModelCollection(String message) {
-        return build(DiwanDatabaseErrorCode.EMPTY_MODEL_COLLECTION, message);
+        return build(EloquentErrorCode.EMPTY_MODEL_COLLECTION, message);
     }
 
     /**
@@ -184,7 +184,7 @@ public final class RelationErrors {
      * @return the error, ready to throw
      */
     public static DiwanDatabaseException invalidRelationName(String message) {
-        return build(DiwanDatabaseErrorCode.INVALID_RELATION_NAME, message);
+        return build(EloquentErrorCode.INVALID_RELATION_NAME, message);
     }
 
     /**
@@ -194,7 +194,7 @@ public final class RelationErrors {
      * @return the error, ready to throw
      */
     public static DiwanDatabaseException invalidMorphType(String message) {
-        return build(DiwanDatabaseErrorCode.INVALID_MORPH_TYPE, message);
+        return build(EloquentErrorCode.INVALID_MORPH_TYPE, message);
     }
 
     /**
@@ -204,7 +204,7 @@ public final class RelationErrors {
      * @return the error, ready to throw
      */
     public static DiwanDatabaseException invalidMorphAlias(String message) {
-        return build(DiwanDatabaseErrorCode.INVALID_MORPH_ALIAS, message);
+        return build(EloquentErrorCode.INVALID_MORPH_ALIAS, message);
     }
 
     /**
@@ -214,7 +214,7 @@ public final class RelationErrors {
      * @return the error, ready to throw
      */
     public static DiwanDatabaseException morphAliasConflict(String message) {
-        return build(DiwanDatabaseErrorCode.MORPH_ALIAS_CONFLICT, message);
+        return build(EloquentErrorCode.MORPH_ALIAS_CONFLICT, message);
     }
 
     /**
@@ -226,7 +226,7 @@ public final class RelationErrors {
      * @return the error, ready to throw
      */
     public static DiwanDatabaseException invalidRelationKeyType(String message, String model, String relation) {
-        return build(DiwanDatabaseErrorCode.INVALID_RELATION_KEY_TYPE, message, "model", model, "relation", relation);
+        return build(EloquentErrorCode.INVALID_RELATION_KEY_TYPE, message, "model", model, "relation", relation);
     }
 
     /**
@@ -236,7 +236,7 @@ public final class RelationErrors {
      * @return the error, ready to throw
      */
     public static DiwanDatabaseException invalidPivotColumn(String message) {
-        return build(DiwanDatabaseErrorCode.INVALID_PIVOT_COLUMN, message);
+        return build(EloquentErrorCode.INVALID_PIVOT_COLUMN, message);
     }
 
     /**
@@ -246,7 +246,7 @@ public final class RelationErrors {
      * @return the error, ready to throw
      */
     public static DiwanDatabaseException invalidPivotValue(String message) {
-        return build(DiwanDatabaseErrorCode.INVALID_PIVOT_VALUE, message);
+        return build(EloquentErrorCode.INVALID_PIVOT_VALUE, message);
     }
 
     /**
@@ -256,7 +256,7 @@ public final class RelationErrors {
      * @return the error, ready to throw
      */
     public static DiwanDatabaseException pivotMorphTypeConflict(String message) {
-        return build(DiwanDatabaseErrorCode.PIVOT_MORPH_TYPE_CONFLICT, message);
+        return build(EloquentErrorCode.PIVOT_MORPH_TYPE_CONFLICT, message);
     }
 
     /**
@@ -266,7 +266,7 @@ public final class RelationErrors {
      * @return the error, ready to throw
      */
     public static DiwanDatabaseException invalidPivotAccessor(String message) {
-        return build(DiwanDatabaseErrorCode.INVALID_PIVOT_ACCESSOR, message);
+        return build(EloquentErrorCode.INVALID_PIVOT_ACCESSOR, message);
     }
 
     /**
@@ -277,7 +277,7 @@ public final class RelationErrors {
      * @return the error, ready to throw
      */
     public static DiwanDatabaseException invalidPivotClass(String message, String pivotClass) {
-        return build(DiwanDatabaseErrorCode.INVALID_PIVOT_CLASS, message, "pivotClass", pivotClass);
+        return build(EloquentErrorCode.INVALID_PIVOT_CLASS, message, "pivotClass", pivotClass);
     }
 
     /**
@@ -287,7 +287,7 @@ public final class RelationErrors {
      * @return the error, ready to throw
      */
     public static DiwanDatabaseException invalidPivotAttributes(String message) {
-        return build(DiwanDatabaseErrorCode.INVALID_PIVOT_ATTRIBUTES, message);
+        return build(EloquentErrorCode.INVALID_PIVOT_ATTRIBUTES, message);
     }
 
     /**
@@ -297,7 +297,7 @@ public final class RelationErrors {
      * @return the error, ready to throw
      */
     public static DiwanDatabaseException invalidPivotId(String message) {
-        return build(DiwanDatabaseErrorCode.INVALID_PIVOT_ID, message);
+        return build(EloquentErrorCode.INVALID_PIVOT_ID, message);
     }
 
     /**
@@ -307,7 +307,7 @@ public final class RelationErrors {
      * @return the error, ready to throw
      */
     public static DiwanDatabaseException unhandledPivotClause(String message) {
-        return build(DiwanDatabaseErrorCode.UNHANDLED_PIVOT_CLAUSE, message);
+        return build(EloquentErrorCode.UNHANDLED_PIVOT_CLAUSE, message);
     }
 
     /**
@@ -317,7 +317,7 @@ public final class RelationErrors {
      * @return the error, ready to throw
      */
     public static DiwanDatabaseException unsupportedMorphToExistence(String message) {
-        return build(DiwanDatabaseErrorCode.UNSUPPORTED_MORPH_TO_EXISTENCE, message);
+        return build(EloquentErrorCode.UNSUPPORTED_MORPH_TO_EXISTENCE, message);
     }
 
     /**
@@ -327,7 +327,7 @@ public final class RelationErrors {
      * @return the error, ready to throw
      */
     public static DiwanDatabaseException throughKeyNotRecorded(String message) {
-        return build(DiwanDatabaseErrorCode.THROUGH_KEY_NOT_RECORDED, message);
+        return build(EloquentErrorCode.THROUGH_KEY_NOT_RECORDED, message);
     }
 
     /**
@@ -338,7 +338,7 @@ public final class RelationErrors {
      * @return the error, ready to throw
      */
     public static DiwanDatabaseException invalidThroughModel(String message, String model) {
-        return build(DiwanDatabaseErrorCode.INVALID_THROUGH_MODEL, message, "model", model);
+        return build(EloquentErrorCode.INVALID_THROUGH_MODEL, message, "model", model);
     }
 
     /**
@@ -349,7 +349,7 @@ public final class RelationErrors {
      * @return the error, ready to throw
      */
     public static DiwanDatabaseException limitInEagerConstraint(String message, String model) {
-        return build(DiwanDatabaseErrorCode.LIMIT_IN_EAGER_CONSTRAINT, message, "model", model);
+        return build(EloquentErrorCode.LIMIT_IN_EAGER_CONSTRAINT, message, "model", model);
     }
 
     /**
@@ -360,7 +360,7 @@ public final class RelationErrors {
      * @return the error, ready to throw
      */
     public static DiwanDatabaseException unsupportedCursorOrder(String message, String model) {
-        return build(DiwanDatabaseErrorCode.UNSUPPORTED_CURSOR_ORDER, message, "model", model);
+        return build(EloquentErrorCode.UNSUPPORTED_CURSOR_ORDER, message, "model", model);
     }
 
     /**
@@ -373,7 +373,7 @@ public final class RelationErrors {
      */
     public static DiwanDatabaseException duplicateRelation(String message, String model, String relation) {
         return build(
-                DiwanDatabaseErrorCode.DUPLICATE_RELATION, message, "model", model, "relation", relation);
+                EloquentErrorCode.DUPLICATE_RELATION, message, "model", model, "relation", relation);
     }
 
     /**
@@ -385,7 +385,7 @@ public final class RelationErrors {
      * @return the error, ready to throw
      */
     public static DiwanDatabaseException invalidRelation(String message, String model) {
-        return build(DiwanDatabaseErrorCode.INVALID_RELATION, message, "model", model);
+        return build(EloquentErrorCode.INVALID_RELATION, message, "model", model);
     }
 
     /**
@@ -397,6 +397,6 @@ public final class RelationErrors {
      * @return the error, ready to throw
      */
     public static DiwanDatabaseException relationTypeMismatch(String message, String model, String relation) {
-        return build(DiwanDatabaseErrorCode.RELATION_TYPE_MISMATCH, message, "model", model, "relation", relation);
+        return build(EloquentErrorCode.RELATION_TYPE_MISMATCH, message, "model", model, "relation", relation);
     }
 }

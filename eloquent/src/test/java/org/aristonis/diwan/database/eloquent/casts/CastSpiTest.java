@@ -18,9 +18,9 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import org.aristonis.diwan.database.eloquent.Model;
-import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
 import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.junit.jupiter.api.Test;
+import org.aristonis.diwan.database.eloquent.exception.EloquentErrorCode;
 
 class CastSpiTest {
 
@@ -75,7 +75,7 @@ class CastSpiTest {
 
     @Test
     void castColumnsRejectsEmptyMap() {
-        assertCode(DiwanDatabaseErrorCode.INVALID_CAST_COLUMNS, () -> CastColumns.of(new HashMap<String, Object>()));
+        assertCode(EloquentErrorCode.INVALID_CAST_COLUMNS, () -> CastColumns.of(new HashMap<String, Object>()));
     }
 
     @Test
@@ -83,7 +83,7 @@ class CastSpiTest {
         Map<String, Object> source = new HashMap<>();
         source.put(null, 1);
 
-        assertCode(DiwanDatabaseErrorCode.INVALID_CAST_COLUMNS, () -> CastColumns.of(source));
+        assertCode(EloquentErrorCode.INVALID_CAST_COLUMNS, () -> CastColumns.of(source));
     }
 
     @Test
@@ -91,7 +91,7 @@ class CastSpiTest {
         Map<String, Object> source = new HashMap<>();
         source.put("", 1);
 
-        assertCode(DiwanDatabaseErrorCode.INVALID_CAST_COLUMNS, () -> CastColumns.of(source));
+        assertCode(EloquentErrorCode.INVALID_CAST_COLUMNS, () -> CastColumns.of(source));
     }
 
     @Test
@@ -120,7 +120,7 @@ class CastSpiTest {
         assertEquals("decimal:2", e.getCastName());
         assertNull(e.getCause());
         assertTrue(e instanceof DiwanDatabaseException);
-        assertSame(DiwanDatabaseErrorCode.CAST_FAILED, e.errorCode());
+        assertSame(EloquentErrorCode.CAST_FAILED, e.errorCode());
     }
 
     @Test
@@ -130,17 +130,17 @@ class CastSpiTest {
         Map<String, Object> expected = new LinkedHashMap<>();
         expected.put("key", "price");
         expected.put("cast", "decimal:2");
-        assertSame(DiwanDatabaseErrorCode.CAST_FAILED, e.errorCode());
+        assertSame(EloquentErrorCode.CAST_FAILED, e.errorCode());
         assertEquals(expected, e.context());
         assertTrue(e.getMessage().startsWith("diwan.database.CAST_FAILED: "), e.getMessage());
     }
 
     @Test
     void invalidCastExceptionCarriesTheGivenCode() {
-        InvalidCastException e = new InvalidCastException(DiwanDatabaseErrorCode.CAST_DATA_UNREADABLE,
+        InvalidCastException e = new InvalidCastException(EloquentErrorCode.CAST_DATA_UNREADABLE,
                 String.class, "price", "decimal:2");
 
-        assertSame(DiwanDatabaseErrorCode.CAST_DATA_UNREADABLE, e.errorCode());
+        assertSame(EloquentErrorCode.CAST_DATA_UNREADABLE, e.errorCode());
         assertSame(String.class, e.getModelClass());
         assertEquals("price", e.context().get("key"));
         assertEquals("decimal:2", e.context().get("cast"));

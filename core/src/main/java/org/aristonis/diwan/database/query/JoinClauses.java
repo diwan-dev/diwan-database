@@ -37,8 +37,8 @@ abstract class JoinClauses extends OrderClauses {
      *
      * @param table the table name, never {@code null}, optionally {@code "name as alias"}
      * @param first the first column name, never {@code null}
-     * @param operator the operator, never {@code null}; an unknown one is taken as the second
-     *     column, compared with {@code =}
+     * @param operator the operator, never {@code null}; one the database grammar does not support is
+     *     refused with {@code INVALID_WHERE_OPERATOR}
      * @param second the second column name, never {@code null}
      * @return this builder
      * @throws NullPointerException if an argument is {@code null}

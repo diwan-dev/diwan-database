@@ -1,7 +1,7 @@
 // --- about start ---
 // desc: Configures and builds a root connection, with its drivers, retry policy and listeners.
 // outline: name, driver, dataSource, readDriver, connectionProvider, retryPolicy, listener,
-//   timeZone, build
+//   timeZone, dialect, build
 // --- about end ---
 package org.aristonis.diwan.database;
 
@@ -27,6 +27,7 @@ import org.aristonis.diwan.database.driver.Driver;
 import org.aristonis.diwan.database.jdbc.DataSourceConnectionProvider;
 import org.aristonis.diwan.database.jdbc.JdbcConnectionProvider;
 import org.aristonis.diwan.database.jdbc.JdbcDriver;
+import org.aristonis.diwan.database.jdbc.spi.JdbcDialect;
 
 /**
  * Configures and builds a root {@link Connection}; obtained from {@link Connection#builder()}.
@@ -52,6 +53,10 @@ public final class ConnectionBuilder {
     private String name;
     private Driver driver;
     private Driver readDriver;
+    // JDBC sources are turned into drivers at build(), so dialect(...) can come before or after them.
+    private JdbcConnectionProvider jdbcSource;
+    private JdbcConnectionProvider readJdbcSource;
+    private JdbcDialect dialect;
     private String tablePrefix = "";
     private boolean showBindingsInErrors;
     private boolean strictTransactions = true;
@@ -96,11 +101,21 @@ public final class ConnectionBuilder {
      */
     public ConnectionBuilder driver(Driver driver) {
         Objects.requireNonNull(driver, "driver");
-        if (this.driver != null) {
-            throw ConnectionErrors.driverSourceAlreadySet("a driver source is already set");
-        }
+        ensureNoDriverSource();
         this.driver = driver;
         return this;
+    }
+
+    private void ensureNoDriverSource() {
+        if (driver != null || jdbcSource != null) {
+            throw ConnectionErrors.driverSourceAlreadySet("a driver source is already set");
+        }
+    }
+
+    private void ensureNoReadDriverSource() {
+        if (readDriver != null || readJdbcSource != null) {
+            throw ConnectionErrors.driverSourceAlreadySet("a read driver source is already set");
+        }
     }
 
     /**
@@ -115,7 +130,7 @@ public final class ConnectionBuilder {
      */
     public ConnectionBuilder dataSource(DataSource dataSource) {
         Objects.requireNonNull(dataSource, "dataSource");
-        return driver(new JdbcDriver(new DataSourceConnectionProvider(dataSource)));
+        return connectionProvider(new DataSourceConnectionProvider(dataSource));
     }
 
     /**
@@ -129,9 +144,7 @@ public final class ConnectionBuilder {
      */
     public ConnectionBuilder readDriver(Driver driver) {
         Objects.requireNonNull(driver, "driver");
-        if (this.readDriver != null) {
-            throw ConnectionErrors.driverSourceAlreadySet("a read driver source is already set");
-        }
+        ensureNoReadDriverSource();
         this.readDriver = driver;
         return this;
     }
@@ -148,7 +161,9 @@ public final class ConnectionBuilder {
      */
     public ConnectionBuilder readDataSource(DataSource dataSource) {
         Objects.requireNonNull(dataSource, "dataSource");
-        return readDriver(new JdbcDriver(new DataSourceConnectionProvider(dataSource)));
+        ensureNoReadDriverSource();
+        this.readJdbcSource = new DataSourceConnectionProvider(dataSource);
+        return this;
     }
 
     /**
@@ -164,7 +179,27 @@ public final class ConnectionBuilder {
      */
     public ConnectionBuilder connectionProvider(JdbcConnectionProvider provider) {
         Objects.requireNonNull(provider, "provider");
-        return driver(new JdbcDriver(provider));
+        ensureNoDriverSource();
+        this.jdbcSource = provider;
+        return this;
+    }
+
+    /**
+     * Sets the dialect that serves the JDBC sources of this connection, the write and the read side,
+     * whatever product name the database reports.
+     *
+     * @apiNote Without it the dialect is picked from the database product name when the connection
+     *     first reads its metadata. The order of this call among {@link #dataSource(DataSource)},
+     *     {@link #readDataSource(DataSource)} and {@link #connectionProvider(JdbcConnectionProvider)}
+     *     does not matter. It does not apply to a driver given to {@link #driver(Driver)} or
+     *     {@link #readDriver(Driver)}.
+     * @param dialect the dialect, never {@code null}
+     * @return this builder
+     * @throws NullPointerException if {@code dialect} is {@code null}
+     */
+    public ConnectionBuilder dialect(JdbcDialect dialect) {
+        this.dialect = Objects.requireNonNull(dialect, "dialect");
+        return this;
     }
 
     /**
@@ -339,20 +374,35 @@ public final class ConnectionBuilder {
      *     request or loop step and never closed keeps its connections open until the database
      *     reaches its connection limit. Close the data source at shutdown.
      * @return a new connection, safe to share between threads, never {@code null}
-     * @throws DiwanDatabaseException with code {@code CONNECTION_NAME_REQUIRED} if no name was set, or
-     *     {@code DRIVER_SOURCE_REQUIRED} if no driver source was set
+     * @throws DiwanDatabaseException with code {@code CONNECTION_NAME_REQUIRED} if no name was set,
+     *     {@code DRIVER_SOURCE_REQUIRED} if no driver source was set, or
+     *     {@code DIALECT_WITHOUT_JDBC_DRIVER} if a dialect was set together with a driver given to
+     *     {@link #driver(Driver)} or {@link #readDriver(Driver)}
      */
     public Connection build() {
         if (name == null) {
             throw ConnectionErrors.connectionNameRequired("a connection name is required");
         }
-        if (driver == null) {
+        if (driver == null && jdbcSource == null) {
             throw ConnectionErrors.driverSourceRequired("a driver source is required");
         }
-        return new RootConnection(driver, readDriver, new ConnectionSettings(
+        if (dialect != null && (driver != null || readDriver != null)) {
+            throw ConnectionErrors.dialectWithoutJdbcDriver(
+                    "a dialect applies only to a data source or a connection provider, not to a driver");
+        }
+        Driver writeDriver = driver != null ? driver : jdbcDriver(jdbcSource);
+        Driver readSide = readDriver;
+        if (readSide == null && readJdbcSource != null) {
+            readSide = jdbcDriver(readJdbcSource);
+        }
+        return new RootConnection(writeDriver, readSide, new ConnectionSettings(
                 name, tablePrefix, showBindingsInErrors, strictTransactions, threadBoundTransactions,
-                sanitizeDriverCause, cleanupFailureHandler, retryPolicy, driver, timeZone, queryLogLimit,
+                sanitizeDriverCause, cleanupFailureHandler, retryPolicy, writeDriver, timeZone, queryLogLimit,
                 new ArrayList<ConnectionListener>(listeners)));
+    }
+
+    private JdbcDriver jdbcDriver(JdbcConnectionProvider provider) {
+        return dialect == null ? new JdbcDriver(provider) : new JdbcDriver(provider, dialect);
     }
 
     private static void logCleanupFailure(Throwable failure) {

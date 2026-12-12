@@ -17,10 +17,10 @@ import org.aristonis.diwan.database.eloquent.relations.MorphModels.Comment;
 import org.aristonis.diwan.database.eloquent.relations.MorphModels.Image;
 import org.aristonis.diwan.database.eloquent.relations.MorphModels.Post;
 import org.aristonis.diwan.database.eloquent.relations.MorphModels.Video;
-import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.aristonis.diwan.database.eloquent.exception.EloquentErrorCode;
 
 class MorphManyWriteTest {
 
@@ -119,7 +119,7 @@ class MorphManyWriteTest {
     void writingWithoutAParentKeyIsRefused() {
         Post unsaved = Post.QUERY.on(db.db).newModel();
 
-        assertCode(DiwanDatabaseErrorCode.MODEL_KEY_MISSING, () -> unsaved.comments().make(Collections.emptyMap()));
+        assertCode(EloquentErrorCode.MODEL_KEY_MISSING, () -> unsaved.comments().make(Collections.emptyMap()));
     }
 
     @Test

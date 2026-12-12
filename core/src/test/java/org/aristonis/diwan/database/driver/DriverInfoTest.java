@@ -94,4 +94,22 @@ class DriverInfoTest {
         assertEquals(Arrays.asList(DriverCapability.SAVEPOINT_RELEASE, DriverCapability.TRANSACTIONAL_DDL),
                 new ArrayList<>(info.capabilities()));
     }
+
+    @Test
+    void theShortConstructorNamesTheGenericDialect() {
+        DriverInfo info = new DriverInfo("H2", "2", EnumSet.noneOf(DriverCapability.class));
+
+        assertEquals("generic", info.dialect());
+    }
+
+    @Test
+    void keepsTheDialectNameAndComparesIt() {
+        DriverInfo postgres = new DriverInfo("PostgreSQL", "17", EnumSet.noneOf(DriverCapability.class), "postgresql");
+        DriverInfo generic = new DriverInfo("PostgreSQL", "17", EnumSet.noneOf(DriverCapability.class));
+
+        assertEquals("postgresql", postgres.dialect());
+        assertFalse(postgres.equals(generic));
+        assertThrows(NullPointerException.class,
+                () -> new DriverInfo("x", "1", EnumSet.noneOf(DriverCapability.class), null));
+    }
 }

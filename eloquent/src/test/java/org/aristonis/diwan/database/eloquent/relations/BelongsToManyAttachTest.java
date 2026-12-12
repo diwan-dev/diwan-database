@@ -24,6 +24,7 @@ import org.aristonis.diwan.database.eloquent.relations.BtmWriteModels.TsUser;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.aristonis.diwan.database.eloquent.exception.EloquentErrorCode;
 
 /**
  * The attach write of a belongsToMany relation: the rows written for each id, their column order and
@@ -83,7 +84,7 @@ class BelongsToManyAttachTest {
         db.queryLog().clear();
 
         // Act
-        assertCode(DiwanDatabaseErrorCode.MODEL_KEY_MISSING, () -> owner.roles().attach(unsaved));
+        assertCode(EloquentErrorCode.MODEL_KEY_MISSING, () -> owner.roles().attach(unsaved));
 
         // Assert
         assertTrue(db.queryLog().writes().isEmpty());
@@ -96,7 +97,7 @@ class BelongsToManyAttachTest {
         db.queryLog().clear();
 
         // Act
-        assertCode(DiwanDatabaseErrorCode.MODEL_KEY_MISSING, () -> unsaved.roles().attach(1));
+        assertCode(EloquentErrorCode.MODEL_KEY_MISSING, () -> unsaved.roles().attach(1));
 
         // Assert
         assertTrue(db.queryLog().writes().isEmpty());
@@ -174,7 +175,7 @@ class BelongsToManyAttachTest {
         db.queryLog().clear();
 
         // Act
-        assertCode(DiwanDatabaseErrorCode.INVALID_PIVOT_ATTRIBUTES,
+        assertCode(EloquentErrorCode.INVALID_PIVOT_ATTRIBUTES,
                 () -> owner.roles().attach(perId, Collections.<String, Object>emptyMap()));
 
         // Assert
@@ -309,7 +310,7 @@ class BelongsToManyAttachTest {
         db.queryLog().clear();
 
         // Act
-        assertCode(DiwanDatabaseErrorCode.INVALID_PIVOT_COLUMN,
+        assertCode(EloquentErrorCode.INVALID_PIVOT_COLUMN,
                 () -> owner.roles().attach(3, attrs("pivot.status", "active")));
 
         // Assert

@@ -36,10 +36,11 @@ import org.aristonis.diwan.database.eloquent.StoredMoments.Between;
 import org.aristonis.diwan.database.eloquent.StoredMoments.Comparison;
 import org.aristonis.diwan.database.eloquent.casts.Cast;
 import org.aristonis.diwan.database.eloquent.casts.Casts;
-import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
+import org.aristonis.diwan.contracts.error.ErrorCode;
 import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.aristonis.diwan.database.query.Builder;
 import org.junit.jupiter.api.Test;
+import org.aristonis.diwan.database.eloquent.exception.EloquentErrorCode;
 
 /** A model query turns a moment into the form its date column stores, and refuses what it cannot. */
 class StoredMomentsTest {
@@ -49,7 +50,7 @@ class StoredMomentsTest {
     private static final Instant NOON = Instant.parse("2026-12-09T06:00:00Z");
     private static final String NOON_TEXT = "2026-12-09 10:00:00";
     private static final String CREATED = "created_at";
-    private static final DiwanDatabaseErrorCode NOT_STORABLE = DiwanDatabaseErrorCode.DATE_VALUE_NOT_STORABLE;
+    private static final ErrorCode NOT_STORABLE = EloquentErrorCode.DATE_VALUE_NOT_STORABLE;
 
     /** A model whose zone, pattern, timestamps and casts a test sets. */
     static final class Cfg extends Model {
@@ -267,19 +268,23 @@ class StoredMomentsTest {
 
     @Test
     void equalityOperatorsOnAFinerValueAreRefused() {
-        for (String operator : Arrays.asList("=", "<>", "!=", "<=>")) {
+        for (String operator : Arrays.asList("=", "<>", "!=")) {
             assertCode(NOT_STORABLE, () -> StoredMoments.comparison(dubai(), CREATED, operator, plusMillis(700)));
         }
         assertCode(NOT_STORABLE, () -> StoredMoments.equality(dubai(), CREATED, plusMillis(700)));
     }
 
     @Test
-    void operatorIsMatchedAfterTrimAndKeptAsTheCallerWroteIt() {
+    void operatorWithSpacesPassesThroughUnconvertedAsWritten() {
+        Instant finer = plusMillis(700);
+
         Comparison exact = StoredMoments.comparison(dubai(), CREATED, " >= ", NOON);
-        Comparison finer = StoredMoments.comparison(dubai(), CREATED, " >= ", plusMillis(700));
+        Comparison beyondColumn = StoredMoments.comparison(dubai(), CREATED, " >= ", finer);
 
         assertEquals(" >= ", exact.operator());
-        assertEquals(">", finer.operator());
+        assertSame(NOON, exact.value());
+        assertEquals(" >= ", beyondColumn.operator());
+        assertSame(finer, beyondColumn.value());
     }
 
     @Test

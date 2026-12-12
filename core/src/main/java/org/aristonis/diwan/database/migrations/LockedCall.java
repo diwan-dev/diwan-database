@@ -3,6 +3,7 @@
 // --- about end ---
 package org.aristonis.diwan.database.migrations;
 
+import org.aristonis.diwan.database.manager.MigrationLock;
 import java.util.function.Supplier;
 
 /** Runs one migrator call while holding the migration lock. */

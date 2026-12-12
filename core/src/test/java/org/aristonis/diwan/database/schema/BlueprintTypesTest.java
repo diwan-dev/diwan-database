@@ -171,7 +171,7 @@ class BlueprintTypesTest {
         ForeignIdColumnDefinition team = t.foreignUlid("team_id");
         team.constrained("teams");
 
-        t.prepare(63);
+        t.prepare(63, String::length);
 
         assertEquals(ColumnType.UUID, author.type());
         assertFalse(author.isUnsigned());
@@ -192,7 +192,7 @@ class BlueprintTypesTest {
         t.uuidMorphs("d");
         t.nullableUlidMorphs("e");
 
-        t.prepare(63);
+        t.prepare(63, String::length);
 
         assertEquals(Arrays.asList("commentable_type", "commentable_id", "owner_type", "owner_id"),
                 names(t).subList(0, 4));
@@ -217,7 +217,7 @@ class BlueprintTypesTest {
         t.dropMorphs("commentable");
         t.dropMorphs("owner", "owner_idx");
 
-        t.prepare(63);
+        t.prepare(63, String::length);
 
         List<Command> commands = t.commands();
         assertEquals(Arrays.asList("created_at", "updated_at"), commands.get(0).strings(Command.COLUMNS));

@@ -27,11 +27,11 @@ import org.aristonis.diwan.database.eloquent.ModelQuery;
 import org.aristonis.diwan.database.eloquent.internal.Access;
 import org.aristonis.diwan.database.eloquent.relations.RelationModels.Post;
 import org.aristonis.diwan.database.eloquent.relations.RelationModels.User;
-import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.aristonis.diwan.database.exception.DiwanDatabaseException;
+import org.aristonis.diwan.database.eloquent.exception.EloquentErrorCode;
 
 /**
  * The eager loader: path checks, nesting, constraints and chunking, called through the bridge,
@@ -169,7 +169,7 @@ class EagerLoadTest {
     void constrainedLimitRefused() {
         Map<String, Consumer<EloquentBuilder<?>>> eager = Collections.singletonMap("posts", q -> q.limit(3));
 
-        DiwanDatabaseException e = assertCode(DiwanDatabaseErrorCode.LIMIT_IN_EAGER_CONSTRAINT, () -> access.load(users(), eager));
+        DiwanDatabaseException e = assertCode(EloquentErrorCode.LIMIT_IN_EAGER_CONSTRAINT, () -> access.load(users(), eager));
 
         assertTrue(e.getMessage().contains("[posts]"), e.getMessage());
     }
@@ -178,7 +178,7 @@ class EagerLoadTest {
     void constrainedOffsetRefused() {
         Map<String, Consumer<EloquentBuilder<?>>> eager = Collections.singletonMap("posts", q -> q.offset(5));
 
-        DiwanDatabaseException e = assertCode(DiwanDatabaseErrorCode.LIMIT_IN_EAGER_CONSTRAINT, () -> access.load(users(), eager));
+        DiwanDatabaseException e = assertCode(EloquentErrorCode.LIMIT_IN_EAGER_CONSTRAINT, () -> access.load(users(), eager));
 
         assertTrue(e.getMessage().contains("[posts]"), e.getMessage());
     }
@@ -342,7 +342,7 @@ class EagerLoadTest {
         List<Model> mixed = new ArrayList<>(users());
         mixed.add(TextUser.QUERY.on(db.db).newModel());
 
-        assertCode(DiwanDatabaseErrorCode.MODEL_CLASS_MISMATCH, () -> access.load(mixed, paths("posts")));
+        assertCode(EloquentErrorCode.MODEL_CLASS_MISMATCH, () -> access.load(mixed, paths("posts")));
     }
 
     @Test
@@ -429,7 +429,7 @@ class EagerLoadTest {
         EloquentBuilder<User> q = User.QUERY.on(db.db).with("posts");
         db.clearLog();
 
-        DiwanDatabaseException e = assertCode(DiwanDatabaseErrorCode.CURSOR_EAGER_LOAD_UNSUPPORTED, q::cursor);
+        DiwanDatabaseException e = assertCode(EloquentErrorCode.CURSOR_EAGER_LOAD_UNSUPPORTED, q::cursor);
 
         assertTrue(e.getMessage().contains("lazy()"), e.getMessage());
         assertEquals(Collections.emptyList(), db.sql());
@@ -514,6 +514,6 @@ class EagerLoadTest {
         ModelCollection<Model> collection = (ModelCollection<Model>) Access.eloquent()
                 .newCollection((EloquentBuilder) User.QUERY.on(db.db).query(), mixed);
 
-        assertCode(DiwanDatabaseErrorCode.MODEL_CLASS_MISMATCH, () -> collection.load("posts"));
+        assertCode(EloquentErrorCode.MODEL_CLASS_MISMATCH, () -> collection.load("posts"));
     }
 }

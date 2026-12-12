@@ -3,9 +3,7 @@
 // --- about end ---
 package org.aristonis.diwan.database.migrations;
 
-import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
 import org.aristonis.diwan.database.exception.DiwanDatabaseException;
-import org.aristonis.diwan.database.exception.MigrationChecksumException;
 import org.aristonis.diwan.database.migrations.event.MigrationEvent;
 import org.aristonis.diwan.database.migrations.event.MigrationListener;
 import org.aristonis.diwan.database.migrations.event.MigrationsEvent;
@@ -239,8 +237,8 @@ class MigrationChecksumTest {
         Migrator tooLong = migrator(migration("a", "ta", new String(new char[65]).replace('\0', 'x')));
         Migrator blank = migrator(migration("a", "ta", "  "));
 
-        assertEquals(DiwanDatabaseErrorCode.INVALID_MIGRATION_CHECKSUM, assertThrows(DiwanDatabaseException.class, tooLong::run).errorCode());
-        assertEquals(DiwanDatabaseErrorCode.INVALID_MIGRATION_CHECKSUM, assertThrows(DiwanDatabaseException.class, blank::run).errorCode());
+        assertEquals(MigrationErrorCode.INVALID_MIGRATION_CHECKSUM, assertThrows(DiwanDatabaseException.class, tooLong::run).errorCode());
+        assertEquals(MigrationErrorCode.INVALID_MIGRATION_CHECKSUM, assertThrows(DiwanDatabaseException.class, blank::run).errorCode());
         assertFalse(schema.hasTable("ta"));
     }
 
@@ -252,14 +250,14 @@ class MigrationChecksumTest {
         Migrator migrator = migrator(migration("a", "ta", "v1"), migration("b", "tb", null));
 
         DiwanDatabaseException failure = assertThrows(DiwanDatabaseException.class, migrator::run);
-        assertEquals(DiwanDatabaseErrorCode.MIGRATIONS_TABLE_OUTDATED, failure.errorCode());
+        assertEquals(MigrationErrorCode.MIGRATIONS_TABLE_OUTDATED, failure.errorCode());
 
         assertTrue(failure.getMessage().contains("alter table migrations add column checksum varchar(64)"),
                 failure.getMessage());
-        assertEquals(DiwanDatabaseErrorCode.MIGRATIONS_TABLE_OUTDATED, assertThrows(DiwanDatabaseException.class, migrator::pretendRun).errorCode());
-        assertEquals(DiwanDatabaseErrorCode.MIGRATIONS_TABLE_OUTDATED, assertThrows(DiwanDatabaseException.class, migrator::clearChecksums).errorCode());
-        assertEquals(DiwanDatabaseErrorCode.MIGRATIONS_TABLE_OUTDATED, assertThrows(DiwanDatabaseException.class, () -> migrator.repository().getLast()).errorCode());
-        assertEquals(DiwanDatabaseErrorCode.MIGRATIONS_TABLE_OUTDATED, assertThrows(DiwanDatabaseException.class,
+        assertEquals(MigrationErrorCode.MIGRATIONS_TABLE_OUTDATED, assertThrows(DiwanDatabaseException.class, migrator::pretendRun).errorCode());
+        assertEquals(MigrationErrorCode.MIGRATIONS_TABLE_OUTDATED, assertThrows(DiwanDatabaseException.class, migrator::clearChecksums).errorCode());
+        assertEquals(MigrationErrorCode.MIGRATIONS_TABLE_OUTDATED, assertThrows(DiwanDatabaseException.class, () -> migrator.repository().getLast()).errorCode());
+        assertEquals(MigrationErrorCode.MIGRATIONS_TABLE_OUTDATED, assertThrows(DiwanDatabaseException.class,
                 () -> migrator.repository().log("z", 2, null)).errorCode());
         assertEquals(Collections.singletonList("a"), migrator.repository().getRan());
     }
@@ -275,7 +273,7 @@ class MigrationChecksumTest {
         for (Runnable call : Arrays.<Runnable>asList(migrator::rollback, () -> migrator.rollbackSteps(1),
                 () -> migrator.rollbackBatch(1), migrator::reset, migrator::status)) {
             DiwanDatabaseException failure = assertThrows(DiwanDatabaseException.class, call::run);
-            assertEquals(DiwanDatabaseErrorCode.MIGRATIONS_TABLE_OUTDATED, failure.errorCode());
+            assertEquals(MigrationErrorCode.MIGRATIONS_TABLE_OUTDATED, failure.errorCode());
             assertTrue(failure.getMessage().contains(statement), failure.getMessage());
         }
     }
@@ -329,7 +327,7 @@ class MigrationChecksumTest {
             public void deleteRepository() { }
         };
 
-        assertEquals(DiwanDatabaseErrorCode.CHECKSUMS_UNSUPPORTED, assertThrows(DiwanDatabaseException.class, bare::checksums).errorCode());
-        assertEquals(DiwanDatabaseErrorCode.CHECKSUMS_UNSUPPORTED, assertThrows(DiwanDatabaseException.class, () -> bare.setChecksum("a", Optional.empty())).errorCode());
+        assertEquals(MigrationErrorCode.CHECKSUMS_UNSUPPORTED, assertThrows(DiwanDatabaseException.class, bare::checksums).errorCode());
+        assertEquals(MigrationErrorCode.CHECKSUMS_UNSUPPORTED, assertThrows(DiwanDatabaseException.class, () -> bare.setChecksum("a", Optional.empty())).errorCode());
     }
 }

@@ -9,9 +9,9 @@ import org.aristonis.diwan.database.LoggedQuery;
 import org.aristonis.diwan.database.TransactionCallback;
 import org.aristonis.diwan.database.driver.DriverCapability;
 import org.aristonis.diwan.database.exception.ForeignKeysOffRequiredException;
-import org.aristonis.diwan.database.exception.MigrationFailedException;
-import org.aristonis.diwan.database.exception.MigrationFailedException.Direction;
-import org.aristonis.diwan.database.exception.MigrationFailedException.Phase;
+import org.aristonis.diwan.database.migrations.MigrationFailedException;
+import org.aristonis.diwan.database.migrations.MigrationFailedException.Direction;
+import org.aristonis.diwan.database.migrations.MigrationFailedException.Phase;
 import org.aristonis.diwan.database.migrations.DatabaseMigrationRepository;
 import org.aristonis.diwan.database.migrations.Migration;
 import org.aristonis.diwan.database.migrations.MigrationRepository;
@@ -110,8 +110,8 @@ public final class MigrationApplier {
                     target.connection().transaction(work);
                 } catch (ForeignKeysOffRequiredException needsSwitch) {
                     // The attempt was rolled back and is not a failure, so no failed event fires. Run it again
-                    // with enforcement off, so a table rebuild cannot fire other tables' delete actions;
-                    // every table is checked before commit.
+                    // with enforcement off, for a change the database can only make with foreign key checks off (for
+                    // example, rebuilding a table); every table is checked before commit.
                     target.grammar().withoutForeignKeyConstraints(target.connection(), tx -> {
                         work.run(tx);
                         target.grammar().checkForeignKeys(tx);

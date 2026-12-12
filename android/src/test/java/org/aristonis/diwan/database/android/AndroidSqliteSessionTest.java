@@ -199,7 +199,7 @@ public class AndroidSqliteSessionTest {
         assertEquals(DiwanDatabaseErrorCode.TRANSACTION_REQUIRED,
                 assertThrows(DiwanDatabaseException.class, session::rollback).errorCode());
         session.begin();
-        assertEquals(DiwanDatabaseErrorCode.TRANSACTION_ALREADY_ACTIVE,
+        assertEquals(AndroidErrorCode.TRANSACTION_ALREADY_ACTIVE,
                 assertThrows(DiwanDatabaseException.class, session::begin).errorCode());
         session.rollback();
         session.close();
@@ -222,7 +222,7 @@ public class AndroidSqliteSessionTest {
         other.join();
 
         assertTrue(error.get() instanceof DiwanDatabaseException);
-        assertEquals(DiwanDatabaseErrorCode.TRANSACTION_WRONG_THREAD, ((DiwanDatabaseException) error.get()).errorCode());
+        assertEquals(AndroidErrorCode.TRANSACTION_WRONG_THREAD, ((DiwanDatabaseException) error.get()).errorCode());
         session.commit();
         session.close();
         assertEquals(Collections.singletonList(5L), column("select i from v"));

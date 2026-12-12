@@ -19,11 +19,11 @@ import java.util.concurrent.atomic.AtomicInteger;
 import org.aristonis.diwan.database.eloquent.EventFixtures.Article;
 import org.aristonis.diwan.database.eloquent.EventFixtures.Recorder;
 import org.aristonis.diwan.database.eloquent.EventFixtures.TaggedPivot;
-import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
 import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.aristonis.diwan.database.eloquent.exception.EloquentErrorCode;
 
 /** withoutEvents mutes the listeners of the calling thread only, and always restores the mute level. */
 class WithoutEventsTest {
@@ -193,7 +193,7 @@ class WithoutEventsTest {
             pivot.save();
         }));
 
-        assertEquals(DiwanDatabaseErrorCode.MODEL_KEY_MISSING, refused.errorCode());
+        assertEquals(EloquentErrorCode.MODEL_KEY_MISSING, refused.errorCode());
         assertFalse(EventMute.isMuted());
     }
 }

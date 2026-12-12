@@ -10,7 +10,6 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
-import java.util.Optional;
 import java.util.function.Consumer;
 import org.aristonis.diwan.database.Connection;
 import org.aristonis.diwan.database.TransactionOptions;
@@ -483,17 +482,8 @@ abstract class SelectClauses extends SubqueryWheres {
     Builder addHaving(String column, String operator, Object value, String conjunction) {
         Objects.requireNonNull(column, "column");
         Objects.requireNonNull(operator, "operator");
-        Clauses.checkNullOperator(operator, value);
-        String checkedOperator = operator;
-        Object checkedValue = value;
-        Optional<String> canonical = Clauses.canonicalOperator(operator, grammar);
-        if (canonical.isPresent()) {
-            checkedOperator = canonical.get();
-        } else {
-            checkedValue = operator;
-            checkedOperator = "=";
-        }
-        checkedValue = Clauses.checkValue(checkedValue);
+        String checkedOperator = Clauses.checkedOperator(operator, value, grammar);
+        Object checkedValue = Clauses.checkValue(value);
         havings.add(new Having.Basic(conjunction, column, checkedOperator, checkedValue));
         return bindUnlessExpression(checkedValue, BindingType.HAVING);
     }

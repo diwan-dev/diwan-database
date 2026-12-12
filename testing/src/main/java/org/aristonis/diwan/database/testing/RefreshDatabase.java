@@ -23,6 +23,8 @@ import org.aristonis.diwan.database.query.QueryFactory;
 import org.aristonis.diwan.database.schema.CopyStrategy;
 import org.aristonis.diwan.database.schema.Schema;
 import org.aristonis.diwan.database.schema.TableInfo;
+import org.aristonis.diwan.database.testing.internal.TestingErrors;
+import org.aristonis.diwan.database.testing.spi.TemplateName;
 import org.junit.jupiter.api.extension.AfterEachCallback;
 import org.junit.jupiter.api.extension.BeforeAllCallback;
 import org.junit.jupiter.api.extension.BeforeEachCallback;
@@ -73,8 +75,9 @@ import org.junit.jupiter.api.parallel.ExecutionMode;
  *       a copy of a template that holds the migrated schema. The migrations run once per migration list, into a template database that
  *       later runs reuse; each test copies it, and the copy is dropped after the test. The test
  *       may commit, use other threads and run in parallel, and sequences start over. It needs
- *       PostgreSQL, where the role can create databases, or SQLite with {@link #directory(Path)};
- *       an in-memory SQLite database is refused. The extension holds one connection on the root data
+ *       a database that brings a template engine to the class path. A file database needs
+ *       {@link #directory(Path)}, so an in-memory one is refused; a server database ignores it,
+ *       and its role must be able to create databases. The extension holds one connection on the root data
  *       source for the whole run, so give it a plain driver data source or a pool in session mode.
  *       {@link #strategy(CopyStrategy)}, {@link #directory(Path)} and
  *       {@link #dropStaleTemplates()} tune it. The parameters below come from the test's own
@@ -209,11 +212,12 @@ public final class RefreshDatabase
     /**
      * Returns an extension like this one that sends a copy strategy when it creates each copy.
      *
-     * <p>Without it, PostgreSQL 15 or later gets {@code FILE_COPY} and older servers get none. An
-     * explicit strategy on a server older than 15 fails with a {@link DiwanDatabaseException} with code
-     * {@code UNSUPPORTED_SERVER_VERSION} when the first copy is made.
+     * <p>Without it the database's engine picks its own default. A database whose engine has no
+     * copy strategies ignores it, and one that cannot honor the strategy fails with a
+     * {@link DiwanDatabaseException} when the first copy is made.
      *
-     * @param strategy the strategy, never {@code null}
+     * @param strategy the strategy, from {@code StandardCopyStrategy} or from a database module such as
+     *     {@code PostgresCopyStrategy}, never {@code null}
      * @return a new extension with the option set; this one is not changed, never {@code null}
      * @throws NullPointerException if {@code strategy} is {@code null}
      * @throws DiwanDatabaseException with code {@code OPTION_NOT_APPLICABLE} if this extension is not in
@@ -225,11 +229,11 @@ public final class RefreshDatabase
     }
 
     /**
-     * Returns an extension like this one that keeps its SQLite template and copies as files in a
-     * directory.
+     * Returns an extension like this one that sets where file databases keep the template and
+     * copies; server databases ignore it.
      *
      * @param directory the directory of the template and the copies, never {@code null}; the name
-     *     {@code perDatabase} receives is the path of a file in it
+     *     {@code perDatabase} receives is the path of a file in it for a file database
      * @return a new extension with the option set; this one is not changed, never {@code null}
      * @throws NullPointerException if {@code directory} is {@code null}
      * @throws DiwanDatabaseException with code {@code OPTION_NOT_APPLICABLE} if this extension is not in
@@ -258,7 +262,7 @@ public final class RefreshDatabase
     }
 
     /** Swaps the engine-specific copies of template mode; tests run the extension with a fake engine. */
-    RefreshDatabase withCopies(TemplateCopies.Factory copies) {
+    RefreshDatabase withCopies(TemplateCopiesFactory copies) {
         return withTemplate("withCopies", template == null ? null : template.withCopies(copies));
     }
 
@@ -420,7 +424,7 @@ public final class RefreshDatabase
     private List<String> listTables(Connection connection) {
         Schema builder = schema.apply(connection);
         String keep = new DatabaseMigrationRepository(builder).table();
-        String defaultSchema = defaultSchema(builder, connection);
+        String defaultSchema = builder.defaultSchemaName();
         String prefix = connection.getTablePrefix();
         List<String> tables = new ArrayList<>();
         for (TableInfo table : builder.getTables()) {
@@ -433,13 +437,6 @@ public final class RefreshDatabase
             tables.add(isDefault ? bare : table.schema() + "." + bare);
         }
         return tables;
-    }
-
-    private static String defaultSchema(Schema builder, Connection connection) {
-        if ("pgsql".equals(builder.driverName())) {
-            return String.valueOf(connection.scalar("select current_schema()").orElse("public"));
-        }
-        return "main";
     }
 
     private void migrateOnce(ExtensionContext context) {

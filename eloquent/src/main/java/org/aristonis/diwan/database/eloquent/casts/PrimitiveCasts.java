@@ -9,8 +9,8 @@ import java.math.RoundingMode;
 import java.util.Map;
 import java.util.Objects;
 import org.aristonis.diwan.database.eloquent.Model;
-import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
 import org.aristonis.diwan.database.exception.DiwanDatabaseException;
+import org.aristonis.diwan.database.eloquent.exception.EloquentErrorCode;
 
 /**
  * Holds the built-in {@code int}, {@code float}, {@code string} and {@code bool} casts.
@@ -41,7 +41,7 @@ final class PrimitiveCasts {
     private static final String NEGATIVE_ZERO_TEXT = "-0";
 
     /** The code of a stored value the cast cannot read. */
-    private static final DiwanDatabaseErrorCode UNREADABLE = DiwanDatabaseErrorCode.CAST_DATA_UNREADABLE;
+    private static final EloquentErrorCode UNREADABLE = EloquentErrorCode.CAST_DATA_UNREADABLE;
 
     private PrimitiveCasts() {
     }
@@ -56,7 +56,7 @@ final class PrimitiveCasts {
      * @param cause the conversion failure; only its type enters the message
      * @return the exception to throw
      */
-    static InvalidCastException invalid(DiwanDatabaseErrorCode code, Model model, String key, String name,
+    static InvalidCastException invalid(EloquentErrorCode code, Model model, String key, String name,
             Throwable cause) {
         return new InvalidCastException(code,
                 model == null ? null : model.getClass(), key, name, cause);
@@ -72,7 +72,7 @@ final class PrimitiveCasts {
      * @param reason a fixed sentence naming the rule, never the value
      * @return the exception to throw
      */
-    static InvalidCastException invalid(DiwanDatabaseErrorCode code, Model model, String key, String name,
+    static InvalidCastException invalid(EloquentErrorCode code, Model model, String key, String name,
             String reason) {
         return new InvalidCastException(code,
                 model == null ? null : model.getClass(), key, name, reason, null);
@@ -89,8 +89,8 @@ final class PrimitiveCasts {
      * @return the cast failure for a {@code VALUE_NOT_CONVERTIBLE} failure, otherwise {@code failure} itself
      */
     static DiwanDatabaseException rewrapNotConvertible(DiwanDatabaseException failure,
-            DiwanDatabaseErrorCode code, Model model, String key, String name) {
-        if (failure.errorCode() != DiwanDatabaseErrorCode.VALUE_NOT_CONVERTIBLE) {
+            EloquentErrorCode code, Model model, String key, String name) {
+        if (failure.errorCode() != EloquentErrorCode.VALUE_NOT_CONVERTIBLE) {
             return failure;
         }
         return invalid(code, model, key, name, failure);
@@ -116,7 +116,7 @@ final class PrimitiveCasts {
 
         @Override
         public Object set(Model model, String key, Object value, Map<String, Object> attributes) {
-            return value == null ? null : convert(DiwanDatabaseErrorCode.CAST_FAILED, model, key, value);
+            return value == null ? null : convert(EloquentErrorCode.CAST_FAILED, model, key, value);
         }
 
         @Override
@@ -136,7 +136,7 @@ final class PrimitiveCasts {
             }
         }
 
-        private Long convert(DiwanDatabaseErrorCode code, Model model, String key, Object raw) {
+        private Long convert(EloquentErrorCode code, Model model, String key, Object raw) {
             try {
                 return truncate(code, model, key, raw);
             } catch (ArithmeticException e) {
@@ -146,7 +146,7 @@ final class PrimitiveCasts {
             }
         }
 
-        private Long truncate(DiwanDatabaseErrorCode code, Model model, String key, Object raw) {
+        private Long truncate(EloquentErrorCode code, Model model, String key, Object raw) {
             if (raw instanceof Boolean) {
                 return ((Boolean) raw) ? 1L : 0L;
             }
@@ -187,7 +187,7 @@ final class PrimitiveCasts {
 
         @Override
         public Object set(Model model, String key, Object value, Map<String, Object> attributes) {
-            return value == null ? null : convert(DiwanDatabaseErrorCode.CAST_FAILED, model, key, value);
+            return value == null ? null : convert(EloquentErrorCode.CAST_FAILED, model, key, value);
         }
 
         @Override
@@ -230,7 +230,7 @@ final class PrimitiveCasts {
             return Math.abs(a - b) <= FLOAT_ULP_TOLERANCE * Math.ulp(larger);
         }
 
-        private Double convert(DiwanDatabaseErrorCode code, Model model, String key, Object raw) {
+        private Double convert(EloquentErrorCode code, Model model, String key, Object raw) {
             try {
                 return toDouble(code, model, key, raw);
             } catch (DiwanDatabaseException e) {
@@ -238,7 +238,7 @@ final class PrimitiveCasts {
             }
         }
 
-        private Double toDouble(DiwanDatabaseErrorCode code, Model model, String key, Object raw) {
+        private Double toDouble(EloquentErrorCode code, Model model, String key, Object raw) {
             // As IntCast reads it, so a flag column cast to float holds 1.0 or 0.0.
             if (raw instanceof Boolean) {
                 return ((Boolean) raw) ? 1.0d : 0.0d;
@@ -294,7 +294,7 @@ final class PrimitiveCasts {
 
         @Override
         public Object set(Model model, String key, Object value, Map<String, Object> attributes) {
-            return value == null ? null : convert(DiwanDatabaseErrorCode.CAST_FAILED, model, key, value);
+            return value == null ? null : convert(EloquentErrorCode.CAST_FAILED, model, key, value);
         }
 
         @Override
@@ -324,7 +324,7 @@ final class PrimitiveCasts {
          * @return the text form of the value
          * @throws InvalidCastException when the value is not a scalar
          */
-        private String convert(DiwanDatabaseErrorCode code, Model model, String key, Object raw) {
+        private String convert(EloquentErrorCode code, Model model, String key, Object raw) {
             if (raw instanceof String) {
                 return (String) raw;
             }
@@ -389,7 +389,7 @@ final class PrimitiveCasts {
 
         @Override
         public Object set(Model model, String key, Object value, Map<String, Object> attributes) {
-            return value == null ? null : convert(DiwanDatabaseErrorCode.CAST_FAILED, model, key, value);
+            return value == null ? null : convert(EloquentErrorCode.CAST_FAILED, model, key, value);
         }
 
         @Override
@@ -409,7 +409,7 @@ final class PrimitiveCasts {
             }
         }
 
-        private Boolean convert(DiwanDatabaseErrorCode code, Model model, String key, Object raw) {
+        private Boolean convert(EloquentErrorCode code, Model model, String key, Object raw) {
             try {
                 return CastValues.toBoolean(raw);
             } catch (DiwanDatabaseException e) {

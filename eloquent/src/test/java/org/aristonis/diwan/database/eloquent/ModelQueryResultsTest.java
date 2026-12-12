@@ -15,11 +15,11 @@ import java.util.List;
 import java.util.Map;
 import org.aristonis.diwan.database.eloquent.casts.Cast;
 import org.aristonis.diwan.database.eloquent.casts.Casts;
-import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
 import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.aristonis.diwan.database.eloquent.exception.EloquentErrorCode;
 
 /** Reading results of a model query: pluck, subquery lists, aggregates, model keys and bulk deletes. */
 class ModelQueryResultsTest {
@@ -126,7 +126,7 @@ class ModelQueryResultsTest {
         DiwanDatabaseException refused = assertThrows(DiwanDatabaseException.class,
                 NullMaker.QUERY::newModel);
 
-        assertEquals(DiwanDatabaseErrorCode.MODEL_FACTORY_MISMATCH, refused.errorCode());
+        assertEquals(EloquentErrorCode.MODEL_FACTORY_MISMATCH, refused.errorCode());
         assertEquals(NullMaker.class.getName(), refused.context().get("model"));
     }
 

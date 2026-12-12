@@ -4,10 +4,9 @@
 // --- about end ---
 package org.aristonis.diwan.database.migrations.internal;
 
-import org.aristonis.diwan.database.exception.internal.MigrationErrors;
 import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.aristonis.diwan.database.Internal;
-import org.aristonis.diwan.database.exception.MigrationChecksumException;
+import org.aristonis.diwan.database.migrations.MigrationChecksumException;
 import org.aristonis.diwan.database.migrations.Migration;
 import org.aristonis.diwan.database.migrations.MigrationChecksum;
 import org.aristonis.diwan.database.migrations.MigrationRepository;

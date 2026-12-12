@@ -4,11 +4,11 @@
 // --- about end ---
 package org.aristonis.diwan.database.migrations.internal;
 
-import org.aristonis.diwan.database.exception.internal.MigrationErrors;
 import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.aristonis.diwan.database.Internal;
 import org.aristonis.diwan.database.migrations.Migration;
 import java.util.Objects;
+import java.util.function.ToIntFunction;
 
 /** Checks migration names and migrations-table names before they reach the database. */
 @Internal
@@ -17,9 +17,6 @@ public final class MigrationNames {
     /** Longest migration name; matches the {@code varchar(191)} column, which old MySQL can index. */
     @Internal
     public static final int MAX_NAME_LENGTH = 191;
-
-    /** Longest table name; PostgreSQL cuts longer names to 63, so the existence check would miss them. */
-    static final int MAX_TABLE_LENGTH = 63;
 
     /** Longest group name; the group name is stored in a {@code varchar} column of this size. */
     @Internal
@@ -43,7 +40,7 @@ public final class MigrationNames {
         if (name.trim().isEmpty()) {
             throw MigrationErrors.invalidMigrationName("Migration name is blank");
         }
-        if (name.length() > MAX_NAME_LENGTH) {
+        if (name.codePointCount(0, name.length()) > MAX_NAME_LENGTH) {
             throw MigrationErrors.invalidMigrationName(
                     "Migration name is longer than " + MAX_NAME_LENGTH + " characters");
         }
@@ -62,20 +59,27 @@ public final class MigrationNames {
      * goes into SQL text unquoted, so this check is what keeps it from carrying SQL; lowercase also
      * matches how PostgreSQL stores unquoted names, which the existence check relies on.
      *
+     * <p>The length limit is the database's own: it is {@code maxLength}, counted with
+     * {@code lengthOf}, both taken from the schema grammar. PostgreSQL cuts longer names to 63, so
+     * the existence check would miss them.
+     *
      * @param table the table name, may be {@code null}
+     * @param maxLength the longest identifier the database keeps whole
+     * @param lengthOf counts a name in the unit of {@code maxLength}, never {@code null}
      * @return the same name
-     * @throws NullPointerException if {@code table} is {@code null}
+     * @throws NullPointerException if {@code table} or {@code lengthOf} is {@code null}
      * @throws DiwanDatabaseException with code {@code INVALID_MIGRATIONS_TABLE_NAME} if the name breaks the
-     *     rule above or is longer than {@value #MAX_TABLE_LENGTH} characters
+     *     rule above or is longer than {@code maxLength}
      */
     @Internal
-    public static String checkTable(String table) {
+    public static String checkTable(String table, int maxLength, ToIntFunction<String> lengthOf) {
         Objects.requireNonNull(table, "table");
-        if (table.isEmpty() || table.length() > MAX_TABLE_LENGTH || !isPlainIdentifier(table)) {
+        Objects.requireNonNull(lengthOf, "lengthOf");
+        if (table.isEmpty() || lengthOf.applyAsInt(table) > maxLength || !isPlainIdentifier(table)) {
             // The name is not echoed: it may come from configuration a caller does not control.
             throw MigrationErrors.invalidMigrationsTableName(
                     "Migrations table name must match [a-z_][a-z0-9_]* and be at most "
-                    + MAX_TABLE_LENGTH + " characters, prefix included");
+                    + maxLength + " characters, prefix included");
         }
         return table;
     }

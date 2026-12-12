@@ -7,7 +7,6 @@ package org.aristonis.diwan.database.eloquent.exception;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
-import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
 import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 
 /**
@@ -44,7 +43,7 @@ public class InvalidCastException extends DiwanDatabaseException {
      * @throws NullPointerException if {@code key} or {@code castName} is null
      */
     public InvalidCastException(Class<?> modelClass, String key, String castName) {
-        this(DiwanDatabaseErrorCode.CAST_FAILED, modelClass, key, castName, null, null);
+        this(EloquentErrorCode.CAST_FAILED, modelClass, key, castName, null, null);
     }
 
     /**
@@ -57,7 +56,7 @@ public class InvalidCastException extends DiwanDatabaseException {
      * @throws NullPointerException if {@code key} or {@code castName} is null
      */
     public InvalidCastException(Class<?> modelClass, String key, String castName, Throwable cause) {
-        this(DiwanDatabaseErrorCode.CAST_FAILED, modelClass, key, castName, null, cause);
+        this(EloquentErrorCode.CAST_FAILED, modelClass, key, castName, null, cause);
     }
 
     /**
@@ -72,7 +71,7 @@ public class InvalidCastException extends DiwanDatabaseException {
      */
     public InvalidCastException(Class<?> modelClass, String key, String castName, String reason,
             Throwable cause) {
-        this(DiwanDatabaseErrorCode.CAST_FAILED, modelClass, key, castName, reason, cause);
+        this(EloquentErrorCode.CAST_FAILED, modelClass, key, castName, reason, cause);
     }
 
     /**
@@ -85,7 +84,7 @@ public class InvalidCastException extends DiwanDatabaseException {
      * @throws NullPointerException if {@code code}, {@code key} or {@code castName} is null
      * @throws IllegalArgumentException if {@code code} is neither of the two cast codes
      */
-    public InvalidCastException(DiwanDatabaseErrorCode code, Class<?> modelClass, String key,
+    public InvalidCastException(EloquentErrorCode code, Class<?> modelClass, String key,
             String castName) {
         this(code, modelClass, key, castName, null, null);
     }
@@ -101,7 +100,7 @@ public class InvalidCastException extends DiwanDatabaseException {
      * @throws NullPointerException if {@code code}, {@code key} or {@code castName} is null
      * @throws IllegalArgumentException if {@code code} is neither of the two cast codes
      */
-    public InvalidCastException(DiwanDatabaseErrorCode code, Class<?> modelClass, String key,
+    public InvalidCastException(EloquentErrorCode code, Class<?> modelClass, String key,
             String castName, Throwable cause) {
         this(code, modelClass, key, castName, null, cause);
     }
@@ -118,7 +117,7 @@ public class InvalidCastException extends DiwanDatabaseException {
      * @throws NullPointerException if {@code code}, {@code key} or {@code castName} is null
      * @throws IllegalArgumentException if {@code code} is neither of the two cast codes
      */
-    public InvalidCastException(DiwanDatabaseErrorCode code, Class<?> modelClass, String key,
+    public InvalidCastException(EloquentErrorCode code, Class<?> modelClass, String key,
             String castName, String reason, Throwable cause) {
         super(checkCode(code),
                 message(modelClass, Objects.requireNonNull(key, "key"),
@@ -129,10 +128,10 @@ public class InvalidCastException extends DiwanDatabaseException {
         this.castName = castName;
     }
 
-    private static DiwanDatabaseErrorCode checkCode(DiwanDatabaseErrorCode code) {
+    private static EloquentErrorCode checkCode(EloquentErrorCode code) {
         Objects.requireNonNull(code, "code");
-        if (code != DiwanDatabaseErrorCode.CAST_FAILED
-                && code != DiwanDatabaseErrorCode.CAST_DATA_UNREADABLE) {
+        if (code != EloquentErrorCode.CAST_FAILED
+                && code != EloquentErrorCode.CAST_DATA_UNREADABLE) {
             throw new IllegalArgumentException(
                     "InvalidCastException takes CAST_FAILED or CAST_DATA_UNREADABLE, got " + code);
         }

@@ -24,11 +24,11 @@ import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
 import org.aristonis.diwan.database.eloquent.ScopeFixtures.Post;
 import org.aristonis.diwan.database.eloquent.ScopeFixtures.Tag;
-import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
 import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.aristonis.diwan.database.eloquent.exception.EloquentErrorCode;
 
 /**
  * The class-level registry of global scopes: keys, replacement, refusals, sharing between entries,
@@ -125,9 +125,9 @@ class GlobalScopeRegistryTest {
     void blankNameIsRefusedAndRegistryUnchanged() {
         Tag.QUERY.addGlobalScope("kept", noop());
 
-        assertEquals(DiwanDatabaseErrorCode.INVALID_GLOBAL_SCOPE,
+        assertEquals(EloquentErrorCode.INVALID_GLOBAL_SCOPE,
                 assertThrows(DiwanDatabaseException.class, () -> Tag.QUERY.addGlobalScope("   ", noopConsumer())).errorCode());
-        assertEquals(DiwanDatabaseErrorCode.INVALID_GLOBAL_SCOPE,
+        assertEquals(EloquentErrorCode.INVALID_GLOBAL_SCOPE,
                 assertThrows(DiwanDatabaseException.class, () -> Tag.QUERY.addGlobalScope("", noop())).errorCode());
 
         assertEquals(Collections.singletonList("kept"), keysOf(Tag.QUERY));

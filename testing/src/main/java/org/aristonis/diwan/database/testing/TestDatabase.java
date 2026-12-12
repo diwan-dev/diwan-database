@@ -10,6 +10,7 @@ import org.aristonis.diwan.database.Connection;
 import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.aristonis.diwan.database.manager.DatabaseManager;
 import org.aristonis.diwan.database.query.QueryFactory;
+import org.aristonis.diwan.database.testing.internal.TestingErrors;
 
 /**
  * The database of one test in template mode: a copy of the template, and the manager open on it.

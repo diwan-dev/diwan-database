@@ -6,6 +6,7 @@ package org.aristonis.diwan.database.schema;
 
 import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.aristonis.diwan.database.exception.internal.SchemaErrors;
+import org.aristonis.diwan.database.internal.AsciiCase;
 import org.aristonis.diwan.database.schema.grammar.Command;
 
 import java.util.ArrayList;
@@ -18,13 +19,13 @@ import java.util.LinkedHashMap;
 
 import java.util.List;
 
-import java.util.Locale;
 
 import java.util.Map;
 
 import java.util.Objects;
 
 import java.util.Set;
+import java.util.function.ToIntFunction;
 
 /**
  * Describes the columns and commands for one table, inside a {@link Schema} callback.
@@ -133,9 +134,10 @@ public final class Blueprint extends BlueprintHelpers {
      * on columns.
      *
      * @param maxIdentifierLength the grammar's longest identifier
+     * @param identifierLength the grammar's count of a name, in the unit of {@code maxIdentifierLength}
      * @throws DiwanDatabaseException if the blueprint is invalid
      */
-    void prepare(int maxIdentifierLength) {
+    void prepare(int maxIdentifierLength, ToIntFunction<String> identifierLength) {
         if (isPrepared) {
             return;
         }
@@ -144,7 +146,7 @@ public final class Blueprint extends BlueprintHelpers {
         }
         Set<String> seen = new HashSet<>();
         for (ColumnDefinition column : columns) {
-            if (!seen.add(column.name().toLowerCase(Locale.ROOT))) {
+            if (!seen.add(AsciiCase.lower(column.name()))) {
                 throw SchemaErrors.invalidBlueprint("The same column is added or changed twice");
             }
             checkChange(column);
@@ -164,7 +166,7 @@ public final class Blueprint extends BlueprintHelpers {
         }
         Set<String> indexes = new HashSet<>();
         for (Command command : commands.subList(explicitStart, commands.size())) {
-            ordered.add(settle(command, indexes, maxIdentifierLength));
+            ordered.add(settle(command, indexes, maxIdentifierLength, identifierLength));
         }
         // Drops first, so a primary key can move from one changed column to another in either order.
         for (ColumnDefinition column : columns) {
@@ -173,14 +175,15 @@ public final class Blueprint extends BlueprintHelpers {
         for (ColumnDefinition column : columns) {
             List<String> own = Collections.singletonList(column.name());
             if (column.isPrimary()) {
-                ordered.add(named(Command.PRIMARY, own, null, indexes, maxIdentifierLength));
+                ordered.add(named(Command.PRIMARY, own, null, indexes, maxIdentifierLength, identifierLength));
             }
             if (column.isUnique()) {
-                ordered.add(named(Command.UNIQUE, own, column.uniqueIndex().orElse(null), indexes, maxIdentifierLength));
+                ordered.add(named(Command.UNIQUE, own, column.uniqueIndex().orElse(null), indexes,
+                        maxIdentifierLength, identifierLength));
             }
             if (column.isIndexed()) {
                 ordered.add(named(Command.PLAIN_INDEX, own, column.plainIndex().orElse(null), indexes,
-                        maxIdentifierLength));
+                        maxIdentifierLength, identifierLength));
             }
         }
         commands.clear();
@@ -206,8 +209,8 @@ public final class Blueprint extends BlueprintHelpers {
         }
         for (Command command : commands) {
             if (Command.RENAME_COLUMN.equals(command.name())
-                    && (command.string(Command.FROM).equalsIgnoreCase(column.name())
-                    || command.string(Command.TO).equalsIgnoreCase(column.name()))) {
+                    && (AsciiCase.equalsIgnoreCase(command.string(Command.FROM), column.name())
+                    || AsciiCase.equalsIgnoreCase(command.string(Command.TO), column.name()))) {
                 // Whether the change means the old or the new name depends on order the blueprint does not keep.
                 throw SchemaErrors.invalidColumnDefinition("Column " + column.name() + " is changed and renamed in one"
                         + " call; split them into two calls");
@@ -228,7 +231,8 @@ public final class Blueprint extends BlueprintHelpers {
         }
     }
 
-    Command settle(Command command, Set<String> indexes, int maxIdentifierLength) {
+    Command settle(Command command, Set<String> indexes, int maxIdentifierLength,
+            ToIntFunction<String> identifierLength) {
         switch (command.name()) {
             case Command.PLAIN_INDEX:
             case Command.UNIQUE:
@@ -237,12 +241,12 @@ public final class Blueprint extends BlueprintHelpers {
                     return command;
                 }
                 Command settled = named(command.name(), command.strings(Command.COLUMNS),
-                        (String) command.get(REQUESTED).orElse(null), indexes, maxIdentifierLength);
+                        (String) command.get(REQUESTED).orElse(null), indexes, maxIdentifierLength, identifierLength);
                 return withIndexParts(settled, command);
             case Command.FOREIGN:
                 ForeignKeyDefinition key = command.foreignKey();
                 key.freeze(defaultName("foreign", key.columns()), prefix);
-                checkLength(key.name(), key.requestedName() == null, maxIdentifierLength);
+                checkLength(key.name(), key.requestedName() == null, maxIdentifierLength, identifierLength);
                 Map<String, Object> attributes = new LinkedHashMap<>();
                 attributes.put(Command.FOREIGN_KEY, key);
                 attributes.put(Command.INDEX, key.name());
@@ -280,10 +284,10 @@ public final class Blueprint extends BlueprintHelpers {
     }
 
     Command named(String type, List<String> columns, String requested, Set<String> indexes,
-            int maxIdentifierLength) {
+            int maxIdentifierLength, ToIntFunction<String> identifierLength) {
         String name = requested != null ? requested : defaultName(type, columns);
-        checkLength(name, requested == null, maxIdentifierLength);
-        if (!indexes.add(name.toLowerCase(Locale.ROOT))) {
+        checkLength(name, requested == null, maxIdentifierLength, identifierLength);
+        if (!indexes.add(AsciiCase.lower(name))) {
             throw SchemaErrors.invalidIndexDefinition("The same index name is used twice");
         }
         Map<String, Object> attributes = new LinkedHashMap<>();
@@ -292,16 +296,18 @@ public final class Blueprint extends BlueprintHelpers {
         return new Command(type, attributes);
     }
 
-    // Counted in UTF-8 bytes, as PostgreSQL counts: a 40-letter Arabic name is 80 bytes and would
-    // be cut silently, so a later drop by its full name would miss it.
-    static String checkLength(String name, boolean isGenerated, int maxIdentifierLength) {
-        if (name.getBytes(java.nio.charset.StandardCharsets.UTF_8).length <= maxIdentifierLength) {
+    // The grammar counts the name in its own unit, so a name the database would cut silently is refused here
+    // and a later drop by its full name cannot miss it.
+    static String checkLength(String name, boolean isGenerated, int maxIdentifierLength,
+            ToIntFunction<String> identifierLength) {
+        if (identifierLength.applyAsInt(name) <= maxIdentifierLength) {
             return name;
         }
         if (isGenerated) {
-            throw SchemaErrors.invalidIndexDefinition("The generated index name is longer than " + maxIdentifierLength
-                    + " bytes (UTF-8); pass a name");
+            throw SchemaErrors.invalidIndexDefinition("The generated index name is longer than the database's limit of "
+                    + maxIdentifierLength + "; pass a name");
         }
-        throw SchemaErrors.invalidIndexDefinition("An index name is longer than " + maxIdentifierLength + " bytes (UTF-8)");
+        throw SchemaErrors.invalidIndexDefinition("An index name is longer than the database's limit of "
+                + maxIdentifierLength);
     }
 }

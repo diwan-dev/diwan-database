@@ -28,10 +28,10 @@ import org.aristonis.diwan.database.eloquent.casts.Cast;
 import org.aristonis.diwan.database.eloquent.casts.Casts;
 import org.aristonis.diwan.database.eloquent.relations.HasMany;
 import org.aristonis.diwan.database.eloquent.relations.RelationMap;
-import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
 import org.aristonis.diwan.database.sqlite.SQLiteQuery;
 import org.aristonis.diwan.database.sqlite.SQLiteSchema;
 import org.junit.jupiter.api.Test;
+import org.aristonis.diwan.database.eloquent.exception.EloquentErrorCode;
 
 /** A moment bound against a model date column compares as the same moment in the zone of the model. */
 class ModelWhereMomentsTest {
@@ -315,11 +315,11 @@ class ModelWhereMomentsTest {
     @Test
     void anExactMatchOnAMomentFinerThanTheColumnStoresIsRefused() {
         withDubaiRows((connection, events) -> {
-            assertCode(DiwanDatabaseErrorCode.DATE_VALUE_NOT_STORABLE,
+            assertCode(EloquentErrorCode.DATE_VALUE_NOT_STORABLE,
                     () -> events.query().where("created_at", "=", T1000_700));
-            assertCode(DiwanDatabaseErrorCode.DATE_VALUE_NOT_STORABLE,
+            assertCode(EloquentErrorCode.DATE_VALUE_NOT_STORABLE,
                     () -> events.query().where("created_at", T1000_700));
-            assertCode(DiwanDatabaseErrorCode.DATE_VALUE_NOT_STORABLE,
+            assertCode(EloquentErrorCode.DATE_VALUE_NOT_STORABLE,
                     () -> events.query().whereIn("created_at", List.of(T1000_700)));
         });
     }
@@ -547,7 +547,7 @@ class ModelWhereMomentsTest {
 
             assertEquals(ids(1, 2), ids(events.query().whereBetween("created_at", bounds)));
             ModelQuery<DayFirstEvent> dayFirst = DayFirstEvent.QUERY.on(SQLiteQuery.of(connection));
-            assertCode(DiwanDatabaseErrorCode.DATE_VALUE_NOT_STORABLE,
+            assertCode(EloquentErrorCode.DATE_VALUE_NOT_STORABLE,
                     () -> dayFirst.query().whereBetween("created_at", bounds));
         });
     }

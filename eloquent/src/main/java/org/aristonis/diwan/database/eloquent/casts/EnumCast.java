@@ -11,8 +11,8 @@ import java.util.Objects;
 import org.aristonis.diwan.database.eloquent.Model;
 import org.aristonis.diwan.database.eloquent.exception.InvalidCastException;
 import org.aristonis.diwan.database.eloquent.exception.internal.CastErrors;
-import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
 import org.aristonis.diwan.database.exception.DiwanDatabaseException;
+import org.aristonis.diwan.database.eloquent.exception.EloquentErrorCode;
 
 /**
  * The enum cast: stores a constant's {@link BackedValue#value()} when it has one, its
@@ -61,7 +61,7 @@ final class EnumCast implements Cast<Object>, CastComparator, CastSerializer<Obj
         if (raw == null) {
             return null;
         }
-        return resolve(model, key, raw, DiwanDatabaseErrorCode.CAST_DATA_UNREADABLE);
+        return resolve(model, key, raw, EloquentErrorCode.CAST_DATA_UNREADABLE);
     }
 
     @Override
@@ -69,7 +69,7 @@ final class EnumCast implements Cast<Object>, CastComparator, CastSerializer<Obj
         if (value == null) {
             return null;
         }
-        return storedValue(resolve(model, key, value, DiwanDatabaseErrorCode.CAST_FAILED));
+        return storedValue(resolve(model, key, value, EloquentErrorCode.CAST_FAILED));
     }
 
     @Override
@@ -89,7 +89,7 @@ final class EnumCast implements Cast<Object>, CastComparator, CastSerializer<Obj
         return original != null && original == find(currentRaw);
     }
 
-    private Object resolve(Model model, String key, Object value, DiwanDatabaseErrorCode code) {
+    private Object resolve(Model model, String key, Object value, EloquentErrorCode code) {
         Object constant = find(value);
         if (constant == null) {
             // Only the types: the stored value can be personal data and must not reach logs (ADR 0005).

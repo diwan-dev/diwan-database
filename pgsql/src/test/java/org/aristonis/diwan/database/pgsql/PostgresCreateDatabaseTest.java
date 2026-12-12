@@ -13,7 +13,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import org.aristonis.diwan.database.Connection;
 import org.aristonis.diwan.database.exception.QueryException;
 import org.aristonis.diwan.database.pgsql.fixtures.PostgresServer;
-import org.aristonis.diwan.database.schema.CopyStrategy;
+import org.aristonis.diwan.database.schema.DatabaseVersion;
 import org.aristonis.diwan.database.schema.Schema;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -73,10 +73,11 @@ class PostgresCreateDatabaseTest {
 
     @Test
     void createWithWalLogStrategyWhenTheServerHasIt() {
-        org.junit.jupiter.api.Assumptions.assumeTrue(schema.grammar().supportsCopyStrategy(admin),
+        org.junit.jupiter.api.Assumptions.assumeTrue(DatabaseVersion.atLeast(PostgresVersion.of(admin),
+                PostgresDatabaseCommands.STRATEGY_SINCE),
                 "copy strategy needs PostgreSQL 15");
 
-        schema.createDatabase(name, "template1", CopyStrategy.WAL_LOG);
+        schema.createDatabase(name, "template1", PostgresCopyStrategy.WAL_LOG);
 
         assertTrue(exists(name));
     }

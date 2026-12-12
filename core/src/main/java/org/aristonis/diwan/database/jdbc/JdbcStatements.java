@@ -18,15 +18,15 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import org.aristonis.diwan.database.driver.DatabaseFamily;
-import org.aristonis.diwan.database.driver.sqlite.SQLiteText;
+import org.aristonis.diwan.database.exception.internal.CoreErrors;
+import org.aristonis.diwan.database.jdbc.spi.JdbcDialect;
 
 /**
  * Statement preparation, value binding and row reading for {@link JdbcSession}, kept apart so the
  * session holds only connection, transaction and cursor state.
  *
  * <p>Every method is static; what the session used to supply from its fields (the connection and the
- * product name) comes in as arguments.
+ * dialect) comes in as arguments.
  */
 final class JdbcStatements {
 
@@ -37,29 +37,29 @@ final class JdbcStatements {
      * Prepares a forward-only statement and binds its values.
      *
      * @param connection the connection to prepare on
-     * @param productName the product name that selects the binding rules, or {@code null} if unknown
+     * @param dialect the dialect that selects the binding rules, never {@code null}
      * @param sql the SQL text, not {@code null}
      * @param bindings the values for the placeholders in order, not {@code null}
      * @return the prepared statement, which the caller closes
      * @throws SQLException if the statement cannot be prepared or bound
      */
-    static PreparedStatement prepare(Connection connection, String productName, String sql,
+    static PreparedStatement prepare(Connection connection, JdbcDialect dialect, String sql,
             List<Object> bindings) throws SQLException {
-        return prepare(connection, productName, sql, bindings, false);
+        return prepare(connection, dialect, sql, bindings, false);
     }
 
     /**
      * Prepares a statement and binds its values; a cursor statement is forward-only and read-only.
      *
      * @param connection the connection to prepare on
-     * @param productName the product name that selects the binding rules, or {@code null} if unknown
+     * @param dialect the dialect that selects the binding rules, never {@code null}
      * @param sql the SQL text, not {@code null}
      * @param bindings the values for the placeholders in order, not {@code null}
      * @param isCursor whether the statement backs a cursor
      * @return the prepared statement, which the caller closes
      * @throws SQLException if the statement cannot be prepared or bound
      */
-    static PreparedStatement prepare(Connection connection, String productName, String sql,
+    static PreparedStatement prepare(Connection connection, JdbcDialect dialect, String sql,
             List<Object> bindings, boolean isCursor) throws SQLException {
         Objects.requireNonNull(sql, "sql");
         Objects.requireNonNull(bindings, "bindings");
@@ -69,7 +69,7 @@ final class JdbcStatements {
         try {
             int index = 1;
             for (Object value : bindings) {
-                bind(statement, index++, value, DatabaseFamily.of(productName));
+                bind(statement, index++, value, dialect);
             }
             return statement;
         } catch (IndexOutOfBoundsException e) {
@@ -91,25 +91,18 @@ final class JdbcStatements {
         }
     }
 
-    private static void bind(PreparedStatement statement, int index, Object value, DatabaseFamily family)
+    private static void bind(PreparedStatement statement, int index, Object value, JdbcDialect dialect)
             throws SQLException {
-        SQLiteText.refuseNonFinite(value, index);
-        if (family == DatabaseFamily.SQLITE) {
-            // One text for dates and decimals on every SQLite driver, so values sort and compare.
-            value = SQLiteText.toStorage(value);
+        CoreErrors.refuseNonFinite(value, index);
+        Object stored = dialect.storedValue(value);
+        if (dialect.bindOwn(statement, index, stored)) {
+            return;
         }
-        if (family == DatabaseFamily.POSTGRESQL) {
-            if (value == null) {
-                // Untyped, so a null fits any column type, uuid and jsonb included.
-                statement.setNull(index, Types.OTHER);
-                return;
-            }
-            if (value instanceof String) {
-                // Sent untyped, as pgjdbc's stringtype=unspecified does, so text binds into uuid, jsonb and inet.
-                statement.setObject(index, value, Types.OTHER);
-                return;
-            }
-        }
+        bindStandard(statement, index, stored, dialect);
+    }
+
+    private static void bindStandard(PreparedStatement statement, int index, Object value, JdbcDialect dialect)
+            throws SQLException {
         if (value == null) {
             statement.setNull(index, Types.NULL);
         } else if (value instanceof byte[]) {
@@ -120,7 +113,7 @@ final class JdbcStatements {
             // JDBC 4.2 maps no SQL type to Instant; OffsetDateTime is the portable equivalent.
             statement.setObject(index, OffsetDateTime.ofInstant((Instant) value, ZoneOffset.UTC));
         } else if (!bindTyped(statement, index, value)) {
-            statement.setObject(index, value);
+            dialect.bind(statement, index, value);
         }
     }
 
@@ -154,12 +147,12 @@ final class JdbcStatements {
      * Reads every remaining row of a result set into immutable maps.
      *
      * @param resultSet the result set, positioned before its first row
-     * @param productName the product name used to read column values, or {@code null} if unknown
+     * @param dialect the dialect that selects how column values are read, never {@code null}
      * @return the rows as an unmodifiable list of unmodifiable maps
      * @throws SQLException if reading fails
      */
-    static List<Map<String, Object>> readRows(ResultSet resultSet, String productName) throws SQLException {
-        JdbcColumns columns = JdbcColumns.of(resultSet.getMetaData(), productName);
+    static List<Map<String, Object>> readRows(ResultSet resultSet, JdbcDialect dialect) throws SQLException {
+        JdbcColumns columns = JdbcColumns.of(resultSet.getMetaData(), dialect);
         List<Map<String, Object>> rows = new ArrayList<>();
         while (resultSet.next()) {
             rows.add(Collections.unmodifiableMap(columns.read(resultSet)));

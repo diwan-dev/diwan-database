@@ -5,7 +5,6 @@
 package org.aristonis.diwan.database.event;
 
 import org.aristonis.diwan.database.Internal;
-import org.aristonis.diwan.database.event.ConnectionEvents;
 
 /** The four moments of a transaction level that {@link ConnectionEvents#transaction} reports. */
 @Internal

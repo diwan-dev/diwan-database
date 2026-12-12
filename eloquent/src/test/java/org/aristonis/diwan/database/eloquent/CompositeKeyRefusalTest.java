@@ -24,11 +24,11 @@ import org.aristonis.diwan.database.eloquent.relations.MorphOne;
 import org.aristonis.diwan.database.eloquent.relations.MorphMap;
 import org.aristonis.diwan.database.eloquent.relations.MorphTo;
 import org.aristonis.diwan.database.eloquent.relations.RelationMap;
-import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
 import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.function.Executable;
+import org.aristonis.diwan.database.eloquent.exception.EloquentErrorCode;
 
 /** A composite-key model refuses every path that needs one key column, before any SQL runs. */
 class CompositeKeyRefusalTest {
@@ -133,7 +133,7 @@ class CompositeKeyRefusalTest {
 
     private void assertRefused(Executable call) {
         DiwanDatabaseException thrown = assertThrows(DiwanDatabaseException.class, call);
-        assertEquals(DiwanDatabaseErrorCode.MODEL_HAS_COMPOSITE_KEY, thrown.errorCode());
+        assertEquals(EloquentErrorCode.MODEL_HAS_COMPOSITE_KEY, thrown.errorCode());
 
         assertEquals("diwan.database.MODEL_HAS_COMPOSITE_KEY: Model [" + Link.class.getName()
                 + "] has a composite key; use getKeyNames()",

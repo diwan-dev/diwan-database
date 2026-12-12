@@ -1,6 +1,6 @@
 // --- about start ---
 // desc: Describes the database behind a driver: its name, version and capabilities.
-// outline: databaseName, databaseVersion, capabilities, supports
+// outline: databaseName, databaseVersion, capabilities, dialect, supports
 // --- about end ---
 package org.aristonis.diwan.database.driver;
 
@@ -16,12 +16,16 @@ import java.util.Set;
  */
 public final class DriverInfo {
 
+    private static final String GENERIC_DIALECT = "generic";
+
     private final String databaseName;
     private final String databaseVersion;
     private final Set<DriverCapability> capabilities;
+    private final String dialect;
 
     /**
-     * Creates a description of a database.
+     * Creates a description of a database that has no dialect of its own; its dialect is
+     * {@code "generic"}.
      *
      * @param databaseName the database product name, never {@code null}
      * @param databaseVersion the database product version, never {@code null}
@@ -30,6 +34,22 @@ public final class DriverInfo {
      * @throws NullPointerException if any argument or any capability is {@code null}
      */
     public DriverInfo(String databaseName, String databaseVersion, Set<DriverCapability> capabilities) {
+        this(databaseName, databaseVersion, capabilities, GENERIC_DIALECT);
+    }
+
+    /**
+     * Creates a description of a database.
+     *
+     * @param databaseName the database product name, never {@code null}
+     * @param databaseVersion the database product version, never {@code null}
+     * @param capabilities the supported capabilities, never {@code null}, may be empty; the set is
+     *     copied and later changes to it have no effect
+     * @param dialect the name of the dialect that serves the database, never {@code null}
+     * @throws NullPointerException if any argument or any capability is {@code null}
+     */
+    public DriverInfo(String databaseName, String databaseVersion, Set<DriverCapability> capabilities,
+            String dialect) {
+        this.dialect = Objects.requireNonNull(dialect, "dialect");
         this.databaseName = Objects.requireNonNull(databaseName, "databaseName");
         this.databaseVersion = Objects.requireNonNull(databaseVersion, "databaseVersion");
         Objects.requireNonNull(capabilities, "capabilities");
@@ -69,6 +89,16 @@ public final class DriverInfo {
     }
 
     /**
+     * Returns the name of the dialect that serves the database.
+     *
+     * @return the lower-case name, such as {@code postgresql}, {@code sqlite} or {@code generic};
+     *     never {@code null}
+     */
+    public String dialect() {
+        return dialect;
+    }
+
+    /**
      * Tells whether the database supports a capability.
      *
      * @param capability the capability to check, never {@code null}
@@ -83,8 +113,8 @@ public final class DriverInfo {
      * Compares this description with another object.
      *
      * @param other the object to compare with, may be {@code null}
-     * @return {@code true} if {@code other} is a {@code DriverInfo} with equal name, version and
-     *     capabilities
+     * @return {@code true} if {@code other} is a {@code DriverInfo} with equal name, version,
+     *     capabilities and dialect
      */
     @Override
     public boolean equals(Object other) {
@@ -97,7 +127,8 @@ public final class DriverInfo {
         DriverInfo that = (DriverInfo) other;
         return databaseName.equals(that.databaseName)
                 && databaseVersion.equals(that.databaseVersion)
-                && capabilities.equals(that.capabilities);
+                && capabilities.equals(that.capabilities)
+                && dialect.equals(that.dialect);
     }
 
     /**
@@ -107,7 +138,7 @@ public final class DriverInfo {
      */
     @Override
     public int hashCode() {
-        return Objects.hash(databaseName, databaseVersion, capabilities);
+        return Objects.hash(databaseName, databaseVersion, capabilities, dialect);
     }
 
     /**

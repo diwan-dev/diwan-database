@@ -4,6 +4,7 @@
 package org.aristonis.diwan.database.exception;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import org.aristonis.diwan.database.migrations.MigrationErrorCode;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -17,7 +18,7 @@ import org.junit.jupiter.api.Test;
 
 class DiwanDatabaseErrorCodeTest {
 
-    private static final int CODE_COUNT = 269;
+    private static final int CODE_COUNT = 137;
 
     @Test
     void codeIsNamespaceDotName() {
@@ -40,29 +41,29 @@ class DiwanDatabaseErrorCodeTest {
     @Test
     void kindsMatchTheTable() {
         assertEquals(ErrorKind.CONFIG, DiwanDatabaseErrorCode.INVALID_CONFIG.kind());
-        assertEquals(ErrorKind.ENVIRONMENT, DiwanDatabaseErrorCode.MIGRATION_FAILED.kind());
-        assertEquals(ErrorKind.DATA, DiwanDatabaseErrorCode.MODEL_NOT_FOUND.kind());
-        assertEquals(ErrorKind.USAGE, DiwanDatabaseErrorCode.CAST_FAILED.kind());
-        assertEquals(ErrorKind.DATA, DiwanDatabaseErrorCode.CAST_DATA_UNREADABLE.kind());
+        assertEquals(ErrorKind.ENVIRONMENT, MigrationErrorCode.MIGRATION_FAILED.kind());
+        assertEquals(ErrorKind.DATA, DiwanDatabaseErrorCode.FOREIGN_KEY_CHECK_FAILED.kind());
+        assertEquals(ErrorKind.USAGE, DiwanDatabaseErrorCode.LISTENER_FAILED.kind());
+        assertEquals(ErrorKind.DATA, DiwanDatabaseErrorCode.ROW_VALUE_OUT_OF_RANGE.kind());
     }
 
     @Test
     void contextKeysKeepTheDeclaredOrder() {
         assertEquals(
                 Arrays.asList("migration", "direction", "phase"),
-                new ArrayList<>(DiwanDatabaseErrorCode.MIGRATION_FAILED.contextKeys()));
+                new ArrayList<>(MigrationErrorCode.MIGRATION_FAILED.contextKeys()));
         assertEquals(
                 Arrays.asList("table", "referencedTable", "rowCount"),
                 new ArrayList<>(DiwanDatabaseErrorCode.FOREIGN_KEY_CHECK_FAILED.contextKeys()));
         assertEquals(
-                Collections.singletonList("model"),
-                new ArrayList<>(DiwanDatabaseErrorCode.INVALID_RELATION.contextKeys()));
-        assertTrue(DiwanDatabaseErrorCode.CAST_DATA_UNREADABLE.contextKeys().contains("cast"));
+                Collections.singletonList("table"),
+                new ArrayList<>(DiwanDatabaseErrorCode.FOREIGN_KEYS_OFF_REQUIRED.contextKeys()));
+        assertTrue(DiwanDatabaseErrorCode.ROW_VALUE_OUT_OF_RANGE.contextKeys().contains("expectedType"));
     }
 
     @Test
     void contextKeysCannotBeModified() {
-        Set<String> keys = DiwanDatabaseErrorCode.MODEL_NOT_FOUND.contextKeys();
+        Set<String> keys = DiwanDatabaseErrorCode.FOREIGN_KEY_CHECK_FAILED.contextKeys();
 
         assertThrows(UnsupportedOperationException.class, () -> keys.add("extra"));
     }

@@ -147,3 +147,11 @@ mixins, and one class holding every method passes 800 lines.
   type parameter, so it could not narrow it.
 - Detecting `without rowid` tables or the SQLite version on every write: needs a schema or
   version read per call.
+
+## Amendment: operators, upsert and chunk sizes per grammar (2026-12-12)
+
+Decision 8 changes. Core holds the standard operator set (`=`, `<`, `>`, `<=`, `>=`, `<>`, `!=`, `like`, `not like`, `is`, `is not`, `&`, `|`, `^`, `<<`, `>>`) and the one check. Each database grammar lists only its differences: `unsupportedOperators()`, the standard ones its database cannot run, and `extraOperators()`, its own. The builder accepts the standard set without the unsupported ones, plus the extras; `getOperators()` returns that list and is final. An operator is matched with ASCII letters folded to lower case and written in the list's spelling. An operator that is not in the list is refused with `INVALID_WHERE_OPERATOR` before anything is added; it is no longer taken as the value. A null value goes only with `=`, `<>` and `!=`. `<=>` is not an operator; `whereNullSafeEquals` is the null-safe comparison.
+
+The `on conflict` text of an upsert is written by each grammar that supports one; the base grammar keeps only the `compileUpsert` hook, which refuses. `eagerKeyChunkSize()` and `inlineKeyChunkSize()` have no default: each grammar states its database's limits.
+
+Reason: an operator in a shared list passed on databases that cannot run it, and an unknown one silently changed the query. A new database adds its operators, upsert and limits in its own module, with no core edit.

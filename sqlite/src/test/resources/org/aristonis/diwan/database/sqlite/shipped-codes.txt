@@ -1,0 +1,6 @@
+# Every code shipped in a release. A shipped code never changes or goes away.
+# Add new codes at the end.
+diwan.database.IN_MEMORY_DATABASE_HAS_NO_FILE USAGE -
+diwan.database.TEMPLATE_FILE_NOT_FOUND USAGE -
+diwan.database.INVALID_FILE_PATH USAGE -
+diwan.database.MALFORMED_TABLE_DEFINITION INTERNAL -

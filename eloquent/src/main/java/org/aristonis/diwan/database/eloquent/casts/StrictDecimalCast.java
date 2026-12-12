@@ -16,6 +16,7 @@ import org.aristonis.diwan.database.eloquent.exception.internal.CastErrors;
 import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
 import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.aristonis.diwan.database.exception.DriverException;
+import org.aristonis.diwan.database.eloquent.exception.EloquentErrorCode;
 
 /**
  * The strict {@code decimal:P,S[,MODE]} cast: reads a {@code BigDecimal} of scale S and refuses a
@@ -90,7 +91,7 @@ final class StrictDecimalCast implements Cast<Object>, CastComparator, CastSeria
 
     @Override
     public Object get(Model model, String key, Object raw, Map<String, Object> attributes) {
-        return raw == null ? null : fit(DiwanDatabaseErrorCode.CAST_DATA_UNREADABLE, model, key, raw);
+        return raw == null ? null : fit(EloquentErrorCode.CAST_DATA_UNREADABLE, model, key, raw);
     }
 
     @Override
@@ -98,14 +99,14 @@ final class StrictDecimalCast implements Cast<Object>, CastComparator, CastSeria
         if (value == null) {
             return null;
         }
-        BigDecimal fitted = fit(DiwanDatabaseErrorCode.CAST_FAILED, model, key, value);
+        BigDecimal fitted = fit(EloquentErrorCode.CAST_FAILED, model, key, value);
         guardExactDigits(model, key, fitted);
         return fitted.toPlainString();
     }
 
     @Override
     public Object serialize(Model model, String key, Object value, Map<String, Object> attributes) {
-        return value == null ? null : fit(DiwanDatabaseErrorCode.CAST_FAILED, model, key, value).toPlainString();
+        return value == null ? null : fit(EloquentErrorCode.CAST_FAILED, model, key, value).toPlainString();
     }
 
     @Override
@@ -114,14 +115,14 @@ final class StrictDecimalCast implements Cast<Object>, CastComparator, CastSeria
             return originalRaw == currentRaw;
         }
         try {
-            return fit(DiwanDatabaseErrorCode.CAST_DATA_UNREADABLE, model, key, originalRaw)
-                    .compareTo(fit(DiwanDatabaseErrorCode.CAST_DATA_UNREADABLE, model, key, currentRaw)) == 0;
+            return fit(EloquentErrorCode.CAST_DATA_UNREADABLE, model, key, originalRaw)
+                    .compareTo(fit(EloquentErrorCode.CAST_DATA_UNREADABLE, model, key, currentRaw)) == 0;
         } catch (InvalidCastException e) {
             return false;
         }
     }
 
-    private BigDecimal fit(DiwanDatabaseErrorCode code, Model model, String key, Object raw) {
+    private BigDecimal fit(EloquentErrorCode code, Model model, String key, Object raw) {
         BigDecimal decimal;
         try {
             decimal = CastValues.toBigDecimal(Objects.requireNonNull(raw, "raw"));
@@ -161,7 +162,7 @@ final class StrictDecimalCast implements Cast<Object>, CastComparator, CastSeria
         }
         int digits = fitted.signum() == 0 ? 1 : fitted.precision();
         if (digits > limit.getAsInt()) {
-            throw PrimitiveCasts.invalid(DiwanDatabaseErrorCode.CAST_FAILED, model, key, name, "has " + digits + " significant digits; this database keeps "
+            throw PrimitiveCasts.invalid(EloquentErrorCode.CAST_FAILED, model, key, name, "has " + digits + " significant digits; this database keeps "
                     + limit.getAsInt() + " exactly");
         }
     }
@@ -177,7 +178,7 @@ final class StrictDecimalCast implements Cast<Object>, CastComparator, CastSeria
         } catch (DiwanDatabaseException e) {
             // Only the two codes that mean the model has no usable connection: any other failure
             // is a real error and must not be hidden as "no limit".
-            if (e.errorCode() == DiwanDatabaseErrorCode.NO_CONNECTION_FOR_MODEL
+            if (e.errorCode() == EloquentErrorCode.NO_CONNECTION_FOR_MODEL
                     || e.errorCode() == DiwanDatabaseErrorCode.UNKNOWN_CONNECTION) {
                 return OptionalInt.empty();
             }

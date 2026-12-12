@@ -266,4 +266,30 @@ class DriverExceptionTest {
 
         assertEquals(DataReason.DIVISION_BY_ZERO, copy.dataReason().orElseThrow());
     }
+
+    @Test
+    void hasNoHintByDefault() {
+        assertFalse(dataFailure().hint().isPresent());
+    }
+
+    @Test
+    void withHintCarriesTheHintAndKeepsTheRestOfTheFailure() {
+        DriverException original = dataFailure();
+
+        DriverException copy = original.withHint(" Try again.");
+
+        assertEquals(" Try again.", copy.hint().orElseThrow());
+        assertEquals(original.getMessage(), copy.getMessage());
+        assertEquals(original.sqlState(), copy.sqlState());
+        assertFalse(original.hint().isPresent());
+    }
+
+    @Test
+    void withCauseKeepsTheHint() {
+        DriverException failure = dataFailure().withHint(" Try again.");
+
+        DriverException copy = failure.withCause(new Exception("other"));
+
+        assertEquals(" Try again.", copy.hint().orElseThrow());
+    }
 }

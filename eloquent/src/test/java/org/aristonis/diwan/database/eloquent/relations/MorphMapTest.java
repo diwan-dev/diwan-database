@@ -23,8 +23,8 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import org.aristonis.diwan.database.eloquent.exception.ClassMorphViolationException;
 import org.aristonis.diwan.database.eloquent.Model;
 import org.aristonis.diwan.database.eloquent.ModelQuery;
-import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
 import org.junit.jupiter.api.Test;
+import org.aristonis.diwan.database.eloquent.exception.EloquentErrorCode;
 
 class MorphMapTest {
 
@@ -124,7 +124,7 @@ class MorphMapTest {
     void aliasBoundToAnotherClassIsRefused() {
         MorphMap.morphMap(single("things", Alpha.class));
 
-        assertCode(DiwanDatabaseErrorCode.MORPH_ALIAS_CONFLICT, () -> MorphMap.morphMap(single("things", Beta.class)));
+        assertCode(EloquentErrorCode.MORPH_ALIAS_CONFLICT, () -> MorphMap.morphMap(single("things", Beta.class)));
         assertEquals(Optional.of(Alpha.class), MorphMap.getMorphedModel("things"));
     }
 
@@ -132,7 +132,7 @@ class MorphMapTest {
     void classUnderASecondAliasIsRefused() {
         MorphMap.morphMap(single("first", Alpha.class));
 
-        assertCode(DiwanDatabaseErrorCode.MORPH_ALIAS_CONFLICT, () -> MorphMap.morphMap(single("second", Alpha.class)));
+        assertCode(EloquentErrorCode.MORPH_ALIAS_CONFLICT, () -> MorphMap.morphMap(single("second", Alpha.class)));
         assertEquals(Optional.empty(), MorphMap.getMorphedModel("second"));
     }
 
@@ -150,13 +150,13 @@ class MorphMapTest {
         batch.put("alphas", Alpha.class);
         batch.put("alphas2", Alpha.class);
 
-        assertCode(DiwanDatabaseErrorCode.MORPH_ALIAS_CONFLICT, () -> MorphMap.morphMap(batch));
+        assertCode(EloquentErrorCode.MORPH_ALIAS_CONFLICT, () -> MorphMap.morphMap(batch));
         assertTrue(MorphMap.morphMap().isEmpty());
     }
 
     @Test
     void emptyAndNullAliasesAreRefused() {
-        assertCode(DiwanDatabaseErrorCode.INVALID_MORPH_ALIAS, () -> MorphMap.morphMap(single("", Alpha.class)));
+        assertCode(EloquentErrorCode.INVALID_MORPH_ALIAS, () -> MorphMap.morphMap(single("", Alpha.class)));
         assertThrows(NullPointerException.class, () -> MorphMap.morphMap(single(null, Alpha.class)));
         assertThrows(NullPointerException.class, () -> MorphMap.morphMap(single("alphas", null)));
     }

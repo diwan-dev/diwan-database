@@ -1,7 +1,8 @@
 // --- about start ---
 // desc: Builds the errors of the connection, transaction, cursor and session layers.
 // outline: unsupportedByDriver, transactionRequired, cursorClosed, cursorAlreadyOpen,
-//   cursorWrongThread, cursorAlreadyIterated
+//   cursorAlreadyIterated, dialectModuleMissing, dialectProviderFailed,
+//   dialectWithoutJdbcDriver
 // --- about end ---
 package org.aristonis.diwan.database.exception.internal;
 
@@ -131,18 +132,6 @@ public final class ConnectionErrors {
     public static DiwanDatabaseException cursorAlreadyOpen(String message) {
         return DiwanDatabaseException.of(
                 DiwanDatabaseErrorCode.CURSOR_ALREADY_OPEN, message, Collections.emptyMap());
-    }
-
-    /**
-     * Builds the error for a cursor used off the thread that opened it.
-     *
-     * @param message the message, without row values or user data
-     * @return the error, ready to throw
-     */
-    @Internal
-    public static DiwanDatabaseException cursorWrongThread(String message) {
-        return DiwanDatabaseException.of(
-                DiwanDatabaseErrorCode.CURSOR_WRONG_THREAD, message, Collections.emptyMap());
     }
 
     /**
@@ -380,18 +369,6 @@ public final class ConnectionErrors {
     }
 
     /**
-     * Builds the error for a transaction begun while one is open.
-     *
-     * @param message the message, without row values or user data
-     * @return the error, ready to throw
-     */
-    @Internal
-    public static DiwanDatabaseException transactionAlreadyActive(String message) {
-        return DiwanDatabaseException.of(
-                DiwanDatabaseErrorCode.TRANSACTION_ALREADY_ACTIVE, message, Collections.emptyMap());
-    }
-
-    /**
      * Builds the error for a session that sits inside a transaction Diwan does not own.
      *
      * @param message the message, without row values or user data
@@ -401,33 +378,6 @@ public final class ConnectionErrors {
     public static DiwanDatabaseException externalTransactionActive(String message) {
         return DiwanDatabaseException.of(
                 DiwanDatabaseErrorCode.EXTERNAL_TRANSACTION_ACTIVE, message, Collections.emptyMap());
-    }
-
-    /**
-     * Builds the error for raw SQL that left a transaction which would not end within the bound.
-     *
-     * @param message the message, without row values or user data
-     * @param attempts the number of attempts made
-     * @return the error, ready to throw
-     */
-    @Internal
-    public static DiwanDatabaseException externalTransactionNotEnded(String message, int attempts) {
-        Map<String, Object> context = new LinkedHashMap<>();
-        context.put("attempts", attempts);
-        return DiwanDatabaseException.of(
-                DiwanDatabaseErrorCode.EXTERNAL_TRANSACTION_NOT_ENDED, message, context);
-    }
-
-    /**
-     * Builds the error for a transaction ended off its owner thread.
-     *
-     * @param message the message, without row values or user data
-     * @return the error, ready to throw
-     */
-    @Internal
-    public static DiwanDatabaseException transactionWrongThread(String message) {
-        return DiwanDatabaseException.of(
-                DiwanDatabaseErrorCode.TRANSACTION_WRONG_THREAD, message, Collections.emptyMap());
     }
 
     /**
@@ -664,5 +614,48 @@ public final class ConnectionErrors {
     public static DiwanDatabaseException unexpectedDriverResult(String message, Throwable cause) {
         return DiwanDatabaseException.of(
                 DiwanDatabaseErrorCode.UNEXPECTED_DRIVER_RESULT, message, Collections.emptyMap(), cause);
+    }
+
+    /**
+     * Builds the error for a supported database whose dialect module is not on the class path.
+     *
+     * @param message the message, naming the artifact to add
+     * @param database the database product name
+     * @param artifact the artifact to add to the class path
+     * @return the error, ready to throw
+     */
+    @Internal
+    public static DiwanDatabaseException dialectModuleMissing(String message, String database, String artifact) {
+        Map<String, Object> context = new LinkedHashMap<>();
+        context.put("database", database);
+        context.put("artifact", artifact);
+        return DiwanDatabaseException.of(DiwanDatabaseErrorCode.DIALECT_MODULE_MISSING, message, context);
+    }
+
+    /**
+     * Builds the error for a dialect provider that failed to load.
+     *
+     * @param message the message, without user data
+     * @param provider the class name of the provider
+     * @param cause the failure that led to this one
+     * @return the error, ready to throw
+     */
+    @Internal
+    public static DiwanDatabaseException dialectProviderFailed(String message, String provider, Throwable cause) {
+        Map<String, Object> context = new LinkedHashMap<>();
+        context.put("provider", provider);
+        return DiwanDatabaseException.of(DiwanDatabaseErrorCode.DIALECT_PROVIDER_FAILED, message, context, cause);
+    }
+
+    /**
+     * Builds the error for a dialect set on a connection that uses a non-JDBC driver.
+     *
+     * @param message the message, without user data
+     * @return the error, ready to throw
+     */
+    @Internal
+    public static DiwanDatabaseException dialectWithoutJdbcDriver(String message) {
+        return DiwanDatabaseException.of(
+                DiwanDatabaseErrorCode.DIALECT_WITHOUT_JDBC_DRIVER, message, Collections.emptyMap());
     }
 }

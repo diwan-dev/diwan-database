@@ -11,13 +11,12 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import org.aristonis.diwan.database.exception.MigrationFailedException;
 import org.aristonis.diwan.database.manager.ConnectionConfig;
 import org.aristonis.diwan.database.manager.DatabaseConfig;
 import org.aristonis.diwan.database.manager.DatabaseManager;
 import org.aristonis.diwan.database.query.QueryFactory;
 import org.aristonis.diwan.database.schema.Schema;
-import org.aristonis.diwan.database.sqlite.SQLiteConnector;
+import org.aristonis.diwan.database.sqlite.jdbc.SQLiteConnector;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -84,7 +83,7 @@ class SeedMigrationTest {
 
     @Test
     void runWritesTheRowsAndRecordsTheMigration() {
-        Migrator migrator = manager.migrator("main").add(seed(false)).build();
+        Migrator migrator = Migrator.of(manager, "main").add(seed(false)).build();
 
         migrator.run();
 
@@ -94,7 +93,7 @@ class SeedMigrationTest {
 
     @Test
     void aSecondRunSkipsTheSeedAndKeepsARowTheUserEdited() {
-        Migrator migrator = manager.migrator("main").add(seed(false)).build();
+        Migrator migrator = Migrator.of(manager, "main").add(seed(false)).build();
         migrator.run();
         query.table("roles").where("name", "admin").update(Map.of("label", "Edited"));
 
@@ -108,7 +107,7 @@ class SeedMigrationTest {
 
     @Test
     void aFailureAfterTheInsertsRollsBackTheRowsAndTheRecord() {
-        Migrator migrator = manager.migrator("main").add(seed(true)).build();
+        Migrator migrator = Migrator.of(manager, "main").add(seed(true)).build();
 
         assertThrows(MigrationFailedException.class, migrator::run);
 
@@ -118,7 +117,7 @@ class SeedMigrationTest {
 
     @Test
     void aGroupedMigratorRecordsTheGroupOnTheSeed() {
-        Migrator migrator = manager.migrator("main").group("billing").add(seed(false)).build();
+        Migrator migrator = Migrator.of(manager, "main").group("billing").add(seed(false)).build();
 
         migrator.run();
 

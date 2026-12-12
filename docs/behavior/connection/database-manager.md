@@ -46,7 +46,7 @@ DatabaseConfig config = DatabaseConfig.from(MapConfigSource.of(Map.of(
 
 try (DatabaseManager db = DatabaseManager.builder()
         .config(config).connector(new SQLiteConnector()).build()) {
-    // db.query(), db.schema(), db.migrator("test") ...
+    // db.query(), db.schema(), Migrator.of(db, "test") ...
 }
 ```
 
@@ -165,12 +165,12 @@ sources, so a lower layer can define a connection that a higher layer adjusts.
 | the default connection, or a named one | `connection()`, `connection(name)` |
 | a query factory | `query()`, `query(name)` |
 | a schema builder | `schema()`, `schema(name)` |
-| a migrator already tied to that connection's schema | `migrator(name)`, which returns a `Migrator.Builder` |
+| a migrator already tied to that connection's schema | `Migrator.of(manager, name)`, which returns a `Migrator.Builder` |
 | the default name | `getDefaultConnection()`, `setDefaultConnection(name)` |
 | names built so far | `getConnections()` |
 | whether a name is configured, built or not | `hasConnection(name)` |
 | run a block against another connection | `usingConnection(name, work)` |
-| seed the database | `seed(supplier)`, `seed(supplier, options)` |
+| seed the database | `Seeding.run(manager, supplier)`, `Seeding.run(manager, supplier, options)` |
 
 An unknown connection name, or a driver with no registered connector, throws
 `IllegalArgumentException` that lists the known names.
@@ -243,7 +243,6 @@ DatabaseManager db = DatabaseManager.builder()
                 log.info("connected " + event.connectionName() + " via " + event.driver());
             }
         })
-        .migrationListener(new MigrationProgressBar())
         .build();
 ```
 
@@ -251,9 +250,8 @@ DatabaseManager db = DatabaseManager.builder()
 |---|---|---|
 | `listener(l)` | a `ConnectionListener` | attached to the events of every connection the manager builds |
 | `managerListener(l)` | a `ManagerListener` | told after each connection is built |
-| `migrationListener(l)` | a `MigrationListener` | added to every migrator builder `migrator(name)` returns |
 
-All three can be repeated and run in registration order. A null listener is refused with
+Both can be repeated and run in registration order. A null listener is refused with
 `NullPointerException`.
 
 ### connectionEstablished
@@ -275,9 +273,7 @@ All three can be repeated and run in registration order. A null listener is refu
 
 ### Migration listeners
 
-`migrator(name)` returns a builder that already carries the manager's migration listeners, after
-the connection and lock are set up. A listener you add on that builder with `listener(...)` runs
-after the manager's. See [Migration events](../migrator/README.md#migration-events).
+The manager keeps no migration listeners. `Migrator.of(manager, name)` returns a builder with the connection and its lock set up; add a listener with `listener(...)`. See [Migration events](../migrator/README.md#migration-events).
 
 ## Passwords
 

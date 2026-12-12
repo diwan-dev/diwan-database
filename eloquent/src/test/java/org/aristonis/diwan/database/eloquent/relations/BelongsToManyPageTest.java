@@ -15,11 +15,11 @@ import java.util.Collections;
 import org.aristonis.diwan.database.eloquent.page.CursorModelPage;
 import org.aristonis.diwan.database.eloquent.page.ModelPage;
 import org.aristonis.diwan.database.eloquent.page.SimpleModelPage;
-import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.aristonis.diwan.database.exception.DiwanDatabaseException;
+import org.aristonis.diwan.database.eloquent.exception.EloquentErrorCode;
 
 /**
  * The page reads of a belongsToMany relation: offset pages with a total, simple pages and cursor
@@ -152,7 +152,7 @@ class BelongsToManyPageTest {
         roles.orderByPivot("weight");
         db.clearLog();
 
-        DiwanDatabaseException failure = assertCode(DiwanDatabaseErrorCode.UNSUPPORTED_CURSOR_ORDER, () -> roles.cursorPaginate(1));
+        DiwanDatabaseException failure = assertCode(EloquentErrorCode.UNSUPPORTED_CURSOR_ORDER, () -> roles.cursorPaginate(1));
 
         assertTrue(failure.getMessage().contains("relation [roles]"), failure.getMessage());
         assertTrue(failure.getMessage().contains("role_user.weight"), failure.getMessage());
@@ -164,7 +164,7 @@ class BelongsToManyPageTest {
     void cursorPivotOrderRefusedWhateverTheCase() {
         BelongsToMany<BtmModels.Role> roles = user(1).roles().orderBy("ROLE_USER.weight");
 
-        DiwanDatabaseException failure = assertCode(DiwanDatabaseErrorCode.UNSUPPORTED_CURSOR_ORDER, () -> roles.cursorPaginate(1));
+        DiwanDatabaseException failure = assertCode(EloquentErrorCode.UNSUPPORTED_CURSOR_ORDER, () -> roles.cursorPaginate(1));
 
         assertTrue(failure.getMessage().contains("ROLE_USER.weight"), failure.getMessage());
     }
@@ -174,7 +174,7 @@ class BelongsToManyPageTest {
         BelongsToMany<BtmModels.Role> roles = user(1).roles().orderBy("role_user.weight");
         db.clearLog();
 
-        DiwanDatabaseException failure = assertCode(DiwanDatabaseErrorCode.UNSUPPORTED_CURSOR_ORDER, () -> roles.cursorPaginate(2));
+        DiwanDatabaseException failure = assertCode(EloquentErrorCode.UNSUPPORTED_CURSOR_ORDER, () -> roles.cursorPaginate(2));
 
         assertTrue(failure.getMessage().contains("relation [role_user]"), failure.getMessage());
         assertFalse(failure.getMessage().contains("[null]"), failure.getMessage());
@@ -186,7 +186,7 @@ class BelongsToManyPageTest {
         BelongsToMany<BtmModels.Role> roles = user(1).roles().orderBy("\"role_user\".\"weight\"");
         db.clearLog();
 
-        DiwanDatabaseException failure = assertCode(DiwanDatabaseErrorCode.UNSUPPORTED_CURSOR_ORDER, () -> roles.cursorPaginate(1));
+        DiwanDatabaseException failure = assertCode(EloquentErrorCode.UNSUPPORTED_CURSOR_ORDER, () -> roles.cursorPaginate(1));
 
         assertTrue(failure.getMessage().contains("pivot column [role_user.weight]"), failure.getMessage());
         assertFalse(failure.getMessage().contains("\""), failure.getMessage());
@@ -198,7 +198,7 @@ class BelongsToManyPageTest {
         BelongsToMany<BtmModels.Role> roles = user(1).roles().orderBy("role_user.weight");
         db.clearLog();
 
-        assertCode(DiwanDatabaseErrorCode.UNSUPPORTED_CURSOR_ORDER, () -> roles.cursorPaginate());
+        assertCode(EloquentErrorCode.UNSUPPORTED_CURSOR_ORDER, () -> roles.cursorPaginate());
 
         assertTrue(db.sql().isEmpty());
     }
@@ -208,7 +208,7 @@ class BelongsToManyPageTest {
         BelongsToMany<BtmModels.Role> roles = user(1).roles().orderBy("role_user.weight");
         db.clearLog();
 
-        assertCode(DiwanDatabaseErrorCode.UNSUPPORTED_CURSOR_ORDER, () -> roles.cursorPaginate(1, null));
+        assertCode(EloquentErrorCode.UNSUPPORTED_CURSOR_ORDER, () -> roles.cursorPaginate(1, null));
 
         assertTrue(db.sql().isEmpty());
     }

@@ -24,11 +24,11 @@ import org.aristonis.diwan.database.eloquent.ScopeFixtures.Country;
 import org.aristonis.diwan.database.eloquent.ScopeFixtures.Post;
 import org.aristonis.diwan.database.eloquent.ScopeFixtures.Statement;
 import org.aristonis.diwan.database.eloquent.ScopeFixtures.User;
-import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.aristonis.diwan.database.exception.DiwanDatabaseException;
+import org.aristonis.diwan.database.eloquent.exception.EloquentErrorCode;
 
 /**
  * Through relations over a soft-deleting through model: trashed through parents are hidden on every
@@ -223,7 +223,7 @@ class ThroughSoftDeleteTest {
         read.get();
         HasManyThrough<Post> fresh = france.posts();
 
-        DiwanDatabaseException failure = assertCode(DiwanDatabaseErrorCode.RELATION_QUERY_ALREADY_BUILT, read::withTrashedParents);
+        DiwanDatabaseException failure = assertCode(EloquentErrorCode.RELATION_QUERY_ALREADY_BUILT, read::withTrashedParents);
 
         assertTrue(failure.getMessage().contains("withTrashedParents"), failure.getMessage());
         assertSame(fresh, fresh.withTrashedParents());

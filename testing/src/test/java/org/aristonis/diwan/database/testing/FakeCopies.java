@@ -13,10 +13,8 @@ import java.util.List;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import org.aristonis.diwan.database.Connection;
-import org.aristonis.diwan.database.manager.ConnectionConfig;
-import org.aristonis.diwan.database.manager.DatabaseConfig;
 import org.aristonis.diwan.database.manager.DatabaseManager;
-import org.aristonis.diwan.database.sqlite.SQLiteConnector;
+import org.aristonis.diwan.database.testing.spi.TemplateCopies;
 
 /**
  * A {@link TemplateCopies} over plain SQLite files, with no lock and no sweep, that records what
@@ -35,13 +33,6 @@ final class FakeCopies implements TemplateCopies {
         this.template = directory.resolve("template.db");
         this.isFailingPrepare = isFailingPrepare;
         this.isFailingDrop = isFailingDrop;
-    }
-
-    /** Returns a manager over one SQLite file, the shape {@code perDatabase} has in template mode. */
-    static DatabaseManager manager(String file) {
-        ConnectionConfig connection = ConnectionConfig.builder("main").driver("sqlite").database(file).build();
-        DatabaseConfig config = DatabaseConfig.builder().defaultConnection("main").connection(connection).build();
-        return DatabaseManager.builder().config(config).connector(new SQLiteConnector()).build();
     }
 
     /** Returns the events in order: {@code prepare}, {@code sweep}, {@code create:n}, {@code drop:file}, {@code close}. */

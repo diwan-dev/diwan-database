@@ -1,7 +1,7 @@
 // --- about start ---
 // desc: Compiles a builder into SQL for one database and holds the quoting helpers.
-// outline: compileSelect, compileInsert, compileUpdate, compileDelete, compileTruncate,
-//   prepareBindings, substituteBindingsIntoRawSql, escape
+// outline: compileSelect, compileInsert, compileUpdate, compileDelete,
+//   compileTruncate, prepareBindings, substituteBindingsIntoRawSql, escape
 // --- about end ---
 package org.aristonis.diwan.database.query;
 
@@ -16,7 +16,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
-import java.util.Set;
 import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.aristonis.diwan.database.exception.internal.QueryErrors;
 
@@ -61,17 +60,6 @@ public abstract class QueryGrammar extends JoinUnionGrammar {
      */
     public String getTablePrefix() {
         return tablePrefix;
-    }
-
-    /**
-     * Returns the operators this grammar accepts on top of the builder's own list.
-     *
-     * @implSpec The base returns an empty set.
-     *
-     * @return the lower-case operators, unmodifiable, never {@code null}
-     */
-    public Set<String> getOperators() {
-        return Collections.emptySet();
     }
 
     // ---- select ----

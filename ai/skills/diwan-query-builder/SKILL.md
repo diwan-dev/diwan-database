@@ -10,7 +10,7 @@ description: Read and write rows with Diwan's query builder (table, where, join,
 1. Start from the manager: `QueryFactory db = manager.query();` then `db.table("orders")`. Use
    `SQLiteQuery.of(connection)` only when there is no manager.
 2. Filter with `where(column, value)` or `where(column, operator, value)`, with an operator such as
-   `">="`, `"<"`, `"<>"`, `"like"`. Page with `limit(n)`/`take(n)`, `offset(n)`/`skip(n)`, or
+   `">="`, `"<"`, `"<>"`, `"like"` (an unsupported operator is refused). Page with `limit(n)`/`take(n)`, `offset(n)`/`skip(n)`, or
    `forPage(page, perPage)`. All return the same builder. Then end with `get()`, `first()`,
    `find(id)`, `value(col)`, `exists()`, `count()`, or a write (`insert`, `update`, `delete`,
    `upsert`).
@@ -67,8 +67,9 @@ connection.transaction { c -> db.on(c).table("accounts")   // inside a transacti
 - Raw methods (`selectRaw`, `whereRaw`, `orderByRaw`, `groupByRaw`, `havingRaw`, `fromRaw`,
   `Expression.raw`) take SQL as given. Put values in the bindings list:
   `whereRaw("total > ? and status = ?", List.of(100, status))`. The SQL text comes from constants.
-- An unknown operator is taken as the value: `where("total", "=>", 10)` compares `total = '=>'`.
-  Use the listed operators.
+- An operator the database does not support, or an unknown one, throws `INVALID_WHERE_OPERATOR`:
+  `where("total", "=>", 10)` is refused. A `null` value goes only with `=`, `<>` and `!=`; for a
+  null-safe comparison use `whereNullSafeEquals`, not `<=>`.
 - An empty `whereIn` matches no row; an empty `whereNotIn` matches every row. Check
   the list before a delete.
 - User text goes through `whereContains`, `whereStartsWith` or `whereEndsWith`, which escape `%`

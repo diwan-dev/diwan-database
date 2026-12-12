@@ -23,11 +23,11 @@ import org.aristonis.diwan.database.eloquent.relations.OneOfManyModels.Db;
 import org.aristonis.diwan.database.eloquent.relations.OneOfManyModels.Order;
 import org.aristonis.diwan.database.eloquent.relations.OneOfManyModels.PlainOrder;
 import org.aristonis.diwan.database.eloquent.relations.OneOfManyModels.User;
-import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.aristonis.diwan.database.exception.DiwanDatabaseException;
+import org.aristonis.diwan.database.eloquent.exception.EloquentErrorCode;
 
 /**
  * The lazy read of a one-of-many relation on SQLite: which row is picked on ties, with several
@@ -222,7 +222,7 @@ class OneOfManyTest {
         User ann = user(1);
 
         // Act
-        DiwanDatabaseException error = assertCode(DiwanDatabaseErrorCode.INVALID_OFMANY_AGGREGATE,
+        DiwanDatabaseException error = assertCode(EloquentErrorCode.INVALID_OFMANY_AGGREGATE,
                 () -> ann.ofManyOrder("price", "avg").getResults());
 
         // Assert
@@ -240,7 +240,7 @@ class OneOfManyTest {
         columns.put("created_at", "sum");
 
         // Act
-        DiwanDatabaseException error = assertCode(DiwanDatabaseErrorCode.INVALID_OFMANY_AGGREGATE,
+        DiwanDatabaseException error = assertCode(EloquentErrorCode.INVALID_OFMANY_AGGREGATE,
                 () -> ann.ofManyOrder(columns).getResults());
 
         // Assert
@@ -254,7 +254,7 @@ class OneOfManyTest {
         User ann = user(1);
 
         // Act
-        DiwanDatabaseException error = assertCode(DiwanDatabaseErrorCode.INVALID_OFMANY_COLUMNS,
+        DiwanDatabaseException error = assertCode(EloquentErrorCode.INVALID_OFMANY_COLUMNS,
                 () -> ann.ofManyOrder(new LinkedHashMap<String, String>()).getResults());
 
         // Assert
@@ -268,7 +268,7 @@ class OneOfManyTest {
         User ann = user(1);
 
         // Act
-        DiwanDatabaseException error = assertCode(DiwanDatabaseErrorCode.INVALID_OFMANY_ALIAS,
+        DiwanDatabaseException error = assertCode(EloquentErrorCode.INVALID_OFMANY_ALIAS,
                 () -> ann.latestOrder().ofManyAs("  "));
 
         // Assert

@@ -155,11 +155,12 @@ final class StoredMoments {
     /**
      * Converts the value of a comparison, and rewrites the operator when the value is finer than
      * the column stores: {@code >=} and {@code >} become {@code >}, {@code <} and {@code <=}
-     * become {@code <=}.
+     * become {@code <=}. The operator is matched exactly as written, with no trimming, so an
+     * operator with spaces passes through unchanged for the query builder to refuse.
      *
      * @param model the model that owns the column
      * @param column the column as the caller wrote it
-     * @param operator the operator; one outside {@code = < > <= >= <> != <=>} passes through
+     * @param operator the operator; one outside {@code = < > <= >= <> !=} passes through
      * @param value the caller value, possibly {@code null}
      * @return the operator and value to bind
      * @throws org.aristonis.diwan.database.exception.DiwanDatabaseException with code
@@ -168,12 +169,11 @@ final class StoredMoments {
      *     cannot be stored
      */
     static Comparison comparison(Model model, String column, String operator, Object value) {
-        String trimmed = operator == null ? null : operator.trim();
-        if (!isComparisonOperator(trimmed) || !MomentForms.isCandidate(value)) {
+        if (!isComparisonOperator(operator) || !MomentForms.isCandidate(value)) {
             return new Comparison(operator, value);
         }
         Target target = new Target(model, column);
-        boolean isRange = isRange(trimmed);
+        boolean isRange = isRange(operator);
         if (isRange) {
             MomentForms.requireSortable(target, value);
         }
@@ -184,7 +184,7 @@ final class StoredMoments {
         if (!isRange) {
             throw MomentForms.inexact(target);
         }
-        boolean isLowerBound = trimmed.startsWith(GREATER);
+        boolean isLowerBound = operator.startsWith(GREATER);
         return new Comparison(isLowerBound ? GREATER : LESS_OR_EQUAL, stored.form());
     }
 
@@ -287,7 +287,7 @@ final class StoredMoments {
         if (snapshot.size() != columns.size()) {
             return snapshot;
         }
-        boolean isRange = operator != null && isRange(operator.trim());
+        boolean isRange = operator != null && isRange(operator);
         List<Object> converted = new ArrayList<>(snapshot.size());
         for (int i = 0; i < snapshot.size(); i++) {
             Target target = new Target(model, columns.get(i));
@@ -374,7 +374,6 @@ final class StoredMoments {
     }
 
     private static boolean isComparisonOperator(String operator) {
-        return isRange(operator) || "=".equals(operator) || "<>".equals(operator) || "!=".equals(operator)
-                || "<=>".equals(operator);
+        return isRange(operator) || "=".equals(operator) || "<>".equals(operator) || "!=".equals(operator);
     }
 }

@@ -162,6 +162,19 @@ class CursorConnectionTest {
     }
 
     @Test
+    void aCloseFailureThatIsNotARefusalStillGivesTheSessionBackAndIsRethrown() {
+        driver.cursorFailsToClose(DiwanDatabaseException.of(DiwanDatabaseErrorCode.NULL_BINDINGS, "not a refusal",
+                java.util.Collections.<String, Object>emptyMap()));
+        QueryCursor<Row> cursor = connection().cursor(SELECT);
+
+        DiwanDatabaseException thrown = assertThrows(DiwanDatabaseException.class, cursor::close);
+
+        assertEquals(DiwanDatabaseErrorCode.NULL_BINDINGS, thrown.errorCode());
+        assertEquals(0, driver.openCursors());
+        assertEquals(0, driver.openSessions());
+    }
+
+    @Test
     void aDriverWithoutCursorsIsReportedAndItsSessionGivenBack() {
         Connection connection = Connection.builder().name("plain").driver(new PlainDriver()).build();
 
@@ -306,8 +319,8 @@ class CursorConnectionTest {
         other.start();
         other.join();
 
-        assertEquals(Arrays.asList(DiwanDatabaseErrorCode.CURSOR_WRONG_THREAD, DiwanDatabaseErrorCode.CURSOR_WRONG_THREAD,
-                DiwanDatabaseErrorCode.CURSOR_WRONG_THREAD), refusals);
+        assertEquals(Arrays.asList(FakeDriver.TestCodes.CURSOR_WRONG_THREAD,
+                FakeDriver.TestCodes.CURSOR_WRONG_THREAD, FakeDriver.TestCodes.CURSOR_WRONG_THREAD), refusals);
         assertEquals(1, driver.openCursors());
         assertEquals(1, driver.openSessions());
         assertEquals(1L, rows.next().get("id"));

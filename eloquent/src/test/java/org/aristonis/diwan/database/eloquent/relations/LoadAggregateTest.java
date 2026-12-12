@@ -30,12 +30,12 @@ import org.aristonis.diwan.database.eloquent.relations.EagerLoadTest.TextUser;
 import org.aristonis.diwan.database.eloquent.relations.RelationExistenceTest.Category;
 import org.aristonis.diwan.database.eloquent.relations.RelationModels.Post;
 import org.aristonis.diwan.database.eloquent.relations.RelationModels.User;
-import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
 import org.aristonis.diwan.database.sqlite.SQLiteQuery;
 import org.aristonis.diwan.database.sqlite.SQLiteSchema;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.aristonis.diwan.database.eloquent.exception.EloquentErrorCode;
 
 /**
  * The collection's {@code load*} aggregate methods: one key-only
@@ -343,7 +343,7 @@ class LoadAggregateTest {
         ModelCollection<Model> collection = (ModelCollection<Model>) Access.eloquent()
                 .newCollection((EloquentBuilder) User.QUERY.on(db.db).query(), mixed);
 
-        assertCode(DiwanDatabaseErrorCode.MODEL_CLASS_MISMATCH, () -> collection.loadCount("posts"));
+        assertCode(EloquentErrorCode.MODEL_CLASS_MISMATCH, () -> collection.loadCount("posts"));
     }
 
     @Test

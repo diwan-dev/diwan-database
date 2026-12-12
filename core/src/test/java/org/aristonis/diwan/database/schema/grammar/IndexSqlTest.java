@@ -16,6 +16,15 @@ import org.junit.jupiter.api.Test;
 class IndexSqlTest {
 
     private static final SchemaGrammar GRAMMAR = new SchemaGrammar() {
+        @Override
+        public int maxIdentifierLength() {
+            return 63;
+        }
+
+        @Override
+        public int identifierLength(String name) {
+            return name.length();
+        }
     };
 
     private static Command command(List<IndexCondition> where, Map<String, String> orders,

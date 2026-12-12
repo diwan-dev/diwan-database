@@ -19,7 +19,7 @@ import org.aristonis.diwan.database.jdbc.DriverManagerDataSource;
 import org.aristonis.diwan.database.manager.ConnectionConfig;
 import org.aristonis.diwan.database.manager.Connector;
 import org.aristonis.diwan.database.exception.DatabaseConfigException;
-import org.aristonis.diwan.database.migrations.MigrationLock;
+import org.aristonis.diwan.database.manager.MigrationLock;
 import org.aristonis.diwan.database.query.QueryFactory;
 import org.aristonis.diwan.database.schema.Schema;
 
@@ -49,6 +49,9 @@ import org.aristonis.diwan.database.schema.Schema;
  * optional {@code migration_lock} option names that lock; connections that name the same lock wait
  * for each other. It defaults to {@link PostgresMigrationLock#DEFAULT_NAME}, and a blank value is
  * refused.
+ *
+ * <p>The connection is built with {@link PostgresDialect}, on the write and the read side, so the
+ * database is not detected from its product name.
  *
  * <p>Instances hold no state and are safe to share across threads.
  */
@@ -86,7 +89,8 @@ public final class PostgresConnector implements Connector {
         ConnectionBuilder builder = Connection.builder().name(config.name())
                 .dataSource(sourceOf(config, dataSource))
                 .tablePrefix(config.prefix()).strictTransactions(config.strictTransactions())
-                .threadBoundTransactions(config.threadBoundTransactions());
+                .threadBoundTransactions(config.threadBoundTransactions())
+                .dialect(PostgresDialect.INSTANCE);
         config.timeZone().ifPresent(builder::timeZone);
         config.readConfig().ifPresent(read -> builder.readDataSource(sourceOf(read, null)));
         return builder.build();

@@ -1,15 +1,14 @@
 // --- about start ---
 // desc: Runs migrations and rolls them back in batches.
-// outline: builder, run, fresh, rollback, rollbackSteps, rollbackBatch, reset, status
+// outline: builder, of, run, fresh, rollback, rollbackSteps, rollbackBatch, reset, status
 // --- about end ---
 package org.aristonis.diwan.database.migrations;
 
+import org.aristonis.diwan.database.manager.DatabaseManager;
+import org.aristonis.diwan.database.manager.MigrationLock;
 import org.aristonis.diwan.database.exception.internal.ConnectionErrors;
-import org.aristonis.diwan.database.exception.internal.MigrationErrors;
+import org.aristonis.diwan.database.migrations.internal.MigrationErrors;
 import org.aristonis.diwan.database.exception.DiwanDatabaseException;
-import org.aristonis.diwan.database.exception.MigrationChecksumException;
-import org.aristonis.diwan.database.exception.MigrationFailedException;
-import org.aristonis.diwan.database.exception.MissingMigrationsException;
 import org.aristonis.diwan.database.migrations.event.MigrationEvent;
 import org.aristonis.diwan.database.migrations.event.MigrationListener;
 import org.aristonis.diwan.database.migrations.event.MigrationsEvent;
@@ -29,7 +28,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.function.Supplier;
 import org.aristonis.diwan.database.LoggedQuery;
-import org.aristonis.diwan.database.exception.MigrationFailedException.Direction;
+import org.aristonis.diwan.database.migrations.MigrationFailedException.Direction;
 import org.aristonis.diwan.database.migrations.MigrationResult.Outcome;
 import org.aristonis.diwan.database.schema.Schema;
 
@@ -44,7 +43,7 @@ import org.aristonis.diwan.database.schema.Schema;
  * migrator.run();
  * }</pre>
  *
- * <p>Pending migrations run in name order. Each one runs in its own transaction when it asks for one
+ * <p>Pending migrations run in name order, compared with {@code String.compareTo} (UTF-16 code units). Each one runs in its own transaction when it asks for one
  * and the database can undo schema changes; when it runs on the connection that holds the
  * migrations table, its record is written in that same transaction, so the change and its record
  * are kept or undone together. Otherwise the record is written right after the migration; a crash
@@ -104,6 +103,30 @@ public final class Migrator {
      */
     public static Builder builder(Schema defaultSchema) {
         return new Builder(Objects.requireNonNull(defaultSchema, "defaultSchema"));
+    }
+
+    /**
+     * Starts building a migrator on a named connection of a manager, with that connector's lock
+     * when it has one.
+     *
+     * <p>The connection is also added under its own name, so a migration that names it through
+     * {@code Migration.connection()} runs there. The builder carries no listeners; add them with
+     * {@link Builder#listener(MigrationListener)}.
+     *
+     * @param manager the manager that builds the connection, never {@code null}
+     * @param name the connection name, never {@code null}
+     * @return the builder to add migrations to, never {@code null}
+     * @throws NullPointerException if an argument is {@code null}
+     * @throws DiwanDatabaseException with code {@code UNKNOWN_CONNECTION} if no connection has that name,
+     *     {@code NO_CONNECTOR_REGISTERED} if no connector matches its driver, or {@code MANAGER_CLOSED} if the
+     *     manager is closed
+     */
+    public static Builder of(DatabaseManager manager, String name) {
+        Objects.requireNonNull(manager, "manager");
+        Schema schema = manager.schema(Objects.requireNonNull(name, "name"));
+        Builder builder = builder(schema).connection(name, schema);
+        Optional<MigrationLock> lock = manager.migrationLock(name);
+        return lock.isPresent() ? builder.lock(lock.get()) : builder;
     }
 
     /**

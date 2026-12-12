@@ -19,11 +19,11 @@ import org.aristonis.diwan.database.eloquent.factory.Factory;
 import org.aristonis.diwan.database.eloquent.relations.BelongsTo;
 import org.aristonis.diwan.database.eloquent.relations.HasMany;
 import org.aristonis.diwan.database.eloquent.relations.RelationMap;
-import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
 import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.function.Executable;
+import org.aristonis.diwan.database.eloquent.exception.EloquentErrorCode;
 
 /** A factory refuses a composite-key model where it would bind one key value, before any insert. */
 class CompositeKeyFactoryGuardTest {
@@ -361,7 +361,7 @@ class CompositeKeyFactoryGuardTest {
         Factory<Book> book = booksWith("author_id", authors(), "price_id", prices());
 
         DiwanDatabaseException error = assertThrows(DiwanDatabaseException.class, book::raw);
-        assertEquals(DiwanDatabaseErrorCode.RAW_CANNOT_CREATE_RELATED, error.errorCode());
+        assertEquals(EloquentErrorCode.RAW_CANNOT_CREATE_RELATED, error.errorCode());
 
         assertTrue(error.getMessage().contains("use make() or create()"), error.getMessage());
         assertTrue(fake.calls.isEmpty(), fake.calls.toString());

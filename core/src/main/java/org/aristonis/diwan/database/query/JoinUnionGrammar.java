@@ -7,7 +7,6 @@
 package org.aristonis.diwan.database.query;
 
 import org.aristonis.diwan.database.Connection;
-import org.aristonis.diwan.database.Expression;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -306,21 +305,6 @@ abstract class JoinUnionGrammar extends WhereGrammar {
     protected String compileUpsert(Builder query, List<? extends Map<String, ?>> rows, List<String> uniqueBy,
             List<String> excluded, Map<String, ?> values) {
         throw unsupported("Upsert");
-    }
-
-    /**
-     * Writes {@code on conflict (unique columns) do update set ...}, or {@code do nothing} when
-     * there is nothing to set, for a database grammar to append to an insert.
-     *
-     * @param uniqueBy the columns of the unique index, never {@code null} or empty
-     * @param excluded the columns to take from the refused row, written
-     *     {@code "c" = "excluded"."c"}, never {@code null}
-     * @param values the columns to set to a given value, never {@code null}; an {@link Expression}
-     *     is written as given, anything else as {@code ?}
-     * @return the clause, never {@code null}
-     */
-    protected final String compileOnConflict(List<String> uniqueBy, List<String> excluded, Map<String, ?> values) {
-        return UpsertGrammar.onConflict(this, uniqueBy, excluded, values);
     }
 
     /**

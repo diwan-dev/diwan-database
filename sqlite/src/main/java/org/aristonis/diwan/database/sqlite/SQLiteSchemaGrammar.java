@@ -1,14 +1,11 @@
 // --- about start ---
 // desc: Writes SQLite schema SQL for tables, columns, indexes and foreign keys, and manages
 //   database files.
-// outline: compile, driverName, indexes, columns, foreignKeys, withoutForeignKeyConstraints,
-//   createDatabase, dropDatabaseIfExists
+// outline: compile, driverName, defaultSchemaName, indexes, columns, foreignKeys,
+//   withoutForeignKeyConstraints, createDatabase, dropDatabaseIfExists
 // --- about end ---
 package org.aristonis.diwan.database.sqlite;
 
-import org.aristonis.diwan.database.sqlite.SQLiteSqlTokens;
-import org.aristonis.diwan.database.sqlite.SQLiteTableRebuild;
-import org.aristonis.diwan.database.sqlite.SQLiteTableState;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashSet;
@@ -101,7 +98,7 @@ public class SQLiteSchemaGrammar extends SchemaGrammar {
     @Override
     public List<String> compile(Blueprint blueprint, Connection connection) {
         refuseOldGenerated(blueprint, connection);
-        refuseUncarriedRaw(blueprint);
+        SQLiteTableRebuild.refuseUncarriedRaw(blueprint);
         if (blueprint.isCreating() || !hasAny(blueprint, STATEFUL) && !hasRebuildingAdd(blueprint)) {
             return super.compile(blueprint, connection);
         }
@@ -117,6 +114,16 @@ public class SQLiteSchemaGrammar extends SchemaGrammar {
     @Override
     public String driverName() {
         return "sqlite";
+    }
+
+    /**
+     * {@inheritDoc}
+     *
+     * @return {@code "main"}, the schema of the main database file
+     */
+    @Override
+    public String defaultSchemaName(Connection connection) {
+        return "main";
     }
 
     /**
@@ -492,6 +499,16 @@ public class SQLiteSchemaGrammar extends SchemaGrammar {
     /**
      * {@inheritDoc}
      *
+     * @return the number of code points in the name
+     */
+    @Override
+    public int identifierLength(String name) {
+        return name.codePointCount(0, name.length());
+    }
+
+    /**
+     * {@inheritDoc}
+     *
      * @return the SQLite type for the column; an enum is {@code varchar} with a check on its
      *     values, and {@code set} is refused, since SQLite has nothing like it
      */
@@ -611,28 +628,6 @@ public class SQLiteSchemaGrammar extends SchemaGrammar {
     private static void appendChecks(StringBuilder sql, ColumnDefinition column) {
         for (String check : column.checks()) {
             sql.append(" check (").append(check).append(')');
-        }
-    }
-
-    // The rebuild can carry only what it reads back; a raw column with COLLATE would make the table
-    // unchangeable later, and on an existing table the guards for generated columns and checks
-    // cannot see inside raw text, so those belong in the builder's own methods.
-    private static void refuseUncarriedRaw(Blueprint blueprint) {
-        for (ColumnDefinition column : blueprint.columns()) {
-            if (column.type() != ColumnType.RAW) {
-                continue;
-            }
-            List<SQLiteSqlTokens.Token> tokens = SQLiteSqlTokens.tokenize(column.rawDefinition().orElse(""));
-            if (SQLiteSqlTokens.hasWord(tokens, "collate")) {
-                throw SqliteErrors.unsupportedSchemaChange("Raw column " + column.name() + " has a COLLATE clause,"
-                        + " which a SQLite table rebuild cannot carry over", blueprint.table());
-            }
-            if (!blueprint.isCreating() && (SQLiteSqlTokens.hasWord(tokens, "as")
-                    || SQLiteSqlTokens.hasWord(tokens, "check") || SQLiteSqlTokens.hasWord(tokens, "generated"))) {
-                throw SqliteErrors.unsupportedSchemaChange("Raw column " + column.name() + " on an existing table"
-                        + " cannot hold a check or generated expression; use check(), virtualAs() or storedAs()",
-                        blueprint.table());
-            }
         }
     }
 
@@ -756,12 +751,13 @@ public class SQLiteSchemaGrammar extends SchemaGrammar {
     }
 
     /**
-     * Creates the database file, empty or copied from the template file; the strategy is ignored.
+     * Creates the database file, empty or copied from the template file.
      *
      * @param connection unused: a SQLite database is a file, so no statement runs
      * @param name the path of the new file
      * @param template the path of the file to copy, or {@code null} for an empty database
-     * @param strategy ignored
+     * @param strategy {@code null} or the standard file copy, which is a file copy here; the core guard
+     *     refuses any other strategy first
      * @throws DiwanDatabaseException with code {@code IN_MEMORY_DATABASE_HAS_NO_FILE} if the name is an
      *     in-memory spelling, {@code INVALID_FILE_PATH} if it is not a path, or
      *     {@code TEMPLATE_FILE_NOT_FOUND} if the template is missing

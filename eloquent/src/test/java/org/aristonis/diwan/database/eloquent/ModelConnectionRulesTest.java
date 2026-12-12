@@ -15,7 +15,7 @@ import java.util.List;
 import org.aristonis.diwan.database.manager.ConnectionConfig;
 import org.aristonis.diwan.database.manager.DatabaseConfig;
 import org.aristonis.diwan.database.manager.DatabaseManager;
-import org.aristonis.diwan.database.sqlite.SQLiteConnector;
+import org.aristonis.diwan.database.sqlite.jdbc.SQLiteConnector;
 import org.junit.jupiter.api.Test;
 
 /** Models on a second named connection, behind a table prefix, and without a primary key. */

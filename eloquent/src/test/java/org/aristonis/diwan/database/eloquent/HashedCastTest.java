@@ -22,10 +22,10 @@ import org.aristonis.diwan.database.eloquent.casts.AttributeHasher;
 import org.aristonis.diwan.database.eloquent.casts.Cast;
 import org.aristonis.diwan.database.eloquent.casts.Casts;
 import org.aristonis.diwan.database.eloquent.exception.InvalidCastException;
-import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
 import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.aristonis.diwan.database.eloquent.exception.EloquentErrorCode;
 
 /** The hashed cast on a model: the hook, null handling, strings only, storage, serialization and failures. */
 class HashedCastTest {
@@ -209,7 +209,7 @@ class HashedCastTest {
                     () -> vault.setAttribute("password", value), value.getClass().getName());
 
             assertHashedFailure(e, "password");
-            assertEquals(DiwanDatabaseErrorCode.CAST_FAILED, e.errorCode());
+            assertEquals(EloquentErrorCode.CAST_FAILED, e.errorCode());
             assertTrue(e.getMessage().contains(value.getClass().getName()), e.getMessage());
             assertNoLeak(e, "424242");
             assertEquals(0, fake.hashCalls);
@@ -225,7 +225,7 @@ class HashedCastTest {
         DiwanDatabaseException e = assertThrows(DiwanDatabaseException.class,
                 () -> bare.setAttribute("password", 424242));
 
-        assertEquals(DiwanDatabaseErrorCode.CAST_HOOK_MISSING, e.errorCode());
+        assertEquals(EloquentErrorCode.CAST_HOOK_MISSING, e.errorCode());
     }
 
     @Test
@@ -291,7 +291,7 @@ class HashedCastTest {
                 () -> vault.setAttribute("password", hash), label);
 
         assertHashedFailure(e, "password");
-        assertEquals(DiwanDatabaseErrorCode.CAST_FAILED, e.errorCode());
+        assertEquals(EloquentErrorCode.CAST_FAILED, e.errorCode());
         assertTrue(e.getMessage().endsWith(": Could not verify the hashed value's configuration."), label);
         assertNoLeak(e, hash);
         assertEquals(original, vault.getRawAttribute("password"), label);
@@ -339,7 +339,7 @@ class HashedCastTest {
         DiwanDatabaseException e = assertThrows(DiwanDatabaseException.class,
                 () -> bare.setAttribute("password", PLAIN));
 
-        assertEquals(DiwanDatabaseErrorCode.CAST_HOOK_MISSING, e.errorCode());
+        assertEquals(EloquentErrorCode.CAST_HOOK_MISSING, e.errorCode());
         assertEquals("diwan.database.CAST_HOOK_MISSING: Model [" + Bare.class.getName()
                 + "] has no attribute hasher for hashed attribute [password]; override attributeHasher()",
                 e.getMessage());
@@ -395,7 +395,7 @@ class HashedCastTest {
                 () -> vault.setAttribute("password", PLAIN));
 
         assertHashedFailure(e, "password");
-        assertEquals(DiwanDatabaseErrorCode.CAST_FAILED, e.errorCode());
+        assertEquals(EloquentErrorCode.CAST_FAILED, e.errorCode());
         assertTrue(e.getMessage().endsWith(": Hasher returned null"), e.getMessage());
         assertFalse(vault.getAttributes().containsKey("password"));
     }

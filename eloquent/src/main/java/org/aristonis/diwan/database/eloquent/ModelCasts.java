@@ -24,8 +24,8 @@ import org.aristonis.diwan.database.eloquent.casts.Casts;
 import org.aristonis.diwan.database.eloquent.exception.InvalidCastException;
 import org.aristonis.diwan.database.eloquent.exception.JsonException;
 import org.aristonis.diwan.database.eloquent.internal.ClassCache;
-import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
 import org.aristonis.diwan.database.exception.DiwanDatabaseException;
+import org.aristonis.diwan.database.eloquent.exception.EloquentErrorCode;
 
 /**
  * The cast layer of {@link Model}: applies the casts from {@link #casts()} when attributes are
@@ -402,7 +402,7 @@ abstract class ModelCasts extends ModelAttributes {
         if (failure instanceof DiwanDatabaseException && !(failure instanceof JsonException)) {
             return failure;
         }
-        return new InvalidCastException(DiwanDatabaseErrorCode.CAST_FAILED, getClass(), key,
+        return new InvalidCastException(EloquentErrorCode.CAST_FAILED, getClass(), key,
                 Casts.typeName(cast), failure);
     }
 
@@ -445,10 +445,10 @@ abstract class ModelCasts extends ModelAttributes {
             return Casts.resolve(cast);
         } catch (DiwanDatabaseException e) {
             // Only a bad definition is wrapped; any other failure from a user cast reaches the caller as thrown.
-            if (e.errorCode() != DiwanDatabaseErrorCode.INVALID_CAST_DEFINITION) {
+            if (e.errorCode() != EloquentErrorCode.INVALID_CAST_DEFINITION) {
                 throw e;
             }
-            throw new InvalidCastException(DiwanDatabaseErrorCode.CAST_FAILED, getClass(), key,
+            throw new InvalidCastException(EloquentErrorCode.CAST_FAILED, getClass(), key,
                     specOf(cast), e);
         }
     }
@@ -468,7 +468,7 @@ abstract class ModelCasts extends ModelAttributes {
         try {
             declared = Objects.requireNonNull(casts(), "casts");
         } catch (IllegalArgumentException e) {
-            throw new InvalidCastException(DiwanDatabaseErrorCode.CAST_FAILED, getClass(), ALL_CASTS,
+            throw new InvalidCastException(EloquentErrorCode.CAST_FAILED, getClass(), ALL_CASTS,
                     "casts()", e);
         }
         Map<String, Cast<?>> resolved = new LinkedHashMap<>();
@@ -478,10 +478,10 @@ abstract class ModelCasts extends ModelAttributes {
             try {
                 resolved.put(key, Casts.resolve(cast));
             } catch (DiwanDatabaseException e) {
-                if (e.errorCode() != DiwanDatabaseErrorCode.INVALID_CAST_DEFINITION) {
+                if (e.errorCode() != EloquentErrorCode.INVALID_CAST_DEFINITION) {
                     throw e;
                 }
-                throw new InvalidCastException(DiwanDatabaseErrorCode.CAST_FAILED, getClass(), key,
+                throw new InvalidCastException(EloquentErrorCode.CAST_FAILED, getClass(), key,
                     specOf(cast), e);
             }
         }

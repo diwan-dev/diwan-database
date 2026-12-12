@@ -17,8 +17,8 @@ import java.util.Collections;
 import java.util.Locale;
 import java.util.Map;
 import org.aristonis.diwan.database.eloquent.exception.InvalidCastException;
-import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
 import org.junit.jupiter.api.Test;
+import org.aristonis.diwan.database.eloquent.exception.EloquentErrorCode;
 
 class StrictDecimalCastTest {
 
@@ -94,12 +94,12 @@ class StrictDecimalCastTest {
 
     @Test
     void badDeclaration() {
-        assertCode(DiwanDatabaseErrorCode.INVALID_CAST_DEFINITION, () -> Casts.decimal(2, 3));
-        assertCode(DiwanDatabaseErrorCode.INVALID_CAST_DEFINITION, () -> Casts.decimal(0, 0));
-        assertCode(DiwanDatabaseErrorCode.INVALID_CAST_DEFINITION, () -> Casts.decimal(1001, 2));
-        assertCode(DiwanDatabaseErrorCode.INVALID_CAST_DEFINITION, () -> Casts.decimal(40, 31));
-        assertCode(DiwanDatabaseErrorCode.INVALID_CAST_DEFINITION, () -> Casts.decimal(12, -1));
-        assertCode(DiwanDatabaseErrorCode.INVALID_CAST_DEFINITION, () -> Casts.decimal(12, 2, null));
+        assertCode(EloquentErrorCode.INVALID_CAST_DEFINITION, () -> Casts.decimal(2, 3));
+        assertCode(EloquentErrorCode.INVALID_CAST_DEFINITION, () -> Casts.decimal(0, 0));
+        assertCode(EloquentErrorCode.INVALID_CAST_DEFINITION, () -> Casts.decimal(1001, 2));
+        assertCode(EloquentErrorCode.INVALID_CAST_DEFINITION, () -> Casts.decimal(40, 31));
+        assertCode(EloquentErrorCode.INVALID_CAST_DEFINITION, () -> Casts.decimal(12, -1));
+        assertCode(EloquentErrorCode.INVALID_CAST_DEFINITION, () -> Casts.decimal(12, 2, null));
     }
 
     @Test
@@ -114,9 +114,9 @@ class StrictDecimalCastTest {
         assertEquals("decimal:12,2,HALF_EVEN", ((StrictDecimalCast) lower).name());
         assertTrue(legacy instanceof DecimalCast);
         assertEquals("2.35", ((DecimalCast) legacy).set(null, KEY, "2.345", NO_ATTRIBUTES));
-        assertCode(DiwanDatabaseErrorCode.INVALID_CAST_DEFINITION, () -> CastSpecParser.parse("decimal:12,2,SIDEWAYS"));
-        assertCode(DiwanDatabaseErrorCode.INVALID_CAST_DEFINITION, () -> CastSpecParser.parse("decimal:1,2,3,4"));
-        assertCode(DiwanDatabaseErrorCode.INVALID_CAST_DEFINITION, () -> CastSpecParser.parse("decimal:a,b"));
+        assertCode(EloquentErrorCode.INVALID_CAST_DEFINITION, () -> CastSpecParser.parse("decimal:12,2,SIDEWAYS"));
+        assertCode(EloquentErrorCode.INVALID_CAST_DEFINITION, () -> CastSpecParser.parse("decimal:1,2,3,4"));
+        assertCode(EloquentErrorCode.INVALID_CAST_DEFINITION, () -> CastSpecParser.parse("decimal:a,b"));
     }
 
     @Test

@@ -6,7 +6,6 @@ package org.aristonis.diwan.database.query;
 
 import java.util.List;
 import java.util.Objects;
-import java.util.Optional;
 import org.aristonis.diwan.database.Connection;
 import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 
@@ -460,17 +459,8 @@ abstract class DateWheres extends RangeWheres {
             String conjunction) {
         Objects.requireNonNull(column, "column");
         Objects.requireNonNull(operator, "operator");
-        Clauses.checkNullOperator(operator, value);
-        String checkedOperator = operator;
-        Object checkedValue = value;
-        Optional<String> canonical = Clauses.canonicalOperator(operator, grammar);
-        if (canonical.isPresent()) {
-            checkedOperator = canonical.get();
-        } else {
-            checkedValue = operator;
-            checkedOperator = "=";
-        }
-        Object formatted = Clauses.datePart(part, Clauses.checkValue(checkedValue));
+        String checkedOperator = Clauses.checkedOperator(operator, value, grammar);
+        Object formatted = Clauses.datePart(part, Clauses.checkValue(value));
         wheres.add(new Where.DateBased(conjunction, part, column, checkedOperator, formatted));
         return bindUnlessExpression(formatted, BindingType.WHERE);
     }
@@ -479,7 +469,7 @@ abstract class DateWheres extends RangeWheres {
             String inner) {
         Objects.requireNonNull(columns, "columns");
         Objects.requireNonNull(operator, "operator");
-        Clauses.checkNullOperator(operator, value);
+        Clauses.checkedOperator(operator, value, grammar);
         return whereNested(query -> {
             for (String column : columns) {
                 query.addWhere(column, operator, value, inner);

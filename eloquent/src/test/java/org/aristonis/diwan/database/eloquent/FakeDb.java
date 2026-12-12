@@ -163,6 +163,16 @@ final class FakeDb {
         Grammar() {
             super("");
         }
+
+        @Override
+        public int eagerKeyChunkSize() {
+            return 900;
+        }
+
+        @Override
+        public int inlineKeyChunkSize() {
+            return 20_000;
+        }
     }
 
     /** Runs the insert through the connection, then answers the next scripted id. */

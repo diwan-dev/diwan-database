@@ -6,7 +6,6 @@ package org.aristonis.diwan.database.sqlite;
 
 import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
 import org.aristonis.diwan.database.exception.DiwanDatabaseException;
-import org.aristonis.diwan.database.sqlite.SQLiteSqlTokens;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -164,10 +163,10 @@ class SQLiteEnumRebuildTest {
         assertEquals("c", tokens.get(4).text);
         assertEquals("it's", tokens.get(7).text);
         assertEquals("q\"r", tokens.get(8).text);
-        assertEquals(DiwanDatabaseErrorCode.MALFORMED_TABLE_DEFINITION,
+        assertEquals(SqliteErrorCode.MALFORMED_TABLE_DEFINITION,
                 assertThrows(DiwanDatabaseException.class,
                         () -> SQLiteSqlTokens.tokenize("create table 'open")).errorCode());
-        assertEquals(DiwanDatabaseErrorCode.MALFORMED_TABLE_DEFINITION,
+        assertEquals(SqliteErrorCode.MALFORMED_TABLE_DEFINITION,
                 assertThrows(DiwanDatabaseException.class,
                 () -> SQLiteSqlTokens.parts(SQLiteSqlTokens.tokenize("create table t"))).errorCode());
     }

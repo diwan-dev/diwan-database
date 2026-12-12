@@ -6,7 +6,7 @@ package org.aristonis.diwan.database.eloquent;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
-import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
+import org.aristonis.diwan.contracts.error.ErrorCode;
 import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.junit.jupiter.api.function.Executable;
 
@@ -23,7 +23,7 @@ public final class ErrorAsserts {
      * @param call the call that must throw
      * @return the thrown error, for further checks
      */
-    public static DiwanDatabaseException assertCode(DiwanDatabaseErrorCode code, Executable call) {
+    public static DiwanDatabaseException assertCode(ErrorCode code, Executable call) {
         DiwanDatabaseException failure = assertThrows(DiwanDatabaseException.class, call);
 
         assertEquals(code, failure.errorCode());

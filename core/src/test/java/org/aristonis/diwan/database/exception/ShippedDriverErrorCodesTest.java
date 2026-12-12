@@ -1,5 +1,5 @@
 // --- about start ---
-// desc: Tests that the driver error code enum matches the shipped driver code file, in order.
+// desc: Tests that the driver error code enum keeps every code of its shipped driver code file.
 // --- about end ---
 package org.aristonis.diwan.database.exception;
 
@@ -17,6 +17,7 @@ import java.util.EnumSet;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import org.aristonis.diwan.contracts.testing.ErrorCodePin;
 import org.aristonis.diwan.database.driver.DiwanErrorCodes;
 import org.aristonis.diwan.database.driver.DriverFailureKind;
 import org.junit.jupiter.api.Test;
@@ -26,18 +27,12 @@ class ShippedDriverErrorCodesTest {
     private static final String RESOURCE =
             "/org/aristonis/diwan/database/exception/shipped-driver-codes.txt";
     private static final String COMMENT_PREFIX = "#";
-    private static final String NO_KEYS = "-";
 
     @Test
-    void enumMatchesTheShippedFileInOrder() throws IOException {
-        List<String> shipped = readShipped();
-
-        List<String> actual = new ArrayList<>();
-        for (DiwanDatabaseDriverErrorCode code : DiwanDatabaseDriverErrorCode.values()) {
-            actual.add(line(code));
-        }
-
-        assertEquals(shipped, actual);
+    void enumKeepsEveryShippedCode() {
+        new ErrorCodePin(ShippedDriverErrorCodesTest::pin, RESOURCE, DiwanDatabaseDriverErrorCode.class)
+                .withColumn("dwnCode", code -> ((DiwanDatabaseDriverErrorCode) code).dwnCode())
+                .verifyAll();
     }
 
     @Test
@@ -58,9 +53,8 @@ class ShippedDriverErrorCodesTest {
         assertEquals(inTable, inFile);
     }
 
-    private static String line(DiwanDatabaseDriverErrorCode code) {
-        String keys = code.contextKeys().isEmpty() ? NO_KEYS : String.join(",", code.contextKeys());
-        return code.code() + " " + code.kind().name() + " " + keys + " " + code.dwnCode();
+    private static InputStream pin() {
+        return ShippedDriverErrorCodesTest.class.getResourceAsStream(RESOURCE);
     }
 
     private static List<String> readShipped() throws IOException {

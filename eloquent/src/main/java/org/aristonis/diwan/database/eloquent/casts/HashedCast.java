@@ -6,7 +6,7 @@ package org.aristonis.diwan.database.eloquent.casts;
 
 import java.util.Map;
 import org.aristonis.diwan.database.eloquent.Model;
-import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
+import org.aristonis.diwan.database.eloquent.exception.EloquentErrorCode;
 
 /**
  * The {@code hashed} cast: a string stored as the text the model's {@link AttributeHasher}
@@ -39,7 +39,7 @@ final class HashedCast implements Cast<Object> {
                 model == null ? null : model.getAttributeHasher(),
                 model, key, "attribute hasher", CAST_NAME, "attributeHasher");
         if (!(value instanceof String)) {
-            throw PrimitiveCasts.invalid(DiwanDatabaseErrorCode.CAST_FAILED, model, key, CAST_NAME,
+            throw PrimitiveCasts.invalid(EloquentErrorCode.CAST_FAILED, model, key, CAST_NAME,
                     "hashed attribute accepts a String, got " + value.getClass().getName());
         }
         String text = (String) value;
@@ -47,7 +47,7 @@ final class HashedCast implements Cast<Object> {
             return CastHooks.requireResult(hasher.hash(text), model, key, "Hasher", CAST_NAME);
         }
         if (!hasher.isCurrent(text)) {
-            throw PrimitiveCasts.invalid(DiwanDatabaseErrorCode.CAST_FAILED, model, key, CAST_NAME, NOT_CURRENT);
+            throw PrimitiveCasts.invalid(EloquentErrorCode.CAST_FAILED, model, key, CAST_NAME, NOT_CURRENT);
         }
         return text;
     }

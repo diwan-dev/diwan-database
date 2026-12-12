@@ -4,17 +4,17 @@
 package org.aristonis.diwan.database.pgsql;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import org.aristonis.diwan.database.migrations.MigrationErrorCode;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.Collections;
 import java.util.Optional;
 import org.aristonis.diwan.database.Connection;
-import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
 import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.aristonis.diwan.database.migrations.Migration;
 import org.aristonis.diwan.database.migrations.MigrationChecksum;
-import org.aristonis.diwan.database.exception.MigrationChecksumException;
+import org.aristonis.diwan.database.migrations.MigrationChecksumException;
 import org.aristonis.diwan.database.migrations.Migrator;
 import org.aristonis.diwan.database.pgsql.fixtures.PostgresServer;
 import org.aristonis.diwan.database.schema.Schema;
@@ -99,7 +99,7 @@ class PostgresMigrationChecksumTest {
         Migrator migrator = migrator(db, database, migration("2026_01_a", "a", "v1"));
 
         DiwanDatabaseException failure = assertThrows(DiwanDatabaseException.class, migrator::run);
-        assertEquals(DiwanDatabaseErrorCode.MIGRATIONS_TABLE_OUTDATED, failure.errorCode());
+        assertEquals(MigrationErrorCode.MIGRATIONS_TABLE_OUTDATED, failure.errorCode());
 
         assertTrue(failure.getMessage().contains("alter table migrations add column checksum varchar(64)"),
                 failure.getMessage());

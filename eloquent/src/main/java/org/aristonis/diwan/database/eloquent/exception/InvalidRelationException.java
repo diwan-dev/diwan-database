@@ -5,7 +5,6 @@
 package org.aristonis.diwan.database.eloquent.exception;
 
 import org.aristonis.diwan.database.Internal;
-import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
 import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -72,7 +71,7 @@ public final class InvalidRelationException extends DiwanDatabaseException {
      */
     @Internal
     public InvalidRelationException(Class<?> modelClass, String relation, String reason, Throwable cause) {
-        super(DiwanDatabaseErrorCode.INVALID_RELATION,
+        super(EloquentErrorCode.INVALID_RELATION,
                 message(Objects.requireNonNull(modelClass, "modelClass"), relation,
                         Objects.requireNonNull(reason, "reason")),
                 context(modelClass), cause);

@@ -1,6 +1,6 @@
 # Seeders
 
-A seeder fills tables with starting or test data. A `DatabaseManager` runs a root seeder, and that
+A seeder fills tables with starting or test data. `Seeding.run(manager, ...)` runs a root seeder on a `DatabaseManager`, and that
 seeder can call others.
 
 ```java
@@ -18,7 +18,7 @@ public final class DatabaseSeeder extends Seeder {
     }
 }
 
-db.seed(DatabaseSeeder::new);
+Seeding.run(db, DatabaseSeeder::new);
 ```
 
 A seeder is created by a supplier, `UserSeeder::new`. Nothing looks a class up by name, so it works
@@ -77,7 +77,7 @@ SeedOptions options = SeedOptions.defaults().listener(new SeederListener() {
         log.info("{} done in {} ms", seeder.getSimpleName(), elapsed.toMillis());
     }
 });
-db.seed(DatabaseSeeder::new, options);
+Seeding.run(db, DatabaseSeeder::new, options);
 ```
 
 `started(Class)`, `finished(Class, Duration)` and `failed(Class, Throwable)` are the events. A
@@ -87,7 +87,7 @@ seeder called with `callSilent` produces none, and neither does a `callOnce` tha
 ## Seeding in a transaction
 
 ```java
-db.seed(DatabaseSeeder::new, SeedOptions.defaults().inTransaction(true));
+Seeding.run(db, DatabaseSeeder::new, SeedOptions.defaults().inTransaction(true));
 ```
 
 By default the seed is not wrapped in a transaction, so rows written before a
@@ -102,7 +102,7 @@ Seeding many models can fire listeners you do not want, such as an audit log. Wr
 seeder:
 
 ```java
-db.seed(ModelSeeding.withoutModelEvents(DatabaseSeeder::new));
+Seeding.run(db, ModelSeeding.withoutModelEvents(DatabaseSeeder::new));
 ```
 
 `ModelSeeding.withoutModelEvents` returns a supplier of a seeder that runs the wrapped one inside

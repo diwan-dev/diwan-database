@@ -14,8 +14,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.Collections;
 import java.util.Map;
-import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
 import org.junit.jupiter.api.Test;
+import org.aristonis.diwan.database.eloquent.exception.EloquentErrorCode;
 
 class EnumCastTest {
 
@@ -116,12 +116,12 @@ class EnumCastTest {
 
     @Test
     void duplicateValueTextRejected() {
-        assertCode(DiwanDatabaseErrorCode.INVALID_CAST_DEFINITION, () -> new EnumCast(Clash.class));
+        assertCode(EloquentErrorCode.INVALID_CAST_DEFINITION, () -> new EnumCast(Clash.class));
     }
 
     @Test
     void nonEnumTypeRejected() {
-        assertCode(DiwanDatabaseErrorCode.INVALID_CAST_DEFINITION, () -> new EnumCast(String.class));
+        assertCode(EloquentErrorCode.INVALID_CAST_DEFINITION, () -> new EnumCast(String.class));
     }
 
     @Test

@@ -1,6 +1,7 @@
 // --- about start ---
 // desc: Holds the quoting, literal and column-type hooks of the schema grammar layers.
-// outline: driverName, maxIdentifierLength, column, type, wrap, wrapTable, literal, columnize
+// outline: driverName, maxIdentifierLength, identifierLength, column, type, wrap, wrapTable,
+//   literal, columnize
 // --- about end ---
 package org.aristonis.diwan.database.schema.grammar;
 
@@ -22,9 +23,6 @@ import org.aristonis.diwan.database.schema.ColumnDefinition;
  */
 abstract class SchemaTypes {
 
-    /** Longest identifier PostgreSQL keeps whole; a safe default for most databases. */
-    private static final int DEFAULT_MAX_IDENTIFIER_LENGTH = 63;
-
     /** Creates the base of a grammar. */
     protected SchemaTypes() {
     }
@@ -44,15 +42,20 @@ abstract class SchemaTypes {
     }
 
     /**
-     * Returns the longest identifier the database keeps whole.
+     * Returns the longest identifier the database keeps whole, in the unit {@code identifierLength}
+     * counts.
      *
-     * @implSpec The base returns 63, PostgreSQL's limit.
-     *
-     * @return the length in characters
+     * @return the longest length the database keeps whole
      */
-    public int maxIdentifierLength() {
-        return DEFAULT_MAX_IDENTIFIER_LENGTH;
-    }
+    public abstract int maxIdentifierLength();
+
+    /**
+     * Returns the length of a name as the database counts it.
+     *
+     * @param name the identifier, never {@code null}
+     * @return the length of the name in the database's unit
+     */
+    public abstract int identifierLength(String name);
 
     /**
      * Returns the SQL for a column: its quoted name, type and modifiers.

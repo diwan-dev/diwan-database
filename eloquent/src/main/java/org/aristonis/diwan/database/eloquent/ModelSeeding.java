@@ -26,7 +26,7 @@ public final class ModelSeeding {
      * <p>The mute covers the calling thread only, as for {@link Model#withoutEvents(Runnable)}, and
      * it ends when the seeder returns or throws. Seeders the wrapped seeder calls run inside the
      * mute. Pass the result wherever a seeder supplier is accepted, for example
-     * {@code manager.seed(ModelSeeding.withoutModelEvents(UserSeeder::new))}.
+     * {@code Seeding.run(manager, ModelSeeding.withoutModelEvents(UserSeeder::new))}.
      *
      * @param seeder the supplier of the seeder to wrap, never {@code null}
      * @return a supplier of a seeder that runs {@code seeder} with model events silenced, never

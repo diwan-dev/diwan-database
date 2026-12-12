@@ -30,7 +30,7 @@ class ChecksBlueprintTest {
         ColumnDefinition total = table.decimal("total", 12, 2).storedAs("qty * price");
         ColumnDefinition label = table.string("label").virtualAs("upper(name)");
 
-        table.prepare(63);
+        table.prepare(63, String::length);
 
         assertEquals(Arrays.asList("amount <> 0", "amount < 1000000"), amount.checks());
         assertEquals("qty * price", total.storedAs().get());
@@ -45,7 +45,7 @@ class ChecksBlueprintTest {
         table.check("entries_side_check", "side in ('debit', 'credit')");
         table.dropCheck("old_check");
 
-        table.prepare(63);
+        table.prepare(63, String::length);
 
         Command check = table.commands().get(0);
         assertEquals(Command.CHECK, check.name());
@@ -67,7 +67,7 @@ class ChecksBlueprintTest {
         table.check("pct_range").column("pct").between(0, 100);
         table.check("code_size").column("code").length(1, 64);
 
-        table.prepare(63);
+        table.prepare(63, String::length);
 
         assertEquals(5, table.commands().size());
         String[] names = {"amount_positive", "side_known", "note_filled", "pct_range", "code_size"};
@@ -87,7 +87,7 @@ class ChecksBlueprintTest {
         table.check("amount_positive").column("amount").greaterThan(0);
         table.dropCheck("amount_positive");
 
-        table.prepare(63);
+        table.prepare(63, String::length);
 
         assertEquals(Command.CHECK, table.commands().get(0).name());
         assertEquals(Command.DROP_CHECK, table.commands().get(1).name());
@@ -182,7 +182,7 @@ class ChecksBlueprintTest {
         Blueprint table = existing();
         assertCode(DiwanDatabaseErrorCode.INVALID_CHECK_DEFINITION, () -> table.check("a").column("x").between(10, 1));
 
-        table.prepare(63);
+        table.prepare(63, String::length);
 
         assertTrue(table.commands().isEmpty());
     }
@@ -211,7 +211,7 @@ class ChecksBlueprintTest {
         withPrimary.integer("a").primary().storedAs("1");
 
         for (Blueprint table : Arrays.asList(both, withDefault, withCurrent, withIncrement, withPrimary)) {
-            assertCode(DiwanDatabaseErrorCode.INVALID_COLUMN_DEFINITION, () -> table.prepare(63));
+            assertCode(DiwanDatabaseErrorCode.INVALID_COLUMN_DEFINITION, () -> table.prepare(63, String::length));
         }
     }
 
@@ -228,10 +228,19 @@ class ChecksBlueprintTest {
     @Test
     void aGrammarThatCannotWriteChecksRefusesThemInsteadOfDroppingThem() {
         SchemaGrammar grammar = new SchemaGrammar() {
+            @Override
+            public int maxIdentifierLength() {
+                return 63;
+            }
+
+            @Override
+            public int identifierLength(String name) {
+                return name.length();
+            }
         };
         Blueprint table = creating();
         table.integer("a").check("a > 0");
-        table.prepare(63);
+        table.prepare(63, String::length);
 
         assertCode(DiwanDatabaseErrorCode.UNSUPPORTED_BY_DRIVER, () -> grammar.compile(table, unusedConnection()));
     }
@@ -246,6 +255,15 @@ class ChecksBlueprintTest {
     @Test
     void theBaseGrammarNamesNoDatabase() {
         SchemaGrammar grammar = new SchemaGrammar() {
+            @Override
+            public int maxIdentifierLength() {
+                return 63;
+            }
+
+            @Override
+            public int identifierLength(String name) {
+                return name.length();
+            }
         };
 
         assertCode(DiwanDatabaseErrorCode.UNSUPPORTED_BY_DRIVER, grammar::driverName);

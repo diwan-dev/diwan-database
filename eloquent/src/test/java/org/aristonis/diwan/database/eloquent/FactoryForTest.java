@@ -18,11 +18,11 @@ import org.aristonis.diwan.database.eloquent.relations.BelongsTo;
 import org.aristonis.diwan.database.eloquent.relations.MorphMap;
 import org.aristonis.diwan.database.eloquent.relations.MorphTo;
 import org.aristonis.diwan.database.eloquent.relations.RelationMap;
-import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
 import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.aristonis.diwan.database.eloquent.exception.EloquentErrorCode;
 
 /** Factory forParent: the owner key, and the type for a morph-to, written from a created or given parent. */
 class FactoryForTest {
@@ -263,7 +263,7 @@ class FactoryForTest {
     void anUnsavedModelParentThrowsModelNotPersisted() {
         Author unsaved = authors().make();
 
-        assertEquals(DiwanDatabaseErrorCode.MODEL_NOT_PERSISTED,
+        assertEquals(EloquentErrorCode.MODEL_NOT_PERSISTED,
                 assertThrows(DiwanDatabaseException.class, () -> posts().forParent(unsaved, "author").create()).errorCode());
         assertEquals(0L, count("posts"));
     }

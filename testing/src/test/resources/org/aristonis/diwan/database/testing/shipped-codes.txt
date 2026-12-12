@@ -1,0 +1,23 @@
+# Every code shipped in a release. A shipped code never changes or goes away.
+# Add new codes at the end.
+diwan.database.OPTION_NOT_APPLICABLE USAGE -
+diwan.database.PARALLEL_RUN_UNSUPPORTED USAGE -
+diwan.database.MIGRATION_LIST_CONFLICT USAGE connection
+diwan.database.TEMPLATE_OPTIONS_CONFLICT USAGE template
+diwan.database.TEMPLATE_DIRECTORY_REQUIRED USAGE -
+diwan.database.TEMPLATE_DRIVER_UNSUPPORTED USAGE driver
+diwan.database.TEMPLATE_PROVIDER_CONFLICT CONFIG driver,providers
+diwan.database.TEMPLATE_PROVIDER_FAILED CONFIG provider
+diwan.database.INVALID_COPY_NUMBER USAGE -
+diwan.database.INVALID_RUN_ID USAGE -
+diwan.database.UNSAFE_DATABASE_NAME INTERNAL -
+diwan.database.PER_DATABASE_RETURNED_NULL USAGE database
+diwan.database.PER_DATABASE_WRONG_PATH USAGE -
+diwan.database.COPY_OUTSIDE_TEMPLATE_DIRECTORY USAGE -
+diwan.database.TEMPLATE_FILE_FAILED ENVIRONMENT -
+diwan.database.TEMPLATE_LOCK_FAILED ENVIRONMENT -
+diwan.database.ROLE_CANNOT_CREATE_DATABASE CONFIG -
+diwan.database.TEMPLATE_IN_USE USAGE -
+diwan.database.WAIT_INTERRUPTED ENVIRONMENT -
+diwan.database.EMPTY_COMPARISON_VALUES USAGE -
+diwan.database.TEST_MANAGER_NOT_OPENED USAGE -

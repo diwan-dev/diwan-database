@@ -17,11 +17,11 @@ import org.aristonis.diwan.database.eloquent.EloquentBuilder;
 import org.aristonis.diwan.database.eloquent.Model;
 import org.aristonis.diwan.database.eloquent.ModelQuery;
 import org.aristonis.diwan.database.eloquent.relations.RelationModels.User;
-import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.aristonis.diwan.database.exception.DiwanDatabaseException;
+import org.aristonis.diwan.database.eloquent.exception.EloquentErrorCode;
 
 /**
  * The closure of {@code has} and {@code whereHas} runs on the existence subquery itself: joins,
@@ -150,7 +150,7 @@ class ExistenceClosureTest {
 
     @Test
     void countFormRefusesGroupBy() {
-        DiwanDatabaseException e = assertCode(DiwanDatabaseErrorCode.UNSUPPORTED_RELATION_CONSTRAINT,
+        DiwanDatabaseException e = assertCode(EloquentErrorCode.UNSUPPORTED_RELATION_CONSTRAINT,
                 () -> users().whereHas("posts", q -> q.groupBy("user_id"), ">", 1));
 
         assertTrue(e.getMessage().contains("posts"), e.getMessage());
@@ -159,7 +159,7 @@ class ExistenceClosureTest {
 
     @Test
     void countFormRefusesHaving() {
-        assertCode(DiwanDatabaseErrorCode.UNSUPPORTED_RELATION_CONSTRAINT, () -> users().whereHas("posts",
+        assertCode(EloquentErrorCode.UNSUPPORTED_RELATION_CONSTRAINT, () -> users().whereHas("posts",
                 q -> q.query(b -> b.havingRaw("count(*) > 1")), "=", 2));
     }
 
@@ -181,12 +181,12 @@ class ExistenceClosureTest {
 
     @Test
     void countFormRefusesDistinct() {
-        assertCode(DiwanDatabaseErrorCode.UNSUPPORTED_RELATION_CONSTRAINT, () -> users().whereHas("posts", q -> q.distinct(), ">", 1));
+        assertCode(EloquentErrorCode.UNSUPPORTED_RELATION_CONSTRAINT, () -> users().whereHas("posts", q -> q.distinct(), ">", 1));
     }
 
     @Test
     void countFormRefusesUnion() {
-        assertCode(DiwanDatabaseErrorCode.UNSUPPORTED_RELATION_CONSTRAINT, () -> users().whereHas("posts",
+        assertCode(EloquentErrorCode.UNSUPPORTED_RELATION_CONSTRAINT, () -> users().whereHas("posts",
                 q -> q.query(b -> b.union(c -> c.from("posts"))), ">", 1));
     }
 

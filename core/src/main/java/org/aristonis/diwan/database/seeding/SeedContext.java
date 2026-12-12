@@ -97,7 +97,7 @@ public final class SeedContext {
      * Runs seeders that have not run yet in this run.
      *
      * <p>A seeder counts as run once any {@code call} variant started it. The record lasts for one
-     * {@code DatabaseManager.seed} call, so the next run starts empty.
+     * {@link Seeding} call, so the next run starts empty.
      *
      * @param seeders creates each seeder, never {@code null}, without {@code null} elements
      * @return this context

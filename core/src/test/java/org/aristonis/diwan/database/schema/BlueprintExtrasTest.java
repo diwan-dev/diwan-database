@@ -7,6 +7,7 @@ import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
 import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.aristonis.diwan.database.schema.grammar.Command;
 import static org.aristonis.diwan.database.schema.ErrorAsserts.assertCode;
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -115,7 +116,7 @@ class BlueprintExtrasTest {
     void temporaryRefusedOnceTheBlueprintIsClosed() {
         Blueprint table = creating();
         table.string("name");
-        table.prepare(63);
+        table.prepare(63, String::length);
 
         assertCode(DiwanDatabaseErrorCode.DEFINITION_FROZEN, table::temporary);
     }
@@ -137,7 +138,7 @@ class BlueprintExtrasTest {
         Blueprint table = new Blueprint("users", "", false);
         table.rawIndex("lower(email)", "users_email_lower");
 
-        table.prepare(63);
+        table.prepare(63, String::length);
 
         Command index = table.commands().get(0);
         assertEquals(Command.PLAIN_INDEX, index.name());
@@ -192,7 +193,7 @@ class BlueprintExtrasTest {
         clash.string("email");
         clash.rawIndex("lower(email)", "same_name");
         clash.index(Arrays.asList("email"), "same_name");
-        DiwanDatabaseException error = assertCode(DiwanDatabaseErrorCode.INVALID_INDEX_DEFINITION, () -> clash.prepare(63));
+        DiwanDatabaseException error = assertCode(DiwanDatabaseErrorCode.INVALID_INDEX_DEFINITION, () -> clash.prepare(63, String::length));
         assertEquals("diwan.database.INVALID_INDEX_DEFINITION: The same index name is used twice", error.getMessage());
         assertEquals(DiwanDatabaseErrorCode.INVALID_INDEX_DEFINITION, error.errorCode());
 
@@ -200,12 +201,31 @@ class BlueprintExtrasTest {
         twice.string("a");
         twice.rawIndex("lower(a)", "SAME");
         twice.rawIndex("lower(b)", "same");
-        assertCode(DiwanDatabaseErrorCode.INVALID_INDEX_DEFINITION, () -> twice.prepare(63));
+        assertCode(DiwanDatabaseErrorCode.INVALID_INDEX_DEFINITION, () -> twice.prepare(63, String::length));
 
         Blueprint tooLong = creating();
         tooLong.string("a");
         tooLong.rawIndex("lower(a)", "n".repeat(64));
-        assertCode(DiwanDatabaseErrorCode.INVALID_INDEX_DEFINITION, () -> tooLong.prepare(63));
+        assertCode(DiwanDatabaseErrorCode.INVALID_INDEX_DEFINITION, () -> tooLong.prepare(63, String::length));
+    }
+
+    @Test
+    void aKelvinSignIndexNameIsNotTheAsciiName() {
+        Blueprint table = creating();
+        table.string("a");
+        table.rawIndex("lower(a)", "k_idx");
+        table.rawIndex("lower(a)", "\u212A_idx");
+
+        assertDoesNotThrow(() -> table.prepare(63, String::length));
+    }
+
+    @Test
+    void aKelvinSignColumnIsNotTheAsciiColumn() {
+        Blueprint table = creating();
+        table.string("k");
+        table.string("\u212A");
+
+        assertDoesNotThrow(() -> table.prepare(63, String::length));
     }
 
     @Test
@@ -213,7 +233,7 @@ class BlueprintExtrasTest {
         Blueprint table = new Blueprint("users", "", false);
         table.comment("it's a table");
 
-        table.prepare(63);
+        table.prepare(63, String::length);
 
         Command comment = table.commands().get(0);
         assertEquals(Command.TABLE_COMMENT, comment.name());
@@ -237,7 +257,7 @@ class BlueprintExtrasTest {
         Source user = new Source("user_id", "users", "id", ForeignKeySource.KeyKind.INTEGER);
 
         ForeignIdColumnDefinition column = table.foreignIdFor(user);
-        table.prepare(63);
+        table.prepare(63, String::length);
 
         assertEquals("user_id", column.name());
         assertEquals(ColumnType.BIG_INTEGER, column.type());
@@ -291,7 +311,7 @@ class BlueprintExtrasTest {
         ForeignKeyDefinition key = table.foreignIdFor(member).constrained();
         ForeignKeyDefinition named = table.foreignIdFor(member, "other_ref").constrained("people");
         ForeignKeyDefinition explicit = table.foreignIdFor(member, "third_ref").constrained("groups", "gid");
-        table.prepare(63);
+        table.prepare(63, String::length);
 
         assertEquals("members", key.referencedTable());
         assertEquals(Collections.singletonList("member_key"), key.referencedColumns());

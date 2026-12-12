@@ -73,7 +73,7 @@ class SQLiteDatabaseFilesTest {
         DiwanDatabaseException error = assertThrows(DiwanDatabaseException.class,
                 () -> SQLiteDatabaseFiles.create(illegal, null));
 
-        assertEquals(DiwanDatabaseErrorCode.INVALID_FILE_PATH, error.errorCode());
+        assertEquals(SqliteErrorCode.INVALID_FILE_PATH, error.errorCode());
         assertInstanceOf(java.nio.file.InvalidPathException.class, error.getCause());
     }
 }

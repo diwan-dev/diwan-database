@@ -17,8 +17,8 @@ import org.aristonis.diwan.database.driver.DriverFailureKind;
 import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.aristonis.diwan.database.exception.DriverException;
 import org.aristonis.diwan.database.jdbc.JdbcFailures;
-import org.aristonis.diwan.database.migrations.MigrationLock;
-import org.aristonis.diwan.database.exception.internal.MigrationErrors;
+import org.aristonis.diwan.database.manager.MigrationLock;
+import org.aristonis.diwan.database.exception.internal.CoreErrors;
 
 /**
  * Keeps two processes from migrating one PostgreSQL database at the same time, with a session
@@ -47,7 +47,6 @@ public final class PostgresMigrationLock implements MigrationLock {
     /** How long {@link #acquire()} waits by default, in seconds. */
     public static final long DEFAULT_WAIT_SECONDS = 60;
 
-    private static final String PRODUCT_NAME = "PostgreSQL";
     private static final long POLL_MILLIS = 200;
     private static final int MAX_CAUSE_DEPTH = 16;
     private static final String POOL_HINT =
@@ -96,7 +95,7 @@ public final class PostgresMigrationLock implements MigrationLock {
         this.dataSource = Objects.requireNonNull(dataSource, "dataSource");
         this.key = keyOf(Objects.requireNonNull(name, "name"));
         if (wait < 0) {
-            throw MigrationErrors.invalidLockWait("The wait must not be negative");
+            throw CoreErrors.invalidLockWait("The wait must not be negative");
         }
         this.waitMillis = Objects.requireNonNull(unit, "unit").toMillis(wait);
     }
@@ -112,7 +111,7 @@ public final class PostgresMigrationLock implements MigrationLock {
     @Override
     public synchronized void acquire() {
         if (held != null) {
-            throw MigrationErrors.migrationLockAlreadyHeld("The migration lock is already held");
+            throw CoreErrors.migrationLockAlreadyHeld("The migration lock is already held");
         }
         java.sql.Connection connection = null;
         String savedTimeout = null;
@@ -125,7 +124,7 @@ public final class PostgresMigrationLock implements MigrationLock {
             long deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(waitMillis);
             while (!ask(connection, "select pg_try_advisory_lock(?)")) {
                 if (System.nanoTime() - deadline >= 0) {
-                    throw MigrationErrors.migrationLockTimeout(
+                    throw CoreErrors.migrationLockTimeout(
                             "The migration lock is held by another process (PostgreSQL pid "
                                     + holderOrUnknown(connection) + "); waited " + waitMillis + " ms",
                             waitMillis);
@@ -136,11 +135,11 @@ public final class PostgresMigrationLock implements MigrationLock {
             heldLockTimeout = savedTimeout;
         } catch (SQLException e) {
             abandon(connection, savedTimeout);
-            throw JdbcFailures.translate(e, PRODUCT_NAME);
+            throw JdbcFailures.translate(e, PostgresDialect.INSTANCE);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             abandon(connection, savedTimeout);
-            throw MigrationErrors.migrationLockInterrupted("Interrupted while waiting for the migration lock", e);
+            throw CoreErrors.migrationLockInterrupted("Interrupted while waiting for the migration lock", e);
         } catch (RuntimeException e) {
             abandon(connection, savedTimeout);
             throw e;
@@ -174,10 +173,10 @@ public final class PostgresMigrationLock implements MigrationLock {
             abandon(connection, savedTimeout);
         }
         if (releaseFailure != null) {
-            throw JdbcFailures.translate(releaseFailure, PRODUCT_NAME);
+            throw JdbcFailures.translate(releaseFailure, PostgresDialect.INSTANCE);
         }
         if (isLost) {
-            throw MigrationErrors.migrationLockLost("The migration lock was no longer held when released; the"
+            throw CoreErrors.migrationLockLost("The migration lock was no longer held when released; the"
                     + " session may have been ended during the migration");
         }
     }
@@ -198,7 +197,7 @@ public final class PostgresMigrationLock implements MigrationLock {
         Throwable cause = failure;
         for (int depth = 0; cause != null && depth < MAX_CAUSE_DEPTH; depth++) {
             if (isConnectionTrouble(cause)) {
-                failure.addSuppressed(MigrationErrors.migrationLockPoolHint(POOL_HINT));
+                failure.addSuppressed(CoreErrors.migrationLockPoolHint(POOL_HINT));
                 return;
             }
             cause = cause.getCause();

@@ -3,7 +3,6 @@
 // --- about end ---
 package org.aristonis.diwan.database.migrations;
 
-import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
 import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -19,7 +18,6 @@ import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicBoolean;
 import org.aristonis.diwan.database.Connection;
-import org.aristonis.diwan.database.exception.MissingMigrationsException;
 import org.aristonis.diwan.database.migrations.MigratorSqliteTest.TestMigration;
 import org.aristonis.diwan.database.schema.Schema;
 import org.aristonis.diwan.database.sqlite.SQLiteSchema;
@@ -312,7 +310,7 @@ class MigratorGroupTest {
 
         DiwanDatabaseException refused = assertThrows(DiwanDatabaseException.class,
                 () -> grouped("stock", clash).run());
-        assertEquals(DiwanDatabaseErrorCode.MIGRATION_ALREADY_RECORDED, refused.errorCode());
+        assertEquals(MigrationErrorCode.MIGRATION_ALREADY_RECORDED, refused.errorCode());
 
         assertFalse(upCalled.get(), "up() is never called");
         String message = refused.getMessage();
@@ -331,7 +329,7 @@ class MigratorGroupTest {
 
         DiwanDatabaseException refused = assertThrows(DiwanDatabaseException.class,
                 () -> grouped("stock", clash).pretendRun());
-        assertEquals(DiwanDatabaseErrorCode.MIGRATION_ALREADY_RECORDED, refused.errorCode());
+        assertEquals(MigrationErrorCode.MIGRATION_ALREADY_RECORDED, refused.errorCode());
 
         assertFalse(upCalled.get(), "up() is never called");
         String message = refused.getMessage();
@@ -347,7 +345,7 @@ class MigratorGroupTest {
         seedTwoModules();
         Migrator billing = grouped("billing", createTable("b1", "b1"));
 
-        assertEquals(DiwanDatabaseErrorCode.FRESH_REFUSED_WITH_GROUP, assertThrows(DiwanDatabaseException.class, billing::fresh).errorCode());
+        assertEquals(MigrationErrorCode.FRESH_REFUSED_WITH_GROUP, assertThrows(DiwanDatabaseException.class, billing::fresh).errorCode());
 
         assertTrue(schema.hasTable("b1") && schema.hasTable("b2") && schema.hasTable("s1"));
         assertTrue(schema.hasTable("migrations"));
@@ -359,11 +357,11 @@ class MigratorGroupTest {
         Migrator.Builder builder = Migrator.builder(schema);
 
         assertThrows(NullPointerException.class, () -> builder.group(null));
-        assertEquals(DiwanDatabaseErrorCode.INVALID_MIGRATION_GROUP_NAME, assertThrows(DiwanDatabaseException.class, () -> builder.group("")).errorCode());
-        assertEquals(DiwanDatabaseErrorCode.INVALID_MIGRATION_GROUP_NAME, assertThrows(DiwanDatabaseException.class, () -> builder.group("   ")).errorCode());
-        assertEquals(DiwanDatabaseErrorCode.INVALID_MIGRATION_GROUP_NAME, assertThrows(DiwanDatabaseException.class, () -> builder.group("Billing")).errorCode());
-        assertEquals(DiwanDatabaseErrorCode.INVALID_MIGRATION_GROUP_NAME, assertThrows(DiwanDatabaseException.class, () -> builder.group("my module")).errorCode());
-        assertEquals(DiwanDatabaseErrorCode.INVALID_MIGRATION_GROUP_NAME, assertThrows(DiwanDatabaseException.class, () -> builder.group("a".repeat(64))).errorCode());
+        assertEquals(MigrationErrorCode.INVALID_MIGRATION_GROUP_NAME, assertThrows(DiwanDatabaseException.class, () -> builder.group("")).errorCode());
+        assertEquals(MigrationErrorCode.INVALID_MIGRATION_GROUP_NAME, assertThrows(DiwanDatabaseException.class, () -> builder.group("   ")).errorCode());
+        assertEquals(MigrationErrorCode.INVALID_MIGRATION_GROUP_NAME, assertThrows(DiwanDatabaseException.class, () -> builder.group("Billing")).errorCode());
+        assertEquals(MigrationErrorCode.INVALID_MIGRATION_GROUP_NAME, assertThrows(DiwanDatabaseException.class, () -> builder.group("my module")).errorCode());
+        assertEquals(MigrationErrorCode.INVALID_MIGRATION_GROUP_NAME, assertThrows(DiwanDatabaseException.class, () -> builder.group("a".repeat(64))).errorCode());
     }
 
     @Test

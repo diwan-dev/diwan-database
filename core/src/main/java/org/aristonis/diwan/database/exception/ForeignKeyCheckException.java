@@ -10,7 +10,7 @@ import java.util.Map;
 
 /**
  * Thrown when rows break a foreign key after a schema change that the database could not check
- * as it ran, such as a SQLite table rebuild. The change is undone before this is thrown.
+ * as it ran, such as rebuilding a table. The change is undone before this is thrown.
  *
  * <p>Its code is {@code diwan.database.FOREIGN_KEY_CHECK_FAILED}, of kind {@code DATA}; the context
  * holds {@code table}, {@code referencedTable} and {@code rowCount}.

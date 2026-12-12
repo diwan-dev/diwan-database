@@ -15,9 +15,9 @@ import org.aristonis.diwan.database.schema.Schema;
  * <p>Its code is {@code diwan.database.FOREIGN_KEYS_OFF_REQUIRED}, of kind {@code USAGE}; the
  * context holds {@code table}.
  *
- * <p>On SQLite this is a rebuild of a table other tables point at: with enforcement on, dropping the
- * old table would apply their delete actions. The migrator catches it and runs the migration again
- * with enforcement off; other callers run the change through
+ * <p>It marks a change the database can only make with foreign key checks off (for example,
+ * rebuilding a table). The migrator catches it and runs the migration again with enforcement off;
+ * other callers run the change through
  * {@link Schema#withoutForeignKeyConstraints(java.util.function.Consumer)}.
  */
 public class ForeignKeysOffRequiredException extends DiwanDatabaseException {

@@ -24,12 +24,12 @@ import org.aristonis.diwan.database.Connection;
 import org.aristonis.diwan.database.eloquent.SQLiteModelTest.SingleConnection;
 import org.aristonis.diwan.database.eloquent.casts.Cast;
 import org.aristonis.diwan.database.eloquent.casts.Casts;
-import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
 import org.aristonis.diwan.database.query.QueryFactory;
 import org.aristonis.diwan.database.sqlite.SQLiteQuery;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.aristonis.diwan.database.eloquent.exception.EloquentErrorCode;
 
 /** Update, increment, upsert, the lookup creators and setAttribute store moments as save does. */
 class ModelBulkWriteMomentsTest {
@@ -238,7 +238,7 @@ class ModelBulkWriteMomentsTest {
         open(DUBAI);
         seed("a");
 
-        assertCode(DiwanDatabaseErrorCode.DATE_VALUE_NOT_STORABLE,
+        assertCode(EloquentErrorCode.DATE_VALUE_NOT_STORABLE,
                 () -> Stamp.QUERY.on(db).query().update(row("at", 1_765_000_000L)));
     }
 

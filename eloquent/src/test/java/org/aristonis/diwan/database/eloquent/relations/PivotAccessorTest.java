@@ -20,10 +20,10 @@ import org.aristonis.diwan.database.eloquent.exception.UnregisteredModelExceptio
 import org.aristonis.diwan.database.eloquent.relations.BtmModels.Membership;
 import org.aristonis.diwan.database.eloquent.relations.BtmModels.Role;
 import org.aristonis.diwan.database.eloquent.relations.BtmModels.User;
-import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.aristonis.diwan.database.eloquent.exception.EloquentErrorCode;
 
 /**
  * The pivot accessor name and the pivot class of a belongsToMany relation, and where each
@@ -147,7 +147,7 @@ class PivotAccessorTest {
 
     @Test
     void emptyAccessorRejected() {
-        assertCode(DiwanDatabaseErrorCode.INVALID_PIVOT_ACCESSOR, () -> user.roles().as(""));
+        assertCode(EloquentErrorCode.INVALID_PIVOT_ACCESSOR, () -> user.roles().as(""));
     }
 
     @Test

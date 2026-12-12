@@ -19,7 +19,6 @@ import org.aristonis.diwan.database.config.MapConfigSource;
 import org.aristonis.diwan.database.exception.DatabaseConfigException;
 import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
 import org.aristonis.diwan.database.exception.DiwanDatabaseException;
-import org.aristonis.diwan.database.migrations.MigrationLock;
 import org.aristonis.diwan.database.migrations.Migrator;
 import org.junit.jupiter.api.Test;
 
@@ -290,7 +289,7 @@ class DatabaseManagerTest {
         });
         DatabaseManager manager = ManagerFixtures.manager(connector, "main");
 
-        Migrator.Builder builder = manager.migrator("main");
+        Migrator.Builder builder = Migrator.of(manager, "main");
 
         assertNotNull(builder);
         assertNotNull(builder.build());

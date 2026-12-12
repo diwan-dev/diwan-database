@@ -17,9 +17,9 @@ import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
-import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
 import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.junit.jupiter.api.Test;
+import org.aristonis.diwan.database.eloquent.exception.EloquentErrorCode;
 
 class CastValuesTest {
 
@@ -54,19 +54,19 @@ class CastValuesTest {
 
     @Test
     void toLongRejectsFractionsOverflowAndOtherTypes() {
-        assertCode(DiwanDatabaseErrorCode.VALUE_NOT_CONVERTIBLE, () -> CastValues.toLong(1.5d));
-        assertCode(DiwanDatabaseErrorCode.VALUE_NOT_CONVERTIBLE, () -> CastValues.toLong("x"));
-        assertCode(DiwanDatabaseErrorCode.VALUE_NOT_CONVERTIBLE, () -> CastValues.toLong("99999999999999999999"));
-        assertCode(DiwanDatabaseErrorCode.VALUE_NOT_CONVERTIBLE,
+        assertCode(EloquentErrorCode.VALUE_NOT_CONVERTIBLE, () -> CastValues.toLong(1.5d));
+        assertCode(EloquentErrorCode.VALUE_NOT_CONVERTIBLE, () -> CastValues.toLong("x"));
+        assertCode(EloquentErrorCode.VALUE_NOT_CONVERTIBLE, () -> CastValues.toLong("99999999999999999999"));
+        assertCode(EloquentErrorCode.VALUE_NOT_CONVERTIBLE,
                 () -> CastValues.toLong(BigInteger.valueOf(Long.MAX_VALUE).add(BigInteger.ONE)));
-        assertCode(DiwanDatabaseErrorCode.VALUE_NOT_CONVERTIBLE, () -> CastValues.toLong(Boolean.TRUE));
+        assertCode(EloquentErrorCode.VALUE_NOT_CONVERTIBLE, () -> CastValues.toLong(Boolean.TRUE));
     }
 
     @Test
     void toLongMessageNamesOnlyTheType() {
         DiwanDatabaseException e = assertThrows(DiwanDatabaseException.class, () -> CastValues.toLong("secret"));
 
-        assertEquals(DiwanDatabaseErrorCode.VALUE_NOT_CONVERTIBLE, e.errorCode());
+        assertEquals(EloquentErrorCode.VALUE_NOT_CONVERTIBLE, e.errorCode());
         assertEquals("diwan.database.VALUE_NOT_CONVERTIBLE: Not a whole number: a String", e.getMessage());
     }
 
@@ -74,9 +74,9 @@ class CastValuesTest {
     void toBigDecimalReadsNumbersAndRejectsTheRest() {
         assertEquals(new BigDecimal("2.5"), CastValues.toBigDecimal("2.5"));
         assertEquals(new BigDecimal("3"), CastValues.toBigDecimal(3L));
-        assertCode(DiwanDatabaseErrorCode.VALUE_NOT_CONVERTIBLE, () -> CastValues.toBigDecimal(Double.NaN));
-        assertCode(DiwanDatabaseErrorCode.VALUE_NOT_CONVERTIBLE, () -> CastValues.toBigDecimal("x"));
-        assertCode(DiwanDatabaseErrorCode.VALUE_NOT_CONVERTIBLE, () -> CastValues.toBigDecimal(Boolean.TRUE));
+        assertCode(EloquentErrorCode.VALUE_NOT_CONVERTIBLE, () -> CastValues.toBigDecimal(Double.NaN));
+        assertCode(EloquentErrorCode.VALUE_NOT_CONVERTIBLE, () -> CastValues.toBigDecimal("x"));
+        assertCode(EloquentErrorCode.VALUE_NOT_CONVERTIBLE, () -> CastValues.toBigDecimal(Boolean.TRUE));
     }
 
     @Test
@@ -93,7 +93,7 @@ class CastValuesTest {
 
     @Test
     void toBooleanRejectsOtherText() {
-        assertCode(DiwanDatabaseErrorCode.VALUE_NOT_CONVERTIBLE, () -> CastValues.toBoolean("yes"));
+        assertCode(EloquentErrorCode.VALUE_NOT_CONVERTIBLE, () -> CastValues.toBoolean("yes"));
     }
 
     @Test
@@ -108,7 +108,7 @@ class CastValuesTest {
 
     @Test
     void toInstantRejectsOtherTypes() {
-        assertCode(DiwanDatabaseErrorCode.VALUE_NOT_CONVERTIBLE, () -> CastValues.toInstant(1.5d, FORMAT));
+        assertCode(EloquentErrorCode.VALUE_NOT_CONVERTIBLE, () -> CastValues.toInstant(1.5d, FORMAT));
     }
 
     @Test
@@ -120,7 +120,7 @@ class CastValuesTest {
 
     @Test
     void parseInstantRejectsText() {
-        assertCode(DiwanDatabaseErrorCode.VALUE_NOT_CONVERTIBLE, () -> CastValues.parseInstant("tomorrow", FORMAT));
+        assertCode(EloquentErrorCode.VALUE_NOT_CONVERTIBLE, () -> CastValues.parseInstant("tomorrow", FORMAT));
     }
 
     @Test

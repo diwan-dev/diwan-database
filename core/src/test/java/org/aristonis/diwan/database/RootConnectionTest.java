@@ -5,9 +5,6 @@ package org.aristonis.diwan.database;
 
 import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
-import org.aristonis.diwan.database.Connection;
-import org.aristonis.diwan.database.ConnectionBuilder;
-import org.aristonis.diwan.database.FakeDriver;
 import org.aristonis.diwan.database.exception.MultipleColumnsSelectedException;
 import org.aristonis.diwan.database.exception.QueryException;
 import org.aristonis.diwan.database.exception.UniqueConstraintViolationException;

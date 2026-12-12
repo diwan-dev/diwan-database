@@ -35,7 +35,9 @@ Select and where
   `whereYear`, `whereAll`, `whereAny`, `whereNone`, `whereInstantBetween`.
 - A `null` value with `=` (or no operator) is `is null`; with `!=` or `<>` it is `is not null`;
   with any other operator it is refused.
-- An operator not in the grammar's list is taken as the value, compared with `=`.
+- The grammar's list is the whole set of operators its database runs. An operator not in it is
+  refused with `INVALID_WHERE_OPERATOR` before the clause is added; `where(column, value)` is the
+  only form without an operator.
 - `whereIn` with an empty list matches nothing; `whereNotIn` with one matches everything. An empty
   nested group adds nothing.
 - Date wheres apply to text date and time columns. Instant columns use `whereInstantBetween`, a

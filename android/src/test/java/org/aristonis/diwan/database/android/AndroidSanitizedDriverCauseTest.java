@@ -9,6 +9,7 @@ import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 
+import android.database.sqlite.SQLiteConstraintException;
 import android.database.sqlite.SQLiteDatabase;
 import android.database.sqlite.SQLiteException;
 import java.io.PrintWriter;
@@ -115,6 +116,25 @@ public class AndroidSanitizedDriverCauseTest {
 
         Throwable cause = error.getCause().getCause();
         assertTrue(cause instanceof SQLiteException);
+        database.close();
+    }
+
+    @Test
+    public void sanitizedConstraintCauseIsCopiedWithoutItsMessage() {
+        SQLiteDatabase database = SQLiteDatabase.create(null);
+        Connection db = connect(database, true);
+
+        QueryException error = assertThrows(QueryException.class, () -> db.insert(INSERT, SECRET));
+
+        Throwable cause = error.getCause().getCause();
+        assertNotNull(cause);
+        assertFalse(cause instanceof SQLiteConstraintException);
+        for (Throwable link = cause; link != null; link = link.getCause()) {
+            String message = String.valueOf(link.getMessage());
+            assertFalse(message, message.contains("UNIQUE constraint failed"));
+            assertFalse(message, message.contains("users.email"));
+            assertFalse(message, message.contains("insert into"));
+        }
         database.close();
     }
 }

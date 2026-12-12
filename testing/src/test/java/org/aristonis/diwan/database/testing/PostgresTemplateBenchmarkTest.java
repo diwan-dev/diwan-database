@@ -24,7 +24,9 @@ import org.aristonis.diwan.database.pgsql.PostgresQuery;
 import org.aristonis.diwan.database.pgsql.PostgresSchema;
 import org.aristonis.diwan.database.pgsql.fixtures.PostgresServer;
 import org.aristonis.diwan.database.query.QueryFactory;
+import org.aristonis.diwan.database.pgsql.PostgresCopyStrategy;
 import org.aristonis.diwan.database.schema.CopyStrategy;
+import org.aristonis.diwan.database.schema.StandardCopyStrategy;
 import org.aristonis.diwan.database.schema.Schema;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
@@ -184,7 +186,7 @@ class PostgresTemplateBenchmarkTest {
         if (mode == Mode.TRUNCATE) {
             return RefreshDatabase.truncate(() -> truncateQuery, PostgresSchema::of, migrations);
         }
-        CopyStrategy strategy = mode == Mode.FILE_COPY ? CopyStrategy.FILE_COPY : CopyStrategy.WAL_LOG;
+        CopyStrategy strategy = mode == Mode.FILE_COPY ? StandardCopyStrategy.FILE_COPY : PostgresCopyStrategy.WAL_LOG;
         return RefreshDatabase.template(ROOT, PostgresTemplateBenchmarkTest::perDatabase, PostgresSchema::of,
                 migrations).strategy(strategy);
     }

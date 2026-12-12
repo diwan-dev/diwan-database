@@ -1,7 +1,9 @@
 // --- about start ---
 // desc: Compiles queries into PostgreSQL SQL, where it differs from the base query grammar.
 // outline: PostgresQueryGrammar, eagerKeyChunkSize, inlineKeyChunkSize, searchPattern,
-//   compileInsertGetId, compileUpdate, compileDelete, compileTruncateMany
+//   unsupportedOperators, extraOperators, whereBasic, compileBasicHaving, bitwiseCondition,
+//   compileUpsert, onConflict, compileInsertGetId, compileUpdate, compileDelete,
+//   compileTruncateMany
 // --- about end ---
 package org.aristonis.diwan.database.pgsql;
 
@@ -19,6 +21,7 @@ import org.aristonis.diwan.database.Connection;
 import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.aristonis.diwan.database.exception.internal.QueryErrors;
 import org.aristonis.diwan.database.query.Builder;
+import org.aristonis.diwan.database.query.Having;
 import org.aristonis.diwan.database.query.LockStrength;
 import org.aristonis.diwan.database.query.LockWait;
 import org.aristonis.diwan.database.query.QueryGrammar;
@@ -36,20 +39,26 @@ import org.aristonis.diwan.database.query.Where;
  * a {@code ctid} subselect, and truncate restarts the identity.
  *
  * <p>Operators that hold a {@code ?} (the JSON operators {@code ?}, {@code ?|},
- * {@code ?&} and {@code @?}) are left out, because JSON wheres are not supported; so are its
- * bitwise-only operators. A single-table truncate never cascades, so it never empties
+ * {@code ?&} and {@code @?}) are left out, because JSON wheres are not supported; so are
+ * {@code ^}, {@code is} and {@code is not}. The builder accepts only the operators of
+ * {@link #getOperators()} and refuses any other. A basic where or having with {@code &} or
+ * {@code |} is written {@code (column op ?) <> 0}, because PostgreSQL refuses a non-boolean
+ * condition and has no cast from {@code bigint} to {@code boolean}; {@code <<} and {@code >>} are
+ * written as given, since on {@code inet} they already compare. A single-table truncate never cascades, so it never empties
  * a table that references this one.
  *
  * <p>Instances are immutable and safe to share between threads.
  */
 public class PostgresQueryGrammar extends QueryGrammar {
 
-    private static final Set<String> OPERATORS = Collections.unmodifiableSet(new LinkedHashSet<>(Arrays.asList(
-            "=", "<", ">", "<=", ">=", "<>", "!=",
-            "like", "not like", "between", "ilike", "not ilike",
-            "~", "&", "|", "<<", ">>",
+    private static final Set<String> UNSUPPORTED_OPERATORS =
+            Collections.unmodifiableSet(new LinkedHashSet<>(Arrays.asList("^", "is", "is not")));
+    private static final Set<String> EXTRA_OPERATORS = Collections.unmodifiableSet(new LinkedHashSet<>(Arrays.asList(
+            "between", "ilike", "not ilike",
+            "~", "~*", "!~", "!~*", "similar to", "not similar to", "~~*", "!~~*",
             "&&", "@>", "<@", "||", "-", "@@", "#-",
             "is distinct from", "is not distinct from")));
+    private static final Set<String> BITWISE = Set.of("&", "|");
     private static final Pattern ALIAS = Pattern.compile("\\s+as\\s+", Pattern.CASE_INSENSITIVE);
     private static final char[] HEX = "0123456789abcdef".toCharArray();
     private static final int NIBBLE = 4;
@@ -95,28 +104,61 @@ public class PostgresQueryGrammar extends QueryGrammar {
     }
 
     /**
-     * {@inheritDoc}
+     * Returns {@code ^}, {@code is} and {@code is not}: in PostgreSQL {@code ^} is power, not a
+     * bitwise operator, and {@code is} takes no bound value.
      *
-     * @implNote The PostgreSQL list without the operators that hold a {@code ?} and without
-     *     {@code #}, {@code <<=} and {@code >>=}, which are bitwise only.
+     * @return the unsupported operators, never {@code null}
      */
     @Override
-    public Set<String> getOperators() {
-        return OPERATORS;
+    protected Set<String> unsupportedOperators() {
+        return UNSUPPORTED_OPERATORS;
+    }
+
+    /**
+     * Returns PostgreSQL's own operators: {@code between}, {@code ilike}, the regular expression
+     * and {@code similar to} matches, the array, range, JSON and text search operators, and
+     * {@code is distinct from}. Operators that hold a {@code ?} are left out.
+     *
+     * @return the extra operators in order, never {@code null}
+     */
+    @Override
+    protected Set<String> extraOperators() {
+        return EXTRA_OPERATORS;
     }
 
     /**
      * {@inheritDoc}
      *
      * @implNote A {@code like} operator compares the column cast to {@code text}, so it also works
-     *     on numbers, dates and uuids.
+     *     on numbers, dates and uuids. A bitwise {@code &} or {@code |} is written
+     *     {@code (column op ?) <> 0}.
      */
     @Override
     protected String whereBasic(Builder query, Where.Basic where) {
         if (where.operator().contains("like")) {
             return likeClause(where.column(), where.operator(), where.value());
         }
+        if (BITWISE.contains(where.operator())) {
+            return bitwiseCondition(where.column(), where.operator(), where.value());
+        }
         return super.whereBasic(query, where);
+    }
+
+    /**
+     * {@inheritDoc}
+     *
+     * @implNote A bitwise {@code &} or {@code |} is written {@code (column op ?) <> 0}.
+     */
+    @Override
+    protected String compileBasicHaving(Having.Basic having) {
+        if (BITWISE.contains(having.operator())) {
+            return bitwiseCondition(having.column(), having.operator(), having.value());
+        }
+        return super.compileBasicHaving(having);
+    }
+
+    private String bitwiseCondition(String column, String operator, Object value) {
+        return "(" + wrap(column) + " " + operator + " " + parameter(value) + ") <> 0";
     }
 
     /**
@@ -240,7 +282,23 @@ public class PostgresQueryGrammar extends QueryGrammar {
             List<String> excluded, Map<String, ?> values) {
         return compileInsert(query, rows).orElseThrow(() -> QueryErrors.insertNotCompiled(
                 "The insert of the PostgreSQL statement compiled to no SQL for rows that are not empty")) + " "
-                + compileOnConflict(uniqueBy, excluded, values);
+                + onConflict(uniqueBy, excluded, values);
+    }
+
+    private String onConflict(List<String> uniqueBy, List<String> excluded, Map<String, ?> values) {
+        String target = "on conflict (" + columnize(uniqueBy) + ")";
+        List<String> assignments = new ArrayList<>(excluded.size() + values.size());
+        for (String column : excluded) {
+            String wrapped = wrap(column);
+            assignments.add(wrapped + " = " + wrap("excluded") + "." + wrapped);
+        }
+        for (Map.Entry<String, ?> entry : values.entrySet()) {
+            assignments.add(wrap(entry.getKey()) + " = " + parameter(entry.getValue()));
+        }
+        if (assignments.isEmpty()) {
+            return target + " do nothing";
+        }
+        return target + " do update set " + String.join(", ", assignments);
     }
 
     /**

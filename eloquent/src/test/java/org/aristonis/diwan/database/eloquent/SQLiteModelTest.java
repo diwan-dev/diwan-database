@@ -26,7 +26,6 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import org.aristonis.diwan.database.Connection;
-import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
 import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.aristonis.diwan.database.jdbc.JdbcConnectionProvider;
 import org.aristonis.diwan.database.query.QueryCursor;
@@ -36,6 +35,7 @@ import org.aristonis.diwan.database.sqlite.SQLiteSchema;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.aristonis.diwan.database.eloquent.exception.EloquentErrorCode;
 
 /** Models against a real in-memory SQLite database, tables built with the schema builder. */
 class SQLiteModelTest {
@@ -224,7 +224,7 @@ class SQLiteModelTest {
         assertEquals(4L, account.getAttribute("votes"));
         assertTrue(account.isClean());
         assertEquals(4L, accounts.findOrFail(1).getLong("votes"));
-        assertEquals(DiwanDatabaseErrorCode.MODEL_NOT_PERSISTED,
+        assertEquals(EloquentErrorCode.MODEL_NOT_PERSISTED,
                 assertThrows(DiwanDatabaseException.class, () -> accounts.newModel().increment("votes")).errorCode());
     }
 

@@ -15,8 +15,8 @@ import java.util.List;
 import java.util.function.Supplier;
 import java.util.regex.Pattern;
 import org.aristonis.diwan.database.eloquent.casts.CastValues;
-import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
 import org.aristonis.diwan.database.exception.DiwanDatabaseException;
+import org.aristonis.diwan.database.eloquent.exception.EloquentErrorCode;
 
 /** Conversions and comparisons of raw attribute values, shared by the model layers. */
 final class AttributeValues {
@@ -178,7 +178,7 @@ final class AttributeValues {
             // A value that is not a moment never equals one: the attribute counts as dirty.
             return null;
         } catch (DiwanDatabaseException e) {
-            if (e.errorCode() != DiwanDatabaseErrorCode.VALUE_NOT_CONVERTIBLE) {
+            if (e.errorCode() != EloquentErrorCode.VALUE_NOT_CONVERTIBLE) {
                 throw e;
             }
             return null;

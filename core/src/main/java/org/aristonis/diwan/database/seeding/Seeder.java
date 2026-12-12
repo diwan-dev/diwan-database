@@ -28,7 +28,7 @@ public abstract class Seeder {
      * @param context what the seeder reads and writes through, and how it calls other seeders,
      *     never {@code null}
      * @throws RuntimeException on any failure; the run stops and the exception propagates to the
-     *     caller of {@code DatabaseManager.seed}
+     *     caller of {@link Seeding}
      */
     protected abstract void run(SeedContext context);
 }

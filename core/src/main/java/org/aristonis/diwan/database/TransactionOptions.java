@@ -5,8 +5,8 @@
 // --- about end ---
 package org.aristonis.diwan.database;
 
-import org.aristonis.diwan.database.exception.internal.MigrationErrors;
 import org.aristonis.diwan.database.exception.internal.ConnectionErrors;
+import org.aristonis.diwan.database.exception.internal.CoreErrors;
 import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import java.time.Duration;
 import java.util.Objects;
@@ -114,11 +114,11 @@ public final class TransactionOptions {
     public TransactionOptions withLockWait(Duration wait) {
         Objects.requireNonNull(wait, "wait");
         if (wait.isNegative() || wait.isZero()) {
-            throw MigrationErrors.invalidLockWait("lockWait must be more than zero, was " + wait);
+            throw CoreErrors.invalidLockWait("lockWait must be more than zero, was " + wait);
         }
         long millis = ceilMillis(wait);
         if (millis > Integer.MAX_VALUE) {
-            throw MigrationErrors.invalidLockWait("lockWait must be at most " + Integer.MAX_VALUE
+            throw CoreErrors.invalidLockWait("lockWait must be at most " + Integer.MAX_VALUE
                     + " milliseconds, was " + wait);
         }
         return new TransactionOptions(millis, attempts, isolation, isReadOnly);

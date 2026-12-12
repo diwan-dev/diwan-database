@@ -30,6 +30,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.aristonis.diwan.database.exception.DiwanDatabaseException;
+import org.aristonis.diwan.database.eloquent.exception.EloquentErrorCode;
 
 /**
  * The {@code wherePivot} family, {@code orderByPivot} and {@code withPivotValue} on the SQL the
@@ -201,7 +202,7 @@ class WherePivotTest {
         BelongsToMany<Role> roles = user.roles();
 
         DiwanDatabaseException error =
-                assertCode(DiwanDatabaseErrorCode.INVALID_PIVOT_VALUE, () -> roles.withPivotValue("status", null));
+                assertCode(EloquentErrorCode.INVALID_PIVOT_VALUE, () -> roles.withPivotValue("status", null));
 
         assertTrue(error.getMessage().contains("The provided value may not be null"));
         assertTrue(error.getMessage().contains("status"));
@@ -216,7 +217,7 @@ class WherePivotTest {
         values.put("status", "active");
         values.put("weight", null);
 
-        assertCode(DiwanDatabaseErrorCode.INVALID_PIVOT_VALUE, () -> roles.withPivotValue(values));
+        assertCode(EloquentErrorCode.INVALID_PIVOT_VALUE, () -> roles.withPivotValue(values));
 
         assertTrue(roles.pivotValues().isEmpty());
         assertTrue(roles.pivotClauses().isEmpty());

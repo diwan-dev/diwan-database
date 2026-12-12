@@ -8,8 +8,10 @@ dependencies {
     api(project(":core"))
     // Models are tested against real SQLite and PostgreSQL; main code never sees either module.
     testImplementation(project(":sqlite"))
+    testImplementation(project(":sqlite-jdbc"))
     testImplementation(project(":pgsql"))
     testImplementation(testFixtures(project(":pgsql")))
+    testImplementation("org.aristonis:diwan-contracts-testing:${property("diwanContractsVersion")}")
     testImplementation("org.postgresql:postgresql:42.7.14")
 }
 

@@ -1,0 +1,6 @@
+# Every code shipped in a release. A shipped code never changes or goes away.
+# Add new codes at the end.
+diwan.database.CURSOR_WRONG_THREAD USAGE -
+diwan.database.TRANSACTION_ALREADY_ACTIVE USAGE -
+diwan.database.EXTERNAL_TRANSACTION_NOT_ENDED USAGE attempts
+diwan.database.TRANSACTION_WRONG_THREAD USAGE -

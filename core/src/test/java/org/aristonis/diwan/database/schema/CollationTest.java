@@ -18,6 +18,16 @@ import org.junit.jupiter.api.Test;
 class CollationTest {
 
     private static final class BaseGrammar extends SchemaGrammar {
+        @Override
+        public int maxIdentifierLength() {
+            return 63;
+        }
+
+        @Override
+        public int identifierLength(String name) {
+            return name.length();
+        }
+
         String nameOf(Collation collation) {
             return collationName(collation);
         }

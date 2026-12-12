@@ -10,7 +10,6 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
-import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
 import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 
 /**
@@ -43,7 +42,7 @@ public final class MassAssignmentException extends DiwanDatabaseException {
     }
 
     private MassAssignmentException(String model, String names, boolean isRefusal) {
-        super(DiwanDatabaseErrorCode.MASS_ASSIGNMENT, message(model, names, isRefusal), context(model, names));
+        super(EloquentErrorCode.MASS_ASSIGNMENT, message(model, names, isRefusal), context(model, names));
     }
 
     /**

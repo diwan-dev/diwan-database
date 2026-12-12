@@ -30,7 +30,8 @@ migrations, and models with relations. It has no runtime dependency.
 | Module | Adds |
 |---|---|
 | `diwan-database` | Connection, JDBC adapter, schema and query builders, migrator. |
-| `diwan-database-sqlite` | The SQLite grammars. |
+| `diwan-database-sqlite` | The SQLite grammars, schema and engine rules. |
+| `diwan-database-sqlite-jdbc` | The `SQLiteConnector` for JVM apps; brings the xerial SQLite JDBC driver. |
 | `diwan-database-pgsql` | The PostgreSQL grammars and the migration lock. |
 | `diwan-database-eloquent` | Models, relations, eager loading, scopes and soft deletes. |
 | `diwan-database-android` | A driver over Android's own `SQLiteDatabase`. |
@@ -41,7 +42,7 @@ All of them are published as `org.aristonis:<module>:0.7.0`.
 
 ```kotlin
 implementation("org.aristonis:diwan-database:0.7.0")
-implementation("org.aristonis:diwan-database-sqlite:0.7.0")   // or -pgsql, plus the PostgreSQL JDBC driver
+implementation("org.aristonis:diwan-database-sqlite-jdbc:0.7.0") // SQLite on the JVM; or -pgsql, plus the PostgreSQL JDBC driver
 implementation("org.aristonis:diwan-database-eloquent:0.7.0") // optional
 ```
 
@@ -75,7 +76,7 @@ DatabaseManager manager = DatabaseManager.builder()
         .build();
 
 // Migration: run what is pending, one transaction per migration.
-manager.migrator("main").add(new CreateUsersTable()).build().run();
+Migrator.of(manager, "main").add(new CreateUsersTable()).build().run();
 
 // Query builder.
 QueryFactory db = manager.query();

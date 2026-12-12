@@ -16,6 +16,7 @@ import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
 import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
+import org.aristonis.diwan.database.eloquent.exception.EloquentErrorCode;
 
 class ConnectionResolverTest {
 
@@ -76,7 +77,7 @@ class ConnectionResolverTest {
         assertSame(first, ConnectionResolver.getDefault().get());
         outer.close();
         assertFalse(ConnectionResolver.getDefault().isPresent());
-        assertEquals(DiwanDatabaseErrorCode.NO_CONNECTION_FOR_MODEL,
+        assertEquals(EloquentErrorCode.NO_CONNECTION_FOR_MODEL,
                 assertThrows(DiwanDatabaseException.class, () -> new User().getQueryFactory()).errorCode());
     }
 
@@ -98,7 +99,7 @@ class ConnectionResolverTest {
                 .build();
         try (org.aristonis.diwan.database.manager.DatabaseManager manager =
                 org.aristonis.diwan.database.manager.DatabaseManager.builder().config(config)
-                        .connector(new org.aristonis.diwan.database.sqlite.SQLiteConnector()).build()) {
+                        .connector(new org.aristonis.diwan.database.sqlite.jdbc.SQLiteConnector()).build()) {
             ConnectionResolver resolver = ConnectionResolver.of(manager);
 
             assertTrue(manager.getConnections().isEmpty());

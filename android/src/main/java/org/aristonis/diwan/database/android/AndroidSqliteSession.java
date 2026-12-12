@@ -29,6 +29,7 @@ import java.util.Set;
 import java.util.regex.Pattern;
 import org.aristonis.diwan.database.TransactionOptions;
 import org.aristonis.diwan.database.exception.internal.ConnectionErrors;
+import org.aristonis.diwan.database.exception.internal.CoreErrors;
 import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.aristonis.diwan.database.exception.DiwanError;
 import org.aristonis.diwan.database.exception.DriverException;
@@ -37,8 +38,9 @@ import org.aristonis.diwan.database.driver.DriverFailureMessages;
 import org.aristonis.diwan.database.driver.DriverSession;
 import org.aristonis.diwan.database.driver.LockWaitGuard;
 import org.aristonis.diwan.database.driver.RowCursor;
-import org.aristonis.diwan.database.driver.sqlite.SQLiteScripts;
-import org.aristonis.diwan.database.driver.sqlite.SQLiteText;
+import org.aristonis.diwan.database.sqlite.SQLiteScripts;
+import org.aristonis.diwan.database.sqlite.SQLiteText;
+import org.aristonis.diwan.database.sqlite.SqliteCodeNames;
 
 /**
  * One session over the shared {@link SQLiteDatabase}.
@@ -384,7 +386,7 @@ final class AndroidSqliteSession implements DriverSession {
     public void begin() {
         ensureOpen();
         if (hasBegun) {
-            throw ConnectionErrors.transactionAlreadyActive("A transaction is already open");
+            throw AndroidErrors.transactionAlreadyActive("A transaction is already open");
         }
         if (database.inTransaction()) {
             throw ConnectionErrors.externalTransactionActive(
@@ -470,7 +472,7 @@ final class AndroidSqliteSession implements DriverSession {
     private static DriverException foreignKeyFailure(String table, String parent) {
         Set<DriverFailureKind> kinds = EnumSet.of(DriverFailureKind.FOREIGN_KEY_VIOLATION);
         DiwanError error = DiwanError.of(kinds, null, table, Collections.<String>emptyList());
-        String codeName = DriverFailureMessages.sqliteCodeName(SQLITE_CONSTRAINT_FOREIGNKEY).orElse(null);
+        String codeName = SqliteCodeNames.codeName(SQLITE_CONSTRAINT_FOREIGNKEY).orElse(null);
         return new DriverException(
                 DriverFailureMessages.message(kinds, null, SQLITE_CONSTRAINT_FOREIGNKEY, codeName, error), null,
                 SQLITE_CONSTRAINT_FOREIGNKEY, "FOREIGN KEY constraint failed (table " + table + ", parent " + parent
@@ -569,7 +571,7 @@ final class AndroidSqliteSession implements DriverSession {
             }
         }
         if (database.inTransaction()) {
-            throw ConnectionErrors.externalTransactionNotEnded("A transaction opened by raw SQL is still open after "
+            throw AndroidErrors.externalTransactionNotEnded("A transaction opened by raw SQL is still open after "
                     + MAX_FOREIGN_TRANSACTION_DEPTH + " attempts to end it", MAX_FOREIGN_TRANSACTION_DEPTH);
         }
     }
@@ -636,10 +638,10 @@ final class AndroidSqliteSession implements DriverSession {
     private void requireOwner() {
         Thread current = owner == null ? null : owner.get();
         if (current == null) {
-            throw ConnectionErrors.transactionWrongThread("The transaction's owning thread has ended");
+            throw AndroidErrors.transactionWrongThread("The transaction's owning thread has ended");
         }
         if (current != Thread.currentThread()) {
-            throw ConnectionErrors.transactionWrongThread("The transaction belongs to thread " + ownerName
+            throw AndroidErrors.transactionWrongThread("The transaction belongs to thread " + ownerName
                     + "; Android lets only that thread end it");
         }
     }
@@ -678,7 +680,7 @@ final class AndroidSqliteSession implements DriverSession {
         Objects.requireNonNull(bindings, "bindings");
         List<Object> values = new ArrayList<>(bindings.size());
         for (Object value : bindings) {
-            SQLiteText.refuseNonFinite(value, values.size() + 1);
+            CoreErrors.refuseNonFinite(value, values.size() + 1);
             values.add(convert(SQLiteText.toStorage(value)));
         }
         return values;

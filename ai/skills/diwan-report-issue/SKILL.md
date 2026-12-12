@@ -14,7 +14,7 @@ https://github.com/diwan-dev/diwan-database/security/advisories/new and stop.
 ## Steps
 
 1. Reduce the failure to the smallest code that still fails, on an empty database.
-2. Collect: Diwan version, module (core, sqlite, pgsql, eloquent, android), database and version,
+2. Collect: Diwan version, module (core, sqlite, sqlite-jdbc, pgsql, eloquent, android), database and version,
    Java version or Android API level.
 3. Copy the full exception with its cause chain, not only the top message.
 4. Scrub it (see below), write the report to a file, show it to the user, and file it only after they approve.

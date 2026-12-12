@@ -14,7 +14,6 @@ import org.aristonis.diwan.database.LoggedQuery;
 import org.aristonis.diwan.database.exception.ListenerFailedException;
 import org.aristonis.diwan.database.exception.internal.QueryErrors;
 import org.aristonis.diwan.database.internal.QueryLog;
-import org.aristonis.diwan.database.event.TransactionPhase;
 import org.aristonis.diwan.database.internal.TransactionState;
 import java.time.Duration;
 import java.util.ArrayList;

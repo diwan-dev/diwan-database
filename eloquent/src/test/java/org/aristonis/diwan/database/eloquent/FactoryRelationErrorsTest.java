@@ -22,11 +22,11 @@ import org.aristonis.diwan.database.eloquent.relations.HasMany;
 import org.aristonis.diwan.database.eloquent.relations.HasManyThrough;
 import org.aristonis.diwan.database.eloquent.relations.MorphTo;
 import org.aristonis.diwan.database.eloquent.relations.RelationMap;
-import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
 import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.function.Executable;
+import org.aristonis.diwan.database.eloquent.exception.EloquentErrorCode;
 
 /** A link to a relation of the wrong kind or name fails with a clear message before any row is written. */
 class FactoryRelationErrorsTest {
@@ -151,7 +151,7 @@ class FactoryRelationErrorsTest {
     void hasOnABelongsToThrowsRelationTypeMismatch() {
         DiwanDatabaseException thrown = assertThrows(DiwanDatabaseException.class,
                 () -> posts().has(authors(), "author").create());
-        assertEquals(DiwanDatabaseErrorCode.RELATION_TYPE_MISMATCH, thrown.errorCode());
+        assertEquals(EloquentErrorCode.RELATION_TYPE_MISMATCH, thrown.errorCode());
 
         assertMessage(thrown, Post.class, "author", BelongsTo.class);
     }
@@ -160,7 +160,7 @@ class FactoryRelationErrorsTest {
     void hasOnAMorphToThrowsRelationTypeMismatch() {
         DiwanDatabaseException thrown = assertThrows(DiwanDatabaseException.class,
                 () -> comments().has(posts(), "commentable").create());
-        assertEquals(DiwanDatabaseErrorCode.RELATION_TYPE_MISMATCH, thrown.errorCode());
+        assertEquals(EloquentErrorCode.RELATION_TYPE_MISMATCH, thrown.errorCode());
 
         assertMessage(thrown, Comment.class, "commentable", MorphTo.class);
     }
@@ -169,7 +169,7 @@ class FactoryRelationErrorsTest {
     void hasOnAThroughRelationThrowsRelationTypeMismatch() {
         DiwanDatabaseException thrown = assertThrows(DiwanDatabaseException.class,
                 () -> authors().has(comments(), "comments").create());
-        assertEquals(DiwanDatabaseErrorCode.RELATION_TYPE_MISMATCH, thrown.errorCode());
+        assertEquals(EloquentErrorCode.RELATION_TYPE_MISMATCH, thrown.errorCode());
 
         assertMessage(thrown, Author.class, "comments", HasManyThrough.class);
     }
@@ -178,7 +178,7 @@ class FactoryRelationErrorsTest {
     void hasAttachedOnAHasManyThrowsRelationTypeMismatch() {
         DiwanDatabaseException thrown = assertThrows(DiwanDatabaseException.class,
                 () -> authors().hasAttached(posts(), "posts").create());
-        assertEquals(DiwanDatabaseErrorCode.RELATION_TYPE_MISMATCH, thrown.errorCode());
+        assertEquals(EloquentErrorCode.RELATION_TYPE_MISMATCH, thrown.errorCode());
 
         assertMessage(thrown, Author.class, "posts", HasMany.class);
     }
@@ -187,7 +187,7 @@ class FactoryRelationErrorsTest {
     void forParentOnAHasManyThrowsRelationTypeMismatch() {
         DiwanDatabaseException thrown = assertThrows(DiwanDatabaseException.class,
                 () -> authors().forParent(posts(), "posts").create());
-        assertEquals(DiwanDatabaseErrorCode.RELATION_TYPE_MISMATCH, thrown.errorCode());
+        assertEquals(EloquentErrorCode.RELATION_TYPE_MISMATCH, thrown.errorCode());
 
         assertMessage(thrown, Author.class, "posts", HasMany.class);
     }
@@ -235,7 +235,7 @@ class FactoryRelationErrorsTest {
         });
         assertDoesNotThrow(() -> bad.insert());
         assertEquals(1, fake.calls.size());
-        assertEquals(DiwanDatabaseErrorCode.RELATION_TYPE_MISMATCH,
+        assertEquals(EloquentErrorCode.RELATION_TYPE_MISMATCH,
                 assertThrows(DiwanDatabaseException.class, bad::create).errorCode());
         assertEquals(1, fake.calls.size());
     }
@@ -244,15 +244,15 @@ class FactoryRelationErrorsTest {
     void forParentLinksAreCheckedOnEveryTerminal() {
         Factory<Author> bad = authors().forParent(posts(), "posts");
 
-        assertEquals(DiwanDatabaseErrorCode.RELATION_TYPE_MISMATCH,
+        assertEquals(EloquentErrorCode.RELATION_TYPE_MISMATCH,
                 assertThrows(DiwanDatabaseException.class, bad::make).errorCode());
-        assertEquals(DiwanDatabaseErrorCode.RELATION_TYPE_MISMATCH,
+        assertEquals(EloquentErrorCode.RELATION_TYPE_MISMATCH,
                 assertThrows(DiwanDatabaseException.class, bad::create).errorCode());
-        assertEquals(DiwanDatabaseErrorCode.RELATION_TYPE_MISMATCH,
+        assertEquals(EloquentErrorCode.RELATION_TYPE_MISMATCH,
                 assertThrows(DiwanDatabaseException.class, bad::createQuietly).errorCode());
-        assertEquals(DiwanDatabaseErrorCode.RELATION_TYPE_MISMATCH,
+        assertEquals(EloquentErrorCode.RELATION_TYPE_MISMATCH,
                 assertThrows(DiwanDatabaseException.class, bad::insert).errorCode());
-        assertEquals(DiwanDatabaseErrorCode.RELATION_TYPE_MISMATCH,
+        assertEquals(EloquentErrorCode.RELATION_TYPE_MISMATCH,
                 assertThrows(DiwanDatabaseException.class, bad::raw).errorCode());
         assertTrue(fake.calls.isEmpty(), fake.calls.toString());
     }
@@ -261,7 +261,7 @@ class FactoryRelationErrorsTest {
     void aBadLinkInANestedFactoryIsCheckedBeforeTheFirstRow() {
         Factory<Author> outer = authors().has(posts().has(authors(), "author"), "posts");
 
-        assertEquals(DiwanDatabaseErrorCode.RELATION_TYPE_MISMATCH,
+        assertEquals(EloquentErrorCode.RELATION_TYPE_MISMATCH,
                 assertThrows(DiwanDatabaseException.class, outer::create).errorCode());
         assertTrue(fake.calls.isEmpty(), fake.calls.toString());
     }
@@ -272,7 +272,7 @@ class FactoryRelationErrorsTest {
 
         DiwanDatabaseException thrown = assertThrows(DiwanDatabaseException.class,
                 () -> posts().forParent(unsaved, "author").create());
-        assertEquals(DiwanDatabaseErrorCode.MODEL_NOT_PERSISTED, thrown.errorCode());
+        assertEquals(EloquentErrorCode.MODEL_NOT_PERSISTED, thrown.errorCode());
 
         assertTrue(thrown.getMessage().contains(Author.class.getName()), thrown.getMessage());
         assertFalse(thrown.getMessage().contains(SECRET), thrown.getMessage());

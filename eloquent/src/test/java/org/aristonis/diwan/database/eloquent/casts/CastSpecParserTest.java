@@ -24,9 +24,9 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import org.aristonis.diwan.database.eloquent.Model;
-import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
 import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.junit.jupiter.api.Test;
+import org.aristonis.diwan.database.eloquent.exception.EloquentErrorCode;
 
 class CastSpecParserTest {
 
@@ -62,12 +62,12 @@ class CastSpecParserTest {
 
     @Test
     void badDecimalScaleFails() {
-        assertCode(DiwanDatabaseErrorCode.INVALID_CAST_DEFINITION, () -> CastSpecParser.parse("decimal"));
-        assertCode(DiwanDatabaseErrorCode.INVALID_CAST_DEFINITION, () -> CastSpecParser.parse("decimal:"));
-        assertCode(DiwanDatabaseErrorCode.INVALID_CAST_DEFINITION, () -> CastSpecParser.parse("decimal:x"));
-        assertCode(DiwanDatabaseErrorCode.INVALID_CAST_DEFINITION, () -> CastSpecParser.parse("decimal:-1"));
-        assertCode(DiwanDatabaseErrorCode.INVALID_CAST_DEFINITION, () -> CastSpecParser.parse("decimal:31"));
-        assertCode(DiwanDatabaseErrorCode.INVALID_CAST_DEFINITION, () -> CastSpecParser.parse("decimal: 2"));
+        assertCode(EloquentErrorCode.INVALID_CAST_DEFINITION, () -> CastSpecParser.parse("decimal"));
+        assertCode(EloquentErrorCode.INVALID_CAST_DEFINITION, () -> CastSpecParser.parse("decimal:"));
+        assertCode(EloquentErrorCode.INVALID_CAST_DEFINITION, () -> CastSpecParser.parse("decimal:x"));
+        assertCode(EloquentErrorCode.INVALID_CAST_DEFINITION, () -> CastSpecParser.parse("decimal:-1"));
+        assertCode(EloquentErrorCode.INVALID_CAST_DEFINITION, () -> CastSpecParser.parse("decimal:31"));
+        assertCode(EloquentErrorCode.INVALID_CAST_DEFINITION, () -> CastSpecParser.parse("decimal: 2"));
         assertInstanceOf(DecimalCast.class, CastSpecParser.parse("decimal:0"));
         assertInstanceOf(DecimalCast.class, CastSpecParser.parse("Decimal:30"));
     }
@@ -75,23 +75,23 @@ class CastSpecParserTest {
     @Test
     void unknownCastFails() {
         DiwanDatabaseException e =
-                assertCode(DiwanDatabaseErrorCode.INVALID_CAST_DEFINITION, () -> CastSpecParser.parse("colour"));
+                assertCode(EloquentErrorCode.INVALID_CAST_DEFINITION, () -> CastSpecParser.parse("colour"));
         assertTrue(e.getMessage().contains("colour"));
-        assertCode(DiwanDatabaseErrorCode.INVALID_CAST_DEFINITION, () -> CastSpecParser.parse(""));
-        assertCode(DiwanDatabaseErrorCode.INVALID_CAST_DEFINITION, () -> CastSpecParser.parse(" :x"));
-        assertCode(DiwanDatabaseErrorCode.INVALID_CAST_DEFINITION, () -> CastSpecParser.parse("int:5"));
-        assertCode(DiwanDatabaseErrorCode.INVALID_CAST_DEFINITION, () -> CastSpecParser.parse("json:ascii"));
+        assertCode(EloquentErrorCode.INVALID_CAST_DEFINITION, () -> CastSpecParser.parse(""));
+        assertCode(EloquentErrorCode.INVALID_CAST_DEFINITION, () -> CastSpecParser.parse(" :x"));
+        assertCode(EloquentErrorCode.INVALID_CAST_DEFINITION, () -> CastSpecParser.parse("int:5"));
+        assertCode(EloquentErrorCode.INVALID_CAST_DEFINITION, () -> CastSpecParser.parse("json:ascii"));
         assertThrows(NullPointerException.class, () -> CastSpecParser.parse(null));
     }
 
     @Test
     void uncompilableFormatFails() {
-        assertCode(DiwanDatabaseErrorCode.INVALID_CAST_DEFINITION, () -> CastSpecParser.parse("datetime:{bad"));
-        assertCode(DiwanDatabaseErrorCode.INVALID_CAST_DEFINITION, () -> CastSpecParser.parse("date:"));
+        assertCode(EloquentErrorCode.INVALID_CAST_DEFINITION, () -> CastSpecParser.parse("datetime:{bad"));
+        assertCode(EloquentErrorCode.INVALID_CAST_DEFINITION, () -> CastSpecParser.parse("date:"));
         // "Y-m-d" compiles for datetime as a Java pattern (week year, minute, day).
         assertInstanceOf(MomentCast.class, CastSpecParser.parse("datetime:Y-m-d"));
         // A date has no minute field, so the probe format fails.
-        assertCode(DiwanDatabaseErrorCode.INVALID_CAST_DEFINITION, () -> CastSpecParser.parse("date:Y-m-d"));
+        assertCode(EloquentErrorCode.INVALID_CAST_DEFINITION, () -> CastSpecParser.parse("date:Y-m-d"));
     }
 
     @Test
@@ -116,7 +116,7 @@ class CastSpecParserTest {
         assertInstanceOf(JsonCasts.class, CastSpecParser.parse("json"));
         assertInstanceOf(JsonCasts.class, CastSpecParser.parse("array"));
         assertInstanceOf(JsonCasts.class, CastSpecParser.parse("json:unicode"));
-        assertCode(DiwanDatabaseErrorCode.INVALID_CAST_DEFINITION, () -> CastSpecParser.parse("custom_datetime"));
+        assertCode(EloquentErrorCode.INVALID_CAST_DEFINITION, () -> CastSpecParser.parse("custom_datetime"));
     }
 
     @Test
@@ -140,7 +140,7 @@ class CastSpecParserTest {
         assertEquals(256, CastSpecParser.CACHE_LIMIT);
         // Past the cap parsing still works, and still validates.
         assertInstanceOf(MomentCast.class, CastSpecParser.parse("datetime:'past cap' uuuu"));
-        assertCode(DiwanDatabaseErrorCode.INVALID_CAST_DEFINITION, () -> CastSpecParser.parse("decimal:99"));
+        assertCode(EloquentErrorCode.INVALID_CAST_DEFINITION, () -> CastSpecParser.parse("decimal:99"));
     }
 
     @Test
@@ -179,11 +179,11 @@ class CastSpecParserTest {
 
     @Test
     void collectionAndObjectTakeNoArgument() {
-        DiwanDatabaseException e = assertCode(DiwanDatabaseErrorCode.INVALID_CAST_DEFINITION,
+        DiwanDatabaseException e = assertCode(EloquentErrorCode.INVALID_CAST_DEFINITION,
                 () -> CastSpecParser.parse("collection:x"));
 
         assertTrue(e.getMessage().contains("Unknown cast [collection:x]"));
-        assertCode(DiwanDatabaseErrorCode.INVALID_CAST_DEFINITION, () -> CastSpecParser.parse("object:x"));
+        assertCode(EloquentErrorCode.INVALID_CAST_DEFINITION, () -> CastSpecParser.parse("object:x"));
     }
 
     @Test
@@ -211,7 +211,7 @@ class CastSpecParserTest {
         assertEquals("json", Casts.typeName(Casts.of("array")));
         assertEquals("enum", Casts.typeName(Casts.enumOf(Colour.class)));
         assertEquals(UpperCast.class.getName(), Casts.typeName(new UpperCast()));
-        assertCode(DiwanDatabaseErrorCode.INVALID_CAST_DEFINITION, () -> Casts.typeName(Casts.of("colour")));
+        assertCode(EloquentErrorCode.INVALID_CAST_DEFINITION, () -> Casts.typeName(Casts.of("colour")));
     }
 
     @Test
@@ -219,8 +219,8 @@ class CastSpecParserTest {
         Cast<?> bad = Casts.of("decimal:x");
         assertInstanceOf(SpecCast.class, bad);
         assertEquals("decimal:x", ((SpecCast) bad).spec());
-        assertCode(DiwanDatabaseErrorCode.INVALID_CAST_DEFINITION, () -> Casts.resolve(bad));
-        assertEquals(DiwanDatabaseErrorCode.CAST_NOT_RESOLVED,
+        assertCode(EloquentErrorCode.INVALID_CAST_DEFINITION, () -> Casts.resolve(bad));
+        assertEquals(EloquentErrorCode.CAST_NOT_RESOLVED,
                 assertThrows(DiwanDatabaseException.class, () -> bad.get(null, KEY, "1", NO_ATTRIBUTES)).errorCode());
         assertInstanceOf(DecimalCast.class, Casts.resolve(Casts.of("decimal:2")));
         UpperCast user = new UpperCast();
@@ -230,11 +230,11 @@ class CastSpecParserTest {
 
     @Test
     void typedFactoriesValidateEagerly() {
-        assertCode(DiwanDatabaseErrorCode.INVALID_CAST_DEFINITION, () -> Casts.decimal(-1));
-        assertCode(DiwanDatabaseErrorCode.INVALID_CAST_DEFINITION, () -> Casts.decimal(31));
-        assertCode(DiwanDatabaseErrorCode.INVALID_CAST_DEFINITION, () -> Casts.date("{bad"));
-        assertCode(DiwanDatabaseErrorCode.INVALID_CAST_DEFINITION, () -> Casts.date("HH:mm"));
-        assertCode(DiwanDatabaseErrorCode.INVALID_CAST_DEFINITION, () -> Casts.datetime("{bad"));
+        assertCode(EloquentErrorCode.INVALID_CAST_DEFINITION, () -> Casts.decimal(-1));
+        assertCode(EloquentErrorCode.INVALID_CAST_DEFINITION, () -> Casts.decimal(31));
+        assertCode(EloquentErrorCode.INVALID_CAST_DEFINITION, () -> Casts.date("{bad"));
+        assertCode(EloquentErrorCode.INVALID_CAST_DEFINITION, () -> Casts.date("HH:mm"));
+        assertCode(EloquentErrorCode.INVALID_CAST_DEFINITION, () -> Casts.datetime("{bad"));
         assertThrows(NullPointerException.class, () -> Casts.enumOf(null));
         assertInstanceOf(DateCast.class, Casts.date());
         assertInstanceOf(JsonCasts.class, Casts.json());
@@ -254,14 +254,14 @@ class CastSpecParserTest {
 
     @Test
     void encryptedRefusesOtherArguments() {
-        DiwanDatabaseException e = assertCode(DiwanDatabaseErrorCode.INVALID_CAST_DEFINITION,
+        DiwanDatabaseException e = assertCode(EloquentErrorCode.INVALID_CAST_DEFINITION,
                 () -> CastSpecParser.parse("encrypted:x"));
 
         assertTrue(e.getMessage().contains("Unknown cast [encrypted:x]"));
-        assertCode(DiwanDatabaseErrorCode.INVALID_CAST_DEFINITION, () -> CastSpecParser.parse("encrypted:"));
-        assertCode(DiwanDatabaseErrorCode.INVALID_CAST_DEFINITION, () -> CastSpecParser.parse("encrypted: json"));
-        assertCode(DiwanDatabaseErrorCode.INVALID_CAST_DEFINITION, () -> CastSpecParser.parse("encrypted:string"));
-        assertCode(DiwanDatabaseErrorCode.INVALID_CAST_DEFINITION, () -> CastSpecParser.parse("encrypted:encrypted"));
+        assertCode(EloquentErrorCode.INVALID_CAST_DEFINITION, () -> CastSpecParser.parse("encrypted:"));
+        assertCode(EloquentErrorCode.INVALID_CAST_DEFINITION, () -> CastSpecParser.parse("encrypted: json"));
+        assertCode(EloquentErrorCode.INVALID_CAST_DEFINITION, () -> CastSpecParser.parse("encrypted:string"));
+        assertCode(EloquentErrorCode.INVALID_CAST_DEFINITION, () -> CastSpecParser.parse("encrypted:encrypted"));
     }
 
     @Test
@@ -277,10 +277,10 @@ class CastSpecParserTest {
 
     @Test
     void encryptedFactoryRulesMatchTheSpec() {
-        assertCode(DiwanDatabaseErrorCode.INVALID_CAST_DEFINITION, () -> Casts.encrypted(Casts.of("int")));
-        assertCode(DiwanDatabaseErrorCode.INVALID_CAST_DEFINITION, () -> Casts.encrypted(Casts.string()));
-        assertCode(DiwanDatabaseErrorCode.INVALID_CAST_DEFINITION, () -> Casts.encrypted(Casts.encrypted()));
-        assertCode(DiwanDatabaseErrorCode.INVALID_CAST_DEFINITION, () -> Casts.encrypted(new UpperCast()));
+        assertCode(EloquentErrorCode.INVALID_CAST_DEFINITION, () -> Casts.encrypted(Casts.of("int")));
+        assertCode(EloquentErrorCode.INVALID_CAST_DEFINITION, () -> Casts.encrypted(Casts.string()));
+        assertCode(EloquentErrorCode.INVALID_CAST_DEFINITION, () -> Casts.encrypted(Casts.encrypted()));
+        assertCode(EloquentErrorCode.INVALID_CAST_DEFINITION, () -> Casts.encrypted(new UpperCast()));
         assertThrows(NullPointerException.class, () -> Casts.encrypted((Cast<?>) null));
         assertInstanceOf(EncryptedCast.class, Casts.encrypted(Casts.collection()));
         assertInstanceOf(EncryptedCast.class, Casts.encrypted(Casts.jsonUnicode()));
@@ -296,12 +296,12 @@ class CastSpecParserTest {
 
     @Test
     void hashedRefusesAnArgument() {
-        DiwanDatabaseException e = assertCode(DiwanDatabaseErrorCode.INVALID_CAST_DEFINITION,
+        DiwanDatabaseException e = assertCode(EloquentErrorCode.INVALID_CAST_DEFINITION,
                 () -> CastSpecParser.parse("hashed:x"));
 
         assertTrue(e.getMessage().contains("Unknown cast [hashed:x]"));
-        assertCode(DiwanDatabaseErrorCode.INVALID_CAST_DEFINITION, () -> CastSpecParser.parse("hashed:"));
-        assertCode(DiwanDatabaseErrorCode.INVALID_CAST_DEFINITION, () -> CastSpecParser.parse("hashed: x"));
+        assertCode(EloquentErrorCode.INVALID_CAST_DEFINITION, () -> CastSpecParser.parse("hashed:"));
+        assertCode(EloquentErrorCode.INVALID_CAST_DEFINITION, () -> CastSpecParser.parse("hashed: x"));
     }
 
     @Test
@@ -331,7 +331,7 @@ class CastSpecParserTest {
     @Test
     void binaryRefusesOtherForms() {
         for (String spec : List.of("binary", "binary:", "binary:invalid", "binary:uuid:extra", "binary: uuid")) {
-            DiwanDatabaseException e = assertCode(DiwanDatabaseErrorCode.INVALID_CAST_DEFINITION,
+            DiwanDatabaseException e = assertCode(EloquentErrorCode.INVALID_CAST_DEFINITION,
                     () -> CastSpecParser.parse(spec));
 
             assertTrue(e.getMessage().contains("Unknown cast [" + spec + "]"));

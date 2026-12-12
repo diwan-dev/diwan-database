@@ -4,8 +4,8 @@
 set -euo pipefail
 out="${1:?out dir}"
 mkdir -p "$out"
-deps=$(./gradlew -q :testing:apiClasspath :eloquent:apiClasspath :pgsql:apiClasspath :sqlite:apiClasspath | tr '\n' ':')
-cp="core/build/classes/java/main:sqlite/build/classes/java/main:pgsql/build/classes/java/main:eloquent/build/classes/java/main:testing/build/classes/java/main:$deps"
-for module in core sqlite pgsql eloquent testing; do
+deps=$(./gradlew -q :testing:apiClasspath :eloquent:apiClasspath :pgsql:apiClasspath :sqlite:apiClasspath :sqlite-jdbc:apiClasspath | tr '\n' ':')
+cp="core/build/classes/java/main:sqlite/build/classes/java/main:sqlite-jdbc/build/classes/java/main:pgsql/build/classes/java/main:eloquent/build/classes/java/main:testing/build/classes/java/main:$deps"
+for module in core sqlite sqlite-jdbc pgsql eloquent testing; do
     java -cp "$cp" scripts/ApiList.java "$module/build/classes/java/main" > "$out/$module.txt"
 done

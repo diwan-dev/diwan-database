@@ -1,12 +1,17 @@
 // --- about start ---
 // desc: Compiles the where clause and each condition type for the query grammar.
-// outline: compileWheres, compileWhere, whereRaw, whereBasic, whereLike, whereIn, whereNull,
+// outline: getOperators, unsupportedOperators, extraOperators, isSupportedOperator, compileWheres,
+//   compileWhere, whereRaw, whereBasic, whereLike, whereIn, whereNull,
 //   whereBetween
 // --- about end ---
 package org.aristonis.diwan.database.query;
 
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
 import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.aristonis.diwan.database.exception.internal.QueryErrors;
 
@@ -18,17 +23,15 @@ import org.aristonis.diwan.database.exception.internal.QueryErrors;
  */
 abstract class WhereGrammar extends GrammarQuoting {
 
+    /** The standard operators; a grammar removes what its database cannot run and adds its own. */
+    private static final Set<String> STANDARD_OPERATORS = Collections.unmodifiableSet(new LinkedHashSet<>(
+            Arrays.asList("=", "<", ">", "<=", ">=", "<>", "!=", "like", "not like", "is", "is not", "&", "|", "^", "<<", ">>")));
+
     /** The keyword and space that open a compiled where clause, cut off when the clause is nested. */
     static final int WHERE_LENGTH = "where ".length();
 
     /** The keyword and space that open a join's compiled conditions, cut off when they are nested. */
     static final int ON_LENGTH = "on ".length();
-
-    /** Bound keys per eager query by default: SQLite's oldest limit of 999 bindings, less a margin. */
-    static final int DEFAULT_EAGER_KEY_CHUNK_SIZE = 900;
-
-    /** Inlined integer keys per eager query by default: well under a 1,000,000-byte statement. */
-    static final int DEFAULT_INLINE_KEY_CHUNK_SIZE = 20_000;
 
     /** Creates the where layer for a prefix already checked for {@code null}. */
     WhereGrammar(String tablePrefix) {
@@ -44,34 +47,74 @@ abstract class WhereGrammar extends GrammarQuoting {
      */
     public abstract String compileSelect(Builder query);
 
+    // ---- operators ----
+
+    /**
+     * Returns the operators this grammar's database runs: the standard set without
+     * {@code unsupportedOperators()}, then {@code extraOperators()}. The builder refuses any
+     * other operator with the code {@code INVALID_WHERE_OPERATOR}.
+     *
+     * @return the lower-case operators in order, unmodifiable, never {@code null}
+     */
+    public final Set<String> getOperators() {
+        Set<String> operators = new LinkedHashSet<>(STANDARD_OPERATORS);
+        operators.removeAll(unsupportedOperators());
+        operators.addAll(extraOperators());
+        return Collections.unmodifiableSet(operators);
+    }
+
+    /**
+     * Returns the standard operators this grammar's database cannot run.
+     *
+     * @implSpec The base returns an empty set: every standard operator runs. The standard set is
+     *     the comparisons, {@code like}, {@code not like}, {@code is}, {@code is not} and the
+     *     bitwise {@code & | ^ << >>}.
+     *
+     * @return the lower-case operators, never {@code null}
+     */
+    protected Set<String> unsupportedOperators() {
+        return Collections.emptySet();
+    }
+
+    /**
+     * Returns the operators of this grammar's database beyond the standard set.
+     *
+     * @implSpec The base returns an empty set.
+     *
+     * @return the lower-case operators, never {@code null}
+     */
+    protected Set<String> extraOperators() {
+        return Collections.emptySet();
+    }
+
+    /** Tells whether this grammar's database runs an operator given in lower case. */
+    final boolean isSupportedOperator(String operator) {
+        return STANDARD_OPERATORS.contains(operator) && !unsupportedOperators().contains(operator)
+                || extraOperators().contains(operator);
+    }
+
     // ---- eager key chunks ----
 
     /**
      * Returns how many keys an eager load binds in one query; a longer key list runs in chunks.
      *
-     * <p>The default of 900 keeps a query under the 999 bindings of older SQLite builds, such as
-     * Android's, with room for the bindings of an eager constraint. A grammar overrides it for a
-     * database that allows more.
+     * <p>The number is the database's own limit on bindings per statement, less a margin for the
+     * bindings of an eager constraint. Each grammar states the limit of its database.
      *
      * @return the number of bound keys per query, at least 1
      */
-    public int eagerKeyChunkSize() {
-        return DEFAULT_EAGER_KEY_CHUNK_SIZE;
-    }
+    public abstract int eagerKeyChunkSize();
 
     /**
      * Returns how many integer keys an eager load writes into one query's SQL; a longer key list
      * runs in chunks.
      *
-     * <p>Inlined keys take no binding, so this limit guards the length of the statement instead:
-     * 20,000 keys of at most 20 characters each, with their separators, stay well under
-     * SQLite's default maximum of 1,000,000 bytes.
+     * <p>Inlined keys take no binding, so this number guards the length of the statement instead.
+     * Each grammar states the limit of its database.
      *
      * @return the number of inlined keys per query, at least 1
      */
-    public int inlineKeyChunkSize() {
-        return DEFAULT_INLINE_KEY_CHUNK_SIZE;
-    }
+    public abstract int inlineKeyChunkSize();
 
     // ---- where ----
 

@@ -16,10 +16,10 @@ import org.aristonis.diwan.database.eloquent.relations.BelongsTo;
 import org.aristonis.diwan.database.eloquent.relations.BelongsToMany;
 import org.aristonis.diwan.database.eloquent.relations.HasMany;
 import org.aristonis.diwan.database.eloquent.relations.RelationMap;
-import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
 import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.aristonis.diwan.database.eloquent.exception.EloquentErrorCode;
 
 /**
  * Nested factories write to the connection of the outer factory unless they have their own, and a
@@ -248,7 +248,7 @@ class FactoryConnectionDepthTest {
     void twoFactoriesWhoseValuesCreateEachOtherThrowAtTheDepthLimit() {
         DiwanDatabaseException thrown = assertThrows(DiwanDatabaseException.class,
                 () -> pingsThroughValues(outer).create());
-        assertEquals(DiwanDatabaseErrorCode.FACTORY_RECURSION_LIMIT, thrown.errorCode());
+        assertEquals(EloquentErrorCode.FACTORY_RECURSION_LIMIT, thrown.errorCode());
 
         String message = thrown.getMessage();
         assertTrue(message.contains(Ping.class.getName()) || message.contains(Pong.class.getName()), message);
@@ -261,7 +261,7 @@ class FactoryConnectionDepthTest {
     void aCycleThroughHasWritesOneRowPerSavedLevelBeforeTheException() {
         DiwanDatabaseException thrown = assertThrows(DiwanDatabaseException.class,
                 () -> pingsThroughHas(outer).create());
-        assertEquals(DiwanDatabaseErrorCode.FACTORY_RECURSION_LIMIT, thrown.errorCode());
+        assertEquals(EloquentErrorCode.FACTORY_RECURSION_LIMIT, thrown.errorCode());
 
         String message = thrown.getMessage();
         assertTrue(message.contains(Ping.class.getName()) || message.contains(Pong.class.getName()), message);
@@ -272,7 +272,7 @@ class FactoryConnectionDepthTest {
 
     @Test
     void rowsAlreadyWrittenStay() {
-        assertEquals(DiwanDatabaseErrorCode.FACTORY_RECURSION_LIMIT,
+        assertEquals(EloquentErrorCode.FACTORY_RECURSION_LIMIT,
                 assertThrows(DiwanDatabaseException.class, () -> pingsThroughHas(outer).create()).errorCode());
 
         assertEquals(PINGS_BEFORE_THE_LIMIT, inserts(outer));

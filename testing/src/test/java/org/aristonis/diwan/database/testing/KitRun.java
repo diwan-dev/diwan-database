@@ -15,7 +15,7 @@ import org.junit.platform.testkit.engine.EngineTestKit;
  * Runs fixture test classes through the Jupiter engine, so the root store of one run is shared by
  * them, as it is by the classes of a real run. A fixture is enabled only while {@link #run} runs.
  */
-final class KitRun {
+public final class KitRun {
 
     private static volatile boolean active;
 
@@ -23,16 +23,16 @@ final class KitRun {
     }
 
     /** Condition method of the fixture classes. */
-    static boolean isActive() {
+    public static boolean isActive() {
         return active;
     }
 
-    static EngineExecutionResults run(Class<?>... fixtures) {
+    public static EngineExecutionResults run(Class<?>... fixtures) {
         return run(false, fixtures);
     }
 
     /** Runs the fixtures with every class and method in parallel by default. */
-    static EngineExecutionResults runParallel(Class<?>... fixtures) {
+    public static EngineExecutionResults runParallel(Class<?>... fixtures) {
         return run(true, fixtures);
     }
 

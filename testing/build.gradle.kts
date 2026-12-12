@@ -12,7 +12,9 @@ dependencies {
     compileOnly("org.junit.jupiter:junit-jupiter-api")
     compileOnly(project(":eloquent"))
 
+    testImplementation("org.aristonis:diwan-contracts-testing:${property("diwanContractsVersion")}")
     testImplementation(project(":sqlite"))
+    testImplementation(project(":sqlite-jdbc"))
     testImplementation(project(":pgsql"))
     testImplementation(testFixtures(project(":pgsql")))
     testImplementation(project(":eloquent"))

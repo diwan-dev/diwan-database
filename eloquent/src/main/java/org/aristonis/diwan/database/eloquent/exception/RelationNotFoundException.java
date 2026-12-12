@@ -4,7 +4,6 @@
 // --- about end ---
 package org.aristonis.diwan.database.eloquent.exception;
 
-import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
 import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -49,7 +48,7 @@ public final class RelationNotFoundException extends DiwanDatabaseException {
      * @throws NullPointerException if an argument is {@code null}
      */
     public RelationNotFoundException(Class<?> modelClass, String relation, List<String> knownRelations) {
-        super(DiwanDatabaseErrorCode.RELATION_NOT_FOUND,
+        super(EloquentErrorCode.RELATION_NOT_FOUND,
                 message(Objects.requireNonNull(modelClass, "modelClass"), Objects.requireNonNull(relation, "relation"),
                         Objects.requireNonNull(knownRelations, "knownRelations")),
                 context(modelClass, relation));

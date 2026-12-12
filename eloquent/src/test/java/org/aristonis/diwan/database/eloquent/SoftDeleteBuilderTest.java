@@ -21,11 +21,11 @@ import org.aristonis.diwan.database.eloquent.ScopeFixtures.Post;
 import org.aristonis.diwan.database.eloquent.ScopeFixtures.Statement;
 import org.aristonis.diwan.database.eloquent.ScopeFixtures.Tag;
 import org.aristonis.diwan.database.eloquent.ScopeFixtures.User;
-import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
 import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.aristonis.diwan.database.eloquent.exception.EloquentErrorCode;
 
 /** The soft-delete extensions of the builder: scoped reads, bulk writes, restores and destroys. */
 class SoftDeleteBuilderTest {
@@ -186,13 +186,13 @@ class SoftDeleteBuilderTest {
 
         DiwanDatabaseException withTrashed = assertThrows(DiwanDatabaseException.class,
                 () -> fixtures.tags().query().withTrashed());
-        assertEquals(DiwanDatabaseErrorCode.SOFT_DELETES_NOT_ENABLED, withTrashed.errorCode());
+        assertEquals(EloquentErrorCode.SOFT_DELETES_NOT_ENABLED, withTrashed.errorCode());
         DiwanDatabaseException withoutTrashed = assertThrows(DiwanDatabaseException.class,
                 () -> fixtures.tags().query().withoutTrashed());
-        assertEquals(DiwanDatabaseErrorCode.SOFT_DELETES_NOT_ENABLED, withoutTrashed.errorCode());
+        assertEquals(EloquentErrorCode.SOFT_DELETES_NOT_ENABLED, withoutTrashed.errorCode());
         DiwanDatabaseException onlyTrashed = assertThrows(DiwanDatabaseException.class,
                 () -> fixtures.tags().query().onlyTrashed());
-        assertEquals(DiwanDatabaseErrorCode.SOFT_DELETES_NOT_ENABLED, onlyTrashed.errorCode());
+        assertEquals(EloquentErrorCode.SOFT_DELETES_NOT_ENABLED, onlyTrashed.errorCode());
 
         assertTrue(withTrashed.getMessage().contains(tagName), withTrashed.getMessage());
         assertTrue(withoutTrashed.getMessage().contains(tagName), withoutTrashed.getMessage());
@@ -329,7 +329,7 @@ class SoftDeleteBuilderTest {
 
         DiwanDatabaseException refused = assertThrows(DiwanDatabaseException.class,
                 () -> fixtures.tags().forceDestroy(1));
-        assertEquals(DiwanDatabaseErrorCode.SOFT_DELETES_NOT_ENABLED, refused.errorCode());
+        assertEquals(EloquentErrorCode.SOFT_DELETES_NOT_ENABLED, refused.errorCode());
         assertTrue(refused.getMessage().contains(Tag.class.getName()), refused.getMessage());
     }
 
@@ -369,14 +369,14 @@ class SoftDeleteBuilderTest {
     void softOperationsRefuseANonSoftModel() {
         String tagName = Tag.class.getName();
 
-        assertTrue(assertCode(DiwanDatabaseErrorCode.SOFT_DELETES_NOT_ENABLED, () -> fixtures.tags().query().forceDelete())
+        assertTrue(assertCode(EloquentErrorCode.SOFT_DELETES_NOT_ENABLED, () -> fixtures.tags().query().forceDelete())
                 .getMessage().contains(tagName));
-        assertTrue(assertCode(DiwanDatabaseErrorCode.SOFT_DELETES_NOT_ENABLED, () -> fixtures.tags().query().restore())
+        assertTrue(assertCode(EloquentErrorCode.SOFT_DELETES_NOT_ENABLED, () -> fixtures.tags().query().restore())
                 .getMessage().contains(tagName));
-        assertTrue(assertCode(DiwanDatabaseErrorCode.SOFT_DELETES_NOT_ENABLED,
+        assertTrue(assertCode(EloquentErrorCode.SOFT_DELETES_NOT_ENABLED,
                 () -> fixtures.tags().query().restoreOrCreate(Collections.singletonMap("name", "x")))
                 .getMessage().contains(tagName));
-        assertTrue(assertCode(DiwanDatabaseErrorCode.SOFT_DELETES_NOT_ENABLED,
+        assertTrue(assertCode(EloquentErrorCode.SOFT_DELETES_NOT_ENABLED,
                 () -> fixtures.tags().query().createOrRestore(Collections.singletonMap("name", "x")))
                 .getMessage().contains(tagName));
     }

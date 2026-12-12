@@ -11,7 +11,6 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import org.aristonis.diwan.database.Connection;
-import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
 import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 
 /**
@@ -52,7 +51,7 @@ final class SQLiteColumnDefinitions {
             try {
                 definitions.collect(sql.get().toString());
             } catch (DiwanDatabaseException e) {
-                if (e.errorCode() != DiwanDatabaseErrorCode.MALFORMED_TABLE_DEFINITION) {
+                if (e.errorCode() != SqliteErrorCode.MALFORMED_TABLE_DEFINITION) {
                     throw e;
                 }
                 return new SQLiteColumnDefinitions();

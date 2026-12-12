@@ -1,11 +1,10 @@
 // --- about start ---
 // desc: Compiles the commands that change one existing SQLite table, rebuilding it when SQLite
 //   cannot alter it.
-// outline: compile
+// outline: compile, refuseUncarriedRaw
 // --- about end ---
 package org.aristonis.diwan.database.sqlite;
 
-import org.aristonis.diwan.database.sqlite.SQLiteSchemaGrammar;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -365,5 +364,27 @@ final class SQLiteTableRebuild {
 
     private String table() {
         return grammar.quote(state.table);
+    }
+
+    // The rebuild can carry only what it reads back; a raw column with COLLATE would make the table
+    // unchangeable later, and on an existing table the guards for generated columns and checks
+    // cannot see inside raw text, so those belong in the builder's own methods.
+    static void refuseUncarriedRaw(Blueprint blueprint) {
+        for (ColumnDefinition column : blueprint.columns()) {
+            if (column.type() != ColumnType.RAW) {
+                continue;
+            }
+            List<SQLiteSqlTokens.Token> tokens = SQLiteSqlTokens.tokenize(column.rawDefinition().orElse(""));
+            if (SQLiteSqlTokens.hasWord(tokens, "collate")) {
+                throw SqliteErrors.unsupportedSchemaChange("Raw column " + column.name() + " has a COLLATE clause,"
+                        + " which a SQLite table rebuild cannot carry over", blueprint.table());
+            }
+            if (!blueprint.isCreating() && (SQLiteSqlTokens.hasWord(tokens, "as")
+                    || SQLiteSqlTokens.hasWord(tokens, "check") || SQLiteSqlTokens.hasWord(tokens, "generated"))) {
+                throw SqliteErrors.unsupportedSchemaChange("Raw column " + column.name() + " on an existing table"
+                        + " cannot hold a check or generated expression; use check(), virtualAs() or storedAs()",
+                        blueprint.table());
+            }
+        }
     }
 }

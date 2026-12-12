@@ -13,6 +13,16 @@ import org.junit.jupiter.api.Test;
 class SchemaGrammarLiteralTest {
 
     private static final class BaseGrammar extends SchemaGrammar {
+        @Override
+        public int maxIdentifierLength() {
+            return 63;
+        }
+
+        @Override
+        public int identifierLength(String name) {
+            return name.length();
+        }
+
         String literalOf(Object value) {
             return literal(value);
         }

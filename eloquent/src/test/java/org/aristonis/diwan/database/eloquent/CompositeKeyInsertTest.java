@@ -16,11 +16,11 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.aristonis.diwan.database.LoggedQuery;
-import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
 import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.aristonis.diwan.database.eloquent.exception.EloquentErrorCode;
 
 /** Insert of a composite-key model: no generated key, a refusal before any SQL when a part is missing. */
 class CompositeKeyInsertTest {
@@ -169,7 +169,7 @@ class CompositeKeyInsertTest {
         model.setAttribute("price", 25);
 
         DiwanDatabaseException refused = assertThrows(DiwanDatabaseException.class, model::save);
-        assertEquals(DiwanDatabaseErrorCode.COMPOSITE_KEY_VALUE_MISSING, refused.errorCode());
+        assertEquals(EloquentErrorCode.COMPOSITE_KEY_VALUE_MISSING, refused.errorCode());
 
         assertEquals("diwan.database.COMPOSITE_KEY_VALUE_MISSING: Cannot insert model [" + ProductLevelPrice.class.getName()
                 + "]: no value for key column(s) [level_id]", refused.getMessage());
@@ -199,7 +199,7 @@ class CompositeKeyInsertTest {
         model.setAttribute("level_id", 3);
 
         DiwanDatabaseException refused = assertThrows(DiwanDatabaseException.class, model::save);
-        assertEquals(DiwanDatabaseErrorCode.COMPOSITE_KEY_VALUE_MISSING, refused.errorCode());
+        assertEquals(EloquentErrorCode.COMPOSITE_KEY_VALUE_MISSING, refused.errorCode());
 
         assertEquals("diwan.database.COMPOSITE_KEY_VALUE_MISSING: Cannot insert model [" + ClearingPrice.class.getName()
                 + "]: no value for key column(s) [level_id]", refused.getMessage());

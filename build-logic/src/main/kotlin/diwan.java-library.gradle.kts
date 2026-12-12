@@ -32,7 +32,7 @@ dependencies {
     testImplementation(platform("org.junit:junit-bom:6.1.3"))
     testImplementation("org.junit.jupiter:junit-jupiter")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
-    testImplementation("org.xerial:sqlite-jdbc:3.54.1.0")
+    testImplementation("org.xerial:sqlite-jdbc:${property("xerialSqliteJdbcVersion")}")
 
     // Android 9 (API 28) lacks JDK methods such as List.of and Stream.toList; the check fails
     // the build on any of them in main code.

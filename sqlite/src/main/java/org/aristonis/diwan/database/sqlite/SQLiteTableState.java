@@ -5,7 +5,6 @@
 // --- about end ---
 package org.aristonis.diwan.database.sqlite;
 
-import org.aristonis.diwan.database.sqlite.SQLiteSchemaGrammar;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;

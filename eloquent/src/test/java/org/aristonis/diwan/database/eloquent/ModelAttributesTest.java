@@ -18,10 +18,10 @@ import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.Collections;
 import org.aristonis.diwan.database.eloquent.TestModels.User;
-import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
 import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.function.Executable;
+import org.aristonis.diwan.database.eloquent.exception.EloquentErrorCode;
 
 class ModelAttributesTest {
 
@@ -169,7 +169,7 @@ class ModelAttributesTest {
     private static void assertNotConvertible(Executable read) {
         DiwanDatabaseException failure = assertThrows(DiwanDatabaseException.class, read);
 
-        assertEquals(DiwanDatabaseErrorCode.VALUE_NOT_CONVERTIBLE, failure.errorCode());
+        assertEquals(EloquentErrorCode.VALUE_NOT_CONVERTIBLE, failure.errorCode());
     }
 
     @Test
@@ -206,7 +206,7 @@ class ModelAttributesTest {
         User user = new User();
         user.setRawAttributes(row("n", Long.MAX_VALUE));
 
-        assertEquals(DiwanDatabaseErrorCode.ATTRIBUTE_OUT_OF_RANGE,
+        assertEquals(EloquentErrorCode.ATTRIBUTE_OUT_OF_RANGE,
                 assertThrows(DiwanDatabaseException.class, () -> user.getInteger("n")).errorCode());
     }
 

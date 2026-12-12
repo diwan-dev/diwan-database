@@ -10,8 +10,8 @@ import java.util.Map;
 import org.aristonis.diwan.database.eloquent.Model;
 import org.aristonis.diwan.database.eloquent.exception.InvalidCastException;
 import org.aristonis.diwan.database.eloquent.exception.internal.CastErrors;
-import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
 import org.aristonis.diwan.database.exception.DiwanDatabaseException;
+import org.aristonis.diwan.database.eloquent.exception.EloquentErrorCode;
 
 /**
  * The built-in {@code decimal:N} cast: reads a {@code BigDecimal} of scale N and stores its plain
@@ -56,17 +56,17 @@ final class DecimalCast implements Cast<Object>, CastComparator, CastSerializer<
 
     @Override
     public Object get(Model model, String key, Object raw, Map<String, Object> attributes) {
-        return raw == null ? null : round(DiwanDatabaseErrorCode.CAST_DATA_UNREADABLE, model, key, raw);
+        return raw == null ? null : round(EloquentErrorCode.CAST_DATA_UNREADABLE, model, key, raw);
     }
 
     @Override
     public Object set(Model model, String key, Object value, Map<String, Object> attributes) {
-        return value == null ? null : round(DiwanDatabaseErrorCode.CAST_FAILED, model, key, value).toPlainString();
+        return value == null ? null : round(EloquentErrorCode.CAST_FAILED, model, key, value).toPlainString();
     }
 
     @Override
     public Object serialize(Model model, String key, Object value, Map<String, Object> attributes) {
-        return value == null ? null : round(DiwanDatabaseErrorCode.CAST_FAILED, model, key, value).toPlainString();
+        return value == null ? null : round(EloquentErrorCode.CAST_FAILED, model, key, value).toPlainString();
     }
 
     @Override
@@ -75,14 +75,14 @@ final class DecimalCast implements Cast<Object>, CastComparator, CastSerializer<
             return originalRaw == currentRaw;
         }
         try {
-            return round(DiwanDatabaseErrorCode.CAST_DATA_UNREADABLE, model, key, originalRaw)
-                    .compareTo(round(DiwanDatabaseErrorCode.CAST_DATA_UNREADABLE, model, key, currentRaw)) == 0;
+            return round(EloquentErrorCode.CAST_DATA_UNREADABLE, model, key, originalRaw)
+                    .compareTo(round(EloquentErrorCode.CAST_DATA_UNREADABLE, model, key, currentRaw)) == 0;
         } catch (InvalidCastException e) {
             return false;
         }
     }
 
-    private BigDecimal round(DiwanDatabaseErrorCode code, Model model, String key, Object raw) {
+    private BigDecimal round(EloquentErrorCode code, Model model, String key, Object raw) {
         try {
             if (!(raw instanceof Number) && !(raw instanceof String)) {
                 throw PrimitiveCasts.invalid(code, model, key, name,

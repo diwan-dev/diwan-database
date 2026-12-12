@@ -23,11 +23,11 @@ import org.aristonis.diwan.database.eloquent.relations.BelongsTo;
 import org.aristonis.diwan.database.eloquent.relations.BelongsToMany;
 import org.aristonis.diwan.database.eloquent.relations.HasMany;
 import org.aristonis.diwan.database.eloquent.relations.RelationMap;
-import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
 import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.aristonis.diwan.database.eloquent.exception.EloquentErrorCode;
 
 /** What a terminal call shares inside itself and what two calls never share, on SQLite. */
 class FactoryRunStateTest {
@@ -352,7 +352,7 @@ class FactoryRunStateTest {
 
         DiwanDatabaseException thrown = assertThrows(DiwanDatabaseException.class,
                 () -> posts().recycle(unsaved).create());
-        assertEquals(DiwanDatabaseErrorCode.MODEL_NOT_PERSISTED, thrown.errorCode());
+        assertEquals(EloquentErrorCode.MODEL_NOT_PERSISTED, thrown.errorCode());
 
         assertTrue(thrown.getMessage().contains(Author.class.getName()), thrown.getMessage());
         assertFalse(thrown.getMessage().contains(SECRET), thrown.getMessage());
@@ -366,7 +366,7 @@ class FactoryRunStateTest {
 
         DiwanDatabaseException thrown = assertThrows(DiwanDatabaseException.class,
                 () -> barePosts().forParent(authors(), "author").recycle(unsaved).create());
-        assertEquals(DiwanDatabaseErrorCode.MODEL_NOT_PERSISTED, thrown.errorCode());
+        assertEquals(EloquentErrorCode.MODEL_NOT_PERSISTED, thrown.errorCode());
 
         assertTrue(thrown.getMessage().contains(Author.class.getName()), thrown.getMessage());
         assertFalse(thrown.getMessage().contains(SECRET), thrown.getMessage());

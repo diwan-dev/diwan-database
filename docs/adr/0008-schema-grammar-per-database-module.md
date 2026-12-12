@@ -39,3 +39,13 @@ the PostgreSQL and MySQL grammars; each of those must not break grammars written
 - Callers write one extra argument (the grammar).
 - A driver that does not report transactional DDL runs multi-statement calls one by one; a failure
   leaves the earlier statements applied.
+
+## Amendment: copy strategies, identifier limits and name case (2026-12-12)
+
+`CopyStrategy` is an interface. Core holds the standard strategy, `StandardCopyStrategy.FILE_COPY`, and one check: a strategy outside the grammar's list (the standard set without `unsupportedCopyStrategies()`, plus `extraCopyStrategies()`) is refused with `UNSUPPORTED_BY_DRIVER` before anything runs. PostgreSQL adds `PostgresCopyStrategy.WAL_LOG` in its own module, so `:testing` and core never name a PostgreSQL type.
+
+`maxIdentifierLength()` and `identifierLength(String)` are abstract: each grammar states its limit and how it counts a name (PostgreSQL: 63 UTF-8 bytes; SQLite: no limit, counted in code points). Core keeps no number and no unit.
+
+Column and index names compare ignoring the case of ASCII letters only, through one helper, so the Kelvin sign and the dotted capital I never match their ASCII look-alikes.
+
+Reason: a new database adds its strategies, limits and counting in its own module, with no core edit.

@@ -193,7 +193,7 @@ class TemplateModeFakeTest {
     }
 
     private static RefreshDatabase extension() {
-        return RefreshDatabase.template(ROOT, FakeCopies::manager, SQLiteSchema::of, Fixtures.base())
+        return RefreshDatabase.template(ROOT, Fixtures::fileManager, SQLiteSchema::of, Fixtures.base())
                 .withCopies((settings, run) -> copies);
     }
 
@@ -267,7 +267,7 @@ class TemplateModeFakeTest {
     static class OtherOptions {
         @RegisterExtension
         static final RefreshDatabase DB = extension()
-                .strategy(org.aristonis.diwan.database.schema.CopyStrategy.WAL_LOG);
+                .strategy(org.aristonis.diwan.database.pgsql.PostgresCopyStrategy.WAL_LOG);
 
         @Test
         void neverRuns() {

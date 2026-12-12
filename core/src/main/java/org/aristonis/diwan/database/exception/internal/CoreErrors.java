@@ -1,7 +1,8 @@
 // --- about start ---
-// desc: Builds the errors of the small core areas: seeding, configuration and stored values.
-// outline: seederCycle, missingConfigKey, instantNotRepresentable, nonFiniteBinding,
-//   configReadFailed, dateNotRepresentable
+// desc: Builds the errors of the small core areas: locks, configuration and stored values.
+// outline: missingConfigKey, instantNotRepresentable, nonFiniteBinding,
+//   refuseNonFinite, configReadFailed, dateNotRepresentable, invalidLockWait,
+//   migrationLockAlreadyHeld, migrationLockFailed, migrationLockTimeout
 // --- about end ---
 package org.aristonis.diwan.database.exception.internal;
 
@@ -13,7 +14,7 @@ import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
 import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 
 /**
- * Builds the errors of the small core areas: seeding, configuration and stored values.
+ * Builds the errors of the small core areas: locks, configuration and stored values.
  *
  * <p>Each method returns the error so the caller writes {@code throw CoreErrors.x(...)}.
  */
@@ -38,16 +39,6 @@ public final class CoreErrors {
         return context;
     }
 
-    /**
-     * Builds the error for seeders that call each other in a cycle.
-     *
-     * @param message the description of the problem
-     * @param seeder the seeder class name
-     * @return the error, ready to throw
-     */
-    public static DiwanDatabaseException seederCycle(String message, String seeder) {
-        return build(DiwanDatabaseErrorCode.SEEDER_CYCLE, message, of("seeder", seeder), null);
-    }
 
     /**
      * Builds the error for a required config key that is absent.
@@ -91,6 +82,22 @@ public final class CoreErrors {
     }
 
     /**
+     * Refuses a NaN or infinite {@code Double} or {@code Float}, which no database stores faithfully.
+     *
+     * @param value the bound value, may be {@code null}
+     * @param position the binding's position, from 1, named in the message instead of the value
+     * @throws DiwanDatabaseException with code {@code NON_FINITE_BINDING} if the value is a NaN or
+     *     infinite {@code Double} or {@code Float}
+     */
+    public static void refuseNonFinite(Object value, int position) {
+        boolean isNonFinite = value instanceof Double && !Double.isFinite((Double) value)
+                || value instanceof Float && !Float.isFinite((Float) value);
+        if (isNonFinite) {
+            throw nonFiniteBinding("Binding " + position + " is not a finite number");
+        }
+    }
+
+    /**
      * Builds the error for an instant that cannot be stored at microsecond precision, keeping the cause.
      *
      * @param message the description of the problem
@@ -120,5 +127,119 @@ public final class CoreErrors {
      */
     public static DiwanDatabaseException dateNotRepresentable(String message) {
         return build(DiwanDatabaseErrorCode.DATE_NOT_REPRESENTABLE, message, none(), null);
+    }
+
+    /**
+     * Builds the error for a lock wait that is out of range.
+     *
+     * @param message the description of the problem
+     * @return the error, ready to throw
+     */
+    public static DiwanDatabaseException invalidLockWait(String message) {
+        return build(DiwanDatabaseErrorCode.INVALID_LOCK_WAIT, message, none(), null);
+    }
+
+    /**
+     * Builds the error for a lock object that is already held.
+     *
+     * @param message the description of the problem
+     * @return the error, ready to throw
+     */
+    public static DiwanDatabaseException migrationLockAlreadyHeld(String message) {
+        return build(DiwanDatabaseErrorCode.MIGRATION_LOCK_ALREADY_HELD, message, none(), null);
+    }
+
+    /**
+     * Builds the error for a lock file that could not be taken.
+     *
+     * @param message the description of the problem
+     * @return the error, ready to throw
+     */
+    public static DiwanDatabaseException migrationLockFailed(String message) {
+        return build(DiwanDatabaseErrorCode.MIGRATION_LOCK_FAILED, message, none(), null);
+    }
+
+    /**
+     * Builds the error for a lock file that could not be taken.
+     *
+     * @param message the description of the problem
+     * @param cause the failure that led to this one
+     * @return the error, ready to throw
+     */
+    public static DiwanDatabaseException migrationLockFailed(String message, Throwable cause) {
+        return build(DiwanDatabaseErrorCode.MIGRATION_LOCK_FAILED, message, none(), cause);
+    }
+
+    /**
+     * Builds the error for a wait for the lock that was interrupted.
+     *
+     * @param message the description of the problem
+     * @return the error, ready to throw
+     */
+    public static DiwanDatabaseException migrationLockInterrupted(String message) {
+        return build(DiwanDatabaseErrorCode.MIGRATION_LOCK_INTERRUPTED, message, none(), null);
+    }
+
+    /**
+     * Builds the error for a wait for the lock that was interrupted.
+     *
+     * @param message the description of the problem
+     * @param cause the failure that led to this one
+     * @return the error, ready to throw
+     */
+    public static DiwanDatabaseException migrationLockInterrupted(String message, Throwable cause) {
+        return build(DiwanDatabaseErrorCode.MIGRATION_LOCK_INTERRUPTED, message, none(), cause);
+    }
+
+    /**
+     * Builds the error for a lock file that could not be released.
+     *
+     * @param message the description of the problem
+     * @return the error, ready to throw
+     */
+    public static DiwanDatabaseException migrationLockReleaseFailed(String message) {
+        return build(DiwanDatabaseErrorCode.MIGRATION_LOCK_RELEASE_FAILED, message, none(), null);
+    }
+
+    /**
+     * Builds the error for a lock file that could not be released.
+     *
+     * @param message the description of the problem
+     * @param cause the failure that led to this one
+     * @return the error, ready to throw
+     */
+    public static DiwanDatabaseException migrationLockReleaseFailed(String message, Throwable cause) {
+        return build(DiwanDatabaseErrorCode.MIGRATION_LOCK_RELEASE_FAILED, message, none(), cause);
+    }
+
+    /**
+     * Builds the error for another process holding the lock past the wait.
+     *
+     * @param message the description of the problem
+     * @param waitMillis the wait that ran out, in milliseconds
+     * @return the error, ready to throw
+     */
+    public static DiwanDatabaseException migrationLockTimeout(String message, long waitMillis) {
+        return build(DiwanDatabaseErrorCode.MIGRATION_LOCK_TIMEOUT, message, of("waitMillis", waitMillis), null);
+    }
+
+    /**
+     * Builds the error for a session that no longer held the advisory lock at release.
+     *
+     * @param message the description of the problem
+     * @return the error, ready to throw
+     */
+    public static DiwanDatabaseException migrationLockLost(String message) {
+        return build(DiwanDatabaseErrorCode.MIGRATION_LOCK_LOST, message, none(), null);
+    }
+
+    /**
+     * Builds the error for the hint that a pool may drop the lock session.
+     *
+     * @param message the description of the problem
+     * @return the error, ready to throw
+     */
+    public static DiwanDatabaseException migrationLockPoolHint(String message) {
+        return build(DiwanDatabaseErrorCode.MIGRATION_LOCK_POOL_HINT, message, none(), null);
     }
 }

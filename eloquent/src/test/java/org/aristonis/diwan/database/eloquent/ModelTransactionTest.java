@@ -15,9 +15,9 @@ import java.util.Collections;
 import java.util.List;
 import org.aristonis.diwan.database.Connection;
 import org.aristonis.diwan.database.eloquent.TestModels.User;
-import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
 import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.junit.jupiter.api.Test;
+import org.aristonis.diwan.database.eloquent.exception.EloquentErrorCode;
 
 /** saveOrFail and binding a model query to a transaction's connection. */
 class ModelTransactionTest {
@@ -90,7 +90,7 @@ class ModelTransactionTest {
 
         DiwanDatabaseException e = assertThrows(DiwanDatabaseException.class, tag::saveOrFail);
 
-        assertEquals(DiwanDatabaseErrorCode.EMPTY_INSERT, e.errorCode());
+        assertEquals(EloquentErrorCode.EMPTY_INSERT, e.errorCode());
         assertEquals("diwan.database.EMPTY_INSERT: Cannot insert model [" + Tag.class.getName() + "]: it has no attributes and no key",
                 e.getMessage());
         assertFalse(tag.exists());
@@ -161,7 +161,7 @@ class ModelTransactionTest {
         FakeDb other = new FakeDb();
         ConnectionResolver.resetDefault();
 
-        assertEquals(DiwanDatabaseErrorCode.NO_CONNECTION_FOR_MODEL,
+        assertEquals(EloquentErrorCode.NO_CONNECTION_FOR_MODEL,
                 assertThrows(DiwanDatabaseException.class, () -> User.QUERY.on(other.connection)).errorCode());
     }
 }

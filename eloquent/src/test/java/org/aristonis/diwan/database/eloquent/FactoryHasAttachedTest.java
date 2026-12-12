@@ -24,11 +24,11 @@ import org.aristonis.diwan.database.eloquent.relations.MorphToMany;
 import org.aristonis.diwan.database.eloquent.json.JsonCodec;
 import org.aristonis.diwan.database.eloquent.relations.Pivot;
 import org.aristonis.diwan.database.eloquent.relations.RelationMap;
-import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
 import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.aristonis.diwan.database.eloquent.exception.EloquentErrorCode;
 
 /** Factory hasAttached: related models attached through many-to-many and morph-to-many relations. */
 class FactoryHasAttachedTest {
@@ -251,7 +251,7 @@ class FactoryHasAttachedTest {
     void anEmptyPivotListThrowsEmptyFactoryInput() {
         List<Map<String, Object>> none = new ArrayList<>();
 
-        assertEquals(DiwanDatabaseErrorCode.EMPTY_FACTORY_INPUT,
+        assertEquals(EloquentErrorCode.EMPTY_FACTORY_INPUT,
                 assertThrows(DiwanDatabaseException.class, () -> posts().hasAttached(tags(), none, "tags")).errorCode());
     }
 
@@ -273,7 +273,7 @@ class FactoryHasAttachedTest {
 
         DiwanDatabaseException failure = assertThrows(DiwanDatabaseException.class, factory::create);
 
-        assertEquals(DiwanDatabaseErrorCode.MODEL_KEY_MISSING, failure.errorCode());
+        assertEquals(EloquentErrorCode.MODEL_KEY_MISSING, failure.errorCode());
     }
 
     @Test

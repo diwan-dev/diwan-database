@@ -15,10 +15,10 @@ import java.util.Map;
 import org.aristonis.diwan.database.eloquent.Model;
 import org.aristonis.diwan.database.eloquent.relations.MorphToModels.Comment;
 import org.aristonis.diwan.database.eloquent.relations.MorphToModels.Video;
-import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.aristonis.diwan.database.eloquent.exception.EloquentErrorCode;
 
 class MorphToWriteTest {
 
@@ -61,7 +61,7 @@ class MorphToWriteTest {
         Comment comment = comment(1);
         Video unsaved = new Video();
 
-        assertCode(DiwanDatabaseErrorCode.MODEL_KEY_MISSING, () -> comment.commentable().associate(unsaved));
+        assertCode(EloquentErrorCode.MODEL_KEY_MISSING, () -> comment.commentable().associate(unsaved));
     }
 
     @Test

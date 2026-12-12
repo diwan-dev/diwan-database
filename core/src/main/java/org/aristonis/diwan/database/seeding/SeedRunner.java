@@ -5,7 +5,7 @@
 package org.aristonis.diwan.database.seeding;
 
 import org.aristonis.diwan.database.exception.DiwanDatabaseException;
-import org.aristonis.diwan.database.exception.internal.CoreErrors;
+import org.aristonis.diwan.database.migrations.internal.MigrationErrors;
 import java.time.Duration;
 import java.util.ArrayDeque;
 import java.util.Deque;
@@ -27,10 +27,9 @@ import org.aristonis.diwan.database.schema.Schema;
  * <p>A seeder is recorded when it starts, not when it finishes, so {@code callOnce} skips a seeder
  * that already started in this run even if it failed.
  *
- * @apiNote Callers use {@code DatabaseManager.seed}; this class is public only because the manager
- *     lives in another package.
+ * @apiNote Callers use {@link Seeding}.
  */
-public final class SeedRunner {
+final class SeedRunner {
 
     private static final String CHAIN_SEPARATOR = " -> ";
 
@@ -59,7 +58,7 @@ public final class SeedRunner {
      * @throws DiwanDatabaseException with code {@code SEEDER_CYCLE} if a seeder cycle is found
      * @throws RuntimeException any failure of a seeder, rethrown after the rollback
      */
-    public static void run(DatabaseManager manager, Connection connection,
+    static void run(DatabaseManager manager, Connection connection,
             Function<Connection, QueryFactory> queryOf, Function<Connection, Schema> schemaOf,
             Supplier<? extends Seeder> root, SeedOptions options) {
         Objects.requireNonNull(manager, "manager");
@@ -96,7 +95,7 @@ public final class SeedRunner {
             return;
         }
         if (active.contains(type)) {
-            throw CoreErrors.seederCycle("Seeder cycle: " + chain(type), type.getName());
+            throw MigrationErrors.seederCycle("Seeder cycle: " + chain(type), type.getName());
         }
         called.add(type);
         active.addLast(type);

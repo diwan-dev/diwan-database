@@ -17,8 +17,8 @@ import java.math.BigInteger;
 import java.time.Duration;
 import java.util.Collections;
 import java.util.Map;
-import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
 import org.junit.jupiter.api.Test;
+import org.aristonis.diwan.database.eloquent.exception.EloquentErrorCode;
 
 class DecimalCastTest {
 
@@ -61,8 +61,8 @@ class DecimalCastTest {
         assertEquals(30, DecimalCast.MAX_SCALE);
         assertEquals(30, new DecimalCast(30).scale());
         assertEquals(0, new DecimalCast(0).scale());
-        assertCode(DiwanDatabaseErrorCode.INVALID_CAST_DEFINITION, () -> new DecimalCast(31));
-        assertCode(DiwanDatabaseErrorCode.INVALID_CAST_DEFINITION, () -> new DecimalCast(-1));
+        assertCode(EloquentErrorCode.INVALID_CAST_DEFINITION, () -> new DecimalCast(31));
+        assertCode(EloquentErrorCode.INVALID_CAST_DEFINITION, () -> new DecimalCast(-1));
     }
 
     @Test

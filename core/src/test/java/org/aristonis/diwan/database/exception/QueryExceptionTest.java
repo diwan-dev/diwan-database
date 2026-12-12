@@ -14,7 +14,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.Arrays;
 import java.util.EnumSet;
-import org.aristonis.diwan.database.exception.DriverException;
 import org.aristonis.diwan.database.driver.DataReason;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
@@ -257,5 +256,22 @@ class QueryExceptionTest {
 
             assertEquals(DataReason.NUMERIC_OVERFLOW, copy.dataReason().orElseThrow());
         }
+    }
+
+    @Test
+    void appendsTheHintOfTheDriverFailureToTheMessage() {
+        QueryException error = new QueryException(
+                "main", "create index concurrently i on t (c)", Arrays.<Object>asList(),
+                failure("25001").withHint(" Run it outside a transaction."), false);
+
+        assertTrue(error.getMessage().contains("vendor code 7) Run it outside a transaction."), error.getMessage());
+    }
+
+    @Test
+    void addsNothingWhenTheDriverFailureHasNoHint() {
+        QueryException error = new QueryException(
+                "main", "select 1", Arrays.<Object>asList(), failure("25001"), false);
+
+        assertFalse(error.getMessage().contains("transaction"), error.getMessage());
     }
 }

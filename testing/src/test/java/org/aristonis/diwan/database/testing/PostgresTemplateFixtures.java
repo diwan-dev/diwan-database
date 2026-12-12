@@ -29,10 +29,10 @@ import org.aristonis.diwan.database.schema.Schema;
 import org.postgresql.ds.PGSimpleDataSource;
 
 /** Managers, migrations and data sources shared by the PostgreSQL template-mode tests. */
-final class PostgresTemplateFixtures {
+public final class PostgresTemplateFixtures {
 
     /** How often each probe migration, by name, ran in this JVM. */
-    static final Map<String, AtomicInteger> BUILDS = new ConcurrentHashMap<>();
+    public static final Map<String, AtomicInteger> BUILDS = new ConcurrentHashMap<>();
 
     private static final long SLOT_WAIT_SECONDS = 5;
 
@@ -40,12 +40,12 @@ final class PostgresTemplateFixtures {
     }
 
     /** Opens a manager on a database of the throwaway server as its superuser. */
-    static DatabaseManager manager(String database) {
+    public static DatabaseManager manager(String database) {
         return manager(PostgresServer.dataSource("postgres"), database, "postgres");
     }
 
     /** Opens a manager on a database of the server behind {@code server}. */
-    static DatabaseManager manager(PGSimpleDataSource server, String database, String user) {
+    public static DatabaseManager manager(PGSimpleDataSource server, String database, String user) {
         ConnectionConfig connection = ConnectionConfig.builder("main").driver("pgsql")
                 .host(server.getServerNames()[0]).port(server.getPortNumbers()[0]).database(database)
                 .username(user).build();
@@ -54,23 +54,23 @@ final class PostgresTemplateFixtures {
     }
 
     /** Opens a connection to the {@code postgres} database as the superuser, for set-up and checks. */
-    static Connection admin() {
+    public static Connection admin() {
         return Connection.builder().name("admin").dataSource(PostgresServer.dataSource("postgres")).build();
     }
 
     /** Tells whether a database of that name exists. */
-    static boolean exists(String database) {
+    public static boolean exists(String database) {
         return !admin().select("select 1 from pg_database where datname = ?", database).isEmpty();
     }
 
     /** Counts the databases whose name matches a LIKE pattern. */
-    static long count(String pattern) {
+    public static long count(String pattern) {
         return ((Number) admin().scalar("select count(*) from pg_database where datname like ?", pattern)
                 .orElse(0L)).longValue();
     }
 
     /** Drops every database whose name matches a LIKE pattern, closing sessions on it. */
-    static void dropAll(String pattern) {
+    public static void dropAll(String pattern) {
         Connection admin = admin();
         for (Row row : admin.select("select datname from pg_database where datname like ?", pattern)) {
             admin.statement("drop database if exists \"" + row.get("datname") + "\" with (force)");
@@ -78,15 +78,15 @@ final class PostgresTemplateFixtures {
     }
 
     /** Returns a migration list that no earlier run used, so its template does not exist yet. */
-    static List<Migration> uniqueMigrations() {
+    public static List<Migration> uniqueMigrations() {
         return List.of(new Probe("2026_11_11_" + UUID.randomUUID().toString().replace('-', '_')));
     }
 
     /** Creates an {@code items} table and counts its runs by name. */
-    static final class Probe extends Migration {
+    public static final class Probe extends Migration {
         private final String name;
 
-        Probe(String name) {
+        public Probe(String name) {
             this.name = name;
         }
 
@@ -106,12 +106,12 @@ final class PostgresTemplateFixtures {
     }
 
     /** A data source that fails every prepared statement whose text matches, as a refused drop. */
-    static final class FailingStatements extends PGSimpleDataSource {
+    public static final class FailingStatements extends PGSimpleDataSource {
         private static final long serialVersionUID = 1L;
 
         private final transient Predicate<String> isFailing;
 
-        FailingStatements(PGSimpleDataSource server, Predicate<String> isFailing) {
+        public FailingStatements(PGSimpleDataSource server, Predicate<String> isFailing) {
             copyOf(this, server);
             this.isFailing = isFailing;
         }
@@ -134,17 +134,17 @@ final class PostgresTemplateFixtures {
      * A data source that lends one connection at a time, as a pool of one slot does. A second
      * request waits, then fails, so a run that wants two connections is caught.
      */
-    static final class OneSlotPool extends PGSimpleDataSource {
+    public static final class OneSlotPool extends PGSimpleDataSource {
         private static final long serialVersionUID = 1L;
 
         private final transient Semaphore slot = new Semaphore(1);
 
-        OneSlotPool(PGSimpleDataSource server) {
+        public OneSlotPool(PGSimpleDataSource server) {
             copyOf(this, server);
         }
 
         /** Returns how many slots are free: one when nothing is lent. */
-        int freeSlots() {
+        public int freeSlots() {
             return slot.availablePermits();
         }
 
@@ -181,7 +181,7 @@ final class PostgresTemplateFixtures {
     }
 
     /** Runs one statement with bound values on a JDBC connection a test holds open. */
-    static void execute(java.sql.Connection connection, String sql, Object... values) throws SQLException {
+    public static void execute(java.sql.Connection connection, String sql, Object... values) throws SQLException {
         try (PreparedStatement statement = connection.prepareStatement(sql)) {
             for (int i = 0; i < values.length; i++) {
                 statement.setObject(i + 1, values[i]);

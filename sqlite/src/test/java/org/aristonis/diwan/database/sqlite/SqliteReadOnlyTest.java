@@ -13,7 +13,6 @@ import java.sql.DriverManager;
 import java.sql.SQLException;
 import java.sql.Statement;
 import org.aristonis.diwan.database.driver.DriverFailureKind;
-import org.aristonis.diwan.database.driver.SqliteResultCodes;
 import org.aristonis.diwan.database.exception.DriverException;
 import org.aristonis.diwan.database.jdbc.JdbcFailures;
 import org.junit.jupiter.api.Test;

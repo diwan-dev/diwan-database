@@ -8,13 +8,13 @@ package org.aristonis.diwan.database.schema;
 import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.aristonis.diwan.database.exception.internal.QueryErrors;
 import org.aristonis.diwan.database.exception.internal.SchemaErrors;
+import org.aristonis.diwan.database.internal.AsciiCase;
 import org.aristonis.diwan.database.schema.internal.SchemaNames;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
-import java.util.Locale;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
@@ -279,7 +279,7 @@ public final class ForeignKeyDefinition {
         List<String> checked = new ArrayList<>(columns.size());
         for (String column : columns) {
             SchemaNames.check("column", column);
-            if (!seen.add(column.toLowerCase(Locale.ROOT))) {
+            if (!seen.add(AsciiCase.lower(column))) {
                 throw QueryErrors.invalidColumnList("The column " + column + " is listed twice");
             }
             checked.add(column);

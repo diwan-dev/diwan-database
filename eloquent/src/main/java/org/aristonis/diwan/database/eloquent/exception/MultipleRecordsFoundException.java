@@ -7,7 +7,6 @@ package org.aristonis.diwan.database.eloquent.exception;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import org.aristonis.diwan.database.eloquent.EloquentBuilder;
-import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
 import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 
 /**
@@ -30,7 +29,7 @@ public final class MultipleRecordsFoundException extends DiwanDatabaseException 
      * @param count the number of rows found; {@code sole} reads at most two
      */
     public MultipleRecordsFoundException(int count) {
-        super(DiwanDatabaseErrorCode.MULTIPLE_RECORDS_FOUND, count + " records were found.", context(count));
+        super(EloquentErrorCode.MULTIPLE_RECORDS_FOUND, count + " records were found.", context(count));
         this.count = count;
     }
 

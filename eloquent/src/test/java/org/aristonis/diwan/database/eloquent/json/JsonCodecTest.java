@@ -4,7 +4,6 @@
 package org.aristonis.diwan.database.eloquent.json;
 
 import org.aristonis.diwan.database.eloquent.exception.JsonException;
-import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -23,6 +22,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
+import org.aristonis.diwan.database.eloquent.exception.EloquentErrorCode;
 
 class JsonCodecTest {
 
@@ -62,8 +62,8 @@ class JsonCodecTest {
         JsonException nullText = assertThrows(JsonException.class, () -> codec.decode(null));
         JsonException badText = assertThrows(JsonException.class, () -> codec.decode("{\"a\" x}"));
 
-        assertSame(DiwanDatabaseErrorCode.JSON_DECODE_FAILED, nullText.errorCode());
-        assertSame(DiwanDatabaseErrorCode.JSON_DECODE_FAILED, badText.errorCode());
+        assertSame(EloquentErrorCode.JSON_DECODE_FAILED, nullText.errorCode());
+        assertSame(EloquentErrorCode.JSON_DECODE_FAILED, badText.errorCode());
         assertTrue(badText.context().isEmpty());
         assertTrue(badText.getMessage().startsWith("diwan.database.JSON_DECODE_FAILED: "), badText.getMessage());
     }
@@ -77,9 +77,9 @@ class JsonCodecTest {
         JsonException key = assertThrows(JsonException.class, () -> codec.encode(badKey));
         JsonException type = assertThrows(JsonException.class, () -> codec.encode(new Object()));
 
-        assertSame(DiwanDatabaseErrorCode.JSON_ENCODE_FAILED, nan.errorCode());
-        assertSame(DiwanDatabaseErrorCode.JSON_ENCODE_FAILED, key.errorCode());
-        assertSame(DiwanDatabaseErrorCode.JSON_ENCODE_FAILED, type.errorCode());
+        assertSame(EloquentErrorCode.JSON_ENCODE_FAILED, nan.errorCode());
+        assertSame(EloquentErrorCode.JSON_ENCODE_FAILED, key.errorCode());
+        assertSame(EloquentErrorCode.JSON_ENCODE_FAILED, type.errorCode());
         assertTrue(type.context().isEmpty());
     }
 

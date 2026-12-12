@@ -9,7 +9,6 @@ import org.aristonis.diwan.database.Expression;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
-import java.util.Optional;
 import java.util.function.Consumer;
 import org.aristonis.diwan.database.Connection;
 import org.aristonis.diwan.database.exception.DiwanDatabaseException;
@@ -37,7 +36,8 @@ abstract class SubqueryWheres extends DateWheres {
      * {@code "a" = (select ...)}.
      *
      * @param column the column name, never {@code null}
-     * @param operator the operator, never {@code null}; an unknown one is taken as the value
+     * @param operator the operator, never {@code null}; one the database grammar does not support is
+     *     refused with {@code INVALID_WHERE_OPERATOR}
      * @param query fills a fresh builder with the subquery; {@code null} compares with
      *     {@code null}, as {@link Builder#where(String, String, Object)} does
      * @return this builder
@@ -72,7 +72,8 @@ abstract class SubqueryWheres extends DateWheres {
      * {@code (select ...) > ?}. The subquery's bindings come before the value's.
      *
      * @param query the subquery, never {@code null}; a private copy is taken now
-     * @param operator the operator, never {@code null}; an unknown one is taken as the value
+     * @param operator the operator, never {@code null}; one the database grammar does not support is
+     *     refused with {@code INVALID_WHERE_OPERATOR}
      * @param value the value, may be {@code null} with {@code =} or {@code !=} (compiles to
      *     {@code is null} or {@code is not null}), or an {@link Expression}
      * @return this builder
@@ -356,19 +357,11 @@ abstract class SubqueryWheres extends DateWheres {
 
     Builder addWhereSubValue(Builder query, String operator, Object value, String conjunction) {
         Objects.requireNonNull(operator, "operator");
-        Clauses.checkNullOperator(operator, value);
-        String checkedOperator = "=";
-        Object checkedValue = operator;
-        // The same shortcut as a plain where: an operator nobody knows is the value.
-        Optional<String> canonical = Clauses.canonicalOperator(operator, grammar);
-        if (canonical.isPresent()) {
-            checkedOperator = canonical.get();
-            checkedValue = value;
-        }
-        checkedValue = Clauses.checkValue(checkedValue);
+        String checkedOperator = Clauses.checkedOperator(operator, value, grammar);
+        Object checkedValue = Clauses.checkValue(value);
         bindings.get(BindingType.WHERE).addAll(query.getBindings());
         if (checkedValue == null) {
-            boolean isEquality = "=".equals(checkedOperator) || "<=>".equals(checkedOperator);
+            boolean isEquality = "=".equals(checkedOperator);
             wheres.add(new WhereSubValue(conjunction, query, isEquality ? "is" : "is not", Expression.raw("null")));
             return self();
         }
@@ -396,8 +389,7 @@ abstract class SubqueryWheres extends DateWheres {
         if (columns.size() != values.size()) {
             throw QueryErrors.rowValueCountMismatch("The number of columns must match the number of values");
         }
-        String canonical = Clauses.canonicalOperator(operator, grammar)
-                .orElseThrow(() -> QueryErrors.invalidWhereOperator("Unknown operator for row values: " + operator));
+        String canonical = Clauses.supportedOperator(operator, grammar);
         for (String column : columns) {
             Objects.requireNonNull(column, "column");
         }

@@ -6,9 +6,12 @@
 package org.aristonis.diwan.database.schema.grammar;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 import org.aristonis.diwan.database.Connection;
 import org.aristonis.diwan.database.TransactionCallback;
 import org.aristonis.diwan.database.exception.DiwanDatabaseException;
@@ -17,6 +20,7 @@ import org.aristonis.diwan.database.exception.internal.SchemaErrors;
 import org.aristonis.diwan.database.schema.Blueprint;
 import org.aristonis.diwan.database.schema.ColumnDefinition;
 import org.aristonis.diwan.database.schema.CopyStrategy;
+import org.aristonis.diwan.database.schema.StandardCopyStrategy;
 import org.aristonis.diwan.database.schema.TableInfo;
 import org.aristonis.diwan.database.schema.ViewInfo;
 
@@ -478,15 +482,53 @@ public abstract class SchemaGrammar extends InspectionGrammar {
     }
 
     /**
-     * Tells whether the server accepts a {@link CopyStrategy} when it copies a template.
+     * Returns the schema that unqualified table names resolve to on the connection.
      *
-     * @implSpec The base returns {@code false}.
+     * @implSpec The base refuses the query.
      *
-     * @param connection the connection to the server, never {@code null}
-     * @return {@code true} if {@link #compileCreateDatabase} accepts a strategy
+     * @param connection the connection to ask, never {@code null}
+     * @return the schema name, never {@code null}
+     * @throws DiwanDatabaseException with code {@code UNSUPPORTED_BY_DRIVER} if the grammar does not
+     *     say, or with a database-specific code if the connection has no such schema
      */
-    public boolean supportsCopyStrategy(Connection connection) {
-        return false;
+    public String defaultSchemaName(Connection connection) {
+        throw unsupported("Naming the default schema");
+    }
+
+    /**
+     * Returns the standard copy strategies this grammar does not accept.
+     *
+     * @implSpec The base returns an empty set.
+     *
+     * @return the refused standard strategies, never {@code null}
+     */
+    protected Set<CopyStrategy> unsupportedCopyStrategies() {
+        return Collections.emptySet();
+    }
+
+    /**
+     * Returns the copy strategies this grammar accepts besides the standard ones.
+     *
+     * @implSpec The base returns an empty set.
+     *
+     * @return the added strategies, never {@code null}
+     */
+    protected Set<CopyStrategy> extraCopyStrategies() {
+        return Collections.emptySet();
+    }
+
+    /**
+     * Returns the copy strategies this grammar accepts.
+     *
+     * <p>The order is the standard strategies without the unsupported ones, then the extra ones.
+     *
+     * @return the accepted strategies, never {@code null}; unmodifiable
+     */
+    public final Set<CopyStrategy> copyStrategies() {
+        Set<CopyStrategy> strategies = new LinkedHashSet<>(Arrays.asList(StandardCopyStrategy.values()));
+        strategies.removeAll(unsupportedCopyStrategies());
+        strategies.addAll(extraCopyStrategies());
+        return Collections.unmodifiableSet(strategies);
     }
 
     /**

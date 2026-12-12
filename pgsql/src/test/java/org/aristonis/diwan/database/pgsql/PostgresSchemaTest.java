@@ -219,8 +219,22 @@ class PostgresSchemaTest {
         source.setCurrentSchema("missing_schema");
         Schema lost = PostgresSchema.of(Connection.builder().name("pgsql").dataSource(source).build());
 
-        assertEquals(DiwanDatabaseErrorCode.SEARCH_PATH_EMPTY,
+        assertEquals(PostgresErrorCode.SEARCH_PATH_EMPTY,
                 assertThrows(DiwanDatabaseException.class, () -> lost.create("lost", t -> t.id())).errorCode());
+    }
+
+    @Test
+    void theDefaultSchemaIsPublicUntilTheSearchPathNamesNoSchema() {
+        assertEquals("public", schema.defaultSchemaName());
+
+        // "set local" lasts only for the transaction, so the pooled session keeps its search_path.
+        db.transaction(tx -> {
+            tx.statement("set local search_path to diwan_missing_schema");
+            assertEquals(PostgresErrorCode.SEARCH_PATH_EMPTY,
+                    assertThrows(DiwanDatabaseException.class, schema::defaultSchemaName).errorCode());
+            return null;
+        });
+        assertEquals("public", schema.defaultSchemaName());
     }
 
     @Test

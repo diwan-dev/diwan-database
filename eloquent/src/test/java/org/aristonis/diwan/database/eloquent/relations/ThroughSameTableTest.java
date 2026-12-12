@@ -10,11 +10,11 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.sql.SQLException;
 import org.aristonis.diwan.database.eloquent.Model;
 import org.aristonis.diwan.database.eloquent.ModelQuery;
-import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.aristonis.diwan.database.exception.DiwanDatabaseException;
+import org.aristonis.diwan.database.eloquent.exception.EloquentErrorCode;
 
 /**
  * The refusal of a through relation whose related table is its through table, or whose three tables
@@ -42,7 +42,7 @@ class ThroughSameTableTest {
         hub.setAttribute("id", 1);
 
         // Act
-        DiwanDatabaseException refusal = assertCode(DiwanDatabaseErrorCode.INVALID_THROUGH_MODEL,
+        DiwanDatabaseException refusal = assertCode(EloquentErrorCode.INVALID_THROUGH_MODEL,
                 () -> hub.getRelationValue("hops"));
 
         // Assert
@@ -58,7 +58,7 @@ class ThroughSameTableTest {
         hop.setAttribute("id", 1);
 
         // Act
-        DiwanDatabaseException refusal = assertCode(DiwanDatabaseErrorCode.INVALID_THROUGH_MODEL,
+        DiwanDatabaseException refusal = assertCode(EloquentErrorCode.INVALID_THROUGH_MODEL,
                 () -> hop.getRelationValue("peers"));
 
         // Assert

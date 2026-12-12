@@ -7,13 +7,19 @@ description: Set up Diwan Database in a Java or Android project and run SQL and 
 
 ## Steps
 
-1. Add the core module plus one grammar module: `org.aristonis:diwan-database` with
-   `diwan-database-sqlite` or `diwan-database-pgsql`. Add `diwan-database-eloquent` for models and
-   `diwan-database-android` on Android. PostgreSQL also needs its JDBC driver.
+1. Add the core module plus one database module: `org.aristonis:diwan-database` with
+   `diwan-database-sqlite-jdbc` for SQLite on the JVM (it brings the SQLite JDBC driver) or
+   `diwan-database-pgsql` for PostgreSQL. Add `diwan-database-eloquent` for models. On Android, add
+   `diwan-database-android` and `diwan-database-sqlite` instead. PostgreSQL also needs its JDBC
+   driver. A plain `DataSource` for PostgreSQL fails on first use without `diwan-database-pgsql`.
+   A plain `DataSource` for SQLite on the JVM fails on first use without `diwan-database-sqlite-jdbc`.
 2. Build one `DatabaseManager` at start-up, with the connection config and the connectors
-   (`SQLiteConnector`, `PostgresConnector`). The `driver` setting picks the database.
+   (`SQLiteConnector`, `PostgresConnector`). The `driver` setting picks the database. Diwan picks the
+   SQL dialect from the JDBC product name; `dialect(...)` on the builder overrides it, and
+   `DriverInfo.dialect()` names the one in use (`sqlite`, `postgresql` or `generic`). For PostgreSQL
+   on a plain `DataSource`, `.dialect(PostgresDialect.INSTANCE)` is optional: it skips the lookup.
 3. Get the factories from the manager: `manager.query()`, `manager.schema()`,
-   `manager.migrator(name)`. Never import `SQLiteQuery` or `PostgresQuery` in application code.
+   `Migrator.of(manager, name)`. Never import `SQLiteQuery` or `PostgresQuery` in application code.
    Without a manager, use `SQLiteQuery.of(connection)` and the other grammar entry points.
 4. Wrap multi-statement work in `db.transaction(tx -> ...)` and use `tx` for everything inside.
 
@@ -87,7 +93,7 @@ The handler runs on the committing thread inside the write call: only signal the
 - Errors are unchecked and the message hides binding values. Do not log bindings with personal data.
 - Catch `QueryException` and branch on `e.error().code()`, such as `DWN-CST-0001` for a unique
   violation (`DiwanDatabaseDriverErrorCode.UNIQUE_VIOLATION`, via `dwnCode()`), or on `e.errorCode()`,
-  a `DiwanDatabaseErrorCode`. `catch (DiwanException e)` covers every Diwan failure, and
+  a `DiwanDatabaseErrorCode`, `MigrationErrorCode` (migrations and seeding) or, for a code only one module raises, that module's enum (`EloquentErrorCode`, `TestingErrorCode`, `AndroidErrorCode`, `SqliteErrorCode`, `PostgresErrorCode`). `catch (DiwanException e)` covers every Diwan failure, and
   `errorCode().code()` is its code. Never branch on vendor codes or message text.
 - Three more driver codes: `DWN-DAT-0001` (`DATA_EXCEPTION`, a value too long, out of range or of the wrong form), `DWN-ACC-0001` (`READ_ONLY`, a write on a read-only database or transaction) and `DWN-RES-0001` (`INSUFFICIENT_RESOURCES`, disk full, memory or connection limits). For `DATA_EXCEPTION`, `dataReason()` on `DriverException` or `QueryException` names the reason; SQLite gives only `VALUE_TOO_LONG` and `INVALID_VALUE`, so it returns empty for the rest.
 - Four more driver codes: `DWN-TXN-0002` (`LOCK_WAIT_TIMEOUT`, a lock that was not free in time: a busy SQLite database or a PostgreSQL lock timeout; a retry works as for `CONCURRENCY_FAILURE`), `DWN-ACC-0002` (`ACCESS_DENIED`, a missing permission; a retry does not help), `DWN-STO-0001` (`IO_ERROR`, the storage failed while reading or writing) and `DWN-STO-0002` (`CORRUPTION`, a damaged database file or index; restore from a backup).

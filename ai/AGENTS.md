@@ -8,14 +8,15 @@ Method names include `where`, `orderBy` and `firstOrCreate`. The API uses Java i
 
 ## Entry points
 
-Start from a `DatabaseManager`. It builds the query factory, schema and migrator from the
-connection's configuration, so your code never names a driver class and switching the database is a
-configuration change.
+Start from a `DatabaseManager`. It builds the query factory and schema from the connection's
+configuration, so your code never names a driver class and switching the database is a
+configuration change. The migrator and seeding take the manager: `Migrator.of(manager, name)` and
+`Seeding.run(manager, supplier)`.
 
 ```java
 QueryFactory db = manager.query();                 // default connection; manager.query("name") for another
 Schema schema = manager.schema();
-Migrator migrator = manager.migrator("main").add(new CreateUsersTable()).build();
+Migrator migrator = Migrator.of(manager, "main").add(new CreateUsersTable()).build();
 db.table("users").where("id", 1).first();
 ```
 
@@ -48,8 +49,9 @@ Always:
   names in R8.
 - Use the `tx` connection inside `db.transaction(tx -> ...)`.
 - Keep an Android transaction, and a cursor, on the thread that opened it.
-- Import exceptions from `org.aristonis.diwan.database.exception` and
-  `org.aristonis.diwan.database.eloquent.exception`. Every public exception extends one of two roots
+- Import exceptions from `org.aristonis.diwan.database.exception`,
+  `org.aristonis.diwan.database.eloquent.exception` and, for migrations,
+  `org.aristonis.diwan.database.migrations`. Every public exception extends one of two roots
   under `DiwanException`: `DiwanDatabaseException` (package errors) or `DiwanDatabaseDriverException`
   (driver failures: `QueryException` and its subtypes). Branch on `errorCode()` or `error().code()`,
   never on message text. Catch `DiwanException` or `DiwanDatabaseException`; misuse,

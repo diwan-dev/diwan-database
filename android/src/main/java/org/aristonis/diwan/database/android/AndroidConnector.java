@@ -7,7 +7,6 @@ package org.aristonis.diwan.database.android;
 
 import android.database.sqlite.SQLiteOpenHelper;
 import java.io.File;
-import java.util.Locale;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.concurrent.TimeUnit;
@@ -20,10 +19,11 @@ import org.aristonis.diwan.database.config.LockWaitOption;
 import org.aristonis.diwan.database.exception.DatabaseConfigException;
 import org.aristonis.diwan.database.manager.ConnectionConfig;
 import org.aristonis.diwan.database.manager.Connector;
-import org.aristonis.diwan.database.migrations.FileMigrationLock;
-import org.aristonis.diwan.database.migrations.MigrationLock;
+import org.aristonis.diwan.database.manager.MigrationLock;
 import org.aristonis.diwan.database.query.QueryFactory;
 import org.aristonis.diwan.database.schema.Schema;
+import org.aristonis.diwan.database.sqlite.FileMigrationLock;
+import org.aristonis.diwan.database.sqlite.SqliteTransactionMode;
 
 /**
  * The {@link Connector} for Android's SQLite, driver name {@code android}.
@@ -63,8 +63,6 @@ public final class AndroidConnector implements Connector {
 
     /** The driver name this connector answers to. */
     public static final String DRIVER = "android";
-
-    private static final String TRANSACTION_MODE = "transaction_mode";
 
     private final Supplier<? extends SQLiteOpenHelper> helper;
     private final Function<Connection, QueryFactory> queryFactory;
@@ -152,22 +150,20 @@ public final class AndroidConnector implements Connector {
     }
 
     private static boolean isNonExclusive(ConnectionConfig config) {
-        String raw = config.options().get(TRANSACTION_MODE);
-        if (raw == null) {
+        Optional<SqliteTransactionMode> mode = SqliteTransactionMode.from(config);
+        if (!mode.isPresent()) {
             return false;
         }
-        String mode = raw.trim().toLowerCase(Locale.ROOT);
-        if (mode.equals("exclusive")) {
-            return false;
+        switch (mode.get()) {
+            case EXCLUSIVE:
+                return false;
+            case IMMEDIATE:
+                return true;
+            default:
+                throw new DatabaseConfigException("Connection [" + config.name() + "] option "
+                        + SqliteTransactionMode.KEY + ": Android cannot begin a deferred transaction; "
+                        + "use immediate or exclusive", config.name(), SqliteTransactionMode.KEY);
         }
-        if (mode.equals("immediate")) {
-            return true;
-        }
-        String reason = mode.equals("deferred")
-                ? "Android cannot begin a deferred transaction; use immediate or exclusive"
-                : "must be one of immediate, exclusive";
-        throw new DatabaseConfigException("Connection [" + config.name() + "] option " + TRANSACTION_MODE + ": "
-                + reason, config.name(), TRANSACTION_MODE);
     }
 
     @Override

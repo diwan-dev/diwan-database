@@ -13,9 +13,9 @@ import java.util.Arrays;
 import java.util.Locale;
 import java.util.Random;
 import java.util.UUID;
-import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
 import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.junit.jupiter.api.Test;
+import org.aristonis.diwan.database.eloquent.exception.EloquentErrorCode;
 
 /** The id byte helpers: UUID and ULID to 16 bytes and back, strict ULID text, null arguments. */
 class BinaryIdsTest {
@@ -101,7 +101,7 @@ class BinaryIdsTest {
             DiwanDatabaseException e = assertThrows(DiwanDatabaseException.class,
                     () -> BinaryIds.ulidBytes(text), "[" + text + "]");
 
-            assertEquals(DiwanDatabaseErrorCode.INVALID_BINARY_ID, e.errorCode());
+            assertEquals(EloquentErrorCode.INVALID_BINARY_ID, e.errorCode());
             assertEquals("diwan.database.INVALID_BINARY_ID: " + BinaryIds.BAD_ULID, e.getMessage());
         }
     }
@@ -113,8 +113,8 @@ class BinaryIdsTest {
         DiwanDatabaseException ulid = assertThrows(DiwanDatabaseException.class,
                 () -> BinaryIds.ulidBytes(null));
 
-        assertEquals(DiwanDatabaseErrorCode.INVALID_BINARY_ID, uuid.errorCode());
-        assertEquals(DiwanDatabaseErrorCode.INVALID_BINARY_ID, ulid.errorCode());
+        assertEquals(EloquentErrorCode.INVALID_BINARY_ID, uuid.errorCode());
+        assertEquals(EloquentErrorCode.INVALID_BINARY_ID, ulid.errorCode());
         assertEquals("diwan.database.INVALID_BINARY_ID: uuid must not be null", uuid.getMessage());
         assertEquals("diwan.database.INVALID_BINARY_ID: ulid must not be null", ulid.getMessage());
     }

@@ -14,9 +14,9 @@ import java.util.List;
 import java.util.Map;
 import org.aristonis.diwan.database.eloquent.factory.Factory;
 import org.aristonis.diwan.database.eloquent.factory.Sequence;
-import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
 import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.junit.jupiter.api.Test;
+import org.aristonis.diwan.database.eloquent.exception.EloquentErrorCode;
 
 /** Sequences cycle over the models, restart on every call, and cross-join into one entry per tuple. */
 class FactorySequenceTest {
@@ -81,9 +81,9 @@ class FactorySequenceTest {
 
     @Test
     void anEmptySequenceThrowsEmptyFactoryInput() {
-        assertEquals(DiwanDatabaseErrorCode.EMPTY_FACTORY_INPUT,
+        assertEquals(EloquentErrorCode.EMPTY_FACTORY_INPUT,
                 assertThrows(DiwanDatabaseException.class, Sequence::of).errorCode());
-        assertEquals(DiwanDatabaseErrorCode.EMPTY_FACTORY_INPUT,
+        assertEquals(EloquentErrorCode.EMPTY_FACTORY_INPUT,
                 assertThrows(DiwanDatabaseException.class, Sequence::byIndex).errorCode());
     }
 
@@ -175,11 +175,11 @@ class FactorySequenceTest {
         List<Map<String, Object>> empty = Collections.emptyList();
         List<Map<String, Object>> one = List.of(row("title", "a"));
 
-        assertEquals(DiwanDatabaseErrorCode.EMPTY_FACTORY_INPUT,
+        assertEquals(EloquentErrorCode.EMPTY_FACTORY_INPUT,
                 assertThrows(DiwanDatabaseException.class, Sequence::crossJoin).errorCode());
-        assertEquals(DiwanDatabaseErrorCode.EMPTY_FACTORY_INPUT,
+        assertEquals(EloquentErrorCode.EMPTY_FACTORY_INPUT,
                 assertThrows(DiwanDatabaseException.class, () -> Sequence.crossJoin(one, empty)).errorCode());
-        assertEquals(DiwanDatabaseErrorCode.EMPTY_FACTORY_INPUT,
+        assertEquals(EloquentErrorCode.EMPTY_FACTORY_INPUT,
                 assertThrows(DiwanDatabaseException.class, () -> Sequence.crossJoin(empty)).errorCode());
     }
 
@@ -200,7 +200,7 @@ class FactorySequenceTest {
         List<Map<String, Object>> large = Collections.nCopies(65_536, row("title", "a"));
         List<Map<String, Object>> larger = Collections.nCopies(65_536, row("body", "b"));
 
-        assertEquals(DiwanDatabaseErrorCode.SEQUENCE_TOO_LARGE,
+        assertEquals(EloquentErrorCode.SEQUENCE_TOO_LARGE,
                 assertThrows(DiwanDatabaseException.class, () -> Sequence.crossJoin(large, larger)).errorCode());
     }
 }

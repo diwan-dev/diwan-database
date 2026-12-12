@@ -29,9 +29,20 @@ class SessionsRetryableLossTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"08006", "08003", "57P01", "57P02", "57P03", "57P05"})
-    void aLostConnectionSqlStateWithoutKindIsRetryable(String state) {
+    @ValueSource(strings = {"08006", "08003", "08001", "08S01"})
+    void aClassZeroEightSqlStateWithoutKindIsRetryable(String state) {
         assertTrue(Sessions.isRetryableLoss(failure(state)));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"57P01", "57P02", "57P03", "57P05"})
+    void aServerShutdownSqlStateWithoutKindIsNotRetryable(String state) {
+        assertFalse(Sessions.isRetryableLoss(failure(state)));
+    }
+
+    @Test
+    void aServerShutdownSqlStateWithTheLostKindIsRetryable() {
+        assertTrue(Sessions.isRetryableLoss(failure("57P01", DriverFailureKind.CONNECTION_LOST)));
     }
 
     @Test

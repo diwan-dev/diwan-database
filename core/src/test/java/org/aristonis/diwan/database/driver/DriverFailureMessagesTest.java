@@ -4,14 +4,11 @@
 package org.aristonis.diwan.database.driver;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.EnumSet;
 import java.util.LinkedHashSet;
-import java.util.Optional;
 import java.util.Set;
 import org.aristonis.diwan.database.exception.DiwanError;
 import org.junit.jupiter.api.Test;
@@ -41,29 +38,6 @@ class DriverFailureMessagesTest {
         assertEquals(OLD_TEXT + ": SQLITE_BUSY", DriverFailureMessages.message(null, null, 5, "SQLITE_BUSY"));
         assertEquals(OLD_TEXT + ": concurrency, SQLITE_BUSY", DriverFailureMessages.message(
                 EnumSet.of(DriverFailureKind.CONCURRENCY), null, 5, "SQLITE_BUSY"));
-    }
-
-    @Test
-    void extendedCodeFallsBackToPrimaryName() {
-        assertEquals(Optional.of("SQLITE_BUSY"), DriverFailureMessages.sqliteCodeName(517));
-        assertEquals(Optional.of("SQLITE_CONSTRAINT_UNIQUE"), DriverFailureMessages.sqliteCodeName(2067));
-        assertFalse(DriverFailureMessages.sqliteCodeName(999999).isPresent());
-        assertTrue(DriverFailureMessages.sqliteCodeName(19).isPresent());
-    }
-
-    @Test
-    void theNewlyClassifiedCodesHaveNames() {
-        assertEquals(Optional.of("SQLITE_NOMEM"), DriverFailureMessages.sqliteCodeName(SqliteResultCodes.NOMEM));
-        assertEquals(Optional.of("SQLITE_READONLY"), DriverFailureMessages.sqliteCodeName(SqliteResultCodes.READONLY));
-        assertEquals(Optional.of("SQLITE_FULL"), DriverFailureMessages.sqliteCodeName(SqliteResultCodes.FULL));
-        assertEquals(Optional.of("SQLITE_TOOBIG"), DriverFailureMessages.sqliteCodeName(SqliteResultCodes.TOOBIG));
-        assertEquals(Optional.of("SQLITE_MISMATCH"), DriverFailureMessages.sqliteCodeName(SqliteResultCodes.MISMATCH));
-    }
-
-    @Test
-    void extendedReadOnlyCodesFallBackToThePrimaryName() {
-        assertEquals(Optional.of("SQLITE_READONLY"), DriverFailureMessages.sqliteCodeName(1032));
-        assertEquals(Optional.of("SQLITE_READONLY"), DriverFailureMessages.sqliteCodeName(264));
     }
 
     @Test
@@ -117,11 +91,5 @@ class DriverFailureMessagesTest {
 
         assertEquals(OLD_TEXT + ": concurrency [DWN-TXN-0001 concurrency]", DriverFailureMessages.message(
                 EnumSet.of(DriverFailureKind.CONCURRENCY), null, 5, null, error));
-    }
-
-    @Test
-    void checkAndNotNullCodesHaveNames() {
-        assertEquals(Optional.of("SQLITE_CONSTRAINT_CHECK"), DriverFailureMessages.sqliteCodeName(275));
-        assertEquals(Optional.of("SQLITE_CONSTRAINT_NOTNULL"), DriverFailureMessages.sqliteCodeName(1299));
     }
 }

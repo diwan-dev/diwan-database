@@ -4,9 +4,6 @@
 // --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
-import org.aristonis.diwan.database.eloquent.EloquentAggregates;
-import org.aristonis.diwan.database.eloquent.EloquentBuilder;
-import org.aristonis.diwan.database.eloquent.ScopeFixtures;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -15,11 +12,11 @@ import java.sql.SQLException;
 import java.util.Collections;
 import org.aristonis.diwan.database.eloquent.ScopeFixtures.Post;
 import org.aristonis.diwan.database.eloquent.casts.Casts;
-import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
 import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.aristonis.diwan.database.eloquent.exception.EloquentErrorCode;
 
 /**
  * A global scope that changes eager loads, casts, aggregate selects or the row hook is refused by
@@ -55,7 +52,7 @@ class ScopeSideEffectTest {
         EloquentBuilder<Post> query = fixtures.posts().query();
 
         DiwanDatabaseException refused = assertThrows(DiwanDatabaseException.class, query::get);
-        assertEquals(DiwanDatabaseErrorCode.INVALID_GLOBAL_SCOPE, refused.errorCode());
+        assertEquals(EloquentErrorCode.INVALID_GLOBAL_SCOPE, refused.errorCode());
 
         assertTrue(refused.getMessage().contains("'" + LOADER + "'"), refused.getMessage());
     }
@@ -68,7 +65,7 @@ class ScopeSideEffectTest {
         EloquentBuilder<Post> query = fixtures.posts().query();
 
         DiwanDatabaseException refused = assertThrows(DiwanDatabaseException.class, query::get);
-        assertEquals(DiwanDatabaseErrorCode.INVALID_GLOBAL_SCOPE, refused.errorCode());
+        assertEquals(EloquentErrorCode.INVALID_GLOBAL_SCOPE, refused.errorCode());
 
         assertTrue(refused.getMessage().contains("'" + CASTS + "'"), refused.getMessage());
     }
@@ -81,7 +78,7 @@ class ScopeSideEffectTest {
         EloquentBuilder<Post> query = fixtures.posts().query();
 
         DiwanDatabaseException refused = assertThrows(DiwanDatabaseException.class, query::get);
-        assertEquals(DiwanDatabaseErrorCode.INVALID_GLOBAL_SCOPE, refused.errorCode());
+        assertEquals(EloquentErrorCode.INVALID_GLOBAL_SCOPE, refused.errorCode());
 
         assertTrue(refused.getMessage().contains("'" + EXISTS + "'"), refused.getMessage());
     }
@@ -98,11 +95,11 @@ class ScopeSideEffectTest {
         });
         EloquentBuilder<Post> query = fixtures.posts().query();
 
-        assertEquals(DiwanDatabaseErrorCode.INVALID_GLOBAL_SCOPE,
+        assertEquals(EloquentErrorCode.INVALID_GLOBAL_SCOPE,
                 assertThrows(DiwanDatabaseException.class, query::count).errorCode());
-        assertEquals(DiwanDatabaseErrorCode.INVALID_GLOBAL_SCOPE,
+        assertEquals(EloquentErrorCode.INVALID_GLOBAL_SCOPE,
                 assertThrows(DiwanDatabaseException.class, query::toSql).errorCode());
-        assertEquals(DiwanDatabaseErrorCode.INVALID_GLOBAL_SCOPE,
+        assertEquals(EloquentErrorCode.INVALID_GLOBAL_SCOPE,
                 assertThrows(DiwanDatabaseException.class, query::getBindings).errorCode());
     }
 }

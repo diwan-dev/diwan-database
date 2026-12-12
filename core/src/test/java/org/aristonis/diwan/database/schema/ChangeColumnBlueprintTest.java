@@ -37,7 +37,7 @@ class ChangeColumnBlueprintTest {
         table.string("slug");
         table.dropColumn("old");
 
-        table.prepare(63);
+        table.prepare(63, String::length);
 
         assertEquals(Arrays.asList(Command.CHANGE, Command.ADD, Command.DROP_COLUMN), names(table));
         ColumnDefinition changed = table.commands().get(0).column();
@@ -51,7 +51,7 @@ class ChangeColumnBlueprintTest {
         Blueprint table = altering();
         table.string("code").unique(false).index(false).primary(false).change();
 
-        table.prepare(63);
+        table.prepare(63, String::length);
 
         assertEquals(Arrays.asList(Command.CHANGE, Command.DROP_PRIMARY, Command.DROP_UNIQUE, Command.DROP_INDEX),
                 names(table));
@@ -66,7 +66,7 @@ class ChangeColumnBlueprintTest {
         Blueprint table = altering();
         table.string("code").unique(false).unique(true).index(false).index().primary(false).primary(true).change();
 
-        table.prepare(63);
+        table.prepare(63, String::length);
 
         assertEquals(Arrays.asList(Command.CHANGE, Command.PRIMARY, Command.UNIQUE, Command.PLAIN_INDEX),
                 names(table));
@@ -78,7 +78,7 @@ class ChangeColumnBlueprintTest {
         table.string("b").primary().change();
         table.string("a").primary(false).change();
 
-        table.prepare(63);
+        table.prepare(63, String::length);
 
         assertEquals(Arrays.asList(Command.CHANGE, Command.CHANGE, Command.DROP_PRIMARY, Command.PRIMARY),
                 names(table));
@@ -89,7 +89,7 @@ class ChangeColumnBlueprintTest {
         Blueprint table = altering();
         table.string("code").unique(false);
 
-        assertCode(DiwanDatabaseErrorCode.INVALID_COLUMN_DEFINITION, () -> table.prepare(63));
+        assertCode(DiwanDatabaseErrorCode.INVALID_COLUMN_DEFINITION, () -> table.prepare(63, String::length));
     }
 
     @Test
@@ -97,7 +97,7 @@ class ChangeColumnBlueprintTest {
         Blueprint table = new Blueprint("posts", "", true);
         table.string("code").change();
 
-        DiwanDatabaseException error = assertCode(DiwanDatabaseErrorCode.INVALID_BLUEPRINT, () -> table.prepare(63));
+        DiwanDatabaseException error = assertCode(DiwanDatabaseErrorCode.INVALID_BLUEPRINT, () -> table.prepare(63, String::length));
         assertTrue(error.getMessage().contains("existing table"));
     }
 
@@ -106,7 +106,7 @@ class ChangeColumnBlueprintTest {
         Blueprint table = altering();
         table.increments("id").change();
 
-        assertCode(DiwanDatabaseErrorCode.INVALID_COLUMN_DEFINITION, () -> table.prepare(63));
+        assertCode(DiwanDatabaseErrorCode.INVALID_COLUMN_DEFINITION, () -> table.prepare(63, String::length));
     }
 
     @Test
@@ -115,7 +115,7 @@ class ChangeColumnBlueprintTest {
         table.string("code").change();
         table.text("code").change();
 
-        assertCode(DiwanDatabaseErrorCode.INVALID_BLUEPRINT, () -> table.prepare(63));
+        assertCode(DiwanDatabaseErrorCode.INVALID_BLUEPRINT, () -> table.prepare(63, String::length));
     }
 
     @Test
@@ -127,8 +127,8 @@ class ChangeColumnBlueprintTest {
         to.renameColumn("slug", "code");
         to.string("code", 10).change();
 
-        assertCode(DiwanDatabaseErrorCode.INVALID_COLUMN_DEFINITION, () -> from.prepare(63));
-        assertCode(DiwanDatabaseErrorCode.INVALID_COLUMN_DEFINITION, () -> to.prepare(63));
+        assertCode(DiwanDatabaseErrorCode.INVALID_COLUMN_DEFINITION, () -> from.prepare(63, String::length));
+        assertCode(DiwanDatabaseErrorCode.INVALID_COLUMN_DEFINITION, () -> to.prepare(63, String::length));
     }
 
     @Test

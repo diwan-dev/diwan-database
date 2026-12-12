@@ -10,6 +10,7 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import org.aristonis.diwan.contracts.error.ErrorCode;
 import org.aristonis.diwan.contracts.error.ErrorKind;
 import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
 import org.aristonis.diwan.database.exception.DiwanDatabaseException;
@@ -20,7 +21,7 @@ class SqliteErrorsTest {
     private static final String MESSAGE = "the message";
 
     private static void assertError(
-            DiwanDatabaseErrorCode code, Map<String, Object> context, DiwanDatabaseException error) {
+            ErrorCode code, Map<String, Object> context, DiwanDatabaseException error) {
         assertEquals(code, error.errorCode());
         assertEquals(context, error.context());
         assertEquals(code.namespace() + "." + code.caseName() + ": " + MESSAGE, error.getMessage());
@@ -38,7 +39,7 @@ class SqliteErrorsTest {
     void inMemoryDatabaseHasNoFileIsUsageWithNoContext() {
         DiwanDatabaseException error = SqliteErrors.inMemoryDatabaseHasNoFile(MESSAGE);
 
-        assertError(DiwanDatabaseErrorCode.IN_MEMORY_DATABASE_HAS_NO_FILE, Collections.emptyMap(), error);
+        assertError(SqliteErrorCode.IN_MEMORY_DATABASE_HAS_NO_FILE, Collections.emptyMap(), error);
         assertEquals(ErrorKind.USAGE, error.errorCode().kind());
         assertNull(error.getCause());
     }
@@ -47,7 +48,7 @@ class SqliteErrorsTest {
     void templateFileNotFoundIsUsageWithNoContext() {
         DiwanDatabaseException error = SqliteErrors.templateFileNotFound(MESSAGE);
 
-        assertError(DiwanDatabaseErrorCode.TEMPLATE_FILE_NOT_FOUND, Collections.emptyMap(), error);
+        assertError(SqliteErrorCode.TEMPLATE_FILE_NOT_FOUND, Collections.emptyMap(), error);
         assertEquals(ErrorKind.USAGE, error.errorCode().kind());
         assertNull(error.getCause());
     }
@@ -69,7 +70,7 @@ class SqliteErrorsTest {
 
         DiwanDatabaseException error = SqliteErrors.invalidFilePath(MESSAGE, cause);
 
-        assertError(DiwanDatabaseErrorCode.INVALID_FILE_PATH, Collections.emptyMap(), error);
+        assertError(SqliteErrorCode.INVALID_FILE_PATH, Collections.emptyMap(), error);
         assertEquals(ErrorKind.USAGE, error.errorCode().kind());
         assertSame(cause, error.getCause());
     }
@@ -209,7 +210,7 @@ class SqliteErrorsTest {
     void malformedTableDefinitionIsInternalWithNoContext() {
         DiwanDatabaseException error = SqliteErrors.malformedTableDefinition(MESSAGE);
 
-        assertError(DiwanDatabaseErrorCode.MALFORMED_TABLE_DEFINITION, Collections.emptyMap(), error);
+        assertError(SqliteErrorCode.MALFORMED_TABLE_DEFINITION, Collections.emptyMap(), error);
         assertEquals(ErrorKind.INTERNAL, error.errorCode().kind());
         assertNull(error.getCause());
     }

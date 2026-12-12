@@ -5,6 +5,7 @@ package org.aristonis.diwan.database.schema;
 
 import org.aristonis.diwan.database.Connection;
 import org.aristonis.diwan.database.exception.DiwanDatabaseException;
+import org.aristonis.diwan.database.exception.internal.ConnectionErrors;
 import org.aristonis.diwan.database.exception.internal.SchemaErrors;
 import org.aristonis.diwan.database.schema.grammar.SchemaGrammar;
 
@@ -23,13 +24,18 @@ final class SchemaDatabases {
      * @param name the database name
      * @param template the database to copy, or {@code null}
      * @param strategy the copy strategy, or {@code null}
-     * @throws DiwanDatabaseException if {@code name} is {@code null} or blank, or {@code template} is blank
+     * @throws DiwanDatabaseException if {@code name} is {@code null} or blank, or {@code template} is
+     *     blank; with code {@code UNSUPPORTED_BY_DRIVER} if the grammar does not list {@code strategy}
      */
     static void create(Connection connection, Connection reader, SchemaGrammar grammar, String name,
             String template, CopyStrategy strategy) {
         check("name", name);
         if (template != null) {
             check("template", template);
+        }
+        if (strategy != null && !grammar.copyStrategies().contains(strategy)) {
+            throw ConnectionErrors.unsupportedByDriver(
+                    "This database has no copy strategy " + strategy.name());
         }
         if (connection != reader) {
             connection.statement(grammar.compileCreateDatabase(reader, name, template, strategy));

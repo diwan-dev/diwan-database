@@ -33,6 +33,16 @@ class EscapedSearchGrammarTest {
         }
 
         @Override
+        public int eagerKeyChunkSize() {
+            return 900;
+        }
+
+        @Override
+        public int inlineKeyChunkSize() {
+            return 20_000;
+        }
+
+        @Override
         protected void validateSearchOptions(SearchOptions options) {
             if (options.isCaseSensitive()) {
                 throw unsupported("Case-sensitive search");
@@ -49,6 +59,16 @@ class EscapedSearchGrammarTest {
     private static final class OptionsOnlyGrammar extends QueryGrammar {
         OptionsOnlyGrammar() {
             super("");
+        }
+
+        @Override
+        public int eagerKeyChunkSize() {
+            return 900;
+        }
+
+        @Override
+        public int inlineKeyChunkSize() {
+            return 20_000;
         }
 
         @Override

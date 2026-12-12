@@ -18,12 +18,12 @@ import java.util.Collections;
 import java.util.Map;
 import java.util.Optional;
 import org.aristonis.diwan.database.eloquent.Model;
-import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
 import org.aristonis.diwan.database.sqlite.SQLiteSchema;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.aristonis.diwan.database.exception.DiwanDatabaseException;
+import org.aristonis.diwan.database.eloquent.exception.EloquentErrorCode;
 
 /**
  * Pivot rows: how they are built, what they report, and the guards that refuse writes while a
@@ -312,7 +312,7 @@ class PivotModelTest {
         pivot.setConnection(db.db);
 
         // Act
-        DiwanDatabaseException thrown = assertCode(DiwanDatabaseErrorCode.MODEL_NOT_REGISTERED, () -> pivot.fresh());
+        DiwanDatabaseException thrown = assertCode(EloquentErrorCode.MODEL_NOT_REGISTERED, () -> pivot.fresh());
 
         // Assert
         assertTrue(thrown.getMessage().contains(NoEntryPivot.class.getName()));
@@ -325,7 +325,7 @@ class PivotModelTest {
         pivot.setAttribute("status", "inactive");
 
         // Act
-        DiwanDatabaseException thrown = assertCode(DiwanDatabaseErrorCode.MODEL_KEY_MISSING, () -> pivot.save());
+        DiwanDatabaseException thrown = assertCode(EloquentErrorCode.MODEL_KEY_MISSING, () -> pivot.save());
 
         // Assert
         assertTrue(thrown.getMessage().contains(ROLE_USER));
@@ -351,7 +351,7 @@ class PivotModelTest {
         Pivot pivot = keyless(user());
 
         // Act
-        DiwanDatabaseException thrown = assertCode(DiwanDatabaseErrorCode.MODEL_KEY_MISSING, () -> pivot.delete());
+        DiwanDatabaseException thrown = assertCode(EloquentErrorCode.MODEL_KEY_MISSING, () -> pivot.delete());
 
         // Assert
         assertTrue(thrown.getMessage().contains(ROLE_USER));
@@ -397,7 +397,7 @@ class PivotModelTest {
         Pivot pivot = keyless(user());
 
         // Act
-        DiwanDatabaseException thrown = assertCode(DiwanDatabaseErrorCode.MODEL_KEY_MISSING,
+        DiwanDatabaseException thrown = assertCode(EloquentErrorCode.MODEL_KEY_MISSING,
                 () -> pivot.increment("weight", 1, Collections.<String, Object>emptyMap()));
 
         // Assert
@@ -411,7 +411,7 @@ class PivotModelTest {
         Pivot pivot = keyless(user());
 
         // Act
-        DiwanDatabaseException thrown = assertCode(DiwanDatabaseErrorCode.MODEL_KEY_MISSING, () -> pivot.increment("weight"));
+        DiwanDatabaseException thrown = assertCode(EloquentErrorCode.MODEL_KEY_MISSING, () -> pivot.increment("weight"));
 
         // Assert
         assertTrue(thrown.getMessage().contains(ROLE_USER));
@@ -424,7 +424,7 @@ class PivotModelTest {
         Pivot pivot = keyless(user());
 
         // Act
-        DiwanDatabaseException thrown = assertCode(DiwanDatabaseErrorCode.MODEL_KEY_MISSING,
+        DiwanDatabaseException thrown = assertCode(EloquentErrorCode.MODEL_KEY_MISSING,
                 () -> pivot.decrement("weight", 1, Collections.<String, Object>emptyMap()));
 
         // Assert
@@ -438,7 +438,7 @@ class PivotModelTest {
         Pivot pivot = keyless(user());
 
         // Act
-        DiwanDatabaseException thrown = assertCode(DiwanDatabaseErrorCode.MODEL_KEY_MISSING, () -> pivot.refresh());
+        DiwanDatabaseException thrown = assertCode(EloquentErrorCode.MODEL_KEY_MISSING, () -> pivot.refresh());
 
         // Assert
         assertTrue(thrown.getMessage().contains(ROLE_USER));
@@ -450,7 +450,7 @@ class PivotModelTest {
         Pivot pivot = keyless(user());
 
         // Act
-        DiwanDatabaseException thrown = assertCode(DiwanDatabaseErrorCode.MODEL_KEY_MISSING, () -> pivot.fresh());
+        DiwanDatabaseException thrown = assertCode(EloquentErrorCode.MODEL_KEY_MISSING, () -> pivot.fresh());
 
         // Assert
         assertTrue(thrown.getMessage().contains(ROLE_USER));
@@ -469,7 +469,7 @@ class PivotModelTest {
         user.setRelation("roles", role);
 
         // Act
-        assertCode(DiwanDatabaseErrorCode.MODEL_KEY_MISSING, () -> user.push());
+        assertCode(EloquentErrorCode.MODEL_KEY_MISSING, () -> user.push());
 
         // Assert
         assertEquals("Owner", user().getAttribute("name"));

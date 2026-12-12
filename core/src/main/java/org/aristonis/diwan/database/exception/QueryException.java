@@ -106,14 +106,6 @@ public class QueryException extends DiwanDatabaseDriverException {
         return causeType != null ? causeType.toString() : null;
     }
 
-    // PostgreSQL refuses CREATE INDEX CONCURRENTLY, VACUUM and the like inside a transaction.
-    private static String hint(DriverException cause) {
-        return "25001".equals(cause.sqlState().orElse(""))
-                ? " The statement cannot run inside a transaction; in a migration, make withinTransaction()"
-                        + " return false."
-                : "";
-    }
-
     private static String message(
             String connectionName, String sql, List<?> bindings, DriverException cause, boolean showBindings) {
         Objects.requireNonNull(connectionName, "connectionName");
@@ -122,7 +114,7 @@ public class QueryException extends DiwanDatabaseDriverException {
         Objects.requireNonNull(cause, "cause");
         String base = "SQL: " + MessageText.sql(sql) + " (Connection: " + MessageText.name(connectionName)
                 + ", SQL state " + MessageText.name(cause.sqlState().orElse("unknown"))
-                + ", vendor code " + cause.vendorCode() + ")" + hint(cause)
+                + ", vendor code " + cause.vendorCode() + ")" + cause.hint().orElse("")
                 + DriverFailureMessages.suffix(cause.error());
         if (!showBindings) {
             return base;

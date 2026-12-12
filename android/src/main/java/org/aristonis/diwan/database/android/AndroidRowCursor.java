@@ -106,6 +106,13 @@ final class AndroidRowCursor implements RowCursor {
         return state != State.OPEN;
     }
 
+    // A cursor also refuses any thread but its owner.
+    @Override
+    public boolean isRefusal(DiwanDatabaseException failure) {
+        return RowCursor.super.isRefusal(failure)
+                || failure.errorCode() == AndroidErrorCode.CURSOR_WRONG_THREAD;
+    }
+
     private void release() {
         try {
             cursor.close();
@@ -116,7 +123,7 @@ final class AndroidRowCursor implements RowCursor {
 
     private void requireOwner() {
         if (owner != Thread.currentThread()) {
-            throw ConnectionErrors.cursorWrongThread("The cursor belongs to thread " + owner.getName()
+            throw AndroidErrors.cursorWrongThread("The cursor belongs to thread " + owner.getName()
                     + "; use it only on that thread");
         }
     }

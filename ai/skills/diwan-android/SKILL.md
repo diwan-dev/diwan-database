@@ -13,7 +13,7 @@ description: Run Diwan Database on Android (API 28 and later) over SQLiteDatabas
    `enableWriteAheadLogging()`.
 3. Register `AndroidConnector.of(() -> helper, SQLiteQuery::of, SQLiteSchema::of)` with the
    `DatabaseManager` once. Make the first call off the main thread.
-4. Run migrations with `manager.migrator("app")`, queries with `manager.query()`.
+4. Run migrations with `Migrator.of(manager, "app")`, queries with `manager.query()`.
 5. Prepare R8: explicit names or a keep rule.
 
 ## Example
@@ -27,7 +27,7 @@ DatabaseManager manager = DatabaseManager.builder()
         .config(config)
         .connector(AndroidConnector.of(() -> new AppDb(context), SQLiteQuery::of, SQLiteSchema::of))
         .build();
-manager.migrator("app").migrations(migrations).build().run();
+Migrator.of(manager, "app").migrations(migrations).build().run();
 QueryFactory db = manager.query();
 ```
 
@@ -42,7 +42,7 @@ val manager = DatabaseManager.builder()
     .config(config)
     .connector(AndroidConnector.of({ AppDb(context) }, SQLiteQuery::of, SQLiteSchema::of))
     .build()
-manager.migrator("app").migrations(migrations).build().run()
+Migrator.of(manager, "app").migrations(migrations).build().run()
 val db = manager.query()
 ```
 

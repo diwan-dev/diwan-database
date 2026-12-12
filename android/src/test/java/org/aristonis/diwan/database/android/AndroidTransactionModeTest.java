@@ -4,6 +4,7 @@
 package org.aristonis.diwan.database.android;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 
@@ -62,18 +63,36 @@ public class AndroidTransactionModeTest {
     }
 
     @Test
-    public void deferredIsRefused() {
+    public void deferredIsRefusedWithTheAndroidMessage() {
         DatabaseConfigException e = assertThrows(DatabaseConfigException.class, () -> connect("deferred"));
 
-        assertTrue(e.getMessage(), e.getMessage().contains("app") && e.getMessage().contains("transaction_mode")
-                && e.getMessage().contains("deferred"));
+        assertTrue(e.getMessage(), e.getMessage().contains("Connection [app] option transaction_mode: "
+                + "Android cannot begin a deferred transaction; use immediate or exclusive"));
     }
 
     @Test
-    public void badValueIsRefused() {
+    public void deferredIsRefusedWhateverItsCaseAndSpacing() {
+        DatabaseConfigException e = assertThrows(DatabaseConfigException.class, () -> connect("  DeFerred "));
+
+        assertTrue(e.getMessage(), e.getMessage().contains("Android cannot begin a deferred transaction"));
+    }
+
+    @Test
+    public void mixedCaseAndSpacedValueIsAccepted() {
+        Connection db = connect("  ImmEdiate ");
+        db.statement("create table t (i integer)");
+
+        db.transaction(tx -> tx.insert("insert into t (i) values (1)"));
+
+        assertEquals(1L, ((Number) db.scalar("select count(*) from t").get()).longValue());
+    }
+
+    @Test
+    public void badValueIsRefusedWithTheSharedMessageAndWithoutTheValue() {
         DatabaseConfigException e = assertThrows(DatabaseConfigException.class, () -> connect("SECRET-xyz"));
 
-        assertTrue(e.getMessage(), e.getMessage().contains("app") && e.getMessage().contains("transaction_mode"));
-        assertTrue(e.getMessage(), !e.getMessage().contains("SECRET-xyz"));
+        assertTrue(e.getMessage(), e.getMessage().contains("Connection [app] option transaction_mode must be "
+                + "one of deferred, immediate, exclusive"));
+        assertFalse(e.getMessage(), e.getMessage().contains("SECRET-xyz"));
     }
 }

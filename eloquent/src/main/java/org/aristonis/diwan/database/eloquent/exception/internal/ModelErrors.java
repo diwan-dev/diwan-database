@@ -8,10 +8,10 @@
 package org.aristonis.diwan.database.eloquent.exception.internal;
 
 import org.aristonis.diwan.database.Internal;
-import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
 import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import org.aristonis.diwan.database.eloquent.exception.EloquentErrorCode;
 
 /**
  * Builds the errors of the model layer: keys, soft deletes, scopes, persistence state and
@@ -32,7 +32,7 @@ public final class ModelErrors {
      * @return the error, ready to throw
      */
     public static DiwanDatabaseException invalidCompositeKey(String message) {
-        return DiwanDatabaseException.of(DiwanDatabaseErrorCode.INVALID_COMPOSITE_KEY, message, new LinkedHashMap<>());
+        return DiwanDatabaseException.of(EloquentErrorCode.INVALID_COMPOSITE_KEY, message, new LinkedHashMap<>());
     }
 
     /**
@@ -45,7 +45,7 @@ public final class ModelErrors {
     public static DiwanDatabaseException modelHasCompositeKey(String message, String model) {
         Map<String, Object> context = new LinkedHashMap<>();
         context.put("model", model);
-        return DiwanDatabaseException.of(DiwanDatabaseErrorCode.MODEL_HAS_COMPOSITE_KEY, message, context);
+        return DiwanDatabaseException.of(EloquentErrorCode.MODEL_HAS_COMPOSITE_KEY, message, context);
     }
 
     /**
@@ -60,7 +60,7 @@ public final class ModelErrors {
         Map<String, Object> context = new LinkedHashMap<>();
         context.put("model", model);
         context.put("relation", relation);
-        return DiwanDatabaseException.of(DiwanDatabaseErrorCode.RELATION_USES_COMPOSITE_KEY, message, context);
+        return DiwanDatabaseException.of(EloquentErrorCode.RELATION_USES_COMPOSITE_KEY, message, context);
     }
 
     /**
@@ -73,7 +73,7 @@ public final class ModelErrors {
     public static DiwanDatabaseException compositeKeyValueMissing(String message, String model) {
         Map<String, Object> context = new LinkedHashMap<>();
         context.put("model", model);
-        return DiwanDatabaseException.of(DiwanDatabaseErrorCode.COMPOSITE_KEY_VALUE_MISSING, message, context);
+        return DiwanDatabaseException.of(EloquentErrorCode.COMPOSITE_KEY_VALUE_MISSING, message, context);
     }
 
     /**
@@ -86,7 +86,7 @@ public final class ModelErrors {
     public static DiwanDatabaseException keyShapeMismatch(String message, String model) {
         Map<String, Object> context = new LinkedHashMap<>();
         context.put("model", model);
-        return DiwanDatabaseException.of(DiwanDatabaseErrorCode.KEY_SHAPE_MISMATCH, message, context);
+        return DiwanDatabaseException.of(EloquentErrorCode.KEY_SHAPE_MISMATCH, message, context);
     }
 
     /**
@@ -99,7 +99,7 @@ public final class ModelErrors {
     public static DiwanDatabaseException invalidKeyDeclaration(String message, String model) {
         Map<String, Object> context = new LinkedHashMap<>();
         context.put("model", model);
-        return DiwanDatabaseException.of(DiwanDatabaseErrorCode.INVALID_KEY_DECLARATION, message, context);
+        return DiwanDatabaseException.of(EloquentErrorCode.INVALID_KEY_DECLARATION, message, context);
     }
 
     /**
@@ -109,7 +109,7 @@ public final class ModelErrors {
      * @return the error, ready to throw
      */
     public static DiwanDatabaseException queryBindingLimitExceeded(String message) {
-        return DiwanDatabaseException.of(DiwanDatabaseErrorCode.QUERY_BINDING_LIMIT_EXCEEDED, message, new LinkedHashMap<>());
+        return DiwanDatabaseException.of(EloquentErrorCode.QUERY_BINDING_LIMIT_EXCEEDED, message, new LinkedHashMap<>());
     }
 
     /**
@@ -122,7 +122,7 @@ public final class ModelErrors {
     public static DiwanDatabaseException limitSpansQueries(String message, Integer count) {
         Map<String, Object> context = new LinkedHashMap<>();
         context.put("count", count);
-        return DiwanDatabaseException.of(DiwanDatabaseErrorCode.LIMIT_SPANS_QUERIES, message, context);
+        return DiwanDatabaseException.of(EloquentErrorCode.LIMIT_SPANS_QUERIES, message, context);
     }
 
     /**
@@ -132,7 +132,7 @@ public final class ModelErrors {
      * @return the error, ready to throw
      */
     public static DiwanDatabaseException singleKeyRequired(String message) {
-        return DiwanDatabaseException.of(DiwanDatabaseErrorCode.SINGLE_KEY_REQUIRED, message, new LinkedHashMap<>());
+        return DiwanDatabaseException.of(EloquentErrorCode.SINGLE_KEY_REQUIRED, message, new LinkedHashMap<>());
     }
 
     /**
@@ -145,7 +145,7 @@ public final class ModelErrors {
     public static DiwanDatabaseException modelFactoryMismatch(String message, String model) {
         Map<String, Object> context = new LinkedHashMap<>();
         context.put("model", model);
-        return DiwanDatabaseException.of(DiwanDatabaseErrorCode.MODEL_FACTORY_MISMATCH, message, context);
+        return DiwanDatabaseException.of(EloquentErrorCode.MODEL_FACTORY_MISMATCH, message, context);
     }
 
     /**
@@ -158,7 +158,7 @@ public final class ModelErrors {
     public static DiwanDatabaseException softDeletesNotEnabled(String message, String model) {
         Map<String, Object> context = new LinkedHashMap<>();
         context.put("model", model);
-        return DiwanDatabaseException.of(DiwanDatabaseErrorCode.SOFT_DELETES_NOT_ENABLED, message, context);
+        return DiwanDatabaseException.of(EloquentErrorCode.SOFT_DELETES_NOT_ENABLED, message, context);
     }
 
     /**
@@ -171,7 +171,7 @@ public final class ModelErrors {
     public static DiwanDatabaseException invalidSoftDeleteColumn(String message, String model) {
         Map<String, Object> context = new LinkedHashMap<>();
         context.put("model", model);
-        return DiwanDatabaseException.of(DiwanDatabaseErrorCode.INVALID_SOFT_DELETE_COLUMN, message, context);
+        return DiwanDatabaseException.of(EloquentErrorCode.INVALID_SOFT_DELETE_COLUMN, message, context);
     }
 
     /**
@@ -181,7 +181,7 @@ public final class ModelErrors {
      * @return the error, ready to throw
      */
     public static DiwanDatabaseException invalidGlobalScope(String message) {
-        return DiwanDatabaseException.of(DiwanDatabaseErrorCode.INVALID_GLOBAL_SCOPE, message, new LinkedHashMap<>());
+        return DiwanDatabaseException.of(EloquentErrorCode.INVALID_GLOBAL_SCOPE, message, new LinkedHashMap<>());
     }
 
     /**
@@ -191,7 +191,7 @@ public final class ModelErrors {
      * @return the error, ready to throw
      */
     public static DiwanDatabaseException invariantBroken(String message) {
-        return DiwanDatabaseException.of(DiwanDatabaseErrorCode.INVARIANT_BROKEN, message, new LinkedHashMap<>());
+        return DiwanDatabaseException.of(EloquentErrorCode.INVARIANT_BROKEN, message, new LinkedHashMap<>());
     }
 
     /**
@@ -201,7 +201,7 @@ public final class ModelErrors {
      * @return the error, ready to throw
      */
     public static DiwanDatabaseException uniqueIdNotEnabled(String message) {
-        return DiwanDatabaseException.of(DiwanDatabaseErrorCode.UNIQUE_ID_NOT_ENABLED, message, new LinkedHashMap<>());
+        return DiwanDatabaseException.of(EloquentErrorCode.UNIQUE_ID_NOT_ENABLED, message, new LinkedHashMap<>());
     }
 
     /**
@@ -214,7 +214,7 @@ public final class ModelErrors {
     public static DiwanDatabaseException noPrimaryKey(String message, String model) {
         Map<String, Object> context = new LinkedHashMap<>();
         context.put("model", model);
-        return DiwanDatabaseException.of(DiwanDatabaseErrorCode.NO_PRIMARY_KEY, message, context);
+        return DiwanDatabaseException.of(EloquentErrorCode.NO_PRIMARY_KEY, message, context);
     }
 
     /**
@@ -227,7 +227,7 @@ public final class ModelErrors {
     public static DiwanDatabaseException emptyInsert(String message, String model) {
         Map<String, Object> context = new LinkedHashMap<>();
         context.put("model", model);
-        return DiwanDatabaseException.of(DiwanDatabaseErrorCode.EMPTY_INSERT, message, context);
+        return DiwanDatabaseException.of(EloquentErrorCode.EMPTY_INSERT, message, context);
     }
 
     /**
@@ -240,7 +240,7 @@ public final class ModelErrors {
     public static DiwanDatabaseException modelNotPersisted(String message, String model) {
         Map<String, Object> context = new LinkedHashMap<>();
         context.put("model", model);
-        return DiwanDatabaseException.of(DiwanDatabaseErrorCode.MODEL_NOT_PERSISTED, message, context);
+        return DiwanDatabaseException.of(EloquentErrorCode.MODEL_NOT_PERSISTED, message, context);
     }
 
     /**
@@ -253,7 +253,7 @@ public final class ModelErrors {
     public static DiwanDatabaseException noConnectionForModel(String message, String model) {
         Map<String, Object> context = new LinkedHashMap<>();
         context.put("model", model);
-        return DiwanDatabaseException.of(DiwanDatabaseErrorCode.NO_CONNECTION_FOR_MODEL, message, context);
+        return DiwanDatabaseException.of(EloquentErrorCode.NO_CONNECTION_FOR_MODEL, message, context);
     }
 
     /**
@@ -263,7 +263,7 @@ public final class ModelErrors {
      * @return the error, ready to throw
      */
     public static DiwanDatabaseException resolverReadOnly(String message) {
-        return DiwanDatabaseException.of(DiwanDatabaseErrorCode.RESOLVER_READ_ONLY, message, new LinkedHashMap<>());
+        return DiwanDatabaseException.of(EloquentErrorCode.RESOLVER_READ_ONLY, message, new LinkedHashMap<>());
     }
 
     /**
@@ -273,7 +273,7 @@ public final class ModelErrors {
      * @return the error, ready to throw
      */
     public static DiwanDatabaseException attributeOutOfRange(String message) {
-        return DiwanDatabaseException.of(DiwanDatabaseErrorCode.ATTRIBUTE_OUT_OF_RANGE, message, new LinkedHashMap<>());
+        return DiwanDatabaseException.of(EloquentErrorCode.ATTRIBUTE_OUT_OF_RANGE, message, new LinkedHashMap<>());
     }
 
     /**
@@ -286,7 +286,7 @@ public final class ModelErrors {
     public static DiwanDatabaseException afterCommitUnavailable(String message, String model) {
         Map<String, Object> context = new LinkedHashMap<>();
         context.put("model", model);
-        return DiwanDatabaseException.of(DiwanDatabaseErrorCode.AFTER_COMMIT_UNAVAILABLE, message, context);
+        return DiwanDatabaseException.of(EloquentErrorCode.AFTER_COMMIT_UNAVAILABLE, message, context);
     }
 
     /**
@@ -299,7 +299,7 @@ public final class ModelErrors {
     public static DiwanDatabaseException afterCommitEventUnsupported(String message, String event) {
         Map<String, Object> context = new LinkedHashMap<>();
         context.put("event", event);
-        return DiwanDatabaseException.of(DiwanDatabaseErrorCode.AFTER_COMMIT_EVENT_UNSUPPORTED, message, context);
+        return DiwanDatabaseException.of(EloquentErrorCode.AFTER_COMMIT_EVENT_UNSUPPORTED, message, context);
     }
 
     /**
@@ -314,7 +314,7 @@ public final class ModelErrors {
         Map<String, Object> context = new LinkedHashMap<>();
         context.put("model", model);
         context.put("relation", relation);
-        return DiwanDatabaseException.of(DiwanDatabaseErrorCode.RELATION_NOT_LOADED, message, context);
+        return DiwanDatabaseException.of(EloquentErrorCode.RELATION_NOT_LOADED, message, context);
     }
 
     /**
@@ -324,7 +324,7 @@ public final class ModelErrors {
      * @return the error, ready to throw
      */
     public static DiwanDatabaseException invalidRelationValue(String message) {
-        return DiwanDatabaseException.of(DiwanDatabaseErrorCode.INVALID_RELATION_VALUE, message, new LinkedHashMap<>());
+        return DiwanDatabaseException.of(EloquentErrorCode.INVALID_RELATION_VALUE, message, new LinkedHashMap<>());
     }
 
     /**
@@ -337,7 +337,7 @@ public final class ModelErrors {
     public static DiwanDatabaseException appendAccessorMissing(String message, String model) {
         Map<String, Object> context = new LinkedHashMap<>();
         context.put("model", model);
-        return DiwanDatabaseException.of(DiwanDatabaseErrorCode.APPEND_ACCESSOR_MISSING, message, context);
+        return DiwanDatabaseException.of(EloquentErrorCode.APPEND_ACCESSOR_MISSING, message, context);
     }
 
     /**
@@ -350,7 +350,7 @@ public final class ModelErrors {
     public static DiwanDatabaseException unsupportedKeyType(String message, String model) {
         Map<String, Object> context = new LinkedHashMap<>();
         context.put("model", model);
-        return DiwanDatabaseException.of(DiwanDatabaseErrorCode.UNSUPPORTED_KEY_TYPE, message, context);
+        return DiwanDatabaseException.of(EloquentErrorCode.UNSUPPORTED_KEY_TYPE, message, context);
     }
 
     /**
@@ -360,7 +360,7 @@ public final class ModelErrors {
      * @return the error, ready to throw
      */
     public static DiwanDatabaseException cursorEagerLoadUnsupported(String message) {
-        return DiwanDatabaseException.of(DiwanDatabaseErrorCode.CURSOR_EAGER_LOAD_UNSUPPORTED, message, new LinkedHashMap<>());
+        return DiwanDatabaseException.of(EloquentErrorCode.CURSOR_EAGER_LOAD_UNSUPPORTED, message, new LinkedHashMap<>());
     }
 
     /**
@@ -370,7 +370,7 @@ public final class ModelErrors {
      * @return the error, ready to throw
      */
     public static DiwanDatabaseException invalidEagerLoadPath(String message) {
-        return DiwanDatabaseException.of(DiwanDatabaseErrorCode.INVALID_EAGER_LOAD_PATH, message, new LinkedHashMap<>());
+        return DiwanDatabaseException.of(EloquentErrorCode.INVALID_EAGER_LOAD_PATH, message, new LinkedHashMap<>());
     }
 
     /**
@@ -385,6 +385,6 @@ public final class ModelErrors {
         Map<String, Object> context = new LinkedHashMap<>();
         context.put("model", model);
         context.put("column", column);
-        return DiwanDatabaseException.of(DiwanDatabaseErrorCode.DATE_VALUE_NOT_STORABLE, message, context);
+        return DiwanDatabaseException.of(EloquentErrorCode.DATE_VALUE_NOT_STORABLE, message, context);
     }
 }

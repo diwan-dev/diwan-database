@@ -12,11 +12,11 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
-import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
 import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.aristonis.diwan.database.eloquent.exception.EloquentErrorCode;
 
 /** Composite-key finders, deletes and key clauses on SQLite: the cases that once returned or removed the wrong rows. */
 class CompositeKeyRegressionTest {
@@ -184,7 +184,7 @@ class CompositeKeyRegressionTest {
     void limitWithKeysNeedingSeveralQueriesThrows() {
         DiwanDatabaseException refused = assertThrows(DiwanDatabaseException.class,
                 () -> prices.query().limit(10).findMany(manyKeys(BIG_KEY_COUNT)));
-        assertEquals(DiwanDatabaseErrorCode.LIMIT_SPANS_QUERIES, refused.errorCode());
+        assertEquals(EloquentErrorCode.LIMIT_SPANS_QUERIES, refused.errorCode());
 
         assertEquals("diwan.database.LIMIT_SPANS_QUERIES: A limit or offset cannot span 3 queries; the keys need more than one query",
                 refused.getMessage());
@@ -212,7 +212,7 @@ class CompositeKeyRegressionTest {
 
         DiwanDatabaseException refused = assertThrows(DiwanDatabaseException.class,
                 () -> full.findMany(Collections.singletonList(CompositeKey.of(1, 1))));
-        assertEquals(DiwanDatabaseErrorCode.QUERY_BINDING_LIMIT_EXCEEDED, refused.errorCode());
+        assertEquals(EloquentErrorCode.QUERY_BINDING_LIMIT_EXCEEDED, refused.errorCode());
 
         assertEquals("diwan.database.QUERY_BINDING_LIMIT_EXCEEDED: The query already holds 900 bindings of the limit of 900 per query;"
                 + " no room for a key of 2 columns", refused.getMessage());

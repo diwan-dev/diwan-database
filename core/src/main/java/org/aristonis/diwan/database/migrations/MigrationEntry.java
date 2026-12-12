@@ -4,7 +4,7 @@
 // --- about end ---
 package org.aristonis.diwan.database.migrations;
 
-import org.aristonis.diwan.database.exception.internal.MigrationErrors;
+import org.aristonis.diwan.database.migrations.internal.MigrationErrors;
 import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.aristonis.diwan.database.migrations.internal.MigrationNames;
 import java.util.Objects;

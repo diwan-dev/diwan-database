@@ -13,51 +13,62 @@ import java.util.concurrent.atomic.AtomicInteger;
 import org.aristonis.diwan.database.Connection;
 import org.aristonis.diwan.database.eloquent.Model;
 import org.aristonis.diwan.database.eloquent.ModelQuery;
+import org.aristonis.diwan.database.manager.ConnectionConfig;
+import org.aristonis.diwan.database.manager.DatabaseConfig;
+import org.aristonis.diwan.database.manager.DatabaseManager;
 import org.aristonis.diwan.database.migrations.Migration;
 import org.aristonis.diwan.database.pgsql.fixtures.PostgresServer;
 import org.aristonis.diwan.database.schema.Schema;
+import org.aristonis.diwan.database.sqlite.jdbc.SQLiteConnector;
 import org.postgresql.ds.PGSimpleDataSource;
 import org.sqlite.SQLiteDataSource;
 
 /** Migrations, models and databases shared by the testing-module tests. */
-final class Fixtures {
+public final class Fixtures {
 
     /** How often each migration ran since the last {@link #resetCounts()}. */
-    static final AtomicInteger USERS_RUNS = new AtomicInteger();
-    static final AtomicInteger POSTS_RUNS = new AtomicInteger();
-    static final AtomicInteger TAGS_RUNS = new AtomicInteger();
+    public static final AtomicInteger USERS_RUNS = new AtomicInteger();
+    public static final AtomicInteger POSTS_RUNS = new AtomicInteger();
+    public static final AtomicInteger TAGS_RUNS = new AtomicInteger();
 
     private Fixtures() {
     }
 
-    static void resetCounts() {
+    public static void resetCounts() {
         USERS_RUNS.set(0);
         POSTS_RUNS.set(0);
         TAGS_RUNS.set(0);
     }
 
+    /** Returns a manager over one SQLite file, the shape {@code perDatabase} has in template mode. */
+    public static DatabaseManager fileManager(String file) {
+        ConnectionConfig connection = ConnectionConfig.builder("main").driver("sqlite").database(file).build();
+        DatabaseConfig config = DatabaseConfig.builder().defaultConnection("main").connection(connection).build();
+        return DatabaseManager.builder().config(config).connector(new SQLiteConnector()).build();
+    }
+
     /** The users and posts migrations; posts refer to users. */
-    static List<Migration> base() {
+    public static List<Migration> base() {
         return Arrays.asList(new CreateUsers(), new CreatePosts());
     }
 
     /** The base migrations plus a tags table. */
-    static List<Migration> withTags() {
+    public static List<Migration> withTags() {
         return Arrays.asList(new CreateUsers(), new CreatePosts(), new CreateTags());
     }
 
     /** Opens a SQLite database in a new temporary file, with foreign keys enforced. */
-    static Connection sqlite(String name) {
+    public static Connection sqlite(String name) {
         return sqlite(name, "");
     }
 
     /** Opens a SQLite database in a new temporary file, with foreign keys enforced and a table prefix. */
-    static Connection sqlite(String name, String prefix) {
+    public static Connection sqlite(String name, String prefix) {
         return sqlite(name, prefix, true);
     }
 
     /** Opens a SQLite database in a new temporary file with foreign keys enforced, binding root transactions to their thread or not. */
-    static Connection sqlite(String name, boolean isThreadBound) {
+    public static Connection sqlite(String name, boolean isThreadBound) {
         return sqlite(name, "", isThreadBound);
     }
 
@@ -75,35 +86,35 @@ final class Fixtures {
     }
 
     /** Opens a new database on the throwaway PostgreSQL, or skips the test when there is none. */
-    static Connection postgres(String name) {
+    public static Connection postgres(String name) {
         return postgres(name, "");
     }
 
     /** Opens a new database on the throwaway PostgreSQL, with a table prefix. */
-    static Connection postgres(String name, String prefix) {
+    public static Connection postgres(String name, String prefix) {
         return Connection.builder().name(name).dataSource(PostgresServer.dataSource(PostgresServer.newDatabaseName()))
                 .tablePrefix(prefix).build();
     }
 
     /** Opens a new database whose search path is {@code public} then {@code extra}. */
-    static Connection postgresWithExtraSchema(String name) {
+    public static Connection postgresWithExtraSchema(String name) {
         PGSimpleDataSource source = PostgresServer.dataSource(PostgresServer.newDatabaseName());
         source.setCurrentSchema("public,extra");
         return Connection.builder().name(name).dataSource(source).build();
     }
 
     /** The base migrations plus a table in the {@code extra} schema and a {@code spatial_ref_sys} table. */
-    static List<Migration> withExtraSchema() {
+    public static List<Migration> withExtraSchema() {
         return Arrays.asList(new CreateUsers(), new CreatePosts(), new CreateExtras());
     }
 
     /** The base migrations plus one that fails. */
-    static List<Migration> failing() {
+    public static List<Migration> failing() {
         return Arrays.asList(new CreateUsers(), new Failing());
     }
 
     /** Creates {@code extra.audit} and {@code spatial_ref_sys}, for PostgreSQL. */
-    static final class CreateExtras extends Migration {
+    public static final class CreateExtras extends Migration {
         @Override
         public String name() {
             return "2026_01_01_000004_create_extras";
@@ -118,7 +129,7 @@ final class Fixtures {
     }
 
     /** A migration that always fails. */
-    static final class Failing extends Migration {
+    public static final class Failing extends Migration {
         @Override
         public String name() {
             return "2026_01_01_000005_failing";
@@ -131,7 +142,7 @@ final class Fixtures {
     }
 
     /** Creates {@code users}: a key, a name, a password and a soft-delete column. */
-    static final class CreateUsers extends Migration {
+    public static final class CreateUsers extends Migration {
         @Override
         public String name() {
             return "2026_01_01_000001_create_users";
@@ -150,7 +161,7 @@ final class Fixtures {
     }
 
     /** Creates {@code posts}, each referring to a user. */
-    static final class CreatePosts extends Migration {
+    public static final class CreatePosts extends Migration {
         @Override
         public String name() {
             return "2026_01_01_000002_create_posts";
@@ -168,7 +179,7 @@ final class Fixtures {
     }
 
     /** Creates {@code tags}, a table whose model does not soft-delete. */
-    static final class CreateTags extends Migration {
+    public static final class CreateTags extends Migration {
         @Override
         public String name() {
             return "2026_01_01_000003_create_tags";
@@ -185,8 +196,8 @@ final class Fixtures {
     }
 
     /** A soft-deleting model with a hidden password. */
-    static final class User extends Model {
-        static final ModelQuery<User> QUERY = ModelQuery.of(User.class, User::new);
+    public static final class User extends Model {
+        public static final ModelQuery<User> QUERY = ModelQuery.of(User.class, User::new);
 
         @Override
         protected String table() {
@@ -215,8 +226,8 @@ final class Fixtures {
     }
 
     /** A model without soft deletes. */
-    static final class Tag extends Model {
-        static final ModelQuery<Tag> QUERY = ModelQuery.of(Tag.class, Tag::new);
+    public static final class Tag extends Model {
+        public static final ModelQuery<Tag> QUERY = ModelQuery.of(Tag.class, Tag::new);
 
         @Override
         protected String table() {

@@ -1,13 +1,15 @@
 // --- about start ---
 // desc: Turns a blueprint into PostgreSQL statements, adding keys after the create table.
 // outline: PostgresSchemaGrammar, compile, driverName, maxIdentifierLength, compileTableExists,
-//   compileTables, compileViews, compileDropAllTables
+//   defaultSchemaName, compileTables, compileViews, compileDropAllTables, extraCopyStrategies
 // --- about end ---
 package org.aristonis.diwan.database.pgsql;
 
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Set;
 import org.aristonis.diwan.database.Connection;
 import org.aristonis.diwan.database.Expression;
 import org.aristonis.diwan.database.exception.internal.ConnectionErrors;
@@ -57,10 +59,7 @@ public class PostgresSchemaGrammar extends SchemaGrammar {
      */
     @Override
     public List<String> compile(Blueprint blueprint, Connection connection) {
-        if (!connection.scalar("select current_schema()").isPresent()) {
-            throw PostgresErrors.searchPathEmpty("The connection's search_path names no existing schema; create the"
-                    + " schema first or fix search_path");
-        }
+        PostgresSchemaInspection.currentSchema(connection);
         for (ColumnDefinition column : blueprint.columns()) {
             if (column.virtualAs().isPresent()) {
                 String version = PostgresVersion.of(connection);
@@ -121,6 +120,12 @@ public class PostgresSchemaGrammar extends SchemaGrammar {
         return "pgsql";
     }
 
+    /** {@inheritDoc} */
+    @Override
+    public String defaultSchemaName(Connection connection) {
+        return PostgresSchemaInspection.currentSchema(connection);
+    }
+
     /**
      * {@inheritDoc}
      *
@@ -129,6 +134,16 @@ public class PostgresSchemaGrammar extends SchemaGrammar {
     @Override
     public int maxIdentifierLength() {
         return MAX_IDENTIFIER_LENGTH;
+    }
+
+    /**
+     * {@inheritDoc}
+     *
+     * @return the number of UTF-8 bytes in the name
+     */
+    @Override
+    public int identifierLength(String name) {
+        return name.getBytes(StandardCharsets.UTF_8).length;
     }
 
     /**
@@ -452,7 +467,7 @@ public class PostgresSchemaGrammar extends SchemaGrammar {
         for (TableInfo table : tables) {
             targets.add(wrap(table.schema()) + "." + wrap(table.name()));
         }
-        return dropAll("drop table ", targets);
+        return PostgresSchemaInspection.dropAll("drop table ", targets);
     }
 
     /**
@@ -476,14 +491,7 @@ public class PostgresSchemaGrammar extends SchemaGrammar {
         for (ViewInfo view : views) {
             targets.add(wrap(view.schema()) + "." + wrap(view.name()));
         }
-        return dropAll("drop view ", targets);
-    }
-
-    private static List<String> dropAll(String command, List<String> targets) {
-        if (targets.isEmpty()) {
-            return Collections.emptyList();
-        }
-        return Collections.singletonList(command + String.join(", ", targets) + " cascade");
+        return PostgresSchemaInspection.dropAll("drop view ", targets);
     }
 
     /**
@@ -772,10 +780,14 @@ public class PostgresSchemaGrammar extends SchemaGrammar {
         return PostgresDatabaseCommands.compileExists(name);
     }
 
-    /** {@inheritDoc} */
+    /**
+     * {@inheritDoc}
+     *
+     * @return {@link PostgresCopyStrategy#WAL_LOG}, unmodifiable
+     */
     @Override
-    public boolean supportsCopyStrategy(Connection connection) {
-        return PostgresDatabaseCommands.supportsCopyStrategy(connection);
+    protected Set<CopyStrategy> extraCopyStrategies() {
+        return Collections.<CopyStrategy>singleton(PostgresCopyStrategy.WAL_LOG);
     }
 
     // Built on use, not in a field: a method reference to wrap taken in the constructor lets this

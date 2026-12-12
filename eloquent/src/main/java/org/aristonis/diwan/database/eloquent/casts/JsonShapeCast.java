@@ -8,7 +8,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import org.aristonis.diwan.database.eloquent.Model;
-import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
+import org.aristonis.diwan.database.eloquent.exception.EloquentErrorCode;
 
 /**
  * The {@code collection} and {@code object} casts: a JSON column that must hold an array or an
@@ -75,7 +75,7 @@ final class JsonShapeCast<T> implements Cast<T>, CastComparator, CastSerializer<
             return null;
         }
         if (!shape.type.isInstance(value)) {
-            throw PrimitiveCasts.invalid(DiwanDatabaseErrorCode.CAST_DATA_UNREADABLE, model, key,
+            throw PrimitiveCasts.invalid(EloquentErrorCode.CAST_DATA_UNREADABLE, model, key,
                     shape.castName, "stored value is a " + kindOf(value) + ", expected a " + shape.expected);
         }
         return (T) value;
@@ -88,7 +88,7 @@ final class JsonShapeCast<T> implements Cast<T>, CastComparator, CastSerializer<
         }
         // T erases to Object, so a value of the wrong type reaches this check without a ClassCastException.
         if (!shape.type.isInstance(value)) {
-            throw PrimitiveCasts.invalid(DiwanDatabaseErrorCode.CAST_FAILED, model, key, shape.castName,
+            throw PrimitiveCasts.invalid(EloquentErrorCode.CAST_FAILED, model, key, shape.castName,
                     "expected a " + shape.expected + ", got a " + value.getClass().getSimpleName());
         }
         return delegate.set(model, key, value, attributes);

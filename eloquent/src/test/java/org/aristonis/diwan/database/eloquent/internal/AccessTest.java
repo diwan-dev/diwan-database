@@ -9,9 +9,9 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
 import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.junit.jupiter.api.Test;
+import org.aristonis.diwan.database.eloquent.exception.EloquentErrorCode;
 
 class AccessTest {
 
@@ -32,7 +32,7 @@ class AccessTest {
         holder.set("first");
 
         DiwanDatabaseException e = assertThrows(DiwanDatabaseException.class, () -> holder.set("second"));
-        assertEquals(DiwanDatabaseErrorCode.INVARIANT_BROKEN, e.errorCode());
+        assertEquals(EloquentErrorCode.INVARIANT_BROKEN, e.errorCode());
 
         assertEquals("diwan.database.INVARIANT_BROKEN: Internal access [sample] is already set", e.getMessage());
         assertEquals("first", holder.get());
@@ -43,7 +43,7 @@ class AccessTest {
         Access.Holder<String> holder = new Access.Holder<>("sample");
 
         DiwanDatabaseException e = assertThrows(DiwanDatabaseException.class, holder::get);
-        assertEquals(DiwanDatabaseErrorCode.INVARIANT_BROKEN, e.errorCode());
+        assertEquals(EloquentErrorCode.INVARIANT_BROKEN, e.errorCode());
 
         assertFalse(holder.isSet());
         assertTrue(e.getMessage().startsWith("diwan.database.INVARIANT_BROKEN: Internal access [sample] is not set"));

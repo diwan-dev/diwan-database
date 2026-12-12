@@ -13,6 +13,10 @@ dependencies {
     // The version lives in gradle.properties.
     api("org.aristonis:diwan-contracts:${property("diwanContractsVersion")}")
 
+    // The shipped-codes pin check of every error-code enum.
+    testImplementation("org.aristonis:diwan-contracts-testing:${property("diwanContractsVersion")}")
+
     // Migrator behaviour is tested against real SQLite DDL; core's main code never sees the module.
     testImplementation(project(":sqlite"))
+    testImplementation(project(":sqlite-jdbc"))
 }

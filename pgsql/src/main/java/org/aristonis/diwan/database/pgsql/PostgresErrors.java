@@ -11,7 +11,7 @@ import org.aristonis.diwan.database.exception.DiwanDatabaseException;
  * Builds the errors of the PostgreSQL module.
  *
  * <p>Every method returns the exception for the caller to throw. The message stays with the call
- * site; the code comes from {@link DiwanDatabaseErrorCode}.
+ * site; the code comes from {@link PostgresErrorCode} or {@link DiwanDatabaseErrorCode}.
  */
 final class PostgresErrors {
 
@@ -26,7 +26,7 @@ final class PostgresErrors {
      */
     static DiwanDatabaseException searchPathEmpty(String message) {
         return DiwanDatabaseException.of(
-                DiwanDatabaseErrorCode.SEARCH_PATH_EMPTY, message, Collections.emptyMap());
+                PostgresErrorCode.SEARCH_PATH_EMPTY, message, Collections.emptyMap());
     }
 
     /**

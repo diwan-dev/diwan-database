@@ -12,7 +12,6 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import java.util.Optional;
 import java.util.function.Consumer;
 import org.aristonis.diwan.database.Connection;
 import org.aristonis.diwan.database.exception.DiwanDatabaseException;
@@ -49,9 +48,10 @@ abstract class BasicWheres extends BuilderState {
      * Adds a condition comparing a column with a value.
      *
      * @param column the column name, never {@code null}
-     * @param operator the operator, never {@code null}; an unknown one is taken as the value
-     * @param value the value, may be {@code null} with {@code =}, {@code !=}, {@code <>} or
-     *     {@code <=>}, an {@link Expression}, or a {@link Builder} compared as a subquery, as for
+     * @param operator the operator, never {@code null}; one the database grammar does not support is
+     *     refused with {@code INVALID_WHERE_OPERATOR}
+     * @param value the value, may be {@code null} with {@code =}, {@code !=} or
+     *     {@code <>}, an {@link Expression}, or a {@link Builder} compared as a subquery, as for
      *     {@link Builder#where(String, Object)}
      * @return this builder
      * @throws NullPointerException if {@code column} or {@code operator} is {@code null}
@@ -257,8 +257,8 @@ abstract class BasicWheres extends BuilderState {
      * Adds a condition comparing two columns.
      *
      * @param first the first column name, never {@code null}
-     * @param operator the operator, never {@code null}; an unknown one is taken as the second
-     *     column, compared with {@code =}
+     * @param operator the operator, never {@code null}; one the database grammar does not support is
+     *     refused with {@code INVALID_WHERE_OPERATOR}
      * @param second the second column name, never {@code null}
      * @return this builder
      * @throws NullPointerException if an argument is {@code null}
@@ -467,31 +467,18 @@ abstract class BasicWheres extends BuilderState {
     Builder addWhere(String column, String operator, Object value, String conjunction) {
         Objects.requireNonNull(column, "column");
         Objects.requireNonNull(operator, "operator");
-        Clauses.checkNullOperator(operator, value);
-        String checkedOperator = operator;
+        String checkedOperator = Clauses.checkedOperator(operator, value, grammar);
         Object checkedValue = value;
-        // An operator nobody knows is the caller's value, compared with "=", which
-        // is why an operator can never inject SQL. A known one is written as the
-        // allowlist spells it, never as the caller typed it.
-        Optional<String> canonical = Clauses.canonicalOperator(operator, grammar);
-        if (canonical.isPresent()) {
-            checkedOperator = canonical.get();
-        } else {
-            checkedValue = operator;
-            checkedOperator = "=";
-        }
         if (checkedValue instanceof Builder) {
             return addWhereSub(column, checkedOperator, frozen((Builder) checkedValue), conjunction);
         }
         checkedValue = Clauses.checkValue(checkedValue);
         if (checkedValue == null) {
-            boolean isEquality = "=".equals(checkedOperator) || "<=>".equals(checkedOperator);
+            boolean isEquality = "=".equals(checkedOperator);
             wheres.add(isEquality ? new Where.Null(conjunction, column) : new Where.NotNull(conjunction, column));
             return self();
         }
-        wheres.add("<=>".equals(checkedOperator)
-                ? new Where.NullSafeEquals(conjunction, column, checkedValue)
-                : new Where.Basic(conjunction, column, checkedOperator, checkedValue));
+        wheres.add(new Where.Basic(conjunction, column, checkedOperator, checkedValue));
         return bindUnlessExpression(checkedValue, BindingType.WHERE);
     }
 
@@ -577,9 +564,7 @@ abstract class BasicWheres extends BuilderState {
         Objects.requireNonNull(first, "first");
         Objects.requireNonNull(operator, "operator");
         Objects.requireNonNull(second, "second");
-        Optional<String> canonical = Clauses.canonicalOperator(operator, grammar);
-        wheres.add(canonical.isPresent() ? new Where.Column(conjunction, first, canonical.get(), second)
-                : new Where.Column(conjunction, first, "=", operator));
+        wheres.add(new Where.Column(conjunction, first, Clauses.supportedOperator(operator, grammar), second));
         return self();
     }
 

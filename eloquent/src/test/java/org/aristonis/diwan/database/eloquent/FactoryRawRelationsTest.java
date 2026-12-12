@@ -15,10 +15,10 @@ import java.util.Map;
 import org.aristonis.diwan.database.eloquent.factory.Factory;
 import org.aristonis.diwan.database.eloquent.relations.BelongsTo;
 import org.aristonis.diwan.database.eloquent.relations.RelationMap;
-import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
 import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.aristonis.diwan.database.eloquent.exception.EloquentErrorCode;
 
 /** The raw forms return keys of models, never create a parent, and run no statement. */
 class FactoryRawRelationsTest {
@@ -106,7 +106,7 @@ class FactoryRawRelationsTest {
     @Test
     void rawWithAFactoryValueThrowsRawCannotCreateRelated() {
         DiwanDatabaseException thrown = assertThrows(DiwanDatabaseException.class, () -> posts(authors()).raw());
-        assertEquals(DiwanDatabaseErrorCode.RAW_CANNOT_CREATE_RELATED, thrown.errorCode());
+        assertEquals(EloquentErrorCode.RAW_CANNOT_CREATE_RELATED, thrown.errorCode());
 
         assertTrue(thrown.getMessage().contains(Post.class.getName()), thrown.getMessage());
         assertTrue(thrown.getMessage().contains(Author.class.getName()), thrown.getMessage());
@@ -118,7 +118,7 @@ class FactoryRawRelationsTest {
     void rawWithAForParentFactoryThrowsRawCannotCreateRelated() {
         DiwanDatabaseException thrown = assertThrows(DiwanDatabaseException.class,
                 () -> posts(null).forParent(authors(), "author").raw());
-        assertEquals(DiwanDatabaseErrorCode.RAW_CANNOT_CREATE_RELATED, thrown.errorCode());
+        assertEquals(EloquentErrorCode.RAW_CANNOT_CREATE_RELATED, thrown.errorCode());
 
         assertTrue(thrown.getMessage().contains(Post.class.getName()), thrown.getMessage());
         assertTrue(thrown.getMessage().contains(Author.class.getName()), thrown.getMessage());
@@ -128,10 +128,10 @@ class FactoryRawRelationsTest {
     @Test
     void rawManyThrowsTheSameWay() {
         DiwanDatabaseException nested = assertThrows(DiwanDatabaseException.class, () -> posts(authors()).rawMany(2));
-        assertEquals(DiwanDatabaseErrorCode.RAW_CANNOT_CREATE_RELATED, nested.errorCode());
+        assertEquals(EloquentErrorCode.RAW_CANNOT_CREATE_RELATED, nested.errorCode());
         DiwanDatabaseException parent = assertThrows(DiwanDatabaseException.class,
                 () -> posts(null).forParent(authors(), "author").rawMany(2));
-        assertEquals(DiwanDatabaseErrorCode.RAW_CANNOT_CREATE_RELATED, parent.errorCode());
+        assertEquals(EloquentErrorCode.RAW_CANNOT_CREATE_RELATED, parent.errorCode());
 
         assertTrue(nested.getMessage().contains(Author.class.getName()), nested.getMessage());
         assertTrue(parent.getMessage().contains(Author.class.getName()), parent.getMessage());
@@ -144,7 +144,7 @@ class FactoryRawRelationsTest {
 
         DiwanDatabaseException thrown = assertThrows(DiwanDatabaseException.class,
                 () -> posts(null).forParent(unsaved, "author").raw());
-        assertEquals(DiwanDatabaseErrorCode.MODEL_NOT_PERSISTED, thrown.errorCode());
+        assertEquals(EloquentErrorCode.MODEL_NOT_PERSISTED, thrown.errorCode());
 
         assertTrue(thrown.getMessage().contains(Author.class.getName()), thrown.getMessage());
         assertTrue(fake.calls.isEmpty(), fake.calls.toString());
@@ -154,9 +154,9 @@ class FactoryRawRelationsTest {
     void rawThrowsEvenWhenTheRecyclePoolHasTheModel() {
         Factory<Post> recycled = posts(authors()).recycle(saved);
 
-        assertEquals(DiwanDatabaseErrorCode.RAW_CANNOT_CREATE_RELATED,
+        assertEquals(EloquentErrorCode.RAW_CANNOT_CREATE_RELATED,
                 assertThrows(DiwanDatabaseException.class, recycled::raw).errorCode());
-        assertEquals(DiwanDatabaseErrorCode.RAW_CANNOT_CREATE_RELATED,
+        assertEquals(EloquentErrorCode.RAW_CANNOT_CREATE_RELATED,
                 assertThrows(DiwanDatabaseException.class, () -> recycled.rawMany(2)).errorCode());
         assertTrue(fake.calls.isEmpty(), fake.calls.toString());
     }

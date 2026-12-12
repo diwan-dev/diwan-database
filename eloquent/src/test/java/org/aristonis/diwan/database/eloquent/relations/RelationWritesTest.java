@@ -17,7 +17,6 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
-import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
 import org.aristonis.diwan.database.exception.QueryException;
 import org.aristonis.diwan.database.eloquent.Model;
 import org.aristonis.diwan.database.eloquent.ModelQuery;
@@ -27,6 +26,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.aristonis.diwan.database.exception.DiwanDatabaseException;
+import org.aristonis.diwan.database.eloquent.exception.EloquentErrorCode;
 
 class RelationWritesTest {
 
@@ -96,7 +96,7 @@ class RelationWritesTest {
         Post post = post(1);
         Object ann = user(1);
 
-        assertCode(DiwanDatabaseErrorCode.ASSOCIATE_KEY_EXPECTED, () -> post.author().associate(ann));
+        assertCode(EloquentErrorCode.ASSOCIATE_KEY_EXPECTED, () -> post.author().associate(ann));
     }
 
     @Test
@@ -104,7 +104,7 @@ class RelationWritesTest {
         Post post = post(1);
         User unsaved = User.QUERY.on(db.db).newModel();
 
-        DiwanDatabaseException e = assertCode(DiwanDatabaseErrorCode.MODEL_KEY_MISSING, () -> post.author().associate(unsaved));
+        DiwanDatabaseException e = assertCode(EloquentErrorCode.MODEL_KEY_MISSING, () -> post.author().associate(unsaved));
 
         assertTrue(e.getMessage().contains("[id]"), e.getMessage());
         assertNull(post.getAttribute("user_id"));
@@ -115,7 +115,7 @@ class RelationWritesTest {
     void nullParentKeyRefused() {
         User unsaved = User.QUERY.on(db.db).newModel();
 
-        DiwanDatabaseException e = assertCode(DiwanDatabaseErrorCode.MODEL_KEY_MISSING,
+        DiwanDatabaseException e = assertCode(EloquentErrorCode.MODEL_KEY_MISSING,
                 () -> unsaved.posts().create(Map.of("title", "x")));
 
         assertTrue(e.getMessage().contains(User.class.getName()), e.getMessage());

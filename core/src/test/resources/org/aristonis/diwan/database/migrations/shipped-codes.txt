@@ -1,0 +1,22 @@
+# Every code shipped in a release. A shipped code never changes or goes away.
+# Add new codes at the end.
+diwan.database.MIGRATION_FAILED ENVIRONMENT migration,direction,phase
+diwan.database.MIGRATION_CHECKSUM_MISMATCH USAGE count
+diwan.database.MIGRATIONS_MISSING CONFIG count
+diwan.database.MISSING_DIGEST_ALGORITHM ENVIRONMENT -
+diwan.database.CHECKSUMS_UNSUPPORTED USAGE -
+diwan.database.FRESH_REFUSED_WITH_GROUP USAGE -
+diwan.database.INVALID_STEPS USAGE -
+diwan.database.MIGRATION_IN_TRANSACTION USAGE -
+diwan.database.DUPLICATE_CONNECTION_NAME USAGE connection
+diwan.database.DUPLICATE_MIGRATION_NAME USAGE migration
+diwan.database.UNKNOWN_MIGRATION_CONNECTION USAGE migration,connection
+diwan.database.INVALID_BATCH USAGE -
+diwan.database.MIGRATION_ALREADY_RECORDED DATA migration
+diwan.database.MIGRATIONS_TABLE_OUTDATED CONFIG table,column
+diwan.database.MIGRATIONS_TABLE_UNREADABLE DATA table
+diwan.database.INVALID_MIGRATION_NAME USAGE -
+diwan.database.INVALID_MIGRATIONS_TABLE_NAME USAGE -
+diwan.database.INVALID_MIGRATION_GROUP_NAME USAGE -
+diwan.database.INVALID_MIGRATION_CHECKSUM USAGE migration
+diwan.database.SEEDER_CYCLE USAGE seeder

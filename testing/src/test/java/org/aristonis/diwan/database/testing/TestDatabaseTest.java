@@ -28,7 +28,7 @@ class TestDatabaseTest {
 
     @Test
     void closeClosesTheManagerThenDropsTheCopy() {
-        DatabaseManager manager = FakeCopies.manager(folder.resolve("one.db").toString());
+        DatabaseManager manager = Fixtures.fileManager(folder.resolve("one.db").toString());
         List<String> dropped = new ArrayList<>();
         TestDatabase database = new TestDatabase("one", manager, name -> {
             // The manager is closed already when the copy is dropped.
@@ -44,7 +44,7 @@ class TestDatabaseTest {
 
     @Test
     void aFailingDropIsLoggedWithTheCopyNameAndNotThrown() {
-        DatabaseManager manager = FakeCopies.manager(folder.resolve("two.db").toString());
+        DatabaseManager manager = Fixtures.fileManager(folder.resolve("two.db").toString());
         TestDatabase database = new TestDatabase("diwan_t_x", manager, name -> {
             throw new IllegalStateException("denied");
         });
@@ -72,14 +72,14 @@ class TestDatabaseTest {
         TestDatabase database = new TestDatabase("lonely", null, name -> { });
 
         DiwanDatabaseException error = assertThrows(DiwanDatabaseException.class, database::query);
-        assertEquals(DiwanDatabaseErrorCode.TEST_MANAGER_NOT_OPENED, error.errorCode());
+        assertEquals(TestingErrorCode.TEST_MANAGER_NOT_OPENED, error.errorCode());
 
         assertTrue(error.getMessage().contains("lonely"), error.getMessage());
     }
 
     @Test
     void theQueryFactoryAndConnectionComeFromTheManager() {
-        DatabaseManager manager = FakeCopies.manager(folder.resolve("three.db").toString());
+        DatabaseManager manager = Fixtures.fileManager(folder.resolve("three.db").toString());
         TestDatabase database = new TestDatabase("three", manager, name -> { });
         try {
             assertEquals(manager.connection(), database.connection());

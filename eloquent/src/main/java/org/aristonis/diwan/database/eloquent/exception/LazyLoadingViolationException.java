@@ -4,7 +4,6 @@
 // --- about end ---
 package org.aristonis.diwan.database.eloquent.exception;
 
-import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
 import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -38,7 +37,7 @@ public final class LazyLoadingViolationException extends DiwanDatabaseException 
      * @throws NullPointerException if an argument is {@code null}
      */
     public LazyLoadingViolationException(Class<?> modelClass, String relation) {
-        super(DiwanDatabaseErrorCode.LAZY_LOADING_VIOLATION,
+        super(EloquentErrorCode.LAZY_LOADING_VIOLATION,
                 "Attempted to lazy load [" + Objects.requireNonNull(relation, "relation") + "] on model ["
                         + Objects.requireNonNull(modelClass, "modelClass").getName() + "] but lazy loading is disabled.",
                 context(modelClass, relation));

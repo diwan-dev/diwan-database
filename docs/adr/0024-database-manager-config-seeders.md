@@ -100,3 +100,7 @@ thread in a server.
   changes locking and memory behavior the caller did not ask for.
 - A built-in pool: it adds a dependency or a large amount of code, and the user can pass any
   `DataSource`.
+
+## Amendment: SQLite connector module (2026-12-11)
+
+Decision 3 placed `SQLiteConnector` in the SQLite module. From 0.8.0 it lives in `diwan-database-sqlite-jdbc`, package `org.aristonis.diwan.database.sqlite.jdbc`. That module depends on `diwan-database-sqlite`, which keeps the grammars, schema and engine rules, and brings the xerial SQLite JDBC driver. The connector name `sqlite` and its registration on the manager are unchanged.

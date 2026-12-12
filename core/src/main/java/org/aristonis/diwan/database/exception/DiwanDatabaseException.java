@@ -6,6 +6,7 @@ package org.aristonis.diwan.database.exception;
 
 import java.util.Map;
 import org.aristonis.diwan.contracts.error.DiwanException;
+import org.aristonis.diwan.contracts.error.ErrorCode;
 import org.aristonis.diwan.database.Internal;
 
 /**
@@ -13,7 +14,8 @@ import org.aristonis.diwan.database.Internal;
  *
  * <p>Catch {@link DiwanException} for every Diwan error, this class for the errors of the database
  * package, and {@link DiwanDatabaseDriverException} for driver failures. Each subclass carries one
- * {@link DiwanDatabaseErrorCode}.
+ * {@link ErrorCode} of the {@code diwan.database} namespace, from {@link DiwanDatabaseErrorCode} or from
+ * the enum of the module that raises it.
  */
 public class DiwanDatabaseException extends DiwanException {
 
@@ -28,7 +30,7 @@ public class DiwanDatabaseException extends DiwanException {
      * @throws NullPointerException if an argument, a context key or a context value is {@code null}
      * @throws IllegalArgumentException if the context keys differ from the keys of {@code code}
      */
-    protected DiwanDatabaseException(DiwanDatabaseErrorCode code, String message, Map<String, Object> context) {
+    protected DiwanDatabaseException(ErrorCode code, String message, Map<String, Object> context) {
         super(code, message, context);
     }
 
@@ -44,7 +46,7 @@ public class DiwanDatabaseException extends DiwanException {
      * @throws IllegalArgumentException if the context keys differ from the keys of {@code code}
      */
     protected DiwanDatabaseException(
-            DiwanDatabaseErrorCode code, String message, Map<String, Object> context, Throwable cause) {
+            ErrorCode code, String message, Map<String, Object> context, Throwable cause) {
         super(code, message, context, cause);
     }
 
@@ -62,7 +64,7 @@ public class DiwanDatabaseException extends DiwanException {
      * @throws IllegalArgumentException if the context keys differ from the keys of {@code code}
      */
     @Internal
-    public static DiwanDatabaseException of(DiwanDatabaseErrorCode code, String message, Map<String, Object> context) {
+    public static DiwanDatabaseException of(ErrorCode code, String message, Map<String, Object> context) {
         return new DiwanDatabaseException(code, message, context);
     }
 
@@ -81,7 +83,7 @@ public class DiwanDatabaseException extends DiwanException {
      */
     @Internal
     public static DiwanDatabaseException of(
-            DiwanDatabaseErrorCode code, String message, Map<String, Object> context, Throwable cause) {
+            ErrorCode code, String message, Map<String, Object> context, Throwable cause) {
         return new DiwanDatabaseException(code, message, context, cause);
     }
 }

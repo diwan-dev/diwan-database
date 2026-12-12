@@ -23,10 +23,10 @@ import org.aristonis.diwan.database.eloquent.exception.InvalidCastException;
 import org.aristonis.diwan.database.eloquent.relations.RelationModels.Post;
 import org.aristonis.diwan.database.eloquent.relations.RelationModels.User;
 import org.aristonis.diwan.database.Expression;
-import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.aristonis.diwan.database.eloquent.exception.EloquentErrorCode;
 
 /** The builder's {@code withCasts} overlay. */
 class WithCastsTest {
@@ -151,7 +151,7 @@ class WithCastsTest {
     @Test
     void badCastFailsAtTheCall() {
         assertThrows(InvalidCastException.class, () -> users().withCasts(Map.of("flag", "no_such_cast")));
-        assertCode(DiwanDatabaseErrorCode.INVALID_CAST_DEFINITION, () -> users().withCasts(Map.of("flag", 5)));
+        assertCode(EloquentErrorCode.INVALID_CAST_DEFINITION, () -> users().withCasts(Map.of("flag", 5)));
         assertThrows(NullPointerException.class, () -> users().withCasts(null));
     }
 

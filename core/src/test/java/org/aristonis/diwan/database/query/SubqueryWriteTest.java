@@ -79,6 +79,16 @@ class SubqueryWriteTest {
     void updateBindingsGoValuesThenJoinThenWhereThenTheRest() {
         QueryGrammar grammar = new QueryGrammar("") {
             @Override
+            public int eagerKeyChunkSize() {
+                return 900;
+            }
+
+            @Override
+            public int inlineKeyChunkSize() {
+                return 20_000;
+            }
+
+            @Override
             protected boolean writesFullSelect(Builder query) {
                 return true;
             }

@@ -15,9 +15,9 @@ import java.time.OffsetDateTime;
 import java.util.EnumSet;
 import java.util.LinkedHashMap;
 import java.util.Map;
-import org.aristonis.diwan.database.driver.DatabaseFamily;
 import org.aristonis.diwan.database.exception.DriverException;
 import org.aristonis.diwan.database.driver.DriverFailureKind;
+import org.aristonis.diwan.database.jdbc.spi.JdbcDialect;
 
 /**
  * Reads the rows of one result: the column labels, checked for duplicates, and the java.time type
@@ -31,12 +31,14 @@ final class JdbcColumns {
 
     private final String[] labels;
     private final Class<?>[] wanted;
-    private final boolean[] isPostgresNumeric;
+    private final boolean[] isExactNumeric;
+    private final JdbcDialect dialect;
 
-    private JdbcColumns(String[] labels, Class<?>[] wanted, boolean[] isPostgresNumeric) {
+    private JdbcColumns(String[] labels, Class<?>[] wanted, boolean[] isExactNumeric, JdbcDialect dialect) {
         this.labels = labels;
         this.wanted = wanted;
-        this.isPostgresNumeric = isPostgresNumeric;
+        this.isExactNumeric = isExactNumeric;
+        this.dialect = dialect;
     }
 
     /**
@@ -44,7 +46,7 @@ final class JdbcColumns {
      *
      * @throws DriverException if two columns share a label
      */
-    static JdbcColumns of(ResultSetMetaData metaData, String productName) throws SQLException {
+    static JdbcColumns of(ResultSetMetaData metaData, JdbcDialect dialect) throws SQLException {
         int columnCount = metaData.getColumnCount();
         String[] labels = new String[columnCount];
         Map<String, Boolean> seen = new LinkedHashMap<>();
@@ -56,18 +58,18 @@ final class JdbcColumns {
             labels[i] = label;
         }
         Class<?>[] wanted = new Class<?>[columnCount];
-        if (DatabaseFamily.of(productName) != DatabaseFamily.SQLITE) {
+        if (dialect.readsTemporalTypes()) {
             for (int i = 0; i < columnCount; i++) {
                 wanted[i] = temporalType(metaData.getColumnType(i + 1), metaData.getColumnTypeName(i + 1));
             }
         }
         boolean[] numeric = new boolean[columnCount];
-        if (DatabaseFamily.of(productName) == DatabaseFamily.POSTGRESQL) {
+        if (dialect.readsColumnTypeNames()) {
             for (int i = 0; i < columnCount; i++) {
-                numeric[i] = "numeric".equalsIgnoreCase(metaData.getColumnTypeName(i + 1));
+                numeric[i] = dialect.isExactNumeric(metaData.getColumnTypeName(i + 1));
             }
         }
-        return new JdbcColumns(labels, wanted, numeric);
+        return new JdbcColumns(labels, wanted, numeric, dialect);
     }
 
     /** Reads the current row into a new mutable map, columns in select order. */
@@ -75,16 +77,17 @@ final class JdbcColumns {
         Map<String, Object> row = new LinkedHashMap<>();
         for (int i = 0; i < labels.length; i++) {
             Object value = readValue(resultSet, i + 1, wanted[i]);
-            if (isPostgresNumeric[i] && isNonFinite(value)) {
+            if (isExactNumeric[i] && isNonFinite(value)) {
                 throw nonFiniteNumeric(labels[i]);
             }
-            row.put(labels[i], JdbcValues.read(value));
+            row.put(labels[i], JdbcValues.read(value, dialect));
         }
         return row;
     }
 
-    // PostgreSQL's numeric holds NaN and, from 14, Infinity; the driver hands them back as a Double
-    // or as their text, and neither fits the BigDecimal a numeric column otherwise reads as.
+    // A numeric column can hold NaN and Infinity in some databases (PostgreSQL does); the driver
+    // hands them back as a Double or as their text, and neither fits the BigDecimal such a column
+    // otherwise reads as.
     private static boolean isNonFinite(Object value) {
         if (value instanceof Double) {
             return !Double.isFinite((Double) value);

@@ -32,6 +32,16 @@ class BuilderExecutionTest {
         }
 
         @Override
+        public int eagerKeyChunkSize() {
+            return 900;
+        }
+
+        @Override
+        public int inlineKeyChunkSize() {
+            return 20_000;
+        }
+
+        @Override
         public List<Object> prepareBindings(List<?> bindings) {
             List<Object> out = new java.util.ArrayList<>();
             for (Object value : bindings) {
@@ -272,6 +282,16 @@ class BuilderExecutionTest {
     @Test
     void truncateRunsSeveralStatementsInOneTransaction() {
         QueryGrammar twoStep = new QueryGrammar("") {
+            @Override
+            public int eagerKeyChunkSize() {
+                return 900;
+            }
+
+            @Override
+            public int inlineKeyChunkSize() {
+                return 20_000;
+            }
+
             @Override
             public Map<String, List<Object>> compileTruncate(Builder query) {
                 Map<String, List<Object>> statements = new java.util.LinkedHashMap<>();

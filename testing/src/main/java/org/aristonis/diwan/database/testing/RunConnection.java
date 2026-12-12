@@ -57,7 +57,7 @@ final class RunConnection implements CloseableResource {
         try {
             jdbc = root.getConnection();
         } catch (SQLException e) {
-            throw failure("Template mode cannot open its root connection", e);
+            throw failure("Template mode cannot open its root connection", e, null);
         }
         try {
             jdbc.setAutoCommit(true);
@@ -67,16 +67,26 @@ final class RunConnection implements CloseableResource {
             if (e instanceof DriverException) {
                 throw (DriverException) e;
             }
-            throw failure("Template mode cannot set up its root connection", e);
+            throw failure("Template mode cannot set up its root connection", e, productName(jdbc));
         }
     }
 
     // The database's own text stays in the cause; the message names only what failed.
-    private static DriverException failure(String message, Exception cause) {
+    private static DriverException failure(String message, Exception cause, String productName) {
         Set<DriverFailureKind> kinds = cause instanceof SQLException
-                ? JdbcFailures.translate((SQLException) cause, null).kinds()
+                ? JdbcFailures.translate((SQLException) cause, productName).kinds()
                 : Collections.<DriverFailureKind>emptySet();
         return new DriverException(message, kinds, cause);
+    }
+
+    // The product name picks the dialect, so PostgreSQL deadlock and lock-not-available states keep
+    // their kinds. A connection that cannot even say its name falls back to the generic rules.
+    private static String productName(java.sql.Connection jdbc) {
+        try {
+            return jdbc.getMetaData().getDatabaseProductName();
+        } catch (SQLException | RuntimeException e) {
+            return null;
+        }
     }
 
     /**
@@ -108,7 +118,7 @@ final class RunConnection implements CloseableResource {
         try {
             jdbc.close();
         } catch (SQLException e) {
-            throw failure("Template mode cannot close its root connection", e);
+            throw failure("Template mode cannot close its root connection", e, productName(jdbc));
         }
     }
 

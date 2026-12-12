@@ -174,6 +174,22 @@ public class AndroidCursorTest {
     }
 
     @Test
+    public void driverCursorCountsItsOwnRefusalsOnly() {
+        DriverSession session = AndroidSqliteDriver.of(database).open();
+        try (RowCursor rows = session.cursor("select name from items", new ArrayList<>())) {
+            assertTrue(rows.isRefusal(AndroidErrors.cursorWrongThread("m")));
+            assertTrue(rows.isRefusal(DiwanDatabaseException.of(DiwanDatabaseErrorCode.CURSOR_CLOSED,
+                    "m", java.util.Collections.emptyMap())));
+            assertTrue(rows.isRefusal(DiwanDatabaseException.of(
+                    DiwanDatabaseErrorCode.CURSOR_ALREADY_ITERATED, "m", java.util.Collections.emptyMap())));
+            assertFalse(rows.isRefusal(DiwanDatabaseException.of(DiwanDatabaseErrorCode.NULL_BINDINGS,
+                    "m", java.util.Collections.emptyMap())));
+        } finally {
+            session.close();
+        }
+    }
+
+    @Test
     public void cursorIteratesOnlyOnceAndRefusesRemove() {
         try (QueryCursor<Row> rows = db.cursor("select * from items")) {
             Iterator<Row> it = rows.iterator();

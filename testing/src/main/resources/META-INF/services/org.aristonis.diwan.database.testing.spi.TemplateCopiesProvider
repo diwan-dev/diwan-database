@@ -1,0 +1,2 @@
+org.aristonis.diwan.database.testing.sqlite.SQLiteTemplateCopiesProvider
+org.aristonis.diwan.database.testing.pgsql.PostgresTemplateCopiesProvider

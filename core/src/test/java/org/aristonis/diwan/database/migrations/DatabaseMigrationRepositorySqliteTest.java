@@ -3,7 +3,6 @@
 // --- about end ---
 package org.aristonis.diwan.database.migrations;
 
-import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
 import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -122,13 +121,13 @@ class DatabaseMigrationRepositorySqliteTest {
 
     @Test
     void refusesBadArgumentsBeforeTheDatabase() {
-        assertEquals(DiwanDatabaseErrorCode.INVALID_STEPS, assertThrows(DiwanDatabaseException.class, () -> repository.getMigrations(0)).errorCode());
-        assertEquals(DiwanDatabaseErrorCode.INVALID_MIGRATION_NAME, assertThrows(DiwanDatabaseException.class, () -> repository.log(" ", 1, null)).errorCode());
-        assertEquals(DiwanDatabaseErrorCode.INVALID_BATCH, assertThrows(DiwanDatabaseException.class, () -> repository.log("a", 0, null)).errorCode());
+        assertEquals(MigrationErrorCode.INVALID_STEPS, assertThrows(DiwanDatabaseException.class, () -> repository.getMigrations(0)).errorCode());
+        assertEquals(MigrationErrorCode.INVALID_MIGRATION_NAME, assertThrows(DiwanDatabaseException.class, () -> repository.log(" ", 1, null)).errorCode());
+        assertEquals(MigrationErrorCode.INVALID_BATCH, assertThrows(DiwanDatabaseException.class, () -> repository.log("a", 0, null)).errorCode());
         assertThrows(NullPointerException.class, () -> repository.delete(null));
         assertThrows(NullPointerException.class, () -> new DatabaseMigrationRepository((org.aristonis.diwan.database.schema.Schema) null));
         assertThrows(NullPointerException.class, () -> new DatabaseMigrationRepository(SQLiteSchema.of(db), null));
-        assertEquals(DiwanDatabaseErrorCode.INVALID_MIGRATIONS_TABLE_NAME, assertThrows(DiwanDatabaseException.class, () -> new DatabaseMigrationRepository(SQLiteSchema.of(db), "x; drop table y")).errorCode());
+        assertEquals(MigrationErrorCode.INVALID_MIGRATIONS_TABLE_NAME, assertThrows(DiwanDatabaseException.class, () -> new DatabaseMigrationRepository(SQLiteSchema.of(db), "x; drop table y")).errorCode());
     }
 
     @Test
@@ -140,7 +139,7 @@ class DatabaseMigrationRepositorySqliteTest {
         assertEquals("app_runs", prefixed.table());
         assertTrue(prefixed.repositoryExists());
         assertFalse(repository.repositoryExists());
-        assertEquals(DiwanDatabaseErrorCode.INVALID_MIGRATIONS_TABLE_NAME, assertThrows(DiwanDatabaseException.class,
+        assertEquals(MigrationErrorCode.INVALID_MIGRATIONS_TABLE_NAME, assertThrows(DiwanDatabaseException.class,
                 () -> new DatabaseMigrationRepository(SQLiteSchema.of(connection("App_")), "runs")).errorCode());
     }
 

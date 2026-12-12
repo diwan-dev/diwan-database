@@ -5,7 +5,6 @@
 package org.aristonis.diwan.database.eloquent.exception;
 
 import org.aristonis.diwan.database.eloquent.Model;
-import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
 import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -46,7 +45,7 @@ public final class ModelNotFoundException extends DiwanDatabaseException {
     }
 
     private ModelNotFoundException(String model, List<String> ids) {
-        super(DiwanDatabaseErrorCode.MODEL_NOT_FOUND,
+        super(EloquentErrorCode.MODEL_NOT_FOUND,
                 "No query results for model [" + model + "]" + countSuffix(ids.size()),
                 context(model, ids.size()));
         this.model = model;

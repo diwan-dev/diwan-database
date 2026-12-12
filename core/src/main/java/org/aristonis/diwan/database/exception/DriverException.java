@@ -1,8 +1,8 @@
 // --- about start ---
 // desc: Reports a failure raised by a driver, with the database's SQL state, vendor code and
 //   kind.
-// outline: withCause, withDataReason, dataReason, sqlState, vendorCode, kinds, isUniqueViolation,
-//   isForeignKeyViolation
+// outline: withCause, withDataReason, withHint, hint, dataReason, sqlState, vendorCode, kinds,
+//   isUniqueViolation, isForeignKeyViolation
 // --- about end ---
 package org.aristonis.diwan.database.exception;
 
@@ -70,6 +70,8 @@ public final class DriverException extends DiwanDatabaseDriverException {
     private final boolean isClientSide;
     /** Why the database refused a value, or {@code null} when this is not a data exception. */
     private final DataReason dataReason;
+    /** A short sentence the database adds to the failure's message, or {@code null} for none. */
+    private final String hint;
 
     /**
      * Creates a driver failure.
@@ -173,9 +175,10 @@ public final class DriverException extends DiwanDatabaseDriverException {
         this.kinds = copy;
         this.isClientSide = !isFromServer;
         this.dataReason = null;
+        this.hint = null;
     }
 
-    private DriverException(DriverException origin, Throwable cause, DataReason dataReason) {
+    private DriverException(DriverException origin, Throwable cause, DataReason dataReason, String hint) {
         super(origin.error(), origin.detail, cause, causeTypeOf(origin));
         this.detail = origin.detail;
         this.sqlState = origin.sqlState;
@@ -184,6 +187,7 @@ public final class DriverException extends DiwanDatabaseDriverException {
         this.kinds = origin.kinds.clone();
         this.isClientSide = origin.isClientSide;
         this.dataReason = dataReason;
+        this.hint = hint;
     }
 
     /**
@@ -194,7 +198,7 @@ public final class DriverException extends DiwanDatabaseDriverException {
      */
     @Internal
     public DriverException withCause(Throwable cause) {
-        return new DriverException(this, cause, dataReason);
+        return new DriverException(this, cause, dataReason, hint);
     }
 
     /**
@@ -205,7 +209,18 @@ public final class DriverException extends DiwanDatabaseDriverException {
      */
     @Internal
     public DriverException withDataReason(DataReason reason) {
-        return new DriverException(this, getCause(), reason);
+        return new DriverException(this, getCause(), reason, hint);
+    }
+
+    /**
+     * Returns a copy of this failure that carries a hint for the message.
+     *
+     * @param hint the hint, or {@code null} for none
+     * @return the copy, with the same cause, code, detail, context and data reason as this failure
+     */
+    @Internal
+    public DriverException withHint(String hint) {
+        return new DriverException(this, getCause(), dataReason, hint);
     }
 
     private static String causeTypeOf(DriverException origin) {
@@ -298,6 +313,15 @@ public final class DriverException extends DiwanDatabaseDriverException {
      */
     public Optional<DataReason> dataReason() {
         return Optional.ofNullable(dataReason);
+    }
+
+    /**
+     * Returns the hint the database adds to the message of this failure, such as how to avoid it.
+     *
+     * @return the hint, a short sentence that starts with a space; empty when the database gave none
+     */
+    public Optional<String> hint() {
+        return Optional.ofNullable(hint);
     }
 
     /**

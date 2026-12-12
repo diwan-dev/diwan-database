@@ -31,7 +31,6 @@ import org.aristonis.diwan.database.eloquent.SQLiteModelTest.SingleConnection;
 import org.aristonis.diwan.database.eloquent.casts.Cast;
 import org.aristonis.diwan.database.eloquent.casts.Casts;
 import org.aristonis.diwan.database.eloquent.exception.InvalidCastException;
-import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
 import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.aristonis.diwan.database.query.QueryFactory;
 import org.aristonis.diwan.database.sqlite.SQLiteQuery;
@@ -39,6 +38,7 @@ import org.aristonis.diwan.database.sqlite.SQLiteSchema;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.aristonis.diwan.database.eloquent.exception.EloquentErrorCode;
 
 /** The {@code instant} cast against a real in-memory SQLite database, and its fail-fast check. */
 class InstantCastTest {
@@ -261,7 +261,7 @@ class InstantCastTest {
         DiwanDatabaseException failure = assertThrows(DiwanDatabaseException.class,
                 () -> new StampedEvent().getAttribute("created_at"));
 
-        assertEquals(DiwanDatabaseErrorCode.INVALID_CAST_DEFINITION, failure.errorCode());
+        assertEquals(EloquentErrorCode.INVALID_CAST_DEFINITION, failure.errorCode());
         assertTrue(failure.getMessage().contains(StampedEvent.class.getName()));
         assertTrue(failure.getMessage().contains("created_at"));
         assertTrue(failure.getMessage().contains("TimestampFormat.INSTANT"));
@@ -277,7 +277,7 @@ class InstantCastTest {
         };
         Map<String, Object> merged = Collections.<String, Object>singletonMap("created_at", Casts.instant());
 
-        DiwanDatabaseException failure = assertCode(DiwanDatabaseErrorCode.INVALID_CAST_DEFINITION, () -> plain.mergeCasts(merged));
+        DiwanDatabaseException failure = assertCode(EloquentErrorCode.INVALID_CAST_DEFINITION, () -> plain.mergeCasts(merged));
 
         assertTrue(failure.getMessage().contains("created_at"));
     }

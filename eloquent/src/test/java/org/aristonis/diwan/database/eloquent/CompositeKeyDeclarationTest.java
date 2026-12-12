@@ -11,9 +11,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
-import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
 import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.junit.jupiter.api.Test;
+import org.aristonis.diwan.database.eloquent.exception.EloquentErrorCode;
 
 /** How a model declares a composite key and what the key accessors answer for each declaration. */
 class CompositeKeyDeclarationTest {
@@ -154,7 +154,7 @@ class CompositeKeyDeclarationTest {
     void oneColumnListIsRefused() {
         DiwanDatabaseException refused = assertThrows(DiwanDatabaseException.class,
                 () -> new OneColumn().getKeyNames());
-        assertEquals(DiwanDatabaseErrorCode.INVALID_KEY_DECLARATION, refused.errorCode());
+        assertEquals(EloquentErrorCode.INVALID_KEY_DECLARATION, refused.errorCode());
 
         assertEquals("diwan.database.INVALID_KEY_DECLARATION: Model [" + OneColumn.class.getName() + "] declares composite key [a]: compositeKey() needs"
                 + " at least 2 distinct, non-blank column names", refused.getMessage());
@@ -164,7 +164,7 @@ class CompositeKeyDeclarationTest {
     void blankNameIsRefused() {
         DiwanDatabaseException refused = assertThrows(DiwanDatabaseException.class,
                 () -> new BlankName().getKeyNames());
-        assertEquals(DiwanDatabaseErrorCode.INVALID_KEY_DECLARATION, refused.errorCode());
+        assertEquals(EloquentErrorCode.INVALID_KEY_DECLARATION, refused.errorCode());
 
         assertTrue(refused.getMessage().contains(BlankName.class.getName()));
     }
@@ -173,7 +173,7 @@ class CompositeKeyDeclarationTest {
     void nullNameIsRefused() {
         DiwanDatabaseException refused = assertThrows(DiwanDatabaseException.class,
                 () -> new NullName().getKeyNames());
-        assertEquals(DiwanDatabaseErrorCode.INVALID_KEY_DECLARATION, refused.errorCode());
+        assertEquals(EloquentErrorCode.INVALID_KEY_DECLARATION, refused.errorCode());
 
         assertTrue(refused.getMessage().contains(NullName.class.getName()));
     }
@@ -182,7 +182,7 @@ class CompositeKeyDeclarationTest {
     void duplicateNameIsRefused() {
         DiwanDatabaseException refused = assertThrows(DiwanDatabaseException.class,
                 () -> new DuplicateName().getKeyNames());
-        assertEquals(DiwanDatabaseErrorCode.INVALID_KEY_DECLARATION, refused.errorCode());
+        assertEquals(EloquentErrorCode.INVALID_KEY_DECLARATION, refused.errorCode());
 
         assertTrue(refused.getMessage().contains(DuplicateName.class.getName()));
     }
@@ -191,7 +191,7 @@ class CompositeKeyDeclarationTest {
     void primaryKeyOverrideWithCompositeIsRefused() {
         DiwanDatabaseException refused = assertThrows(DiwanDatabaseException.class,
                 () -> new Conflicting().getKeyNames());
-        assertEquals(DiwanDatabaseErrorCode.INVALID_KEY_DECLARATION, refused.errorCode());
+        assertEquals(EloquentErrorCode.INVALID_KEY_DECLARATION, refused.errorCode());
 
         assertEquals("diwan.database.INVALID_KEY_DECLARATION: Model [" + Conflicting.class.getName() + "] overrides primaryKey() and compositeKey();"
                 + " declare only compositeKey() for a composite key", refused.getMessage());
@@ -201,7 +201,7 @@ class CompositeKeyDeclarationTest {
     void primaryKeyOverrideReturningNullWithCompositeIsRefused() {
         DiwanDatabaseException refused = assertThrows(DiwanDatabaseException.class,
                 () -> new ConflictingNull().getKeyNames());
-        assertEquals(DiwanDatabaseErrorCode.INVALID_KEY_DECLARATION, refused.errorCode());
+        assertEquals(EloquentErrorCode.INVALID_KEY_DECLARATION, refused.errorCode());
 
         assertTrue(refused.getMessage().contains("primaryKey()"));
         assertTrue(refused.getMessage().contains("compositeKey()"));
@@ -235,7 +235,7 @@ class CompositeKeyDeclarationTest {
     @Test
     void getKeyNameThrowsOnCompositeModel() {
         DiwanDatabaseException refused = assertThrows(DiwanDatabaseException.class, () -> new Pair().getKeyName());
-        assertEquals(DiwanDatabaseErrorCode.MODEL_HAS_COMPOSITE_KEY, refused.errorCode());
+        assertEquals(EloquentErrorCode.MODEL_HAS_COMPOSITE_KEY, refused.errorCode());
 
         assertEquals("diwan.database.MODEL_HAS_COMPOSITE_KEY: Model [" + Pair.class.getName()
                 + "] has a composite key; use getKeyNames()",
@@ -247,7 +247,7 @@ class CompositeKeyDeclarationTest {
         DiwanDatabaseException refused = assertThrows(DiwanDatabaseException.class,
                 () -> new Pair().getQualifiedKeyName());
 
-        assertEquals(DiwanDatabaseErrorCode.MODEL_HAS_COMPOSITE_KEY, refused.errorCode());
+        assertEquals(EloquentErrorCode.MODEL_HAS_COMPOSITE_KEY, refused.errorCode());
         assertTrue(refused.getMessage().contains(Pair.class.getName()));
         assertTrue(refused.getMessage().contains("getKeyNames()"));
     }
@@ -256,7 +256,7 @@ class CompositeKeyDeclarationTest {
     void getForeignKeyThrowsOnCompositeModel() {
         DiwanDatabaseException refused = assertThrows(DiwanDatabaseException.class, () -> new Pair().getForeignKey());
 
-        assertEquals(DiwanDatabaseErrorCode.MODEL_HAS_COMPOSITE_KEY, refused.errorCode());
+        assertEquals(EloquentErrorCode.MODEL_HAS_COMPOSITE_KEY, refused.errorCode());
         assertTrue(refused.getMessage().contains(Pair.class.getName()));
         assertTrue(refused.getMessage().contains("getKeyNames()"));
     }
@@ -269,9 +269,9 @@ class CompositeKeyDeclarationTest {
         DiwanDatabaseException second = assertThrows(DiwanDatabaseException.class, model::getKeyNames);
         DiwanDatabaseException fresh = assertThrows(DiwanDatabaseException.class, () -> new Repeating().getKeyNames());
 
-        assertEquals(DiwanDatabaseErrorCode.INVALID_KEY_DECLARATION, first.errorCode());
-        assertEquals(DiwanDatabaseErrorCode.INVALID_KEY_DECLARATION, second.errorCode());
-        assertEquals(DiwanDatabaseErrorCode.INVALID_KEY_DECLARATION, fresh.errorCode());
+        assertEquals(EloquentErrorCode.INVALID_KEY_DECLARATION, first.errorCode());
+        assertEquals(EloquentErrorCode.INVALID_KEY_DECLARATION, second.errorCode());
+        assertEquals(EloquentErrorCode.INVALID_KEY_DECLARATION, fresh.errorCode());
     }
 
     @Test

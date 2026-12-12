@@ -10,9 +10,10 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import org.aristonis.diwan.contracts.error.ErrorCode;
 import org.aristonis.diwan.contracts.error.ErrorKind;
-import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
 import org.aristonis.diwan.database.exception.DiwanDatabaseException;
+import org.aristonis.diwan.database.testing.internal.TestingErrors;
 import org.junit.jupiter.api.Test;
 
 class TestingErrorsTest {
@@ -20,7 +21,7 @@ class TestingErrorsTest {
     private static final String MESSAGE = "the message";
 
     private static void assertError(
-            DiwanDatabaseErrorCode code, Map<String, Object> context, DiwanDatabaseException error) {
+            ErrorCode code, Map<String, Object> context, DiwanDatabaseException error) {
         assertEquals(code, error.errorCode());
         assertEquals(context, error.context());
         assertEquals(code.namespace() + "." + code.caseName() + ": " + MESSAGE, error.getMessage());
@@ -38,7 +39,7 @@ class TestingErrorsTest {
     void optionNotApplicableIsUsageWithNoContext() {
         DiwanDatabaseException error = TestingErrors.optionNotApplicable(MESSAGE);
 
-        assertError(DiwanDatabaseErrorCode.OPTION_NOT_APPLICABLE, Collections.emptyMap(), error);
+        assertError(TestingErrorCode.OPTION_NOT_APPLICABLE, Collections.emptyMap(), error);
         assertEquals(ErrorKind.USAGE, error.errorCode().kind());
         assertNull(error.getCause());
     }
@@ -47,7 +48,7 @@ class TestingErrorsTest {
     void parallelRunUnsupportedIsUsageWithNoContext() {
         DiwanDatabaseException error = TestingErrors.parallelRunUnsupported(MESSAGE);
 
-        assertError(DiwanDatabaseErrorCode.PARALLEL_RUN_UNSUPPORTED, Collections.emptyMap(), error);
+        assertError(TestingErrorCode.PARALLEL_RUN_UNSUPPORTED, Collections.emptyMap(), error);
         assertEquals(ErrorKind.USAGE, error.errorCode().kind());
         assertNull(error.getCause());
     }
@@ -56,7 +57,7 @@ class TestingErrorsTest {
     void templateDirectoryRequiredIsUsageWithNoContext() {
         DiwanDatabaseException error = TestingErrors.templateDirectoryRequired(MESSAGE);
 
-        assertError(DiwanDatabaseErrorCode.TEMPLATE_DIRECTORY_REQUIRED, Collections.emptyMap(), error);
+        assertError(TestingErrorCode.TEMPLATE_DIRECTORY_REQUIRED, Collections.emptyMap(), error);
         assertEquals(ErrorKind.USAGE, error.errorCode().kind());
         assertNull(error.getCause());
     }
@@ -65,7 +66,7 @@ class TestingErrorsTest {
     void invalidCopyNumberIsUsageWithNoContext() {
         DiwanDatabaseException error = TestingErrors.invalidCopyNumber(MESSAGE);
 
-        assertError(DiwanDatabaseErrorCode.INVALID_COPY_NUMBER, Collections.emptyMap(), error);
+        assertError(TestingErrorCode.INVALID_COPY_NUMBER, Collections.emptyMap(), error);
         assertEquals(ErrorKind.USAGE, error.errorCode().kind());
         assertNull(error.getCause());
     }
@@ -74,7 +75,7 @@ class TestingErrorsTest {
     void invalidRunIdIsUsageWithNoContext() {
         DiwanDatabaseException error = TestingErrors.invalidRunId(MESSAGE);
 
-        assertError(DiwanDatabaseErrorCode.INVALID_RUN_ID, Collections.emptyMap(), error);
+        assertError(TestingErrorCode.INVALID_RUN_ID, Collections.emptyMap(), error);
         assertEquals(ErrorKind.USAGE, error.errorCode().kind());
         assertNull(error.getCause());
     }
@@ -83,7 +84,7 @@ class TestingErrorsTest {
     void unsafeDatabaseNameIsInternalWithNoContext() {
         DiwanDatabaseException error = TestingErrors.unsafeDatabaseName(MESSAGE);
 
-        assertError(DiwanDatabaseErrorCode.UNSAFE_DATABASE_NAME, Collections.emptyMap(), error);
+        assertError(TestingErrorCode.UNSAFE_DATABASE_NAME, Collections.emptyMap(), error);
         assertEquals(ErrorKind.INTERNAL, error.errorCode().kind());
         assertNull(error.getCause());
     }
@@ -92,7 +93,7 @@ class TestingErrorsTest {
     void perDatabaseWrongPathIsUsageWithNoContext() {
         DiwanDatabaseException error = TestingErrors.perDatabaseWrongPath(MESSAGE);
 
-        assertError(DiwanDatabaseErrorCode.PER_DATABASE_WRONG_PATH, Collections.emptyMap(), error);
+        assertError(TestingErrorCode.PER_DATABASE_WRONG_PATH, Collections.emptyMap(), error);
         assertEquals(ErrorKind.USAGE, error.errorCode().kind());
         assertNull(error.getCause());
     }
@@ -101,7 +102,7 @@ class TestingErrorsTest {
     void copyOutsideTemplateDirectoryIsUsageWithNoContext() {
         DiwanDatabaseException error = TestingErrors.copyOutsideTemplateDirectory(MESSAGE);
 
-        assertError(DiwanDatabaseErrorCode.COPY_OUTSIDE_TEMPLATE_DIRECTORY, Collections.emptyMap(), error);
+        assertError(TestingErrorCode.COPY_OUTSIDE_TEMPLATE_DIRECTORY, Collections.emptyMap(), error);
         assertEquals(ErrorKind.USAGE, error.errorCode().kind());
         assertNull(error.getCause());
     }
@@ -112,7 +113,7 @@ class TestingErrorsTest {
 
         DiwanDatabaseException error = TestingErrors.roleCannotCreateDatabase(MESSAGE, cause);
 
-        assertError(DiwanDatabaseErrorCode.ROLE_CANNOT_CREATE_DATABASE, Collections.emptyMap(), error);
+        assertError(TestingErrorCode.ROLE_CANNOT_CREATE_DATABASE, Collections.emptyMap(), error);
         assertEquals(ErrorKind.CONFIG, error.errorCode().kind());
         assertSame(cause, error.getCause());
     }
@@ -123,7 +124,7 @@ class TestingErrorsTest {
 
         DiwanDatabaseException error = TestingErrors.templateInUse(MESSAGE, cause);
 
-        assertError(DiwanDatabaseErrorCode.TEMPLATE_IN_USE, Collections.emptyMap(), error);
+        assertError(TestingErrorCode.TEMPLATE_IN_USE, Collections.emptyMap(), error);
         assertEquals(ErrorKind.USAGE, error.errorCode().kind());
         assertSame(cause, error.getCause());
     }
@@ -132,7 +133,7 @@ class TestingErrorsTest {
     void emptyComparisonValuesIsUsageWithNoContext() {
         DiwanDatabaseException error = TestingErrors.emptyComparisonValues(MESSAGE);
 
-        assertError(DiwanDatabaseErrorCode.EMPTY_COMPARISON_VALUES, Collections.emptyMap(), error);
+        assertError(TestingErrorCode.EMPTY_COMPARISON_VALUES, Collections.emptyMap(), error);
         assertEquals(ErrorKind.USAGE, error.errorCode().kind());
         assertNull(error.getCause());
     }
@@ -141,7 +142,7 @@ class TestingErrorsTest {
     void testManagerNotOpenedIsUsageWithNoContext() {
         DiwanDatabaseException error = TestingErrors.testManagerNotOpened(MESSAGE);
 
-        assertError(DiwanDatabaseErrorCode.TEST_MANAGER_NOT_OPENED, Collections.emptyMap(), error);
+        assertError(TestingErrorCode.TEST_MANAGER_NOT_OPENED, Collections.emptyMap(), error);
         assertEquals(ErrorKind.USAGE, error.errorCode().kind());
         assertNull(error.getCause());
     }
@@ -150,7 +151,7 @@ class TestingErrorsTest {
     void migrationListConflictIsUsageWithItsContext() {
         DiwanDatabaseException error = TestingErrors.migrationListConflict(MESSAGE, "connection-value");
 
-        assertError(DiwanDatabaseErrorCode.MIGRATION_LIST_CONFLICT, context("connection", "connection-value"), error);
+        assertError(TestingErrorCode.MIGRATION_LIST_CONFLICT, context("connection", "connection-value"), error);
         assertEquals(ErrorKind.USAGE, error.errorCode().kind());
         assertNull(error.getCause());
     }
@@ -159,7 +160,7 @@ class TestingErrorsTest {
     void templateOptionsConflictIsUsageWithItsContext() {
         DiwanDatabaseException error = TestingErrors.templateOptionsConflict(MESSAGE, "template-value");
 
-        assertError(DiwanDatabaseErrorCode.TEMPLATE_OPTIONS_CONFLICT, context("template", "template-value"), error);
+        assertError(TestingErrorCode.TEMPLATE_OPTIONS_CONFLICT, context("template", "template-value"), error);
         assertEquals(ErrorKind.USAGE, error.errorCode().kind());
         assertNull(error.getCause());
     }
@@ -168,7 +169,7 @@ class TestingErrorsTest {
     void templateDriverUnsupportedIsUsageWithItsContext() {
         DiwanDatabaseException error = TestingErrors.templateDriverUnsupported(MESSAGE, "driver-value");
 
-        assertError(DiwanDatabaseErrorCode.TEMPLATE_DRIVER_UNSUPPORTED, context("driver", "driver-value"), error);
+        assertError(TestingErrorCode.TEMPLATE_DRIVER_UNSUPPORTED, context("driver", "driver-value"), error);
         assertEquals(ErrorKind.USAGE, error.errorCode().kind());
         assertNull(error.getCause());
     }
@@ -177,9 +178,30 @@ class TestingErrorsTest {
     void perDatabaseReturnedNullIsUsageWithItsContext() {
         DiwanDatabaseException error = TestingErrors.perDatabaseReturnedNull(MESSAGE, "database-value");
 
-        assertError(DiwanDatabaseErrorCode.PER_DATABASE_RETURNED_NULL, context("database", "database-value"), error);
+        assertError(TestingErrorCode.PER_DATABASE_RETURNED_NULL, context("database", "database-value"), error);
         assertEquals(ErrorKind.USAGE, error.errorCode().kind());
         assertNull(error.getCause());
+    }
+
+    @Test
+    void templateProviderConflictIsConfigWithItsContext() {
+        DiwanDatabaseException error = TestingErrors.templateProviderConflict(MESSAGE, "driver-value", "a.A, b.B");
+
+        assertError(TestingErrorCode.TEMPLATE_PROVIDER_CONFLICT,
+                context("driver", "driver-value", "providers", "a.A, b.B"), error);
+        assertEquals(ErrorKind.CONFIG, error.errorCode().kind());
+        assertNull(error.getCause());
+    }
+
+    @Test
+    void templateProviderFailedIsConfigWithItsContextAndCause() {
+        Throwable cause = new RuntimeException("boom");
+
+        DiwanDatabaseException error = TestingErrors.templateProviderFailed(MESSAGE, "provider-value", cause);
+
+        assertError(TestingErrorCode.TEMPLATE_PROVIDER_FAILED, context("provider", "provider-value"), error);
+        assertEquals(ErrorKind.CONFIG, error.errorCode().kind());
+        assertSame(cause, error.getCause());
     }
 
     @Test
@@ -188,7 +210,7 @@ class TestingErrorsTest {
 
         DiwanDatabaseException error = TestingErrors.templateFileFailed(MESSAGE, cause);
 
-        assertError(DiwanDatabaseErrorCode.TEMPLATE_FILE_FAILED, Collections.emptyMap(), error);
+        assertError(TestingErrorCode.TEMPLATE_FILE_FAILED, Collections.emptyMap(), error);
         assertEquals(ErrorKind.ENVIRONMENT, error.errorCode().kind());
         assertSame(cause, error.getCause());
     }
@@ -199,7 +221,7 @@ class TestingErrorsTest {
 
         DiwanDatabaseException error = TestingErrors.templateLockFailed(MESSAGE, cause);
 
-        assertError(DiwanDatabaseErrorCode.TEMPLATE_LOCK_FAILED, Collections.emptyMap(), error);
+        assertError(TestingErrorCode.TEMPLATE_LOCK_FAILED, Collections.emptyMap(), error);
         assertEquals(ErrorKind.ENVIRONMENT, error.errorCode().kind());
         assertSame(cause, error.getCause());
     }
@@ -210,7 +232,7 @@ class TestingErrorsTest {
 
         DiwanDatabaseException error = TestingErrors.waitInterrupted(MESSAGE, cause);
 
-        assertError(DiwanDatabaseErrorCode.WAIT_INTERRUPTED, Collections.emptyMap(), error);
+        assertError(TestingErrorCode.WAIT_INTERRUPTED, Collections.emptyMap(), error);
         assertEquals(ErrorKind.ENVIRONMENT, error.errorCode().kind());
         assertSame(cause, error.getCause());
     }

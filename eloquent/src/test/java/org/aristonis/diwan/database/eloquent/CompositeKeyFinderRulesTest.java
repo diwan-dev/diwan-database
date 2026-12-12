@@ -12,10 +12,10 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
-import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
 import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.aristonis.diwan.database.eloquent.exception.EloquentErrorCode;
 
 /** The finders accept a composite key only as a {@link CompositeKey} of the key size, and run no SQL otherwise. */
 class CompositeKeyFinderRulesTest {
@@ -68,7 +68,7 @@ class CompositeKeyFinderRulesTest {
         DiwanDatabaseException thrown = assertThrows(DiwanDatabaseException.class,
                 () -> Price.QUERY.on(fake.db).find(SECRET));
 
-        assertEquals(DiwanDatabaseErrorCode.KEY_SHAPE_MISMATCH, thrown.errorCode());
+        assertEquals(EloquentErrorCode.KEY_SHAPE_MISMATCH, thrown.errorCode());
         assertEquals(expected("a plain String"), thrown.getMessage());
         assertFalse(thrown.getMessage().contains(SECRET));
         assertNoSql();
@@ -76,7 +76,7 @@ class CompositeKeyFinderRulesTest {
 
     @Test
     void oneValueKeyForTwoColumnKeyThrows() {
-        DiwanDatabaseException thrown = assertCode(DiwanDatabaseErrorCode.KEY_SHAPE_MISMATCH,
+        DiwanDatabaseException thrown = assertCode(EloquentErrorCode.KEY_SHAPE_MISMATCH,
                 () -> Price.QUERY.on(fake.db).find(CompositeKey.of(SECRET)));
 
         assertEquals(expected("a CompositeKey of 1 value"), thrown.getMessage());
@@ -88,7 +88,7 @@ class CompositeKeyFinderRulesTest {
     void nullElementThrows() {
         List<Object> keys = Arrays.asList(CompositeKey.of(1, 2), null);
 
-        DiwanDatabaseException thrown = assertCode(DiwanDatabaseErrorCode.KEY_SHAPE_MISMATCH,
+        DiwanDatabaseException thrown = assertCode(EloquentErrorCode.KEY_SHAPE_MISMATCH,
                 () -> Price.QUERY.on(fake.db).findMany(keys));
 
         assertEquals(expected("null"), thrown.getMessage());
@@ -97,7 +97,7 @@ class CompositeKeyFinderRulesTest {
 
     @Test
     void plainListToFindThrows() {
-        DiwanDatabaseException thrown = assertCode(DiwanDatabaseErrorCode.KEY_SHAPE_MISMATCH,
+        DiwanDatabaseException thrown = assertCode(EloquentErrorCode.KEY_SHAPE_MISMATCH,
                 () -> Price.QUERY.on(fake.db).find(Arrays.asList(1, 2)));
 
         assertEquals(expected("a plain Integer"), thrown.getMessage());
@@ -108,7 +108,7 @@ class CompositeKeyFinderRulesTest {
     void plainListToFindManyThrows() {
         for (List<Object> keys : Arrays.asList(Arrays.<Object>asList(1, 2), Arrays.<Object>asList(SECRET),
                 Arrays.<Object>asList(CompositeKey.of(1, 2), 3))) {
-            DiwanDatabaseException thrown = assertCode(DiwanDatabaseErrorCode.KEY_SHAPE_MISMATCH,
+            DiwanDatabaseException thrown = assertCode(EloquentErrorCode.KEY_SHAPE_MISMATCH,
                     () -> Price.QUERY.on(fake.db).query().findMany(keys));
 
             assertTrue(thrown.getMessage().startsWith(expected("a plain ")), thrown.getMessage());
@@ -119,7 +119,7 @@ class CompositeKeyFinderRulesTest {
 
     @Test
     void compositeKeyToSingleKeyModelThrows() {
-        DiwanDatabaseException thrown = assertCode(DiwanDatabaseErrorCode.KEY_SHAPE_MISMATCH,
+        DiwanDatabaseException thrown = assertCode(EloquentErrorCode.KEY_SHAPE_MISMATCH,
                 () -> Plain.QUERY.on(fake.db).find(CompositeKey.of(SECRET, 2)));
 
         assertEquals("diwan.database.KEY_SHAPE_MISMATCH: Model [" + Plain.class.getName() + "] has key columns [id]; "
@@ -130,7 +130,7 @@ class CompositeKeyFinderRulesTest {
 
     @Test
     void compositeKeyToNoKeyModelThrows() {
-        DiwanDatabaseException thrown = assertCode(DiwanDatabaseErrorCode.KEY_SHAPE_MISMATCH,
+        DiwanDatabaseException thrown = assertCode(EloquentErrorCode.KEY_SHAPE_MISMATCH,
                 () -> Keyless.QUERY.on(fake.db).find(CompositeKey.of(SECRET, 2)));
 
         assertEquals("diwan.database.KEY_SHAPE_MISMATCH: Model [" + Keyless.class.getName() + "] has key columns []; "
@@ -141,7 +141,7 @@ class CompositeKeyFinderRulesTest {
 
     @Test
     void compositeKeyInCollectionToSingleKeyModelThrows() {
-        DiwanDatabaseException thrown = assertCode(DiwanDatabaseErrorCode.KEY_SHAPE_MISMATCH,
+        DiwanDatabaseException thrown = assertCode(EloquentErrorCode.KEY_SHAPE_MISMATCH,
                 () -> Plain.QUERY.on(fake.db).findMany(Collections.singletonList(CompositeKey.of(1, 2))));
 
         assertTrue(thrown.getMessage().contains(Plain.class.getName()), thrown.getMessage());

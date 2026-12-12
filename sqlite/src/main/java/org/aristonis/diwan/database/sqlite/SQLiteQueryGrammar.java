@@ -1,14 +1,13 @@
 // --- about start ---
 // desc: Compiles query builder statements into SQLite SQL, including upserts, locks and
 //   truncation.
-// outline: eagerKeyChunkSize, inlineKeyChunkSize, getOperators, compileUpsert, compileUpdate,
-//   compileDelete, compileTruncate, prepareBindings
+// outline: eagerKeyChunkSize, inlineKeyChunkSize, unsupportedOperators, compileUpsert, onConflict,
+//   compileUpdate, compileDelete, compileTruncate, prepareBindings
 // --- about end ---
 package org.aristonis.diwan.database.sqlite;
 
 import java.time.Instant;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -35,7 +34,7 @@ import org.aristonis.diwan.database.values.Instants;
 /**
  * Compiles queries into SQLite SQL.
  *
- * <p>Differences from the base grammar: SQLite's extra operators, case-sensitive {@code like}
+ * <p>Differences from the base grammar: its own operator list (no {@code ^} and no {@code ilike}), case-sensitive {@code like}
  * through {@code glob}, {@code is} as the null-safe comparison, date wheres through
  * {@code strftime}, an update or delete with joins or a limit through a {@code rowid} subselect,
  * each union part wrapped as {@code select * from (...)}, {@code insert or ignore} from a subquery,
@@ -56,10 +55,7 @@ import org.aristonis.diwan.database.values.Instants;
  */
 public class SQLiteQueryGrammar extends QueryGrammar {
 
-    private static final Set<String> OPERATORS = Collections.unmodifiableSet(new LinkedHashSet<>(Arrays.asList(
-            "=", "<", ">", "<=", ">=", "<>", "!=",
-            "like", "not like", "ilike",
-            "&", "|", "<<", ">>")));
+    private static final Set<String> UNSUPPORTED_OPERATORS = Collections.singleton("^");
     private static final Pattern SEQUENCE_DELETE =
             Pattern.compile("^delete from ((?:\"(?:[^\"]|\"\")*\"\\.)?)sqlite_sequence where .*$", Pattern.DOTALL);
     private static final Pattern ALIAS = Pattern.compile("\\s+as\\s+", Pattern.CASE_INSENSITIVE);
@@ -123,14 +119,14 @@ public class SQLiteQueryGrammar extends QueryGrammar {
     }
 
     /**
-     * Returns SQLite's operators: the comparisons, {@code like}, {@code not like}, {@code ilike}
-     * and the bitwise {@code &}, {@code |}, {@code <<} and {@code >>}.
+     * Returns {@code ^}: SQLite has no such operator, so the builder refuses it. SQLite adds no
+     * operator of its own; it has no {@code ilike} either.
      *
-     * @return the lower-case operators, unmodifiable, never {@code null}
+     * @return the unsupported operators, never {@code null}
      */
     @Override
-    public Set<String> getOperators() {
-        return OPERATORS;
+    protected Set<String> unsupportedOperators() {
+        return UNSUPPORTED_OPERATORS;
     }
 
     /**
@@ -343,7 +339,27 @@ public class SQLiteQueryGrammar extends QueryGrammar {
     protected String compileUpsert(Builder query, List<? extends Map<String, ?>> rows, List<String> uniqueBy,
             List<String> excluded, Map<String, ?> values) {
         return compiledInsert(query, rows) + " "
-                + compileOnConflict(uniqueBy, excluded, values);
+                + onConflict(uniqueBy, excluded, values);
+    }
+
+    /**
+     * Writes {@code on conflict ("a") do update set "c" = "excluded"."c", "d" = ?}, or
+     * {@code do nothing} when there is nothing to set.
+     */
+    private String onConflict(List<String> uniqueBy, List<String> excluded, Map<String, ?> values) {
+        String target = "on conflict (" + columnize(uniqueBy) + ")";
+        List<String> assignments = new ArrayList<>(excluded.size() + values.size());
+        for (String column : excluded) {
+            String wrapped = wrap(column);
+            assignments.add(wrapped + " = " + wrap("excluded") + "." + wrapped);
+        }
+        for (Map.Entry<String, ?> entry : values.entrySet()) {
+            assignments.add(wrap(entry.getKey()) + " = " + parameter(entry.getValue()));
+        }
+        if (assignments.isEmpty()) {
+            return target + " do nothing";
+        }
+        return target + " do update set " + String.join(", ", assignments);
     }
 
     /**

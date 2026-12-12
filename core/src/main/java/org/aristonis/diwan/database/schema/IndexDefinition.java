@@ -6,6 +6,7 @@ package org.aristonis.diwan.database.schema;
 
 import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.aristonis.diwan.database.exception.internal.SchemaErrors;
+import org.aristonis.diwan.database.internal.AsciiCase;
 import org.aristonis.diwan.database.schema.grammar.IndexCondition;
 import org.aristonis.diwan.database.schema.internal.SchemaNames;
 import java.math.BigDecimal;
@@ -190,7 +191,7 @@ public final class IndexDefinition {
     private String ownColumn(String column) {
         SchemaNames.check("column", column);
         for (String own : columns) {
-            if (own.equalsIgnoreCase(column)) {
+            if (AsciiCase.equalsIgnoreCase(own, column)) {
                 return own;
             }
         }

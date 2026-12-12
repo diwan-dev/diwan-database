@@ -6,7 +6,7 @@ package org.aristonis.diwan.database.migrations.event;
 
 import org.aristonis.diwan.database.Internal;
 import java.util.Objects;
-import org.aristonis.diwan.database.exception.MigrationFailedException.Direction;
+import org.aristonis.diwan.database.migrations.MigrationFailedException.Direction;
 
 /**
  * Describes one migration being run or undone, for {@link MigrationListener}.

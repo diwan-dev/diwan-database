@@ -5,6 +5,7 @@
 package org.aristonis.diwan.database.schema.internal;
 
 import org.aristonis.diwan.database.Internal;
+import org.aristonis.diwan.database.internal.AsciiCase;
 import org.aristonis.diwan.database.exception.internal.SchemaErrors;
 import org.aristonis.diwan.database.schema.Blueprint;
 import org.aristonis.diwan.database.schema.ForeignKeyInfo;
@@ -14,7 +15,6 @@ import org.aristonis.diwan.database.schema.grammar.SchemaGrammar;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
-import java.util.Locale;
 import java.util.Set;
 import org.aristonis.diwan.database.Connection;
 
@@ -41,7 +41,7 @@ public final class DropColumnGuard {
             switch (command.name()) {
                 case Command.DROP_INDEX:
                 case Command.DROP_UNIQUE:
-                    droppedIndexes.add(command.string(Command.INDEX).toLowerCase(Locale.ROOT));
+                    droppedIndexes.add(AsciiCase.lower(command.string(Command.INDEX)));
                     break;
                 case Command.DROP_PRIMARY:
                     isPrimaryDropped = true;
@@ -71,8 +71,8 @@ public final class DropColumnGuard {
             boolean isPrimaryDropped) {
         for (IndexInfo index : indexes) {
             boolean isGone = index.isPrimary() ? isPrimaryDropped
-                    : dropped.contains(index.name().toLowerCase(Locale.ROOT));
-            if (!isGone && lower(index.columns()).contains(column.toLowerCase(Locale.ROOT))) {
+                    : dropped.contains(AsciiCase.lower(index.name()));
+            if (!isGone && lower(index.columns()).contains(AsciiCase.lower(column))) {
                 throw SchemaErrors.columnInUse("Column " + column + " is used by "
                         + (index.isPrimary() ? "the primary key" : "index " + index.name())
                         + "; drop it before the column", column);
@@ -83,7 +83,7 @@ public final class DropColumnGuard {
     private static void refuseIfKeyed(String column, List<ForeignKeyInfo> keys, Set<List<String>> dropped) {
         for (ForeignKeyInfo key : keys) {
             List<String> columns = lower(key.columns());
-            if (!dropped.contains(columns) && columns.contains(column.toLowerCase(Locale.ROOT))) {
+            if (!dropped.contains(columns) && columns.contains(AsciiCase.lower(column))) {
                 throw SchemaErrors.columnInUse("Column " + column + " is used by the foreign key on "
                         + key.columns() + "; drop it before the column", column);
             }
@@ -93,7 +93,7 @@ public final class DropColumnGuard {
     private static List<String> lower(List<String> names) {
         List<String> lowered = new ArrayList<>(names.size());
         for (String name : names) {
-            lowered.add(name.toLowerCase(Locale.ROOT));
+            lowered.add(AsciiCase.lower(name));
         }
         return lowered;
     }

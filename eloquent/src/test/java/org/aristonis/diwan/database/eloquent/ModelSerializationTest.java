@@ -27,9 +27,9 @@ import org.aristonis.diwan.database.eloquent.casts.CastSerializer;
 import org.aristonis.diwan.database.eloquent.casts.Casts;
 import org.aristonis.diwan.database.eloquent.exception.InvalidCastException;
 import org.aristonis.diwan.database.eloquent.exception.JsonException;
-import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
 import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.junit.jupiter.api.Test;
+import org.aristonis.diwan.database.eloquent.exception.EloquentErrorCode;
 
 /** The map and JSON forms: hidden, visible and appended keys, and the serialized value forms. */
 class ModelSerializationTest {
@@ -222,7 +222,7 @@ class ModelSerializationTest {
         Broken broken = new Broken();
 
         DiwanDatabaseException e = assertThrows(DiwanDatabaseException.class, broken::toMap);
-        assertEquals(DiwanDatabaseErrorCode.APPEND_ACCESSOR_MISSING, e.errorCode());
+        assertEquals(EloquentErrorCode.APPEND_ACCESSOR_MISSING, e.errorCode());
 
         assertTrue(e.getMessage().contains("[missing]"), e.getMessage());
     }
@@ -328,24 +328,24 @@ class ModelSerializationTest {
 
     @Test
     void jsonFailureInsideASerializingCastIsWrappedLikeGetAndSet() {
-        JsonException failure = new JsonException(DiwanDatabaseErrorCode.JSON_ENCODE_FAILED, "bad value");
+        JsonException failure = new JsonException(EloquentErrorCode.JSON_ENCODE_FAILED, "bad value");
         Failing model = new Failing(failure);
         model.setRawAttributes(row("payload", "x"));
 
         InvalidCastException e = assertThrows(InvalidCastException.class, model::toMap);
 
-        assertEquals(DiwanDatabaseErrorCode.CAST_FAILED, e.errorCode());
+        assertEquals(EloquentErrorCode.CAST_FAILED, e.errorCode());
         assertSame(failure, e.getCause());
     }
 
     @Test
     void otherDiwanErrorInsideASerializingCastPassesThrough() {
         DiwanDatabaseException failure = DiwanDatabaseException.of(
-                DiwanDatabaseErrorCode.INVALID_CAST_DEFINITION, "bad definition", Collections.<String, Object>emptyMap());
+                EloquentErrorCode.INVALID_CAST_DEFINITION, "bad definition", Collections.<String, Object>emptyMap());
         FailingOther model = new FailingOther(failure);
         model.setRawAttributes(row("payload", "x"));
 
-        DiwanDatabaseException e = assertCode(DiwanDatabaseErrorCode.INVALID_CAST_DEFINITION, model::toMap);
+        DiwanDatabaseException e = assertCode(EloquentErrorCode.INVALID_CAST_DEFINITION, model::toMap);
 
         assertSame(failure, e);
     }

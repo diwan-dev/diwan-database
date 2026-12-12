@@ -16,6 +16,8 @@ import org.aristonis.diwan.database.exception.DatabaseConfigException;
 import org.aristonis.diwan.database.manager.ConnectionConfig;
 import org.aristonis.diwan.database.manager.DatabaseConfig;
 import org.aristonis.diwan.database.manager.DatabaseManager;
+import org.aristonis.diwan.database.seeding.Seeding;
+import org.aristonis.diwan.database.migrations.Migrator;
 import org.aristonis.diwan.database.migrations.Migration;
 import org.aristonis.diwan.database.schema.Schema;
 import org.aristonis.diwan.database.seeding.SeedContext;
@@ -87,8 +89,8 @@ public class AndroidConnectorTest {
     public void explicitFactoriesMigrateAndSeedThroughTheManager() {
         SQLiteOpenHelper helper = memoryHelper();
         try (DatabaseManager manager = manager(AndroidConnector.of(() -> helper, SQLiteQuery::of, SQLiteSchema::of))) {
-            manager.migrator("app").add(users()).build().run();
-            manager.seed(AndroidConnectorTest::seeder);
+            Migrator.of(manager, "app").add(users()).build().run();
+            Seeding.run(manager, AndroidConnectorTest::seeder);
 
             assertEquals(1, manager.query().table("users").count());
         }

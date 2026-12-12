@@ -4,6 +4,7 @@
 // --- about end ---
 package org.aristonis.diwan.database.driver;
 
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
 import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.aristonis.diwan.database.exception.DriverException;
 import java.util.Iterator;
@@ -103,4 +104,17 @@ public interface RowCursor extends Iterator<Map<String, Object>>, Iterable<Map<S
      * @return {@code true} once the cursor is closed
      */
     boolean isClosed();
+
+    /**
+     * Tells whether a failure is this cursor declining a call because of its own state, such as
+     * a closed or an already iterated cursor. A driver whose cursor refuses for other reasons
+     * overrides it.
+     *
+     * @param failure the error a cursor call raised
+     * @return {@code true} when the cursor refused the call
+     */
+    default boolean isRefusal(DiwanDatabaseException failure) {
+        return failure.errorCode() == DiwanDatabaseErrorCode.CURSOR_CLOSED
+                || failure.errorCode() == DiwanDatabaseErrorCode.CURSOR_ALREADY_ITERATED;
+    }
 }

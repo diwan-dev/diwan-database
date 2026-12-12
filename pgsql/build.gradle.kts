@@ -7,6 +7,7 @@ description = "Diwan Database PostgreSQL: the PostgreSQL query and schema gramma
 
 dependencies {
     api(project(":core"))
+    testImplementation("org.aristonis:diwan-contracts-testing:${property("diwanContractsVersion")}")
     testFixturesImplementation(platform("org.junit:junit-bom:6.1.3"))
     testFixturesImplementation("org.junit.jupiter:junit-jupiter-api")
     // dataSource() returns the driver's PGSimpleDataSource, so the driver is part of the fixture's API.

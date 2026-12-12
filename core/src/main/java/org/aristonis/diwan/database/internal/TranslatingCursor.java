@@ -5,9 +5,7 @@
 // --- about end ---
 package org.aristonis.diwan.database.internal;
 
-import org.aristonis.diwan.contracts.error.ErrorCode;
 import org.aristonis.diwan.database.exception.internal.ConnectionErrors;
-import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
 import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.aristonis.diwan.database.exception.QueryException;
 import java.util.Collections;
@@ -73,7 +71,7 @@ final class TranslatingCursor implements RowCursor {
         try {
             hasRow = delegate.hasNext();
         } catch (DiwanDatabaseException failure) {
-            if (isRefusal(failure)) {
+            if (delegate.isRefusal(failure)) {
                 throw failure;
             }
             throw closeAfterFailure(failure);
@@ -103,7 +101,7 @@ final class TranslatingCursor implements RowCursor {
             // Copied because the driver contract lets drivers return mutable maps.
             return Collections.unmodifiableMap(new LinkedHashMap<>(delegate.next()));
         } catch (DiwanDatabaseException failure) {
-            if (isRefusal(failure)) {
+            if (delegate.isRefusal(failure)) {
                 throw failure;
             }
             throw closeAfterFailure(failure);
@@ -117,9 +115,9 @@ final class TranslatingCursor implements RowCursor {
     }
 
     // The statement is released before the session, and the session even when the statement fails.
-    // A refusal is the driver declining the call (Android's cursor refuses any thread but its owner),
-    // not a failed close: the cursor stays open so the owner can still close it, and the session is
-    // not handed back from a thread that does not own it.
+    // A refusal is the cursor declining the call (the driver decides which calls it refuses), not
+    // a failed close: the cursor stays open so the owner can still close it, and the session is
+    // not handed back from a caller that may not close it.
     @Override
     public void close() {
         if (isClosed) {
@@ -129,7 +127,7 @@ final class TranslatingCursor implements RowCursor {
         try {
             delegate.close();
         } catch (DiwanDatabaseException closeFailure) {
-            if (isRefusal(closeFailure)) {
+            if (delegate.isRefusal(closeFailure)) {
                 throw closeFailure;
             }
             failure = closeFailure;
@@ -150,15 +148,6 @@ final class TranslatingCursor implements RowCursor {
     @Override
     public boolean isClosed() {
         return isClosed;
-    }
-
-    // A cursor's own state refusal passes through untouched; any other Diwan error is a failure that
-    // closes the cursor like every other.
-    private static boolean isRefusal(DiwanDatabaseException failure) {
-        ErrorCode code = failure.errorCode();
-        return code == DiwanDatabaseErrorCode.CURSOR_CLOSED
-                || code == DiwanDatabaseErrorCode.CURSOR_ALREADY_ITERATED
-                || code == DiwanDatabaseErrorCode.CURSOR_WRONG_THREAD;
     }
 
     private <T extends Throwable> T closeAfterFailure(T failure) {

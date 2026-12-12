@@ -5,8 +5,6 @@
 // --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
-import org.aristonis.diwan.database.eloquent.ModelEvents;
-import org.aristonis.diwan.database.eloquent.Model;
 
 /**
  * A set of model event hooks in one class, registered with {@link ModelEvents#observe}. Every

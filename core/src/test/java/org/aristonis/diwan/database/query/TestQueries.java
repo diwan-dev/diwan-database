@@ -45,5 +45,15 @@ final class TestQueries {
         TestGrammar(String tablePrefix) {
             super(tablePrefix);
         }
+
+        @Override
+        public int eagerKeyChunkSize() {
+            return 900;
+        }
+
+        @Override
+        public int inlineKeyChunkSize() {
+            return 20_000;
+        }
     }
 }

@@ -7,10 +7,10 @@ import static org.aristonis.diwan.database.eloquent.ErrorAsserts.assertCode;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
-import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
 import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.aristonis.diwan.database.schema.ForeignKeySource.KeyKind;
 import org.junit.jupiter.api.Test;
+import org.aristonis.diwan.database.eloquent.exception.EloquentErrorCode;
 
 /** What {@link ModelKeys} reads from a model: names, table and the kind of key. */
 class ModelKeysTest {
@@ -79,8 +79,8 @@ class ModelKeysTest {
     void stringKeyRefused() {
         DiwanDatabaseException byClass =
                 assertThrows(DiwanDatabaseException.class, () -> ModelKeys.of(Slug.class));
-        assertEquals(DiwanDatabaseErrorCode.UNSUPPORTED_KEY_TYPE, byClass.errorCode());
-        assertCode(DiwanDatabaseErrorCode.UNSUPPORTED_KEY_TYPE, () -> ModelKeys.of(new Slug()));
+        assertEquals(EloquentErrorCode.UNSUPPORTED_KEY_TYPE, byClass.errorCode());
+        assertCode(EloquentErrorCode.UNSUPPORTED_KEY_TYPE, () -> ModelKeys.of(new Slug()));
 
         assertEquals("diwan.database.UNSUPPORTED_KEY_TYPE: Model " + Slug.class.getName()
                 + " has a string key; foreignIdFor supports integer, UUID and ULID keys", byClass.getMessage());
@@ -135,8 +135,8 @@ class ModelKeysTest {
     void modelWithoutPrimaryKeyIsRefused() {
         DiwanDatabaseException byClass =
                 assertThrows(DiwanDatabaseException.class, () -> ModelKeys.of(Log.class));
-        assertEquals(DiwanDatabaseErrorCode.NO_PRIMARY_KEY, byClass.errorCode());
-        assertCode(DiwanDatabaseErrorCode.NO_PRIMARY_KEY, () -> ModelKeys.of(new Log()));
+        assertEquals(EloquentErrorCode.NO_PRIMARY_KEY, byClass.errorCode());
+        assertCode(EloquentErrorCode.NO_PRIMARY_KEY, () -> ModelKeys.of(new Log()));
 
         assertEquals("diwan.database.NO_PRIMARY_KEY: Model " + Log.class.getName() + " has no primary key",
                 byClass.getMessage());

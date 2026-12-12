@@ -11,8 +11,8 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import org.aristonis.diwan.database.eloquent.exception.InvalidCastException;
 import org.aristonis.diwan.database.eloquent.exception.JsonException;
-import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
 import org.junit.jupiter.api.Test;
+import org.aristonis.diwan.database.eloquent.exception.EloquentErrorCode;
 
 class CastErrorCodesTest {
 
@@ -33,12 +33,12 @@ class CastErrorCodesTest {
     }
 
     private static void assertUnreadable(InvalidCastException e, String castName) {
-        assertEquals(DiwanDatabaseErrorCode.CAST_DATA_UNREADABLE, e.errorCode());
+        assertEquals(EloquentErrorCode.CAST_DATA_UNREADABLE, e.errorCode());
         assertContext(e, castName);
     }
 
     private static void assertFailed(InvalidCastException e, String castName) {
-        assertEquals(DiwanDatabaseErrorCode.CAST_FAILED, e.errorCode());
+        assertEquals(EloquentErrorCode.CAST_FAILED, e.errorCode());
         assertContext(e, castName);
     }
 
@@ -98,14 +98,14 @@ class CastErrorCodesTest {
     @Test
     void invalidCastExceptionRejectsForeignCode() {
         assertThrows(IllegalArgumentException.class, () -> new InvalidCastException(
-                DiwanDatabaseErrorCode.JSON_DECODE_FAILED, null, KEY, "int"));
+                EloquentErrorCode.JSON_DECODE_FAILED, null, KEY, "int"));
         assertThrows(IllegalArgumentException.class, () -> new InvalidCastException(
-                DiwanDatabaseErrorCode.JSON_DECODE_FAILED, null, KEY, "int", "reason", null));
+                EloquentErrorCode.JSON_DECODE_FAILED, null, KEY, "int", "reason", null));
     }
 
     @Test
     void jsonExceptionRejectsForeignCode() {
         assertThrows(IllegalArgumentException.class, () -> new JsonException(
-                DiwanDatabaseErrorCode.CAST_FAILED, "message"));
+                EloquentErrorCode.CAST_FAILED, "message"));
     }
 }

@@ -5,7 +5,7 @@
 package org.aristonis.diwan.database.migrations;
 
 import org.aristonis.diwan.database.exception.internal.ConnectionErrors;
-import org.aristonis.diwan.database.exception.internal.MigrationErrors;
+import org.aristonis.diwan.database.migrations.internal.MigrationErrors;
 import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
 import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.aristonis.diwan.database.migrations.internal.MigrationNames;
@@ -91,7 +91,7 @@ public final class DatabaseMigrationRepository implements MigrationRepository {
      * @throws NullPointerException if an argument is {@code null}
      * @throws DiwanDatabaseException with code {@code INVALID_MIGRATIONS_TABLE_NAME} if the prefixed name
      *     is not lowercase letters, digits and underscores starting with a letter or underscore, or is
-     *     longer than 63 characters
+     *     longer than the database's identifier limit
      */
     public DatabaseMigrationRepository(Schema schema, String table) {
         this(schema, table, null);
@@ -119,7 +119,8 @@ public final class DatabaseMigrationRepository implements MigrationRepository {
         this.schema = Objects.requireNonNull(schema, "schema");
         this.connection = schema.connection();
         this.baseTable = Objects.requireNonNull(table, "table");
-        this.table = MigrationNames.checkTable(connection.getTablePrefix() + table);
+        this.table = MigrationNames.checkTable(connection.getTablePrefix() + table,
+                schema.grammar().maxIdentifierLength(), schema.grammar()::identifierLength);
         this.group = group == null ? null : MigrationNames.checkGroup(group);
     }
 
@@ -514,7 +515,7 @@ public final class DatabaseMigrationRepository implements MigrationRepository {
     // The missing-column error is the one probe result that is the answer, not a probe failure.
     private static boolean isOutdatedTable(RuntimeException failure) {
         return failure instanceof DiwanDatabaseException
-                && ((DiwanDatabaseException) failure).errorCode() == DiwanDatabaseErrorCode.MIGRATIONS_TABLE_OUTDATED;
+                && ((DiwanDatabaseException) failure).errorCode() == MigrationErrorCode.MIGRATIONS_TABLE_OUTDATED;
     }
 
     private static DiwanDatabaseException clash(String name, String otherGroup, String ourGroup, Throwable cause) {

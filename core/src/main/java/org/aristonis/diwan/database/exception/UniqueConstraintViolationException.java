@@ -5,7 +5,6 @@
 package org.aristonis.diwan.database.exception;
 
 import java.util.List;
-import org.aristonis.diwan.database.exception.DriverException;
 
 /**
  * Reports a statement that broke a unique or primary key constraint, as classified by the driver.

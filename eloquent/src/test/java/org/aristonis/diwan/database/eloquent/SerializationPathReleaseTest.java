@@ -12,9 +12,9 @@ import java.util.List;
 import org.aristonis.diwan.database.eloquent.TestModels.BlogPost;
 import org.aristonis.diwan.database.eloquent.TestModels.User;
 import org.aristonis.diwan.database.eloquent.internal.VisitPath;
-import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
 import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.junit.jupiter.api.Test;
+import org.aristonis.diwan.database.eloquent.exception.EloquentErrorCode;
 
 /** One shared {@link VisitPath} is left empty when serialisation throws part way down. */
 class SerializationPathReleaseTest {
@@ -30,7 +30,7 @@ class SerializationPathReleaseTest {
         user.append("no_such_accessor");
         VisitPath path = new VisitPath();
 
-        assertEquals(DiwanDatabaseErrorCode.APPEND_ACCESSOR_MISSING,
+        assertEquals(EloquentErrorCode.APPEND_ACCESSOR_MISSING,
                 assertThrows(DiwanDatabaseException.class, () -> post.toMap(path)).errorCode());
 
         assertFalse(path.contains(post));

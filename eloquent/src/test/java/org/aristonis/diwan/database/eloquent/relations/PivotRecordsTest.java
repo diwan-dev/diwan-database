@@ -16,8 +16,8 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import org.aristonis.diwan.database.eloquent.Model;
-import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
 import org.junit.jupiter.api.Test;
+import org.aristonis.diwan.database.eloquent.exception.EloquentErrorCode;
 
 /** Id parsing and join table row building for pivot writes. No database. */
 class PivotRecordsTest {
@@ -42,7 +42,7 @@ class PivotRecordsTest {
 
     @Test
     void parseIdsRefusesNullEntry() {
-        assertCode(DiwanDatabaseErrorCode.INVALID_PIVOT_ID,
+        assertCode(EloquentErrorCode.INVALID_PIVOT_ID,
                 () -> PivotRecords.parseIds(Arrays.asList(1, null), "code"));
         assertThrows(NullPointerException.class, () -> PivotRecords.parseIds(null, "code"));
     }
@@ -71,7 +71,7 @@ class PivotRecordsTest {
 
     @Test
     void parseRefusesModelWithoutKey() {
-        assertCode(DiwanDatabaseErrorCode.MODEL_KEY_MISSING, () -> PivotRecords.parse(Tag.of(1, null), "code", ZoneOffset.UTC));
+        assertCode(EloquentErrorCode.MODEL_KEY_MISSING, () -> PivotRecords.parse(Tag.of(1, null), "code", ZoneOffset.UTC));
     }
 
     @Test
@@ -108,7 +108,7 @@ class PivotRecordsTest {
     void requireSameColumnsRefusesDifferentSets() {
         List<Map<String, Object>> rows = Arrays.asList(map("a", 1, "b", 2), map("a", 1));
 
-        assertCode(DiwanDatabaseErrorCode.INVALID_PIVOT_ATTRIBUTES, () -> PivotRecords.requireSameColumns(rows));
+        assertCode(EloquentErrorCode.INVALID_PIVOT_ATTRIBUTES, () -> PivotRecords.requireSameColumns(rows));
         PivotRecords.requireSameColumns(Arrays.asList(map("a", 1), map("a", 2)));
         PivotRecords.requireSameColumns(Collections.<Map<String, Object>>emptyList());
     }

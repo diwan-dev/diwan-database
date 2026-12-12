@@ -18,7 +18,6 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import org.aristonis.diwan.database.Connection;
-import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
 import org.aristonis.diwan.database.query.QueryFactory;
 import org.aristonis.diwan.database.sqlite.SQLiteQuery;
 import org.aristonis.diwan.database.sqlite.SQLiteSchema;
@@ -26,6 +25,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.aristonis.diwan.database.exception.DiwanDatabaseException;
+import org.aristonis.diwan.database.eloquent.exception.EloquentErrorCode;
 
 /**
  * Pivots that write by their two pivot key columns: a join table with no primary key, and a keyed
@@ -136,7 +136,7 @@ class CustomPivotKeysTest {
         Pivot pivot = membership(Map.of("user_id", 1, "role_id", 1, "weight", 5));
 
         // Act
-        DiwanDatabaseException thrown = assertCode(DiwanDatabaseErrorCode.MODEL_KEY_MISSING,
+        DiwanDatabaseException thrown = assertCode(EloquentErrorCode.MODEL_KEY_MISSING,
                 () -> pivot.increment("weight", 1, Collections.<String, Object>emptyMap()));
 
         // Assert

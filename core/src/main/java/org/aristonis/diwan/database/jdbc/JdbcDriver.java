@@ -1,34 +1,37 @@
 // --- about start ---
 // desc: Implements the driver contract over JDBC connections taken from a JdbcConnectionProvider.
-// outline: JdbcDriver, open, info, exactDecimalDigits
+// outline: JdbcDriver, open, info, exactDecimalDigits, translateConnectFailure, describe
 // --- about end ---
 package org.aristonis.diwan.database.jdbc;
 
 import java.sql.Connection;
 import java.sql.DatabaseMetaData;
 import java.sql.SQLException;
-import java.util.EnumSet;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.OptionalInt;
-import java.util.Set;
 import java.util.concurrent.atomic.AtomicReference;
-import org.aristonis.diwan.database.driver.DatabaseFamily;
+import java.util.function.Supplier;
 import org.aristonis.diwan.database.driver.Driver;
-import org.aristonis.diwan.database.driver.DriverCapability;
 import org.aristonis.diwan.database.exception.DriverException;
 import org.aristonis.diwan.database.driver.DriverInfo;
 import org.aristonis.diwan.database.driver.DriverSession;
+import org.aristonis.diwan.database.jdbc.spi.JdbcDialect;
+import org.aristonis.diwan.database.jdbc.spi.JdbcDialects;
+import org.aristonis.diwan.database.jdbc.spi.JdbcLockWait;
 
 /**
  * Implements {@link Driver} over JDBC connections from a {@link JdbcConnectionProvider}.
  *
  * <p>Each session works on one connection acquired when it opens and released when it closes.
  * The driver is safe to share between threads; it holds no state besides the provider and the
- * cached {@link DriverInfo}.
+ * cached {@link DriverInfo} and the dialect.
  *
- * @implNote Capabilities are derived from the product name: savepoint release for PostgreSQL,
- *     MySQL, MariaDB and SQLite; transactional DDL for PostgreSQL, SQLite and SQL Server. Other
- *     databases report no capabilities.
+ * @implNote The dialect is the one given to the constructor, or else the one the registry picks for
+ *     the product name at the first read of the database metadata. Failures before the database is
+ *     known are translated by the generic dialect; after that, or with an explicit dialect, by the
+ *     dialect. A database with no dialect of its own reports no
+ *     capabilities.
  */
 public final class JdbcDriver implements Driver {
 
@@ -37,15 +40,46 @@ public final class JdbcDriver implements Driver {
     /** The database description, read on first use. */
     private final AtomicReference<DriverInfo> info = new AtomicReference<>();
     private final AtomicReference<OptionalInt> exactDigits = new AtomicReference<>();
+    /** The dialect: set at construction when explicit, else when the product name is first read. */
+    private final AtomicReference<JdbcDialect> dialect = new AtomicReference<>();
+    /** The registry that picks the dialect; asked only when a product name is first read. */
+    private final Supplier<JdbcDialects> registry;
 
     /**
-     * Creates a driver over a connection provider.
+     * Creates a driver over a connection provider; the dialect is picked from the database product
+     * name when the metadata is first read.
      *
      * @param provider the provider, never {@code null}
      * @throws NullPointerException if {@code provider} is {@code null}
      */
     public JdbcDriver(JdbcConnectionProvider provider) {
+        this(provider, CoreDialects::registry);
+    }
+
+    /**
+     * Creates a driver that picks its dialect from an explicit registry, so a test can run without the
+     * dialects of core.
+     *
+     * @param provider the provider, never {@code null}
+     * @param registry the registry, asked at the first read of the product name, never {@code null}
+     * @throws NullPointerException if {@code provider} or {@code registry} is {@code null}
+     */
+    JdbcDriver(JdbcConnectionProvider provider, Supplier<JdbcDialects> registry) {
         this.provider = Objects.requireNonNull(provider, "provider");
+        this.registry = Objects.requireNonNull(registry, "registry");
+    }
+
+    /**
+     * Creates a driver over a connection provider that uses a given dialect whatever the database
+     * product name is.
+     *
+     * @param provider the provider, never {@code null}
+     * @param dialect the dialect, never {@code null}
+     * @throws NullPointerException if {@code provider} or {@code dialect} is {@code null}
+     */
+    public JdbcDriver(JdbcConnectionProvider provider, JdbcDialect dialect) {
+        this(provider, CoreDialects::registry);
+        this.dialect.set(Objects.requireNonNull(dialect, "dialect"));
     }
 
     /**
@@ -60,9 +94,9 @@ public final class JdbcDriver implements Driver {
         try {
             connection = provider.acquire();
         } catch (SQLException e) {
-            throw JdbcFailures.translate(e, null);
+            throw translateConnectFailure(e);
         }
-        return JdbcSession.open(provider, connection, info);
+        return JdbcSession.open(provider, connection, info, dialect, registry);
     }
 
     /**
@@ -98,9 +132,17 @@ public final class JdbcDriver implements Driver {
         if (cached != null) {
             return cached;
         }
-        JdbcLockWait lockWait = JdbcLockWait.forFamily(DatabaseFamily.of(info().databaseName()));
-        exactDigits.compareAndSet(null, lockWait == null ? OptionalInt.empty() : lockWait.exactDecimalDigits());
+        info();
+        Optional<JdbcLockWait> lockWait = dialect.get().lockWait();
+        exactDigits.compareAndSet(null, lockWait.isPresent() ? lockWait.get().exactDecimalDigits() : OptionalInt.empty());
         return exactDigits.get();
+    }
+
+    private DriverException translateConnectFailure(SQLException failure) {
+        JdbcDialect known = dialect.get();
+        return known == null
+                ? JdbcFailures.translate(failure, (String) null)
+                : JdbcFailures.translateWith(failure, known.failures());
     }
 
     private DriverInfo readInfo() {
@@ -108,19 +150,22 @@ public final class JdbcDriver implements Driver {
         try {
             connection = provider.acquire();
         } catch (SQLException e) {
-            throw JdbcFailures.translate(e, null);
+            throw translateConnectFailure(e);
         }
         DriverException failure = null;
         DriverInfo result = null;
         try {
-            result = describe(connection.getMetaData());
+            result = describe(connection.getMetaData(), dialect, registry);
         } catch (SQLException e) {
-            failure = JdbcFailures.translate(e, null);
+            failure = translateConnectFailure(e);
+        } catch (RuntimeException e) {
+            releaseAfterFailure(connection, e);
+            throw e;
         }
         try {
             provider.release(connection);
         } catch (SQLException e) {
-            DriverException releaseFailure = JdbcFailures.translate(e, null);
+            DriverException releaseFailure = translateConnectFailure(e);
             if (failure == null) {
                 failure = releaseFailure;
             } else {
@@ -133,40 +178,40 @@ public final class JdbcDriver implements Driver {
         return result;
     }
 
+    private void releaseAfterFailure(Connection connection, RuntimeException failure) {
+        try {
+            provider.release(connection);
+        } catch (SQLException | RuntimeException releaseFailure) {
+            failure.addSuppressed(releaseFailure);
+        }
+    }
+
     /**
-     * Builds a description from connection metadata.
+     * Builds a description from connection metadata, picking the dialect from the product name when
+     * none is set yet.
      *
      * @param metaData the metadata of an open connection
+     * @param dialect the holder of the dialect; filled here when empty
+     * @param registry the registry that picks the dialect
      * @return the description, never {@code null}
      * @throws SQLException if the metadata cannot be read
+     * @throws org.aristonis.diwan.database.exception.DiwanDatabaseException with code
+     *     {@code DIALECT_MODULE_MISSING} if the product is a supported database whose dialect is not
+     *     on the class path
      */
-    static DriverInfo describe(DatabaseMetaData metaData) throws SQLException {
+    static DriverInfo describe(DatabaseMetaData metaData, AtomicReference<JdbcDialect> dialect,
+            Supplier<JdbcDialects> registry) throws SQLException {
         String name = nonNull(metaData.getDatabaseProductName());
         String version = nonNull(metaData.getDatabaseProductVersion());
-        return new DriverInfo(name, version, capabilities(name));
+        // An explicit or already-found dialect skips the lookup, so it cannot fail fast.
+        if (dialect.get() == null) {
+            dialect.compareAndSet(null, registry.get().find(name));
+        }
+        JdbcDialect picked = dialect.get();
+        return new DriverInfo(name, version, picked.capabilities(), picked.name());
     }
 
     private static String nonNull(String value) {
         return value == null ? "" : value;
-    }
-
-    static Set<DriverCapability> capabilities(String productName) {
-        DatabaseFamily family = DatabaseFamily.of(productName);
-        Set<DriverCapability> result = EnumSet.noneOf(DriverCapability.class);
-        boolean isPostgres = family == DatabaseFamily.POSTGRESQL;
-        boolean isSqlite = family == DatabaseFamily.SQLITE;
-        boolean isMysqlFamily = family == DatabaseFamily.MYSQL;
-        boolean isSqlServer = family == DatabaseFamily.SQLSERVER;
-        if (isPostgres || isSqlite || isMysqlFamily) {
-            result.add(DriverCapability.SAVEPOINT_RELEASE);
-        }
-        if (isPostgres || isSqlite || isSqlServer) {
-            result.add(DriverCapability.TRANSACTIONAL_DDL);
-        }
-        if (isPostgres) {
-            result.add(DriverCapability.STREAMS_IN_TRANSACTION);
-            result.add(DriverCapability.ERROR_ABORTS_TRANSACTION);
-        }
-        return result;
     }
 }

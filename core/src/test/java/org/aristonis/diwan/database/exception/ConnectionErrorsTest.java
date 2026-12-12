@@ -95,14 +95,6 @@ class ConnectionErrorsTest {
     }
 
     @Test
-    void cursorWrongThreadBuildsTheMatchingError() {
-        Map<String, Object> context = new LinkedHashMap<>();
-        DiwanDatabaseException error = ConnectionErrors.cursorWrongThread("boom");
-
-        assertError(error, DiwanDatabaseErrorCode.CURSOR_WRONG_THREAD, ErrorKind.USAGE, context);
-    }
-
-    @Test
     void callbackConnectionEndedBuildsTheMatchingError() {
         Map<String, Object> context = new LinkedHashMap<>();
         DiwanDatabaseException error = ConnectionErrors.callbackConnectionEnded("boom");
@@ -254,36 +246,11 @@ class ConnectionErrorsTest {
     }
 
     @Test
-    void transactionAlreadyActiveBuildsTheMatchingError() {
-        Map<String, Object> context = new LinkedHashMap<>();
-        DiwanDatabaseException error = ConnectionErrors.transactionAlreadyActive("boom");
-
-        assertError(error, DiwanDatabaseErrorCode.TRANSACTION_ALREADY_ACTIVE, ErrorKind.USAGE, context);
-    }
-
-    @Test
     void externalTransactionActiveBuildsTheMatchingError() {
         Map<String, Object> context = new LinkedHashMap<>();
         DiwanDatabaseException error = ConnectionErrors.externalTransactionActive("boom");
 
         assertError(error, DiwanDatabaseErrorCode.EXTERNAL_TRANSACTION_ACTIVE, ErrorKind.USAGE, context);
-    }
-
-    @Test
-    void externalTransactionNotEndedBuildsTheMatchingError() {
-        Map<String, Object> context = new LinkedHashMap<>();
-        context.put("attempts", 3);
-        DiwanDatabaseException error = ConnectionErrors.externalTransactionNotEnded("boom", 3);
-
-        assertError(error, DiwanDatabaseErrorCode.EXTERNAL_TRANSACTION_NOT_ENDED, ErrorKind.USAGE, context);
-    }
-
-    @Test
-    void transactionWrongThreadBuildsTheMatchingError() {
-        Map<String, Object> context = new LinkedHashMap<>();
-        DiwanDatabaseException error = ConnectionErrors.transactionWrongThread("boom");
-
-        assertError(error, DiwanDatabaseErrorCode.TRANSACTION_WRONG_THREAD, ErrorKind.USAGE, context);
     }
 
     @Test
@@ -443,5 +410,35 @@ class ConnectionErrorsTest {
 
         assertError(error, DiwanDatabaseErrorCode.UNEXPECTED_DRIVER_RESULT, ErrorKind.INTERNAL, context);
         assertSame(cause, error.getCause());
+    }
+
+    @Test
+    void dialectModuleMissingBuildsTheMatchingError() {
+        Map<String, Object> context = new LinkedHashMap<>();
+        context.put("database", "PostgreSQL");
+        context.put("artifact", "diwan-database-pgsql");
+        DiwanDatabaseException error =
+                ConnectionErrors.dialectModuleMissing("boom", "PostgreSQL", "diwan-database-pgsql");
+
+        assertError(error, DiwanDatabaseErrorCode.DIALECT_MODULE_MISSING, ErrorKind.CONFIG, context);
+    }
+
+    @Test
+    void dialectProviderFailedBuildsTheMatchingError() {
+        Throwable cause = new RuntimeException("root");
+        Map<String, Object> context = new LinkedHashMap<>();
+        context.put("provider", "com.example.Provider");
+        DiwanDatabaseException error = ConnectionErrors.dialectProviderFailed("boom", "com.example.Provider", cause);
+
+        assertError(error, DiwanDatabaseErrorCode.DIALECT_PROVIDER_FAILED, ErrorKind.CONFIG, context);
+        assertSame(cause, error.getCause());
+    }
+
+    @Test
+    void dialectWithoutJdbcDriverBuildsTheMatchingError() {
+        Map<String, Object> context = new LinkedHashMap<>();
+        DiwanDatabaseException error = ConnectionErrors.dialectWithoutJdbcDriver("boom");
+
+        assertError(error, DiwanDatabaseErrorCode.DIALECT_WITHOUT_JDBC_DRIVER, ErrorKind.USAGE, context);
     }
 }

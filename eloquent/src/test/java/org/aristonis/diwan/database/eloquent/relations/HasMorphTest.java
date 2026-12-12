@@ -29,6 +29,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.aristonis.diwan.database.exception.DiwanDatabaseException;
+import org.aristonis.diwan.database.eloquent.exception.EloquentErrorCode;
 
 class HasMorphTest {
 
@@ -326,7 +327,7 @@ class HasMorphTest {
 
     @Test
     void dottedNameIsRefused() {
-        DiwanDatabaseException thrown = assertCode(DiwanDatabaseErrorCode.INVALID_RELATION_NAME,
+        DiwanDatabaseException thrown = assertCode(EloquentErrorCode.INVALID_RELATION_NAME,
                 () -> comments().hasMorph("commentable.author", POST_AND_VIDEO));
 
         assertTrue(thrown.getMessage().contains("commentable.author"), thrown.getMessage());
@@ -334,7 +335,7 @@ class HasMorphTest {
 
     @Test
     void nonMorphToRelationIsRefused() {
-        DiwanDatabaseException thrown = assertCode(DiwanDatabaseErrorCode.INVALID_RELATION,
+        DiwanDatabaseException thrown = assertCode(EloquentErrorCode.INVALID_RELATION,
                 () -> Post.QUERY.on(db.db).query().hasMorph("author", Collections.singletonList("post")));
 
         assertTrue(thrown.getMessage().contains("author"), thrown.getMessage());

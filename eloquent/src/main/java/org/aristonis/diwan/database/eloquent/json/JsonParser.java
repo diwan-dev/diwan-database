@@ -4,13 +4,13 @@
 package org.aristonis.diwan.database.eloquent.json;
 
 import org.aristonis.diwan.database.eloquent.exception.JsonException;
-import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
 import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import org.aristonis.diwan.database.eloquent.exception.EloquentErrorCode;
 
 /**
  * Strict RFC 8259 recursive-descent parser.
@@ -39,7 +39,7 @@ final class JsonParser {
 
     static Object parse(String text) {
         if (text == null) {
-            throw new JsonException(DiwanDatabaseErrorCode.JSON_DECODE_FAILED, "Cannot decode null text");
+            throw new JsonException(EloquentErrorCode.JSON_DECODE_FAILED, "Cannot decode null text");
         }
         JsonParser parser = new JsonParser(text);
         parser.skipWhitespace();
@@ -304,7 +304,7 @@ final class JsonParser {
     }
 
     private JsonException error(String reason, int at) {
-        return new JsonException(DiwanDatabaseErrorCode.JSON_DECODE_FAILED,
+        return new JsonException(EloquentErrorCode.JSON_DECODE_FAILED,
                 "Invalid JSON at position " + at + ": " + reason);
     }
 }

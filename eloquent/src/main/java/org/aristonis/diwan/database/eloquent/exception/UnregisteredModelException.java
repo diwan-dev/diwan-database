@@ -4,7 +4,6 @@
 // --- about end ---
 package org.aristonis.diwan.database.eloquent.exception;
 
-import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
 import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -43,7 +42,7 @@ public final class UnregisteredModelException extends DiwanDatabaseException {
      * @param cause the error that stopped the class from being found or linked, or {@code null}
      */
     public UnregisteredModelException(Class<?> modelClass, Throwable cause) {
-        super(DiwanDatabaseErrorCode.MODEL_NOT_REGISTERED,
+        super(EloquentErrorCode.MODEL_NOT_REGISTERED,
                 "Model [" + Objects.requireNonNull(modelClass, "modelClass").getName()
                         + "] has no ModelQuery.of(...) entry to create instances with",
                 context(modelClass), cause);

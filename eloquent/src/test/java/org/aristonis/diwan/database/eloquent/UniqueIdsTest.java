@@ -13,9 +13,9 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.Random;
-import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
 import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.junit.jupiter.api.Test;
+import org.aristonis.diwan.database.eloquent.exception.EloquentErrorCode;
 
 class UniqueIdsTest {
 
@@ -72,7 +72,7 @@ class UniqueIdsTest {
 
         DiwanDatabaseException refused = assertThrows(DiwanDatabaseException.class, plain::newUniqueId);
 
-        assertEquals(DiwanDatabaseErrorCode.UNIQUE_ID_NOT_ENABLED, refused.errorCode());
+        assertEquals(EloquentErrorCode.UNIQUE_ID_NOT_ENABLED, refused.errorCode());
     }
 
     @Test

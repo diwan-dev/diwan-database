@@ -64,8 +64,8 @@ Migrator migrator = Migrator.builder(SQLiteSchema.of(db))
         .build();
 ```
 
-Listeners are called in registration order, on the thread that runs the migrator. Through
-`DatabaseManager`, `migrationListener(...)` adds a listener to every migrator it hands out.
+Listeners are called in registration order, on the thread that runs the migrator. `Migrator.of(manager, name)` returns the builder for a manager's connection; add listeners to it
+with `listener(...)`.
 
 ### The events
 

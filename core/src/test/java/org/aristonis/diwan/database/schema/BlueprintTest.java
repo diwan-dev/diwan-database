@@ -113,12 +113,12 @@ class BlueprintTest {
 
     @Test
     void prepareRefusesEmptyTablesAndDuplicateColumns() {
-        assertCode(DiwanDatabaseErrorCode.INVALID_BLUEPRINT, () -> creating().prepare(63));
+        assertCode(DiwanDatabaseErrorCode.INVALID_BLUEPRINT, () -> creating().prepare(63, String::length));
 
         Blueprint duplicate = creating();
         duplicate.string("Email");
         duplicate.string("email");
-        assertCode(DiwanDatabaseErrorCode.INVALID_BLUEPRINT, () -> duplicate.prepare(63));
+        assertCode(DiwanDatabaseErrorCode.INVALID_BLUEPRINT, () -> duplicate.prepare(63, String::length));
     }
 
     @Test
@@ -127,8 +127,8 @@ class BlueprintTest {
         ColumnDefinition email = table.string("email").unique();
         table.string("nick").unique("nick_idx");
 
-        table.prepare(63);
-        table.prepare(63);
+        table.prepare(63, String::length);
+        table.prepare(63, String::length);
 
         assertCode(DiwanDatabaseErrorCode.DEFINITION_FROZEN, email::nullable);
         assertCode(DiwanDatabaseErrorCode.DEFINITION_FROZEN, () -> table.text("late"));
@@ -147,11 +147,11 @@ class BlueprintTest {
         Blueprint table = creating();
         table.string("a_rather_long_column_name").unique();
 
-        assertCode(DiwanDatabaseErrorCode.INVALID_INDEX_DEFINITION, () -> table.prepare(20));
+        assertCode(DiwanDatabaseErrorCode.INVALID_INDEX_DEFINITION, () -> table.prepare(20, String::length));
 
         Blueprint named = creating();
         named.string("a_rather_long_column_name").unique("short");
-        named.prepare(20);
+        named.prepare(20, String::length);
         assertEquals("short", named.commands().get(0).string(Command.INDEX));
     }
 
@@ -160,11 +160,11 @@ class BlueprintTest {
         Blueprint repeated = creating();
         repeated.string("a").unique("same");
         repeated.string("b").unique("SAME");
-        assertCode(DiwanDatabaseErrorCode.INVALID_INDEX_DEFINITION, () -> repeated.prepare(63));
+        assertCode(DiwanDatabaseErrorCode.INVALID_INDEX_DEFINITION, () -> repeated.prepare(63, String::length));
 
         Blueprint tooLong = creating();
         tooLong.string("a").unique("a_name_that_is_too_long");
-        assertCode(DiwanDatabaseErrorCode.INVALID_INDEX_DEFINITION, () -> tooLong.prepare(10));
+        assertCode(DiwanDatabaseErrorCode.INVALID_INDEX_DEFINITION, () -> tooLong.prepare(10, String::length));
     }
 
     @Test
@@ -172,7 +172,7 @@ class BlueprintTest {
         Blueprint table = new Blueprint("My-Table", "", true);
         table.string("A.b").unique();
 
-        table.prepare(63);
+        table.prepare(63, String::length);
 
         assertEquals("my_table_a_b_unique", table.commands().get(0).string(Command.INDEX));
     }

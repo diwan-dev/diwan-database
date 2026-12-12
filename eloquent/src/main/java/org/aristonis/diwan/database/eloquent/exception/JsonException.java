@@ -5,7 +5,6 @@ package org.aristonis.diwan.database.eloquent.exception;
 
 import java.util.Collections;
 import java.util.Objects;
-import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
 import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 
 /**
@@ -28,14 +27,14 @@ public class JsonException extends DiwanDatabaseException {
      * @throws NullPointerException if {@code code} or {@code message} is null
      * @throws IllegalArgumentException if {@code code} is neither of the two JSON codes
      */
-    public JsonException(DiwanDatabaseErrorCode code, String message) {
+    public JsonException(EloquentErrorCode code, String message) {
         super(checkCode(code), message, Collections.<String, Object>emptyMap());
     }
 
-    private static DiwanDatabaseErrorCode checkCode(DiwanDatabaseErrorCode code) {
+    private static EloquentErrorCode checkCode(EloquentErrorCode code) {
         Objects.requireNonNull(code, "code");
-        if (code != DiwanDatabaseErrorCode.JSON_ENCODE_FAILED
-                && code != DiwanDatabaseErrorCode.JSON_DECODE_FAILED) {
+        if (code != EloquentErrorCode.JSON_ENCODE_FAILED
+                && code != EloquentErrorCode.JSON_DECODE_FAILED) {
             throw new IllegalArgumentException(
                     "JsonException takes JSON_ENCODE_FAILED or JSON_DECODE_FAILED, got " + code);
         }

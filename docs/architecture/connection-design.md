@@ -37,8 +37,18 @@ write connection split is described in [read and write connections](../behavior/
 ## 2. Architecture
 
 Ports and adapters. The core (`Connection` and its implementations) depends only on the driver
-interface. The JDBC adapter implements that interface over `java.sql`. An Android adapter over
-`android.database.sqlite` and a Spring connection provider plug in later without changing the core.
+interface. The JDBC adapter implements that interface over `java.sql`. The Android adapter
+(`:android`) runs over `android.database.sqlite`, and a Spring connection provider can plug in
+without changing the core.
+
+R19. Core holds no database rules. What a database does differently in JDBC (capabilities, failure
+kinds and vendor codes, lock wait, transaction settings) lives in a `JdbcDialect` supplied by the
+database's own module and found through `ServiceLoader`: `XerialDialect` in `:sqlite-jdbc` and
+`PostgresDialect` in `:pgsql`. A database with no dialect gets the generic dialect of core, which
+reads failures by standard SQL state only. The one place core names databases is
+`JdbcDialects` (with `SqlStates`): it fails fast with `DIALECT_MODULE_MISSING` when the product is
+SQLite or PostgreSQL and its module is not on the class path, and the message names the artifact to
+add. A core test (`CoreNamesNoDatabaseTest`) keeps it so.
 
 R1. The core imports no `java.sql` or `javax.sql` type, with two exceptions on
 `ConnectionBuilder`: `dataSource(DataSource)` and `connectionProvider(JdbcConnectionProvider)`, the
@@ -70,6 +80,7 @@ transaction, the connection handed to the callback is the one to pass on.
 | `org.aristonis.diwan.database` | `Connection`, `ConnectionBuilder`, `TransactionScope`, `TransactionCallback`, `PretendCallback`, `LoggedQuery`, `QueryException`, `UniqueConstraintViolationException`, `MultipleColumnsSelectedException`; package-private implementations | API types only |
 | `org.aristonis.diwan.database.driver` | `Driver`, `DriverSession`, `DriverInfo`, `DriverCapability`, `DriverException`, `DriverFailureKind` | yes, for adapter authors |
 | `org.aristonis.diwan.database.jdbc` | `JdbcDriver`, `JdbcConnectionProvider`, `DataSourceConnectionProvider`; package-private session, value and failure helpers | yes |
+| `org.aristonis.diwan.database.jdbc.spi` | `JdbcDialect`, `JdbcDialectProvider`, `JdbcDialects`, `GenericJdbcDialect`, `JdbcFailureTranslator`, `JdbcLockWait`, `JdbcTransactionSettings` | yes, for database modules |
 
 The `Connection` implementations (root, transactional, transaction scope, pretend) stay
 package-private, so callers depend on the interface only.
@@ -137,8 +148,10 @@ shows the SQL and the number of bindings, never the values.
 `info()` is cheap after its first call. A driver has no lifecycle method; whoever owns the pool
 shuts it down.
 
-`DriverInfo`: database name, database version, and a set of `DriverCapability` values
-(`SAVEPOINT_RELEASE`, `TRANSACTIONAL_DDL`). Grammars and the migrator read it later.
+`DriverInfo`: database product name, database version, the name of the dialect that serves the
+database (`sqlite`, `postgresql` or `generic`), and a set of `DriverCapability` values
+(`SAVEPOINT_RELEASE`, `TRANSACTIONAL_DDL`, `STREAMS_IN_TRANSACTION`, `ERROR_ABORTS_TRANSACTION`).
+Grammars and the migrator read it. The product name is a plain string; there is no database enum.
 
 R11. Operations added in later versions (generated keys, batches, cursors) arrive as `default`
 methods that throw `DiwanDatabaseException` with code `UNSUPPORTED_BY_DRIVER`, so an existing driver
@@ -200,31 +213,33 @@ Auto-commit:
 Savepoints use `java.sql.Connection.setSavepoint(name)`. A name must match
 `[A-Za-z_][A-Za-z0-9_]{0,29}` and be unused in the session.
 
-Capabilities come from the product name, read once from `DatabaseMetaData` and cached (a session
-opened first seeds the cache from its own connection):
+The JDBC adapter picks the dialect from the product name, read once from `DatabaseMetaData` and
+cached (a session opened first seeds the cache from its own connection). The provider with the
+highest priority that supports the name wins. `ConnectionBuilder.dialect(JdbcDialect)` sets one
+explicitly and skips the lookup. Failure to load a provider is `DIALECT_PROVIDER_FAILED`; a dialect
+set together with a driver given to `driver(Driver)` is `DIALECT_WITHOUT_JDBC_DRIVER`.
 
-| Capability | Reported for |
-|---|---|
-| `SAVEPOINT_RELEASE` | PostgreSQL, MySQL, MariaDB, SQLite |
-| `TRANSACTIONAL_DDL` | PostgreSQL, SQLite, SQL Server |
+| Dialect | Module | Capabilities |
+|---|---|---|
+| `XerialDialect` (`sqlite`) | `:sqlite-jdbc` | `SAVEPOINT_RELEASE`, `TRANSACTIONAL_DDL` |
+| `PostgresDialect` (`postgresql`) | `:pgsql` | `SAVEPOINT_RELEASE`, `TRANSACTIONAL_DDL`, `STREAMS_IN_TRANSACTION`, `ERROR_ABORTS_TRANSACTION` |
+| `GenericJdbcDialect` (`generic`) | core | none |
 
-Failure kinds. SQL states are read for every database; vendor codes only for the database family
-that owns them, because the same number means different things elsewhere (Oracle 1555 is not a
-SQLite code). The whole cause chain and the next-exception chain are inspected.
+Failure kinds. The adapter reads SQL states for every database. Vendor codes are read only by the
+dialect that owns them, because the same number means different things elsewhere. The whole cause
+chain and the next-exception chain are inspected.
 
-| Family | Unique violation | Concurrency failure |
+| Dialect | Unique violation | Concurrency failure |
 |---|---|---|
 | any | SQL state `23505` | SQL state `40001` or `40P01` |
-| PostgreSQL | SQL state only | SQL state only |
-| MySQL, MariaDB | 1062 | 1213 |
-| SQLite | 2067, 1555, or 19 with the extended code named in the driver's message | 5, 6, 261, 262, 517 (busy, locked) |
-| SQL Server | 2627, 2601 | 1205 |
-| Oracle | 1 | 60, 8177 |
-| other | SQL state only | SQL state only |
+| PostgreSQL | SQL state only | SQL state only; a lock timeout (`55P03`) is a lock wait timeout |
+| SQLite | 2067, 1555, or 19 with the extended code | 5, 6, 261, 262, 517 (busy, locked), reported as a lock wait timeout |
+| generic | SQL state only | SQL state only |
 
-A failure with a SQL state in class `08` (connection exception) is never a concurrency failure.
-The SQLite message is inspected to classify the failure but never copied into the
-`DriverException`, whose message is `Database failure (SQL state <state>, vendor code <code>)`.
+A failure with a SQL state in class `08` (connection exception) is never a concurrency failure, and
+core alone treats only that class as a lost connection; a dialect adds its own states (PostgreSQL
+shutdown and restart). SQLite classifies from the extended result code the xerial driver reports, not from
+message text, and the message is never copied into the `DriverException`, whose message is `Database failure (SQL state <state>, vendor code <code>)`.
 When the driver recognised a kind, the message continues with `: ` and the kinds as lower-case
 words in declaration order, such as `unique violation` or `concurrency`, joined by `, `. On SQLite,
 the result code name follows when Diwan knows it, such as `SQLITE_BUSY`; an extended code without
@@ -305,7 +320,7 @@ A retried callback repeats any outside effect it has (an HTTP call, a sent messa
 on `transaction(cb, attempts)` says so.
 
 R12. A concurrency failure, or a failed rollback to a savepoint, means the database may have
-already dropped the whole transaction (MySQL and SQL Server do on a deadlock). The transaction
+already dropped the whole transaction. The transaction
 becomes rollback-only: every later statement, savepoint and commit fails with
 a coded `DiwanDatabaseException` whose cause is the recorded failure, and the outermost level rolls back.
 
@@ -335,7 +350,7 @@ Every public exception extends `DiwanException` through one of two roots and car
 | `DiwanDatabaseDriverException` | `DiwanException` | root of driver failures; `error()` returns the driver error |
 | `QueryException` | `DiwanDatabaseDriverException` | any `DriverException`, also a failure to open a session; carries connection name, SQL, bindings, SQL state, vendor code, cause and `isConcurrencyFailure()` |
 | `UniqueConstraintViolationException`, `ForeignKeyViolationException` | `QueryException` | the driver flags that violation |
-| `DiwanDatabaseException` | `DiwanException` | root of package errors, coded by `DiwanDatabaseErrorCode` |
+| `DiwanDatabaseException` | `DiwanException` | root of package errors, coded by `DiwanDatabaseErrorCode`, or by a module enum for codes only that module raises |
 | `MultipleColumnsSelectedException` | `DiwanDatabaseException` | a `scalar` row has more than one column |
 | `DiwanDatabaseException` | `DiwanException` | unsupported binding type or null bindings, before any SQL runs; `attempts` below 1 |
 | `DiwanDatabaseException` | `DiwanException` | a scope, callback connection or recorder used after it ended; a rollback-only transaction; a root call inside its own transaction in strict mode with thread binding off |
@@ -398,7 +413,10 @@ synchronized, hold their threads weakly, and only small map operations run under
 - Java 17 bytecode, one plain JAR (no multi-release overlay), tested on JDK 17, 21 and 25.
 - Animal Sniffer checks the main code against the Android API 28 signature, so JDK methods missing
   on Android 9 (`List.of`, `Stream.toList`, `String.isBlank`, `Optional.isEmpty`) fail the build.
-- No runtime dependency. Test-only: `org.xerial:sqlite-jdbc`.
+- No third-party runtime dependency in core. The SQLite JVM module (`sqlite-jdbc`) brings
+  `org.xerial:sqlite-jdbc` as a runtime default the application may override; every module's
+  tests use it. SQLite engine code (grammars, table rebuild, file migration lock, result code
+  names) is in `:sqlite`, which `:sqlite-jdbc` and `:android` both depend on.
 - JaCoCo coverage on `core`, 80% line minimum enforced, and at least one covered class.
 - Javadoc with `-Xdoclint:all`, warnings as errors; compiler with `-Xlint:all -Werror`.
 - Public API without records and sealed types, so Android builds on older build tools work.
@@ -419,7 +437,9 @@ flowchart LR
     D -.implements.- J[JdbcDriver]
     J --> CP[JdbcConnectionProvider]
     CP --> DS[(DataSource or Spring)]
-    D -.later.- A[Android SQLite driver]
+    D -.implements.- A[Android SQLite driver]
+    J --> DL[JdbcDialect via ServiceLoader]
+    DL -.from.- M[sqlite-jdbc or pgsql module]
 ```
 
 ### Transaction with a nested failure

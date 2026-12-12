@@ -20,10 +20,10 @@ import org.aristonis.diwan.database.eloquent.relations.TouchDb.TPost;
 import org.aristonis.diwan.database.eloquent.relations.TouchDb.TUser;
 import org.aristonis.diwan.database.eloquent.relations.RelationModels.Post;
 import org.aristonis.diwan.database.eloquent.relations.RelationModels.User;
-import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.aristonis.diwan.database.eloquent.exception.EloquentErrorCode;
 
 class RecursionGuardTest {
 
@@ -107,7 +107,7 @@ class RecursionGuardTest {
         user.setRelation("posts", posts);
         user.append("no_such_accessor");
 
-        assertCode(DiwanDatabaseErrorCode.APPEND_ACCESSOR_MISSING, post::toMap);
+        assertCode(EloquentErrorCode.APPEND_ACCESSOR_MISSING, post::toMap);
         user.withoutAppends();
         Map<String, Object> map = post.toMap();
 
@@ -117,7 +117,7 @@ class RecursionGuardTest {
     }
 
     // Each of toMap(), push() and touchOwners() starts its own VisitPath, so an outer path that
-    // holds the post is not seen by any of them (R5).
+    // holds the post is not seen by any of them.
     @Test
     void independentCallsDoNotSeeTheOuterPath() {
         User user = user(1);
@@ -142,7 +142,7 @@ class RecursionGuardTest {
         assertFalse(outer.contains(post));
     }
 
-    // R5: serialization, touch and push walk the same cyclic graph; each ends, each releases its
+    // Serialization, touch and push walk the same cyclic graph; each ends, each releases its
     // path, and one does not change what the next one sees.
     @Test
     void threeGuardsAgree() throws SQLException {

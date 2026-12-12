@@ -5,7 +5,6 @@
 // --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
-import org.aristonis.diwan.database.eloquent.ModelEvents;
 import org.aristonis.diwan.database.eloquent.exception.MassAssignmentException;
 import org.aristonis.diwan.database.eloquent.exception.ModelNotFoundException;
 import org.aristonis.diwan.database.eloquent.exception.internal.ModelErrors;

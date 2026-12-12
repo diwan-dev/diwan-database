@@ -16,6 +16,7 @@ import java.util.stream.Collectors;
 import org.aristonis.diwan.database.driver.DriverFailureKind;
 import org.aristonis.diwan.database.exception.DriverException;
 import org.aristonis.diwan.database.exception.MultipleColumnsSelectedException;
+import org.aristonis.diwan.database.exception.QueryException;
 import org.junit.jupiter.api.Test;
 
 class LostConnectionReadRetryTest {
@@ -134,13 +135,22 @@ class LostConnectionReadRetryTest {
 
     @Test
     void retriesALostStateThatCarriesNoFailureKindAndDiscardsTheFirstSession() {
-        driver.returns(SQL, Arrays.asList(FakeDriver.row("id", 7))).failsOnce(SQL, FakeDriver.failure("57P05"));
+        driver.returns(SQL, Arrays.asList(FakeDriver.row("id", 7))).failsOnce(SQL, FakeDriver.failure("08006"));
 
         Rows rows = connection().select(SQL, 7);
 
         assertEquals(1, rows.size());
         assertRetriedOnNewSession(SQL);
         assertFalse(driver.calls().subList(0, driver.calls().indexOf("discard")).contains("close"));
+    }
+
+    @Test
+    void doesNotRetryAServerShutdownStateThatCarriesNoFailureKind() {
+        driver.returns(SQL, Arrays.asList(FakeDriver.row("id", 7))).failsOnce(SQL, FakeDriver.failure("57P05"));
+
+        assertThrows(QueryException.class, () -> connection().select(SQL, 7));
+
+        assertNotRetried();
     }
 
     @Test

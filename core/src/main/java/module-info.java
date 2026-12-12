@@ -19,11 +19,11 @@ module org.aristonis.diwan.database {
     exports org.aristonis.diwan.database;
     exports org.aristonis.diwan.database.config;
     exports org.aristonis.diwan.database.driver;
-    exports org.aristonis.diwan.database.driver.sqlite;
     exports org.aristonis.diwan.database.event;
     exports org.aristonis.diwan.database.exception;
     exports org.aristonis.diwan.database.exception.internal;
     exports org.aristonis.diwan.database.jdbc;
+    exports org.aristonis.diwan.database.jdbc.spi;
     exports org.aristonis.diwan.database.manager;
     exports org.aristonis.diwan.database.migrations;
     exports org.aristonis.diwan.database.migrations.event;
@@ -33,4 +33,6 @@ module org.aristonis.diwan.database {
     exports org.aristonis.diwan.database.seeding;
     exports org.aristonis.diwan.database.support;
     exports org.aristonis.diwan.database.values;
+
+    uses org.aristonis.diwan.database.jdbc.spi.JdbcDialectProvider;
 }

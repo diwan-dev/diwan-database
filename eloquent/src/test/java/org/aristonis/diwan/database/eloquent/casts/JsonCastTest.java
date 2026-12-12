@@ -23,8 +23,8 @@ import java.util.Map;
 import org.aristonis.diwan.database.eloquent.Model;
 import org.aristonis.diwan.database.eloquent.json.JsonCodec;
 import org.aristonis.diwan.database.eloquent.exception.JsonException;
-import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
 import org.junit.jupiter.api.Test;
+import org.aristonis.diwan.database.eloquent.exception.EloquentErrorCode;
 
 class JsonCastTest {
 
@@ -72,7 +72,7 @@ class JsonCastTest {
         InvalidCastException e = assertThrows(InvalidCastException.class,
                 () -> json.get(null, "data", 5L, NO_ATTRIBUTES));
 
-        assertSame(DiwanDatabaseErrorCode.CAST_DATA_UNREADABLE, e.errorCode());
+        assertSame(EloquentErrorCode.CAST_DATA_UNREADABLE, e.errorCode());
         assertEquals("data", e.context().get("key"));
         assertEquals(2, e.context().size());
         assertTrue(e.context().containsKey("cast"));
@@ -83,7 +83,7 @@ class JsonCastTest {
         InvalidCastException e = assertThrows(InvalidCastException.class,
                 () -> json.get(null, "data", "{\"a\": ", NO_ATTRIBUTES));
 
-        assertSame(DiwanDatabaseErrorCode.CAST_DATA_UNREADABLE, e.errorCode());
+        assertSame(EloquentErrorCode.CAST_DATA_UNREADABLE, e.errorCode());
         assertTrue(e.getCause() instanceof JsonException);
     }
 

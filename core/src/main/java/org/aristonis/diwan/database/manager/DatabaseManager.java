@@ -1,7 +1,7 @@
 // --- about start ---
-// desc: Builds each named connection on first use and hands out its connection, query, schema and
-//   migrator.
-// outline: builder, connection, query, schema, migrator, usingConnection, purge, close
+// desc: Builds each named connection on first use and hands out its connection, query and schema.
+// outline: builder, connection, query, schema, queryOn, schemaOn, migrationLock, usingConnection,
+//   purge, close
 // --- about end ---
 package org.aristonis.diwan.database.manager;
 
@@ -20,23 +20,17 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Supplier;
 import javax.sql.DataSource;
 import org.aristonis.diwan.database.Connection;
+import org.aristonis.diwan.database.Internal;
 import org.aristonis.diwan.database.event.ConnectionListener;
 import org.aristonis.diwan.database.exception.internal.ConnectionErrors;
 import org.aristonis.diwan.database.exception.DatabaseConfigException;
 import org.aristonis.diwan.database.exception.DiwanDatabaseException;
-import org.aristonis.diwan.database.migrations.event.MigrationListener;
-import org.aristonis.diwan.database.migrations.MigrationLock;
-import org.aristonis.diwan.database.migrations.Migrator;
 import org.aristonis.diwan.database.query.QueryFactory;
 import org.aristonis.diwan.database.schema.Schema;
-import org.aristonis.diwan.database.seeding.SeedOptions;
-import org.aristonis.diwan.database.seeding.SeedRunner;
-import org.aristonis.diwan.database.seeding.Seeder;
 
 /**
  * The entry point that builds named connections from a {@link DatabaseConfig} the first time each
- * is used and hands out their {@link Connection}, {@link QueryFactory}, {@link Schema} and
- * {@link Migrator.Builder}.
+ * is used and hands out their {@link Connection}, {@link QueryFactory} and {@link Schema}.
  *
  * <p>Each name is built once, even when several threads ask at the same moment, and building one
  * name never blocks another. The manager keeps what the {@link Connector} built until
@@ -156,25 +150,19 @@ public final class DatabaseManager implements AutoCloseable {
     }
 
     /**
-     * Starts a migrator on a named connection, with that connector's lock when it has one.
+     * Returns the migration lock of a named connection's connector.
      *
-     * <p>The connection is also added under its own name, so a migration that names it through
-     * {@code Migration.connection()} runs there.
-     *
+     * @apiNote Meant for the migrator entry point; client code does not call it.
      * @param name the connection name, never {@code null}
-     * @return a migrator builder to add migrations to, already carrying the manager's migration
-     *     listeners, never {@code null}
+     * @return the lock, or empty when the connector has none
      * @throws NullPointerException if {@code name} is {@code null}
      * @throws DiwanDatabaseException with code {@code UNKNOWN_CONNECTION} if no connection has that name,
      *     {@code NO_CONNECTOR_REGISTERED} if no connector matches its driver, or {@code MANAGER_CLOSED} if the
      *     manager is closed
      */
-    public Migrator.Builder migrator(String name) {
-        ManagedConnection.Parts parts = parts(name);
-        Migrator.Builder builder = Migrator.builder(parts.schema()).connection(name, parts.schema());
-        listeners.migration().forEach(builder::listener);
-        Optional<MigrationLock> lock = parts.lock();
-        return lock.isPresent() ? builder.lock(lock.get()) : builder;
+    @Internal
+    public Optional<MigrationLock> migrationLock(String name) {
+        return parts(name).lock();
     }
 
     /**
@@ -335,36 +323,39 @@ public final class DatabaseManager implements AutoCloseable {
     }
 
     /**
-     * Runs a seeder with the default connection, outside a transaction.
+     * Builds the query factory of a named connection on another connection of the same connector.
      *
-     * @param root creates the first seeder, never {@code null}
-     * @throws NullPointerException if {@code root} is {@code null}
-     * @throws DiwanDatabaseException with code {@code MANAGER_CLOSED} if the manager is closed, or
-     *     {@code SEEDER_CYCLE} if a seeder cycle is found
+     * @apiNote Meant for the seeding entry point; client code does not call it.
+     * @param name the connection name, never {@code null}
+     * @param other the connection to build on, such as a transaction's, never {@code null}
+     * @return the query factory, never {@code null}
+     * @throws NullPointerException if an argument is {@code null}
+     * @throws DiwanDatabaseException with code {@code UNKNOWN_CONNECTION} if no connection has that name,
+     *     {@code NO_CONNECTOR_REGISTERED} if no connector matches its driver, or {@code MANAGER_CLOSED} if the
+     *     manager is closed
      */
-    public void seed(Supplier<? extends Seeder> root) {
-        seed(root, SeedOptions.defaults());
+    @Internal
+    public QueryFactory queryOn(String name, Connection other) {
+        Objects.requireNonNull(other, "other");
+        return parts(name).queryOf(other);
     }
 
     /**
-     * Runs a seeder.
+     * Builds the schema builder of a named connection on another connection of the same connector.
      *
-     * @param root creates the first seeder, never {@code null}
-     * @param options which connection, whether to use a transaction, and the listener, never
-     *     {@code null}
+     * @apiNote Meant for the seeding entry point; client code does not call it.
+     * @param name the connection name, never {@code null}
+     * @param other the connection to build on, such as a transaction's, never {@code null}
+     * @return the schema builder, never {@code null}
      * @throws NullPointerException if an argument is {@code null}
-     * @throws DiwanDatabaseException with code {@code UNKNOWN_CONNECTION} if the connection named in the options
-     *     is unknown
-     * @throws DiwanDatabaseException with code {@code MANAGER_CLOSED} if the manager is closed, or
-     *     {@code SEEDER_CYCLE} if a seeder cycle is found
-     * @throws RuntimeException any failure of a seeder, rethrown after the transaction rolled back
+     * @throws DiwanDatabaseException with code {@code UNKNOWN_CONNECTION} if no connection has that name,
+     *     {@code NO_CONNECTOR_REGISTERED} if no connector matches its driver, or {@code MANAGER_CLOSED} if the
+     *     manager is closed
      */
-    public void seed(Supplier<? extends Seeder> root, SeedOptions options) {
-        Objects.requireNonNull(root, "root");
-        Objects.requireNonNull(options, "options");
-        String name = options.connection().orElseGet(this::getDefaultConnection);
-        ManagedConnection.Parts parts = parts(name);
-        SeedRunner.run(this, parts.connection(), parts::queryOf, parts::schemaOf, root, options);
+    @Internal
+    public Schema schemaOn(String name, Connection other) {
+        Objects.requireNonNull(other, "other");
+        return parts(name).schemaOf(other);
     }
 
     /**
@@ -552,18 +543,6 @@ public final class DatabaseManager implements AutoCloseable {
          */
         public Builder managerListener(ManagerListener listener) {
             listeners.addManager(listener);
-            return this;
-        }
-
-        /**
-         * Adds a listener to every migrator builder that {@link #migrator(String)} returns.
-         *
-         * @param listener the listener, never {@code null}
-         * @return this builder
-         * @throws NullPointerException if {@code listener} is {@code null}
-         */
-        public Builder migrationListener(MigrationListener listener) {
-            listeners.addMigration(listener);
             return this;
         }
 

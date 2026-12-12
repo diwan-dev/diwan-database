@@ -6,7 +6,6 @@
 package org.aristonis.diwan.database.eloquent.exception;
 
 import org.aristonis.diwan.database.eloquent.Model;
-import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
 import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -38,7 +37,7 @@ public class ClassMorphViolationException extends DiwanDatabaseException {
      * @throws NullPointerException if {@code model} is {@code null}
      */
     public ClassMorphViolationException(String model) {
-        super(DiwanDatabaseErrorCode.MORPH_NOT_MAPPED,
+        super(EloquentErrorCode.MORPH_NOT_MAPPED,
                 "No morph alias is defined for [" + Objects.requireNonNull(model, "model")
                         + "]; add it with MorphMap.morphMap.",
                 context(model));

@@ -33,6 +33,16 @@ class SchemaTest {
     /** Compiles a few commands and every type as its enum name, to show what the base class does. */
     static class TestGrammar extends SchemaGrammar {
         @Override
+        public int maxIdentifierLength() {
+            return 63;
+        }
+
+        @Override
+        public int identifierLength(String name) {
+            return name.length();
+        }
+
+        @Override
         protected String compileCreate(Blueprint blueprint, Command command, Connection connection) {
             List<String> columns = new ArrayList<>();
             for (ColumnDefinition column : blueprint.columns()) {
@@ -111,10 +121,47 @@ class SchemaTest {
         assertCode(DiwanDatabaseErrorCode.UNSUPPORTED_BY_DRIVER, () -> schema.table("a", t -> t.text("x")));
         assertCode(DiwanDatabaseErrorCode.UNSUPPORTED_BY_DRIVER, () -> schema.create("a", t -> t.json("x")));
         assertCode(DiwanDatabaseErrorCode.UNSUPPORTED_BY_DRIVER, () -> schema.hasColumn("a", "x"));
-        assertCode(DiwanDatabaseErrorCode.UNSUPPORTED_BY_DRIVER, () -> new SchemaGrammar() { }.compileTableExists(db, "t"));
+        assertCode(DiwanDatabaseErrorCode.UNSUPPORTED_BY_DRIVER, () -> new SchemaGrammar() {
+            @Override
+            public int maxIdentifierLength() {
+                return 63;
+            }
+
+            @Override
+            public int identifierLength(String name) {
+                return name.length();
+            }
+        }.compileTableExists(db, "t"));
         assertCode(DiwanDatabaseErrorCode.UNSUPPORTED_BY_DRIVER,
-                () -> Schema.of(db, new SchemaGrammar() { }).create("a", t -> t.text("x")));
-        assertEquals(63, new SchemaGrammar() { }.maxIdentifierLength());
+                () -> Schema.of(db, new SchemaGrammar() {
+                    @Override
+                    public int maxIdentifierLength() {
+                        return 63;
+                    }
+
+                    @Override
+                    public int identifierLength(String name) {
+                        return name.length();
+                    }
+                }).create("a", t -> t.text("x")));
+    }
+
+    @Test
+    void defaultSchemaNameAsksTheGrammarWithTheSchemaConnection() {
+        Schema refusing = Schema.of(db, new TestGrammar());
+        assertCode(DiwanDatabaseErrorCode.UNSUPPORTED_BY_DRIVER, refusing::defaultSchemaName);
+
+        Connection[] asked = new Connection[1];
+        Schema answering = Schema.of(db, new TestGrammar() {
+            @Override
+            public String defaultSchemaName(Connection connection) {
+                asked[0] = connection;
+                return "tenant";
+            }
+        });
+
+        assertEquals("tenant", answering.defaultSchemaName());
+        assertSame(db, asked[0]);
     }
 
     @Test

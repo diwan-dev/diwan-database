@@ -9,8 +9,8 @@ import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import org.aristonis.diwan.database.Internal;
-import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
 import org.aristonis.diwan.database.exception.DiwanDatabaseException;
+import org.aristonis.diwan.database.eloquent.exception.EloquentErrorCode;
 
 /**
  * Builds the errors of the cast layer, one method per error code.
@@ -35,7 +35,7 @@ public final class CastErrors {
      * @return the error with the code {@code INVALID_CAST_DEFINITION}
      */
     public static DiwanDatabaseException invalidCastDefinition(String message) {
-        return DiwanDatabaseException.of(DiwanDatabaseErrorCode.INVALID_CAST_DEFINITION, message,
+        return DiwanDatabaseException.of(EloquentErrorCode.INVALID_CAST_DEFINITION, message,
                 Collections.<String, Object>emptyMap());
     }
 
@@ -47,7 +47,7 @@ public final class CastErrors {
      * @return the error with the code {@code INVALID_CAST_DEFINITION}
      */
     public static DiwanDatabaseException invalidCastDefinition(String message, Throwable cause) {
-        return DiwanDatabaseException.of(DiwanDatabaseErrorCode.INVALID_CAST_DEFINITION, message,
+        return DiwanDatabaseException.of(EloquentErrorCode.INVALID_CAST_DEFINITION, message,
                 Collections.<String, Object>emptyMap(), cause);
     }
 
@@ -63,7 +63,7 @@ public final class CastErrors {
         Map<String, Object> context = new LinkedHashMap<>();
         context.put("key", key);
         context.put("cast", cast);
-        return DiwanDatabaseException.of(DiwanDatabaseErrorCode.CAST_HOOK_MISSING, message, context);
+        return DiwanDatabaseException.of(EloquentErrorCode.CAST_HOOK_MISSING, message, context);
     }
 
     /**
@@ -73,7 +73,7 @@ public final class CastErrors {
      * @return the error with the code {@code CAST_NOT_RESOLVED}
      */
     public static DiwanDatabaseException castNotResolved(String message) {
-        return DiwanDatabaseException.of(DiwanDatabaseErrorCode.CAST_NOT_RESOLVED, message,
+        return DiwanDatabaseException.of(EloquentErrorCode.CAST_NOT_RESOLVED, message,
                 Collections.<String, Object>emptyMap());
     }
 
@@ -84,7 +84,7 @@ public final class CastErrors {
      * @return the error with the code {@code INVALID_BINARY_ID}
      */
     public static DiwanDatabaseException invalidBinaryId(String message) {
-        return DiwanDatabaseException.of(DiwanDatabaseErrorCode.INVALID_BINARY_ID, message,
+        return DiwanDatabaseException.of(EloquentErrorCode.INVALID_BINARY_ID, message,
                 Collections.<String, Object>emptyMap());
     }
 
@@ -95,7 +95,7 @@ public final class CastErrors {
      * @return the error with the code {@code VALUE_NOT_CONVERTIBLE}
      */
     public static DiwanDatabaseException valueNotConvertible(String message) {
-        return DiwanDatabaseException.of(DiwanDatabaseErrorCode.VALUE_NOT_CONVERTIBLE, message,
+        return DiwanDatabaseException.of(EloquentErrorCode.VALUE_NOT_CONVERTIBLE, message,
                 Collections.<String, Object>emptyMap());
     }
 
@@ -108,7 +108,7 @@ public final class CastErrors {
      * @return the error with the code {@code VALUE_NOT_CONVERTIBLE}
      */
     public static DiwanDatabaseException valueNotConvertible(String message, Throwable cause) {
-        return DiwanDatabaseException.of(DiwanDatabaseErrorCode.VALUE_NOT_CONVERTIBLE, message,
+        return DiwanDatabaseException.of(EloquentErrorCode.VALUE_NOT_CONVERTIBLE, message,
                 Collections.<String, Object>emptyMap(), cause);
     }
 
@@ -119,7 +119,7 @@ public final class CastErrors {
      * @return the error with the code {@code INVALID_CAST_COLUMNS}
      */
     public static DiwanDatabaseException invalidCastColumns(String message) {
-        return DiwanDatabaseException.of(DiwanDatabaseErrorCode.INVALID_CAST_COLUMNS, message,
+        return DiwanDatabaseException.of(EloquentErrorCode.INVALID_CAST_COLUMNS, message,
                 Collections.<String, Object>emptyMap());
     }
 }

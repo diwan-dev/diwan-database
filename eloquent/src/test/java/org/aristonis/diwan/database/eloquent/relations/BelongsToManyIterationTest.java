@@ -16,11 +16,11 @@ import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
 import org.aristonis.diwan.database.eloquent.ModelCollection;
-import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
 import org.aristonis.diwan.database.query.QueryCursor;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.aristonis.diwan.database.eloquent.exception.EloquentErrorCode;
 
 /**
  * The iterators of a belongsToMany relation: chunks, each, lazy sequences and the cursor. Every role
@@ -185,7 +185,7 @@ class BelongsToManyIterationTest {
         BelongsToMany<BtmModels.Role> roles = user(1).roles();
         roles.getQuery().with("permissions");
 
-        assertCode(DiwanDatabaseErrorCode.CURSOR_EAGER_LOAD_UNSUPPORTED, () -> roles.cursor());
+        assertCode(EloquentErrorCode.CURSOR_EAGER_LOAD_UNSUPPORTED, () -> roles.cursor());
     }
 
     @Test

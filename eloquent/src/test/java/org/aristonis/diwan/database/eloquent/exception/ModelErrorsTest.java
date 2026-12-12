@@ -15,7 +15,6 @@ import java.util.List;
 import java.util.Map;
 import org.aristonis.diwan.contracts.error.ErrorKind;
 import org.aristonis.diwan.database.eloquent.Model;
-import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
 import org.junit.jupiter.api.Test;
 
 class ModelErrorsTest {
@@ -26,7 +25,7 @@ class ModelErrorsTest {
     void modelNotFoundCarriesCodeKindAndContext() {
         ModelNotFoundException e = new ModelNotFoundException(POST, Arrays.asList(7, 9));
 
-        assertEquals(DiwanDatabaseErrorCode.MODEL_NOT_FOUND, e.errorCode());
+        assertEquals(EloquentErrorCode.MODEL_NOT_FOUND, e.errorCode());
         assertEquals(ErrorKind.DATA, e.errorCode().kind());
         Map<String, Object> expected = new LinkedHashMap<>();
         expected.put("model", POST.getName());
@@ -55,7 +54,7 @@ class ModelErrorsTest {
     void multipleRecordsFoundCarriesCodeKindAndContext() {
         MultipleRecordsFoundException e = new MultipleRecordsFoundException(2);
 
-        assertEquals(DiwanDatabaseErrorCode.MULTIPLE_RECORDS_FOUND, e.errorCode());
+        assertEquals(EloquentErrorCode.MULTIPLE_RECORDS_FOUND, e.errorCode());
         assertEquals(ErrorKind.DATA, e.errorCode().kind());
         assertEquals(Collections.singletonMap("count", 2), e.context());
     }
@@ -64,7 +63,7 @@ class ModelErrorsTest {
     void massAssignmentCarriesCodeKindAndContext() {
         MassAssignmentException e = MassAssignmentException.dropped(POST, Arrays.asList("role", "level"));
 
-        assertEquals(DiwanDatabaseErrorCode.MASS_ASSIGNMENT, e.errorCode());
+        assertEquals(EloquentErrorCode.MASS_ASSIGNMENT, e.errorCode());
         assertEquals(ErrorKind.USAGE, e.errorCode().kind());
         Map<String, Object> expected = new LinkedHashMap<>();
         expected.put("model", POST.getName());

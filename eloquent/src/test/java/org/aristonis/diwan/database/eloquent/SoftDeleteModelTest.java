@@ -19,7 +19,6 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
-import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
 import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.aristonis.diwan.database.exception.QueryException;
 import org.aristonis.diwan.database.eloquent.ScopeFixtures.Comment;
@@ -32,6 +31,7 @@ import org.aristonis.diwan.database.eloquent.SoftDeleteSeamTest.Probe;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.aristonis.diwan.database.eloquent.exception.EloquentErrorCode;
 
 /** Soft delete, force delete and restore on one model: exact SQL, attribute state, failures. */
 class SoftDeleteModelTest {
@@ -196,12 +196,12 @@ class SoftDeleteModelTest {
         NullColumn model = NullColumn.QUERY.on(fixtures.db).newModel();
 
         DiwanDatabaseException failure = assertThrows(DiwanDatabaseException.class, model::getDeletedAtColumn);
-        assertEquals(DiwanDatabaseErrorCode.INVALID_SOFT_DELETE_COLUMN, failure.errorCode());
+        assertEquals(EloquentErrorCode.INVALID_SOFT_DELETE_COLUMN, failure.errorCode());
 
         assertTrue(failure.getMessage().contains(NullColumn.class.getName()));
-        assertEquals(DiwanDatabaseErrorCode.INVALID_SOFT_DELETE_COLUMN,
+        assertEquals(EloquentErrorCode.INVALID_SOFT_DELETE_COLUMN,
                 assertThrows(DiwanDatabaseException.class, model::trashed).errorCode());
-        assertEquals(DiwanDatabaseErrorCode.INVALID_SOFT_DELETE_COLUMN,
+        assertEquals(EloquentErrorCode.INVALID_SOFT_DELETE_COLUMN,
                 assertThrows(DiwanDatabaseException.class, model::getQualifiedDeletedAtColumn).errorCode());
     }
 
@@ -256,10 +256,10 @@ class SoftDeleteModelTest {
         Country country = fixtures.countries().query().find(1).get();
 
         DiwanDatabaseException failure = assertThrows(DiwanDatabaseException.class, country::forceDelete);
-        assertEquals(DiwanDatabaseErrorCode.SOFT_DELETES_NOT_ENABLED, failure.errorCode());
+        assertEquals(EloquentErrorCode.SOFT_DELETES_NOT_ENABLED, failure.errorCode());
 
         assertTrue(failure.getMessage().contains(Country.class.getName()));
-        assertEquals(DiwanDatabaseErrorCode.SOFT_DELETES_NOT_ENABLED,
+        assertEquals(EloquentErrorCode.SOFT_DELETES_NOT_ENABLED,
                 assertThrows(DiwanDatabaseException.class, country::restore).errorCode());
         assertEquals(1, rowCount("countries", 1));
     }

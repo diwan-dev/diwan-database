@@ -25,6 +25,16 @@ class LockSqlTest {
         }
 
         @Override
+        public int eagerKeyChunkSize() {
+            return 900;
+        }
+
+        @Override
+        public int inlineKeyChunkSize() {
+            return 20_000;
+        }
+
+        @Override
         protected String compileLock(Builder query, RowLock lock) {
             checkLockable(query);
             return "for " + lock.strength() + " " + lock.lockWait();

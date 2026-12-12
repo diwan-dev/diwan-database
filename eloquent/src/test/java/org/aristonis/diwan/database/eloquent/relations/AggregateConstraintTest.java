@@ -22,12 +22,12 @@ import org.aristonis.diwan.database.eloquent.EloquentBuilder;
 import org.aristonis.diwan.database.eloquent.relations.ChainedFactoryTest.Blogger;
 import org.aristonis.diwan.database.eloquent.relations.RelationModels.User;
 import org.aristonis.diwan.database.Expression;
-import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
 import org.aristonis.diwan.database.query.QueryFactory;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.aristonis.diwan.database.exception.DiwanDatabaseException;
+import org.aristonis.diwan.database.eloquent.exception.EloquentErrorCode;
 
 /**
  * The aggregate constraint closure, the function allow-list and the column
@@ -148,7 +148,7 @@ class AggregateConstraintTest {
     @Test
     void closureGroupByRefusedWithRelationName() {
         for (EloquentBuilder<User> query : both()) {
-            DiwanDatabaseException thrown = assertCode(DiwanDatabaseErrorCode.UNSUPPORTED_RELATION_CONSTRAINT,
+            DiwanDatabaseException thrown = assertCode(EloquentErrorCode.UNSUPPORTED_RELATION_CONSTRAINT,
                     () -> query.withCount(one("posts", q -> q.query(b -> b.groupBy("title")))));
 
             assertTrue(thrown.getMessage().contains("[posts]"), thrown.getMessage());
@@ -239,7 +239,7 @@ class AggregateConstraintTest {
         relations.put("posts as distinct_posts", q -> q.query(b -> b.distinct()));
         EloquentBuilder<User> query = users();
 
-        assertCode(DiwanDatabaseErrorCode.UNSUPPORTED_RELATION_CONSTRAINT, () -> query.withCount(relations));
+        assertCode(EloquentErrorCode.UNSUPPORTED_RELATION_CONSTRAINT, () -> query.withCount(relations));
 
         assertEquals("select * from \"users\"", query.toSql());
         assertTrue(query.getBindings().isEmpty());
@@ -248,7 +248,7 @@ class AggregateConstraintTest {
     private void assertRefused(Consumer<EloquentBuilder<?>> constraint) {
         EloquentBuilder<User> query = users();
 
-        DiwanDatabaseException thrown = assertCode(DiwanDatabaseErrorCode.UNSUPPORTED_RELATION_CONSTRAINT,
+        DiwanDatabaseException thrown = assertCode(EloquentErrorCode.UNSUPPORTED_RELATION_CONSTRAINT,
                 () -> query.withCount(one("posts", constraint)));
 
         assertTrue(thrown.getMessage().contains("[posts]"), thrown.getMessage());
@@ -292,7 +292,7 @@ class AggregateConstraintTest {
     void badFunctionRejected() {
         EloquentBuilder<User> query = users();
 
-        DiwanDatabaseException thrown = assertCode(DiwanDatabaseErrorCode.UNKNOWN_AGGREGATE_FUNCTION,
+        DiwanDatabaseException thrown = assertCode(EloquentErrorCode.UNKNOWN_AGGREGATE_FUNCTION,
                 () -> query.withAggregate("posts", "votes", "group_concat"));
 
         assertTrue(thrown.getMessage().contains("[group_concat]"), thrown.getMessage());
@@ -303,7 +303,7 @@ class AggregateConstraintTest {
     void longFunctionTextIsCut() {
         String function = String.join("", Collections.nCopies(200, "x"));
 
-        DiwanDatabaseException thrown = assertCode(DiwanDatabaseErrorCode.UNKNOWN_AGGREGATE_FUNCTION,
+        DiwanDatabaseException thrown = assertCode(EloquentErrorCode.UNKNOWN_AGGREGATE_FUNCTION,
                 () -> users().withAggregate("posts", "votes", function));
 
         assertFalse(thrown.getMessage().contains(function), thrown.getMessage());

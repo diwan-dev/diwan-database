@@ -22,7 +22,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import org.aristonis.diwan.database.Connection;
-import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
 import org.aristonis.diwan.database.exception.QueryException;
 import org.aristonis.diwan.database.exception.UniqueConstraintViolationException;
 import org.aristonis.diwan.database.eloquent.exception.MassAssignmentException;
@@ -36,6 +35,7 @@ import org.aristonis.diwan.database.eloquent.relations.BtmWriteModels.TsUser;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.aristonis.diwan.database.eloquent.exception.EloquentErrorCode;
 
 /**
  * The related-side writes of a belongsToMany relation: saving, creating and finding related roles
@@ -170,7 +170,7 @@ class BelongsToManyRelatedWritesTest {
         db.queryLog().clear();
 
         // Act
-        assertCode(DiwanDatabaseErrorCode.INVALID_PIVOT_ATTRIBUTES,
+        assertCode(EloquentErrorCode.INVALID_PIVOT_ATTRIBUTES,
                 () -> user.roles().saveMany(roles, pivots(1)));
 
         // Assert
@@ -212,8 +212,8 @@ class BelongsToManyRelatedWritesTest {
         db.queryLog().clear();
 
         // Act and Assert
-        assertCode(DiwanDatabaseErrorCode.MODEL_KEY_MISSING, () -> unsaved.roles().save(role, attrs("status", "active")));
-        assertCode(DiwanDatabaseErrorCode.MODEL_KEY_MISSING,
+        assertCode(EloquentErrorCode.MODEL_KEY_MISSING, () -> unsaved.roles().save(role, attrs("status", "active")));
+        assertCode(EloquentErrorCode.MODEL_KEY_MISSING,
                 () -> unsaved.roles().create(attrs("name", "y"), attrs("status", "active")));
         assertTrue(db.queryLog().writes().isEmpty());
         assertEquals(2, scalarCount("select count(*) from roles"));

@@ -12,6 +12,7 @@ import java.util.ArrayList;
 import java.util.List;
 import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
 import org.aristonis.diwan.database.exception.DiwanDatabaseException;
+import org.aristonis.diwan.database.testing.spi.TemplateCopies;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -25,7 +26,7 @@ class TemplateCopiesTest {
     void migrateIntoRunsTheMigrationAndClosesTheManager() {
         List<Object> seen = new ArrayList<>();
 
-        TemplateCopies.migrateInto(FakeCopies::manager, folder.resolve("built.db").toString(),
+        TemplateCopies.migrateInto(Fixtures::fileManager, folder.resolve("built.db").toString(),
                 connection -> seen.add(connection.scalar("select 7").orElseThrow()));
 
         assertEquals(1, seen.size());
@@ -36,7 +37,7 @@ class TemplateCopiesTest {
         List<org.aristonis.diwan.database.manager.DatabaseManager> opened = new ArrayList<>();
 
         assertThrows(IllegalArgumentException.class, () -> TemplateCopies.migrateInto(file -> {
-            org.aristonis.diwan.database.manager.DatabaseManager manager = FakeCopies.manager(file);
+            org.aristonis.diwan.database.manager.DatabaseManager manager = Fixtures.fileManager(file);
             opened.add(manager);
             return manager;
         }, folder.resolve("failed.db").toString(), connection -> {
@@ -51,7 +52,7 @@ class TemplateCopiesTest {
     void migrateIntoRefusesANullManager() {
         DiwanDatabaseException error = assertThrows(DiwanDatabaseException.class,
                 () -> TemplateCopies.migrateInto(name -> null, "nowhere", connection -> { }));
-        assertEquals(DiwanDatabaseErrorCode.PER_DATABASE_RETURNED_NULL, error.errorCode());
+        assertEquals(TestingErrorCode.PER_DATABASE_RETURNED_NULL, error.errorCode());
 
         assertTrue(error.getMessage().contains("nowhere"), error.getMessage());
     }

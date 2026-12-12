@@ -37,7 +37,7 @@ final class CreateUsersTable extends Migration {
     @Override public void down(Schema schema) { schema.drop("users"); }
 }
 
-Migrator migrator = manager.migrator("main")
+Migrator migrator = Migrator.of(manager, "main")
         .add(new CreateUsersTable())
         .build();
 migrator.run();
@@ -62,7 +62,7 @@ class CreateUsersTable : Migration() {
     override fun down(schema: Schema) { schema.drop("users") }
 }
 
-val migrator = manager.migrator("main")
+val migrator = Migrator.of(manager, "main")
     .add(CreateUsersTable())
     .build()
 migrator.run()
@@ -72,8 +72,8 @@ migrator.run()
 
 Extend `Seeder` and override `protected void run(SeedContext context)`. Inside, use
 `context.query().table("roles").insertOrIgnore(Map.of("name", "admin"))` and
-`context.call(RolesSeeder::new)`. Run with `manager.seed(DatabaseSeeder::new)` (no transaction by
-default) or `manager.seed(DatabaseSeeder::new, SeedOptions.defaults().inTransaction(true))`.
+`context.call(RolesSeeder::new)`. Run with `Seeding.run(manager, DatabaseSeeder::new)` (no transaction by
+default) or `Seeding.run(manager, DatabaseSeeder::new, SeedOptions.defaults().inTransaction(true))`.
 `callOnce` skips a seeder already run in this run; `callSilent` hides it from the listener.
 
 ## Pitfalls

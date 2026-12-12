@@ -21,6 +21,7 @@ import org.aristonis.diwan.database.Connection;
 import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
 import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.aristonis.diwan.database.migrations.Migration;
+import org.aristonis.diwan.database.migrations.MigrationErrorCode;
 import org.aristonis.diwan.database.migrations.MigrationResult;
 import org.aristonis.diwan.database.migrations.Migrator;
 import org.aristonis.diwan.database.pgsql.fixtures.PostgresServer;
@@ -30,6 +31,8 @@ import org.postgresql.ds.PGSimpleDataSource;
 
 /** Blog-style migrations, as the SQLite sandbox runs them, on PostgreSQL. */
 class PostgresMigratorTest {
+
+    private static final int PG_IDENTIFIER_LIMIT = 63;
 
     static final class Step extends Migration {
         private final String name;
@@ -216,5 +219,20 @@ class PostgresMigratorTest {
         assertTrue(schema.hasColumn("migrations", "group_name"));
         assertTrue(schema.hasIndex("migrations", Arrays.asList("group_name", "batch")));
         assertEquals(1, count(db, "select count(*) from migrations where group_name = 'billing'"));
+    }
+
+    @Test
+    void aPrefixedMigrationsTableNameOf64CharactersIsStillRefused() {
+        Connection db = PostgresServer.newDatabase();
+        String database = String.valueOf(db.scalar("select current_database()").get());
+        String prefix = "p".repeat(PG_IDENTIFIER_LIMIT + 1 - "migrations".length());
+        Connection prefixed = Connection.builder().name("pgsql").tablePrefix(prefix)
+                .dataSource(PostgresServer.dataSource(database)).build();
+        Schema schema = PostgresSchema.of(prefixed);
+
+        DiwanDatabaseException error = assertThrows(DiwanDatabaseException.class,
+                () -> Migrator.builder(schema).build());
+
+        assertEquals(MigrationErrorCode.INVALID_MIGRATIONS_TABLE_NAME, error.errorCode());
     }
 }

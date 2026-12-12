@@ -19,11 +19,11 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import org.aristonis.diwan.database.eloquent.factory.Factory;
-import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
 import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.aristonis.diwan.database.eloquent.exception.EloquentErrorCode;
 
 /** Factory trashed: the deleted-at value on soft-delete models, and the failure on models without soft deletes. */
 class FactoryTrashedTest {
@@ -177,7 +177,7 @@ class FactoryTrashedTest {
         Factory<Note> notes = Factory.of(Note.QUERY.on(fake.db), () -> map("title", "n")).trashed();
 
         DiwanDatabaseException failure = assertThrows(DiwanDatabaseException.class, notes::make);
-        assertEquals(DiwanDatabaseErrorCode.SOFT_DELETES_NOT_ENABLED, failure.errorCode());
+        assertEquals(EloquentErrorCode.SOFT_DELETES_NOT_ENABLED, failure.errorCode());
 
         assertTrue(failure.getMessage().contains("Note"), failure.getMessage());
     }
@@ -188,7 +188,7 @@ class FactoryTrashedTest {
         Factory<Note> notes = Factory.of(Note.QUERY.on(fake.db), () -> map("title", "n")).trashed();
 
         DiwanDatabaseException failure = assertThrows(DiwanDatabaseException.class, notes::create);
-        assertEquals(DiwanDatabaseErrorCode.SOFT_DELETES_NOT_ENABLED, failure.errorCode());
+        assertEquals(EloquentErrorCode.SOFT_DELETES_NOT_ENABLED, failure.errorCode());
 
         assertTrue(failure.getMessage().contains("Note"), failure.getMessage());
         assertTrue(fake.calls.isEmpty());
@@ -200,7 +200,7 @@ class FactoryTrashedTest {
         Factory<Note> notes = Factory.of(Note.QUERY.on(fake.db), () -> map("title", "n")).trashed(MOMENT);
 
         DiwanDatabaseException failure = assertThrows(DiwanDatabaseException.class, notes::raw);
-        assertEquals(DiwanDatabaseErrorCode.SOFT_DELETES_NOT_ENABLED, failure.errorCode());
+        assertEquals(EloquentErrorCode.SOFT_DELETES_NOT_ENABLED, failure.errorCode());
 
         assertTrue(failure.getMessage().contains("Note"), failure.getMessage());
     }
@@ -211,7 +211,7 @@ class FactoryTrashedTest {
         Factory<Note> notes = Factory.of(Note.QUERY.on(fake.db), () -> map("title", "n")).trashed();
 
         DiwanDatabaseException failure = assertThrows(DiwanDatabaseException.class, () -> notes.insert(2));
-        assertEquals(DiwanDatabaseErrorCode.SOFT_DELETES_NOT_ENABLED, failure.errorCode());
+        assertEquals(EloquentErrorCode.SOFT_DELETES_NOT_ENABLED, failure.errorCode());
 
         assertTrue(failure.getMessage().contains("Note"), failure.getMessage());
         assertTrue(fake.calls.isEmpty());

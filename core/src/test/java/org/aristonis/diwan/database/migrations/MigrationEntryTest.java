@@ -3,7 +3,6 @@
 // --- about end ---
 package org.aristonis.diwan.database.migrations;
 
-import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
 import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
@@ -28,10 +27,10 @@ class MigrationEntryTest {
     @Test
     void refusesInvalidNamesAndBatches() {
         assertThrows(NullPointerException.class, () -> new MigrationEntry(null, 1));
-        assertEquals(DiwanDatabaseErrorCode.INVALID_MIGRATION_NAME, assertThrows(DiwanDatabaseException.class, () -> new MigrationEntry("  ", 1)).errorCode());
-        assertEquals(DiwanDatabaseErrorCode.INVALID_MIGRATION_NAME, assertThrows(DiwanDatabaseException.class, () -> new MigrationEntry("a\nb", 1)).errorCode());
-        assertEquals(DiwanDatabaseErrorCode.INVALID_MIGRATION_NAME, assertThrows(DiwanDatabaseException.class, () -> new MigrationEntry(repeat('x', 192), 1)).errorCode());
-        assertEquals(DiwanDatabaseErrorCode.INVALID_BATCH, assertThrows(DiwanDatabaseException.class, () -> new MigrationEntry("a", 0)).errorCode());
+        assertEquals(MigrationErrorCode.INVALID_MIGRATION_NAME, assertThrows(DiwanDatabaseException.class, () -> new MigrationEntry("  ", 1)).errorCode());
+        assertEquals(MigrationErrorCode.INVALID_MIGRATION_NAME, assertThrows(DiwanDatabaseException.class, () -> new MigrationEntry("a\nb", 1)).errorCode());
+        assertEquals(MigrationErrorCode.INVALID_MIGRATION_NAME, assertThrows(DiwanDatabaseException.class, () -> new MigrationEntry(repeat('x', 192), 1)).errorCode());
+        assertEquals(MigrationErrorCode.INVALID_BATCH, assertThrows(DiwanDatabaseException.class, () -> new MigrationEntry("a", 0)).errorCode());
         assertEquals(191, new MigrationEntry(repeat('x', 191), 1).name().length());
     }
 

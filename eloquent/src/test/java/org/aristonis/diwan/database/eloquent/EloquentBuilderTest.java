@@ -32,6 +32,7 @@ import org.aristonis.diwan.database.query.LockWait;
 import org.aristonis.diwan.database.query.QueryCursor;
 import org.aristonis.diwan.database.query.internal.MappingCursor;
 import org.junit.jupiter.api.Test;
+import org.aristonis.diwan.database.eloquent.exception.EloquentErrorCode;
 
 class EloquentBuilderTest {
 
@@ -399,7 +400,7 @@ class EloquentBuilderTest {
         Object ids = Arrays.asList(1, 2);
 
         DiwanDatabaseException e = assertThrows(DiwanDatabaseException.class, () -> users.query().find(ids));
-        assertEquals(DiwanDatabaseErrorCode.SINGLE_KEY_REQUIRED, e.errorCode());
+        assertEquals(EloquentErrorCode.SINGLE_KEY_REQUIRED, e.errorCode());
 
         assertTrue(e.getMessage().contains("findMany"));
         assertTrue(fake.calls.isEmpty());

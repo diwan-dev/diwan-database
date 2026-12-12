@@ -6,8 +6,8 @@ package org.aristonis.diwan.database.eloquent.casts;
 import org.aristonis.diwan.database.eloquent.Model;
 import org.aristonis.diwan.database.eloquent.exception.InvalidCastException;
 import org.aristonis.diwan.database.eloquent.exception.internal.CastErrors;
-import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
 import org.aristonis.diwan.database.exception.DiwanDatabaseException;
+import org.aristonis.diwan.database.eloquent.exception.EloquentErrorCode;
 
 /**
  * Checks shared by the casts that call a model-supplied hook: the missing-hook error, the
@@ -66,7 +66,7 @@ final class CastHooks {
      */
     static <R> R requireResult(R result, Model model, String key, String who, String castName) {
         if (result == null) {
-            throw new InvalidCastException(DiwanDatabaseErrorCode.CAST_FAILED, JsonCasts.modelClass(model), key,
+            throw new InvalidCastException(EloquentErrorCode.CAST_FAILED, JsonCasts.modelClass(model), key,
                     castName, who + " returned null", null);
         }
         return result;
@@ -86,10 +86,10 @@ final class CastHooks {
         try {
             return JsonCasts.textOf(raw);
         } catch (DiwanDatabaseException e) {
-            if (e.errorCode() != DiwanDatabaseErrorCode.VALUE_NOT_CONVERTIBLE) {
+            if (e.errorCode() != EloquentErrorCode.VALUE_NOT_CONVERTIBLE) {
                 throw e;
             }
-            throw new InvalidCastException(DiwanDatabaseErrorCode.CAST_DATA_UNREADABLE, JsonCasts.modelClass(model), key,
+            throw new InvalidCastException(EloquentErrorCode.CAST_DATA_UNREADABLE, JsonCasts.modelClass(model), key,
                     castName, e);
         }
     }

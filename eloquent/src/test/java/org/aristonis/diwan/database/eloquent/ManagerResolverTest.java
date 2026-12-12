@@ -15,19 +15,19 @@ import javax.sql.DataSource;
 import org.aristonis.diwan.database.Connection;
 import org.aristonis.diwan.database.eloquent.TestModels.Person;
 import org.aristonis.diwan.database.eloquent.TestModels.User;
-import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
 import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.aristonis.diwan.database.manager.ConnectionConfig;
 import org.aristonis.diwan.database.manager.Connector;
 import org.aristonis.diwan.database.manager.DatabaseConfig;
 import org.aristonis.diwan.database.manager.DatabaseManager;
-import org.aristonis.diwan.database.migrations.MigrationLock;
+import org.aristonis.diwan.database.manager.MigrationLock;
 import org.aristonis.diwan.database.query.QueryFactory;
 import org.aristonis.diwan.database.schema.Schema;
-import org.aristonis.diwan.database.sqlite.SQLiteConnector;
+import org.aristonis.diwan.database.sqlite.jdbc.SQLiteConnector;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.aristonis.diwan.database.eloquent.exception.EloquentErrorCode;
 
 /** A resolver backed by a manager builds each connection when a model first reaches it. */
 class ManagerResolverTest {
@@ -147,10 +147,10 @@ class ManagerResolverTest {
 
         DiwanDatabaseException register = assertThrows(DiwanDatabaseException.class,
                 () -> resolver.register("x", manager.query("main")));
-        assertEquals(DiwanDatabaseErrorCode.RESOLVER_READ_ONLY, register.errorCode());
+        assertEquals(EloquentErrorCode.RESOLVER_READ_ONLY, register.errorCode());
         DiwanDatabaseException setDefault = assertThrows(DiwanDatabaseException.class,
                 () -> resolver.setDefaultConnection("x"));
-        assertEquals(DiwanDatabaseErrorCode.RESOLVER_READ_ONLY, setDefault.errorCode());
+        assertEquals(EloquentErrorCode.RESOLVER_READ_ONLY, setDefault.errorCode());
 
         assertTrue(register.getMessage().contains("DatabaseManager"), register.getMessage());
         assertTrue(setDefault.getMessage().contains("DatabaseManager"), setDefault.getMessage());

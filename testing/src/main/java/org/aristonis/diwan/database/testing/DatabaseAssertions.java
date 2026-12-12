@@ -13,6 +13,7 @@ import org.aristonis.diwan.database.eloquent.Model;
 import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.aristonis.diwan.database.exception.internal.QueryErrors;
 import org.aristonis.diwan.database.query.QueryFactory;
+import org.aristonis.diwan.database.testing.internal.TestingErrors;
 
 /**
  * Assertions on the rows of a database.

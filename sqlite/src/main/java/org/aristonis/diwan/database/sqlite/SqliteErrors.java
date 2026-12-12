@@ -10,6 +10,8 @@ package org.aristonis.diwan.database.sqlite;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import org.aristonis.diwan.contracts.error.ErrorCode;
+import org.aristonis.diwan.database.Internal;
 import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
 import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 
@@ -18,24 +20,27 @@ import org.aristonis.diwan.database.exception.DiwanDatabaseException;
  * existing table.
  *
  * <p>Each method returns the error so the caller writes {@code throw SqliteErrors.x(...)}.
+ *
+ * @apiNote Internal: for drivers in this library.
  */
-final class SqliteErrors {
+@Internal
+public final class SqliteErrors {
 
     private SqliteErrors() {
     }
 
-    private static DiwanDatabaseException plain(DiwanDatabaseErrorCode code, String message) {
+    private static DiwanDatabaseException plain(ErrorCode code, String message) {
         return DiwanDatabaseException.of(code, message, Collections.<String, Object>emptyMap());
     }
 
-    private static DiwanDatabaseException forTable(DiwanDatabaseErrorCode code, String message, String table) {
+    private static DiwanDatabaseException forTable(ErrorCode code, String message, String table) {
         Map<String, Object> context = new LinkedHashMap<>();
         context.put("table", table);
         return DiwanDatabaseException.of(code, message, context);
     }
 
     private static DiwanDatabaseException forColumn(
-            DiwanDatabaseErrorCode code, String message, String table, String column) {
+            ErrorCode code, String message, String table, String column) {
         Map<String, Object> context = new LinkedHashMap<>();
         context.put("table", table);
         context.put("column", column);
@@ -49,7 +54,7 @@ final class SqliteErrors {
      * @return the error, ready to throw
      */
     static DiwanDatabaseException inMemoryDatabaseHasNoFile(String message) {
-        return plain(DiwanDatabaseErrorCode.IN_MEMORY_DATABASE_HAS_NO_FILE, message);
+        return plain(SqliteErrorCode.IN_MEMORY_DATABASE_HAS_NO_FILE, message);
     }
 
     /**
@@ -59,7 +64,7 @@ final class SqliteErrors {
      * @return the error, ready to throw
      */
     static DiwanDatabaseException templateFileNotFound(String message) {
-        return plain(DiwanDatabaseErrorCode.TEMPLATE_FILE_NOT_FOUND, message);
+        return plain(SqliteErrorCode.TEMPLATE_FILE_NOT_FOUND, message);
     }
 
     /**
@@ -71,7 +76,7 @@ final class SqliteErrors {
      */
     static DiwanDatabaseException invalidFilePath(String message, Throwable cause) {
         return DiwanDatabaseException.of(
-                DiwanDatabaseErrorCode.INVALID_FILE_PATH, message, Collections.<String, Object>emptyMap(), cause);
+                SqliteErrorCode.INVALID_FILE_PATH, message, Collections.<String, Object>emptyMap(), cause);
     }
 
     /**
@@ -253,7 +258,7 @@ final class SqliteErrors {
      * @return the error, ready to throw
      */
     static DiwanDatabaseException malformedTableDefinition(String message) {
-        return plain(DiwanDatabaseErrorCode.MALFORMED_TABLE_DEFINITION, message);
+        return plain(SqliteErrorCode.MALFORMED_TABLE_DEFINITION, message);
     }
 
     /**
@@ -262,7 +267,7 @@ final class SqliteErrors {
      * @param message the description of the problem
      * @return the error, ready to throw
      */
-    static DiwanDatabaseException invalidTimeout(String message) {
+    public static DiwanDatabaseException invalidTimeout(String message) {
         return plain(DiwanDatabaseErrorCode.INVALID_TIMEOUT, message);
     }
 }

@@ -22,12 +22,12 @@ import java.util.concurrent.atomic.AtomicInteger;
 import org.aristonis.diwan.database.Connection;
 import org.aristonis.diwan.database.LoggedQuery;
 import org.aristonis.diwan.database.eloquent.exception.ModelNotFoundException;
-import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
 import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.aristonis.diwan.database.query.QueryFactory;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.aristonis.diwan.database.eloquent.exception.EloquentErrorCode;
 
 /**
  * Writes of a composite-key model against a real database. A subclass supplies the connection;
@@ -291,7 +291,7 @@ abstract class CompositeKeyPersistenceContract {
         connection.events().flushQueryLog();
 
         DiwanDatabaseException thrown = assertThrows(DiwanDatabaseException.class, partial::delete);
-        assertEquals(DiwanDatabaseErrorCode.COMPOSITE_KEY_VALUE_MISSING, thrown.errorCode());
+        assertEquals(EloquentErrorCode.COMPOSITE_KEY_VALUE_MISSING, thrown.errorCode());
 
         assertTrue(thrown.getMessage().contains(Level.class.getName()));
         assertTrue(thrown.getMessage().contains("[b]"));

@@ -21,7 +21,10 @@ import java.util.stream.Stream;
 import org.aristonis.diwan.contracts.error.DiwanException;
 import org.junit.jupiter.api.Test;
 
-/** Every core exception lives in this package, and every one shares a Diwan root. */
+/**
+ * Every core exception lives in this package, except the migrations area's own, and every one
+ * shares a Diwan root.
+ */
 class ExceptionLayoutTest {
 
     private static final Path MAIN = Paths.get("src/main/java");
@@ -34,6 +37,8 @@ class ExceptionLayoutTest {
             List<String> outside = files
                     .filter(p -> p.getFileName().toString().endsWith("Exception.java"))
                     .filter(p -> !p.getParent().endsWith(Paths.get("database", "exception")))
+                    // Migrations keep their own exceptions beside them, so the area can leave core whole.
+                    .filter(p -> !p.getParent().endsWith(Paths.get("database", "migrations")))
                     .map(Path::toString)
                     .collect(Collectors.toList());
             assertEquals(new ArrayList<String>(), outside);

@@ -16,11 +16,11 @@ import org.aristonis.diwan.database.eloquent.ModelCollection;
 import org.aristonis.diwan.database.eloquent.page.ModelPage;
 import org.aristonis.diwan.database.eloquent.relations.ThroughModels.Country;
 import org.aristonis.diwan.database.eloquent.relations.ThroughModels.Post;
-import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.aristonis.diwan.database.exception.DiwanDatabaseException;
+import org.aristonis.diwan.database.eloquent.exception.EloquentErrorCode;
 
 /**
  * The offset pages and cursor pages of a hasManyThrough relation. The total counts the joined rows, a
@@ -79,7 +79,7 @@ class ThroughPageTest {
     void cursorPaginateRefusesThroughTableOrder() {
         HasManyThrough<Post> posts = postsOf(1).orderBy("users.name");
 
-        DiwanDatabaseException failure = assertCode(DiwanDatabaseErrorCode.UNSUPPORTED_CURSOR_ORDER, () -> posts.cursorPaginate());
+        DiwanDatabaseException failure = assertCode(EloquentErrorCode.UNSUPPORTED_CURSOR_ORDER, () -> posts.cursorPaginate());
 
         assertTrue(failure.getMessage().contains("[users.name]"), failure.getMessage());
         assertEquals(Collections.emptyList(), db.log.sql());
@@ -89,7 +89,7 @@ class ThroughPageTest {
     void cursorPaginateRefusesUnqualifiedOrder() {
         HasManyThrough<Post> posts = postsOf(1).orderBy("title");
 
-        DiwanDatabaseException failure = assertCode(DiwanDatabaseErrorCode.UNSUPPORTED_CURSOR_ORDER, () -> posts.cursorPaginate(2));
+        DiwanDatabaseException failure = assertCode(EloquentErrorCode.UNSUPPORTED_CURSOR_ORDER, () -> posts.cursorPaginate(2));
 
         assertTrue(failure.getMessage().contains("[title]"), failure.getMessage());
         assertEquals(Collections.emptyList(), db.log.sql());

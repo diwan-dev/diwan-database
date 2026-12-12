@@ -1,6 +1,6 @@
 // Combined API reference for every module, built in classpath mode so the packages of the
 // modules are grouped on one site. Output: build/api (see scripts/publish-api.sh).
-val apiModules = listOf("core", "sqlite", "pgsql", "eloquent", "android", "testing")
+val apiModules = listOf("core", "sqlite", "sqlite-jdbc", "pgsql", "eloquent", "android", "testing")
 val apiBase = "org.aristonis.diwan.database"
 
 // A source path holding a module-info.java switches javac to module mode, which hides the class
@@ -104,7 +104,7 @@ tasks.register("codeSize") {
 // The checker writes the marker only on success, so a clean tree is up to date on the next run.
 val aboutJava = System.getProperty("java.home") + "/bin/java"
 val aboutRoot = rootDir
-val aboutDirs = listOf("core", "eloquent", "sqlite", "pgsql", "testing", "android")
+val aboutDirs = listOf("core", "eloquent", "sqlite", "sqlite-jdbc", "pgsql", "testing", "android")
     .flatMap { module ->
         File(aboutRoot, "$module/src").listFiles().orEmpty()
             .map { File(it, "java") }
@@ -138,7 +138,7 @@ tasks.register<Exec>("aboutHeadersSelfTest") {
 
 // Compile classpath, not runtime: the testing module's JUnit API is compile-only, and the API
 // listing in scripts/api-diff.sh must load the exact versions the build uses.
-listOf("core", "sqlite", "pgsql", "eloquent", "testing").forEach { name ->
+listOf("core", "sqlite", "sqlite-jdbc", "pgsql", "eloquent", "testing").forEach { name ->
     project(":$name").tasks.register("apiClasspath") {
         description = "Prints this module's compile classpath."
         val classpath = project(":$name").configurations.getByName("compileClasspath")

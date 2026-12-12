@@ -23,9 +23,11 @@ import org.aristonis.diwan.database.driver.ConstraintDetails;
 import org.aristonis.diwan.database.driver.DataReason;
 import org.aristonis.diwan.database.driver.DriverFailureKind;
 import org.aristonis.diwan.database.driver.DriverFailureMessages;
-import org.aristonis.diwan.database.driver.SqliteResultCodes;
 import org.aristonis.diwan.database.exception.DiwanError;
 import org.aristonis.diwan.database.exception.DriverException;
+import org.aristonis.diwan.database.sqlite.SqliteCodeNames;
+import org.aristonis.diwan.database.sqlite.SqliteConstraintText;
+import org.aristonis.diwan.database.sqlite.SqliteResultCodes;
 
 /** Turns Android's SQLite exceptions into driver failures, the way the JDBC driver does for SQLite. */
 final class AndroidSqliteFailures {
@@ -67,8 +69,8 @@ final class AndroidSqliteFailures {
         accessDeniedKinds(failure, code, kinds);
         ioErrorKinds(failure, code, kinds);
         corruptionKinds(failure, code, kinds);
-        String codeName = DriverFailureMessages.sqliteCodeName(code).orElse(null);
-        ConstraintDetails details = ConstraintDetails.sqlite(hasDetailKind(kinds) ? text : null);
+        String codeName = SqliteCodeNames.codeName(code).orElse(null);
+        ConstraintDetails details = SqliteConstraintText.details(hasDetailKind(kinds) ? text : null);
         DiwanError error = DiwanError.of(kinds, details.key().orElse(null), details.table().orElse(null),
                 details.columns());
         DriverException translated = new DriverException(
@@ -215,7 +217,7 @@ final class AndroidSqliteFailures {
     }
 
     private static boolean startsWith(String text, String marker) {
-        return ConstraintDetails.sqliteMessageStartsWith(text, marker);
+        return SqliteConstraintText.startsWith(text, marker);
     }
 
     private static boolean isUniqueText(String text) {

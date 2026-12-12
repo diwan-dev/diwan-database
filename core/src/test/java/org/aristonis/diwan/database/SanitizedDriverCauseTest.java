@@ -178,6 +178,24 @@ class SanitizedDriverCauseTest {
     }
 
     @Test
+    void copiesAPlainRuntimeCauseUnderADriverFailureKeepingOnlyItsClassName() {
+        RuntimeException plain = new RuntimeException("select secret");
+        FakeDriver driver = new FakeDriver().failsOn(SQL, driverFailure(plain));
+
+        QueryException error = assertThrows(QueryException.class,
+                () -> connection(driver, true).insert(SQL, SECRET));
+
+        Throwable copy = error.getCause().getCause();
+        assertNotNull(copy);
+        assertInstanceOf(SQLException.class, copy);
+        assertEquals(RuntimeException.class.getName(), copy.getMessage());
+        for (Throwable link = error; link != null; link = link.getCause()) {
+            assertFalse(String.valueOf(link.getMessage()).contains("select secret"));
+        }
+        assertFalse(printed(error).contains("select secret"));
+    }
+
+    @Test
     void replacesRawDriverExceptionsAttachedAsSuppressed() {
         DriverException failure = driverFailure(raw);
         failure.addSuppressed(new SQLException("suppressed: " + DATABASE_TEXT, STATE, VENDOR_CODE));

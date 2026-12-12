@@ -4,11 +4,11 @@
 package org.aristonis.diwan.database.eloquent.json;
 
 import org.aristonis.diwan.database.eloquent.exception.JsonException;
-import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
 import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.util.List;
 import java.util.Map;
+import org.aristonis.diwan.database.eloquent.exception.EloquentErrorCode;
 
 /**
  * Compact JSON writer. {@code /} is not escaped; quote, backslash, control characters and U+2028/U+2029
@@ -59,7 +59,7 @@ final class JsonWriter {
         boolean isFirst = true;
         for (Map.Entry<?, ?> entry : map.entrySet()) {
             if (!(entry.getKey() instanceof String)) {
-                throw new JsonException(DiwanDatabaseErrorCode.JSON_ENCODE_FAILED, "Object keys must be strings, got "
+                throw new JsonException(EloquentErrorCode.JSON_ENCODE_FAILED, "Object keys must be strings, got "
                         + (entry.getKey() == null ? "null" : entry.getKey().getClass().getName()));
             }
             if (!isFirst) {
@@ -89,7 +89,7 @@ final class JsonWriter {
     // the stack runs out — no identity set is needed to detect it.
     private static void checkDepth(int depth) {
         if (depth > JsonParser.MAX_DEPTH) {
-            throw new JsonException(DiwanDatabaseErrorCode.JSON_ENCODE_FAILED,
+            throw new JsonException(EloquentErrorCode.JSON_ENCODE_FAILED,
                     "Nesting deeper than " + JsonParser.MAX_DEPTH + " levels (cyclic structure?)");
         }
     }
@@ -103,7 +103,7 @@ final class JsonWriter {
         } else if (number instanceof Double || number instanceof Float) {
             double d = number.doubleValue();
             if (Double.isNaN(d) || Double.isInfinite(d)) {
-                throw new JsonException(DiwanDatabaseErrorCode.JSON_ENCODE_FAILED,
+                throw new JsonException(EloquentErrorCode.JSON_ENCODE_FAILED,
                         "Non-finite " + number.getClass().getName() + " cannot be encoded");
             }
             out.append(number.toString());
@@ -143,7 +143,7 @@ final class JsonWriter {
     }
 
     private static JsonException unsupported(Object value) {
-        return new JsonException(DiwanDatabaseErrorCode.JSON_ENCODE_FAILED,
+        return new JsonException(EloquentErrorCode.JSON_ENCODE_FAILED,
                 "Unsupported type " + value.getClass().getName());
     }
 }

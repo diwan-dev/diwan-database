@@ -23,7 +23,6 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import org.aristonis.diwan.database.Connection;
-import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
 import org.aristonis.diwan.database.exception.QueryException;
 import org.aristonis.diwan.database.eloquent.relations.BtmWriteModels.TsRole;
 import org.aristonis.diwan.database.eloquent.relations.BtmWriteModels.TsUser;
@@ -35,6 +34,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.aristonis.diwan.database.eloquent.exception.EloquentErrorCode;
 
 /**
  * The sync family of a belongsToMany relation: which ids are detached, attached and updated, how
@@ -218,7 +218,7 @@ class BelongsToManySyncTest {
         BelongsToMany<TsRole> roles = rolesOf(RACER_USER);
 
         // Act and Assert
-        assertCode(DiwanDatabaseErrorCode.INVALID_PIVOT_COLUMN, () -> roles.sync(ids));
+        assertCode(EloquentErrorCode.INVALID_PIVOT_COLUMN, () -> roles.sync(ids));
         assertTrue(linkedRoles(db.real, RACER_USER).isEmpty());
     }
 

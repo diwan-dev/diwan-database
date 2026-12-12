@@ -6,9 +6,11 @@ package org.aristonis.diwan.database.pgsql;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.lang.reflect.Proxy;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
@@ -16,12 +18,17 @@ import java.util.Map;
 import java.util.concurrent.TimeUnit;
 import javax.sql.DataSource;
 import org.aristonis.diwan.database.Connection;
+import org.aristonis.diwan.database.driver.DriverFailureKind;
 import org.aristonis.diwan.database.exception.DatabaseConfigException;
 import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
 import org.aristonis.diwan.database.exception.DiwanDatabaseException;
+import org.aristonis.diwan.database.exception.DriverException;
+import org.aristonis.diwan.database.exception.QueryException;
 import org.aristonis.diwan.database.manager.ConnectionConfig;
 import org.aristonis.diwan.database.manager.DatabaseConfig;
 import org.aristonis.diwan.database.manager.DatabaseManager;
+import org.aristonis.diwan.database.seeding.Seeding;
+import org.aristonis.diwan.database.migrations.Migrator;
 import org.aristonis.diwan.database.migrations.Migration;
 import org.aristonis.diwan.database.pgsql.fixtures.PostgresServer;
 import org.aristonis.diwan.database.schema.Schema;
@@ -176,8 +183,8 @@ class PostgresConnectorTest {
 
         try (DatabaseManager manager = DatabaseManager.builder().config(all).connector(new PostgresConnector())
                 .build()) {
-            manager.migrator("main").add(users()).build().run();
-            manager.seed(() -> seeder("Ann", "Bob"));
+            Migrator.of(manager, "main").add(users()).build().run();
+            Seeding.run(manager, () -> seeder("Ann", "Bob"));
 
             assertEquals(2, manager.query().table("users").count());
         }
@@ -191,7 +198,7 @@ class PostgresConnectorTest {
 
         try (DatabaseManager manager = DatabaseManager.builder().config(all).connector(new PostgresConnector())
                 .dataSource("main", () -> source).build()) {
-            manager.migrator("main").add(users()).build().run();
+            Migrator.of(manager, "main").add(users()).build().run();
 
             assertTrue(manager.schema().hasTable("users"));
         }
@@ -212,6 +219,31 @@ class PostgresConnectorTest {
         Connection db = live(PostgresServer.newDatabaseName(), "timezone", "UTC");
 
         assertEquals("UTC", db.scalar("show timezone").get());
+    }
+
+    @Test
+    void aConnectionBuiltByTheConnectorUsesThePostgresDialect() {
+        Connection db = live(PostgresServer.newDatabaseName());
+
+        assertEquals("postgresql", db.getDriverInfo().dialect());
+    }
+
+    @Test
+    void aFirstAcquireThatFailsWithCannotConnectNowIsALostConnection() {
+        DataSource starting = (DataSource) Proxy.newProxyInstance(PostgresConnectorTest.class.getClassLoader(),
+                new Class<?>[] {DataSource.class}, (proxy, method, args) -> {
+                    if (method.getName().equals("getConnection")) {
+                        throw new SQLException("the database system is starting up", "57P03");
+                    }
+                    return null;
+                });
+        Connection db = new PostgresConnector().connect(pg().build(), starting);
+
+        QueryException thrown = assertThrows(QueryException.class, db::getDriverInfo);
+
+        DriverException failure = assertInstanceOf(DriverException.class, thrown.getCause());
+        assertTrue(failure.kinds().contains(DriverFailureKind.CONNECTION_LOST), failure.kinds().toString());
+        assertFalse(failure.isConcurrencyFailure());
     }
 
     @Test

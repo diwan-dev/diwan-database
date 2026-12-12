@@ -16,10 +16,10 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
 import java.util.regex.Pattern;
-import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
 import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.aristonis.diwan.database.migrations.Migration;
 import org.aristonis.diwan.database.schema.Schema;
+import org.aristonis.diwan.database.testing.spi.TemplateName;
 import org.junit.jupiter.api.Test;
 
 /** Names of the template-mode databases: stable per migration list, safe as identifiers, short. */
@@ -130,13 +130,13 @@ class TemplateNameTest {
     void aMalformedRunIdIsRefused() {
         TemplateName name = TemplateName.of(Fixtures.base());
 
-        assertEquals(DiwanDatabaseErrorCode.INVALID_RUN_ID,
+        assertEquals(TestingErrorCode.INVALID_RUN_ID,
                 assertThrows(DiwanDatabaseException.class, () -> name.building("short")).errorCode());
-        assertEquals(DiwanDatabaseErrorCode.INVALID_RUN_ID,
+        assertEquals(TestingErrorCode.INVALID_RUN_ID,
                 assertThrows(DiwanDatabaseException.class, () -> name.copy("UPPER1", 1)).errorCode());
-        assertEquals(DiwanDatabaseErrorCode.INVALID_RUN_ID,
+        assertEquals(TestingErrorCode.INVALID_RUN_ID,
                 assertThrows(DiwanDatabaseException.class, () -> name.copy("a\";--x", 1)).errorCode());
-        assertEquals(DiwanDatabaseErrorCode.INVALID_RUN_ID,
+        assertEquals(TestingErrorCode.INVALID_RUN_ID,
                 assertThrows(DiwanDatabaseException.class, () -> TemplateName.runKey("a1b2")).errorCode());
     }
 
@@ -144,7 +144,7 @@ class TemplateNameTest {
     void aNegativeCopyNumberIsRefused() {
         TemplateName name = TemplateName.of(Fixtures.base());
 
-        assertEquals(DiwanDatabaseErrorCode.INVALID_COPY_NUMBER,
+        assertEquals(TestingErrorCode.INVALID_COPY_NUMBER,
                 assertThrows(DiwanDatabaseException.class, () -> name.copy(RUN, -1)).errorCode());
     }
 

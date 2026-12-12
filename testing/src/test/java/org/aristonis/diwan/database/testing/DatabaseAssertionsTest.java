@@ -159,7 +159,7 @@ class DatabaseAssertionsTest {
         assertThrows(NullPointerException.class, () -> assertions.assertHas(null, Map.of("a", 1)));
         assertEquals(DiwanDatabaseErrorCode.INVALID_TABLE_NAME,
                 assertThrows(DiwanDatabaseException.class, () -> assertions.assertHas(" ", Map.of("a", 1))).errorCode());
-        assertEquals(DiwanDatabaseErrorCode.EMPTY_COMPARISON_VALUES,
+        assertEquals(TestingErrorCode.EMPTY_COMPARISON_VALUES,
                 assertThrows(DiwanDatabaseException.class,
                         () -> assertions.assertHas("users", Collections.emptyMap())).errorCode());
         assertThrows(NullPointerException.class, () -> assertions.assertHas("users", null));

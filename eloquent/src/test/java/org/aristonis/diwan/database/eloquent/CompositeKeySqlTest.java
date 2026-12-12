@@ -13,12 +13,12 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.function.Consumer;
-import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
 import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.aristonis.diwan.database.pgsql.PostgresQuery;
 import org.aristonis.diwan.database.query.QueryFactory;
 import org.aristonis.diwan.database.sqlite.SQLiteQuery;
 import org.junit.jupiter.api.Test;
+import org.aristonis.diwan.database.eloquent.exception.EloquentErrorCode;
 
 /** The SQL text, bindings and query counts of composite-key finders on the SQLite and PostgreSQL grammars. */
 class CompositeKeySqlTest {
@@ -224,7 +224,7 @@ class CompositeKeySqlTest {
 
         DiwanDatabaseException refused = assertThrows(DiwanDatabaseException.class,
                 () -> query.whereKey(keys(451)));
-        assertEquals(DiwanDatabaseErrorCode.QUERY_BINDING_LIMIT_EXCEEDED, refused.errorCode());
+        assertEquals(EloquentErrorCode.QUERY_BINDING_LIMIT_EXCEEDED, refused.errorCode());
 
         assertEquals("diwan.database.QUERY_BINDING_LIMIT_EXCEEDED: whereKey needs 902 bindings, over the limit of 900 per query;"
                 + " use findMany or destroy, which split the keys", refused.getMessage());

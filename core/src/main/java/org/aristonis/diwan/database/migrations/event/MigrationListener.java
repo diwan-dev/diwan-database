@@ -4,7 +4,7 @@
 // --- about end ---
 package org.aristonis.diwan.database.migrations.event;
 
-import org.aristonis.diwan.database.exception.MigrationFailedException;
+import org.aristonis.diwan.database.migrations.MigrationFailedException;
 import org.aristonis.diwan.database.migrations.Migrator;
 
 /**

@@ -106,7 +106,17 @@ class UpperCaseDriverTest {
 
     private static MigrationRepository repository(List<Map<String, Object>> rows) {
         Connection db = Connection.builder().name("scripted").driver(new ScriptedDriver(rows)).build();
-        return new DatabaseMigrationRepository(Schema.of(db, new SchemaGrammar() { }));
+        return new DatabaseMigrationRepository(Schema.of(db, new SchemaGrammar() {
+            @Override
+            public int maxIdentifierLength() {
+                return 63;
+            }
+
+            @Override
+            public int identifierLength(String name) {
+                return name.length();
+            }
+        }));
     }
 
     @Test
@@ -120,7 +130,7 @@ class UpperCaseDriverTest {
 
     @Test
     void unreadableValuesFailWithAClearError() {
-        assertEquals(DiwanDatabaseErrorCode.MIGRATIONS_TABLE_UNREADABLE, assertThrows(DiwanDatabaseException.class, () -> repository(Collections.singletonList(row(null, 1))).getRan()).errorCode());
+        assertEquals(MigrationErrorCode.MIGRATIONS_TABLE_UNREADABLE, assertThrows(DiwanDatabaseException.class, () -> repository(Collections.singletonList(row(null, 1))).getRan()).errorCode());
         assertEquals(DiwanDatabaseErrorCode.UNEXPECTED_DRIVER_RESULT, assertThrows(DiwanDatabaseException.class, () -> repository(Collections.singletonList(row("a", "x"))).getLast()).errorCode());
         assertEquals(DiwanDatabaseErrorCode.UNEXPECTED_DRIVER_RESULT, assertThrows(DiwanDatabaseException.class,
                 () -> repository(Collections.singletonList(row("a", new Object()))).getLast()).errorCode());

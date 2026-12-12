@@ -9,7 +9,6 @@ import org.aristonis.diwan.database.eloquent.exception.InvalidRelationException;
 import org.aristonis.diwan.database.eloquent.exception.LazyLoadingViolationException;
 import org.aristonis.diwan.database.eloquent.exception.RelationNotFoundException;
 import org.aristonis.diwan.database.eloquent.exception.UnregisteredModelException;
-import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
 import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
@@ -26,6 +25,7 @@ import java.util.Map;
 import org.aristonis.diwan.contracts.error.ErrorKind;
 import org.aristonis.diwan.database.eloquent.Model;
 import org.junit.jupiter.api.Test;
+import org.aristonis.diwan.database.eloquent.exception.EloquentErrorCode;
 
 class RelationMapTest {
 
@@ -65,7 +65,7 @@ class RelationMapTest {
 
         DiwanDatabaseException e = assertThrows(DiwanDatabaseException.class, () -> map.add("owner", none()));
 
-        assertEquals(DiwanDatabaseErrorCode.DUPLICATE_RELATION, e.errorCode());
+        assertEquals(EloquentErrorCode.DUPLICATE_RELATION, e.errorCode());
         assertTrue(e.getMessage().contains("[owner]"));
         assertEquals(Collections.singletonList("owner"), map.names());
     }
@@ -192,7 +192,7 @@ class RelationMapTest {
     void relationNotFoundCarriesItsCodeKindAndContext() {
         RelationNotFoundException e = new RelationNotFoundException(Dog.class, "x", Collections.emptyList());
 
-        assertEquals(DiwanDatabaseErrorCode.RELATION_NOT_FOUND, e.errorCode());
+        assertEquals(EloquentErrorCode.RELATION_NOT_FOUND, e.errorCode());
         assertEquals(ErrorKind.USAGE, e.errorCode().kind());
         assertEquals(expected("model", Dog.class.getName(), "relation", "x"), e.context());
     }
@@ -201,7 +201,7 @@ class RelationMapTest {
     void invalidRelationCarriesItsCodeKindAndContext() {
         InvalidRelationException e = new InvalidRelationException(Dog.class, "owner", "bad");
 
-        assertEquals(DiwanDatabaseErrorCode.INVALID_RELATION, e.errorCode());
+        assertEquals(EloquentErrorCode.INVALID_RELATION, e.errorCode());
         assertEquals(ErrorKind.USAGE, e.errorCode().kind());
         assertEquals(expected("model", Dog.class.getName()), e.context());
     }
@@ -212,7 +212,7 @@ class RelationMapTest {
         InvalidRelationException again = new InvalidRelationException(e);
 
         assertEquals(expected("model", Dog.class.getName()), e.context());
-        assertEquals(DiwanDatabaseErrorCode.INVALID_RELATION, again.errorCode());
+        assertEquals(EloquentErrorCode.INVALID_RELATION, again.errorCode());
         assertEquals(expected("model", Dog.class.getName()), again.context());
     }
 
@@ -220,7 +220,7 @@ class RelationMapTest {
     void unregisteredModelCarriesItsCodeKindAndContext() {
         UnregisteredModelException e = new UnregisteredModelException(Dog.class);
 
-        assertEquals(DiwanDatabaseErrorCode.MODEL_NOT_REGISTERED, e.errorCode());
+        assertEquals(EloquentErrorCode.MODEL_NOT_REGISTERED, e.errorCode());
         assertEquals(ErrorKind.USAGE, e.errorCode().kind());
         assertEquals(expected("model", Dog.class.getName()), e.context());
     }
@@ -229,7 +229,7 @@ class RelationMapTest {
     void lazyLoadingViolationCarriesItsCodeKindAndContext() {
         LazyLoadingViolationException e = new LazyLoadingViolationException(Dog.class, "owner");
 
-        assertEquals(DiwanDatabaseErrorCode.LAZY_LOADING_VIOLATION, e.errorCode());
+        assertEquals(EloquentErrorCode.LAZY_LOADING_VIOLATION, e.errorCode());
         assertEquals(ErrorKind.USAGE, e.errorCode().kind());
         assertEquals(expected("model", Dog.class.getName(), "relation", "owner"), e.context());
     }
@@ -238,7 +238,7 @@ class RelationMapTest {
     void classMorphViolationCarriesItsCodeKindAndContext() {
         ClassMorphViolationException e = new ClassMorphViolationException("no.such.Thing");
 
-        assertEquals(DiwanDatabaseErrorCode.MORPH_NOT_MAPPED, e.errorCode());
+        assertEquals(EloquentErrorCode.MORPH_NOT_MAPPED, e.errorCode());
         assertEquals(ErrorKind.CONFIG, e.errorCode().kind());
         assertEquals(expected("model", "no.such.Thing"), e.context());
     }

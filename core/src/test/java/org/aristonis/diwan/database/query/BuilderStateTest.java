@@ -61,20 +61,22 @@ class BuilderStateTest {
     }
 
     @Test
-    void unknownOperatorBecomesTheValueWithEquals() {
-        Builder query = db().table("t").where("a", "badop", null);
+    void unknownOperatorIsRefusedAndNothingIsAdded() {
+        Builder query = db().table("t");
 
-        Where.Basic where = assertInstanceOf(Where.Basic.class, query.getWheres().get(0));
-        assertEquals("=", where.operator());
-        assertEquals(List.of("badop"), query.getBindings());
+        assertCode(DiwanDatabaseErrorCode.INVALID_WHERE_OPERATOR, () -> query.where("a", "badop", null));
+        assertCode(DiwanDatabaseErrorCode.INVALID_WHERE_OPERATOR, () -> query.where("a", "badop", 1));
+        assertTrue(query.getWheres().isEmpty());
+        assertTrue(query.getBindings().isEmpty());
     }
 
     @Test
-    void operatorInjectionIsBoundNotWritten() {
-        Builder query = db().table("t").where("a", "= 1 or 1 =", 1);
+    void operatorInjectionIsRefusedNotWritten() {
+        Builder query = db().table("t");
 
-        assertEquals("select * from \"t\" where \"a\" = ?", query.toSql());
-        assertEquals(List.of("= 1 or 1 ="), query.getBindings());
+        assertCode(DiwanDatabaseErrorCode.INVALID_WHERE_OPERATOR, () -> query.where("a", "= 1 or 1 =", 1));
+        assertTrue(query.getWheres().isEmpty());
+        assertTrue(query.getBindings().isEmpty());
     }
 
     @Test
@@ -88,13 +90,12 @@ class BuilderStateTest {
     @Test
     void nullValueBecomesIsNullAndNotEqualsBecomesIsNotNull() {
         Builder query = db().table("t").where("a", null).where("b", "=", null).where("c", "!=", null)
-                .where("d", "<>", null).where("e", "<=>", null);
+                .where("d", "<>", null);
 
         assertInstanceOf(Where.Null.class, query.getWheres().get(0));
         assertInstanceOf(Where.Null.class, query.getWheres().get(1));
         assertInstanceOf(Where.NotNull.class, query.getWheres().get(2));
         assertInstanceOf(Where.NotNull.class, query.getWheres().get(3));
-        assertInstanceOf(Where.Null.class, query.getWheres().get(4));
         assertTrue(query.getBindings().isEmpty());
     }
 
@@ -109,22 +110,23 @@ class BuilderStateTest {
     }
 
     @Test
-    void nullSafeOperatorMakesANullSafeWhere() {
-        Builder query = db().table("t").where("a", "<=>", 1);
+    void nullSafeOperatorIsNoBuilderOperator() {
+        Builder query = db().table("t");
 
-        assertInstanceOf(Where.NullSafeEquals.class, query.getWheres().get(0));
+        assertCode(DiwanDatabaseErrorCode.INVALID_WHERE_OPERATOR, () -> query.where("a", "<=>", 1));
+        assertTrue(query.getWheres().isEmpty());
+        assertInstanceOf(Where.NullSafeEquals.class, query.whereNullSafeEquals("a", 1).getWheres().get(0));
     }
 
     @Test
     void whereColumnAndHavingCheckOperatorsToo() {
-        Builder query = db().table("t").whereColumn("a", "; drop", "b").having("c", "x) or (1", 2);
+        Builder query = db().table("t");
 
-        Where.Column column = assertInstanceOf(Where.Column.class, query.getWheres().get(0));
-        assertEquals("=", column.operator());
-        assertEquals("; drop", column.second());
-        Having.Basic having = assertInstanceOf(Having.Basic.class, query.getHavings().get(0));
-        assertEquals("=", having.operator());
-        assertEquals("x) or (1", having.value());
+        assertCode(DiwanDatabaseErrorCode.INVALID_WHERE_OPERATOR, () -> query.whereColumn("a", "; drop", "b"));
+        assertCode(DiwanDatabaseErrorCode.INVALID_WHERE_OPERATOR, () -> query.having("c", "x) or (1", 2));
+        assertTrue(query.getWheres().isEmpty());
+        assertTrue(query.getHavings().isEmpty());
+        assertTrue(query.getBindings().isEmpty());
     }
 
     @Test
@@ -386,9 +388,17 @@ class BuilderStateTest {
 
     @Test
     void operatorIsWrittenInItsCanonicalForm() {
-        Builder query = db().table("t").where("a", "LI\u212AE", "x").having("b", "NOT LIKE", "y");
+        Builder query = db().table("t").where("a", "LIKE", "x").having("b", "NOT LIKE", "y");
 
         assertEquals("select * from \"t\" where \"a\" like ? having \"b\" not like ?", query.toSql());
+    }
+
+    @Test
+    void kelvinSignInAnOperatorIsRefused() {
+        Builder query = db().table("t");
+
+        assertCode(DiwanDatabaseErrorCode.INVALID_WHERE_OPERATOR, () -> query.where("a", "LI\u212AE", "x"));
+        assertTrue(query.getWheres().isEmpty());
     }
 
     @Test

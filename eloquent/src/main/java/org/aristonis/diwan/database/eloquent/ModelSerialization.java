@@ -20,8 +20,8 @@ import org.aristonis.diwan.database.eloquent.exception.InvalidCastException;
 import org.aristonis.diwan.database.eloquent.exception.internal.ModelErrors;
 import org.aristonis.diwan.database.eloquent.internal.VisitPath;
 import org.aristonis.diwan.database.eloquent.exception.JsonException;
-import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
 import org.aristonis.diwan.database.exception.DiwanDatabaseException;
+import org.aristonis.diwan.database.eloquent.exception.EloquentErrorCode;
 
 /**
  * The serialization layer of {@link Model}: the map and JSON forms, shaped by the hidden, visible
@@ -314,7 +314,7 @@ abstract class ModelSerialization extends ModelAccessors {
             Instant moment = CastValues.toInstant(raw, getDateFormat(), getTimeZone());
             return SerialValues.MOMENT_FORMAT.format(moment);
         } catch (RuntimeException e) {
-            throw new InvalidCastException(DiwanDatabaseErrorCode.CAST_DATA_UNREADABLE, getClass(), key,
+            throw new InvalidCastException(EloquentErrorCode.CAST_DATA_UNREADABLE, getClass(), key,
                     DATETIME, e);
         }
     }

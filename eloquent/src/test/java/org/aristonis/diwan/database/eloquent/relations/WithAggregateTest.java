@@ -21,7 +21,6 @@ import java.util.function.Consumer;
 import org.aristonis.diwan.database.eloquent.EloquentBuilder;
 import org.aristonis.diwan.database.eloquent.Model;
 import org.aristonis.diwan.database.eloquent.ModelCollection;
-import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
 import org.aristonis.diwan.database.query.QueryCursor;
 import org.aristonis.diwan.database.eloquent.page.ModelPage;
 import org.aristonis.diwan.database.eloquent.ModelQuery;
@@ -33,6 +32,7 @@ import org.aristonis.diwan.database.query.QueryFactory;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.aristonis.diwan.database.eloquent.exception.EloquentErrorCode;
 
 /** The {@code with*} aggregate methods of the Eloquent builder. */
 class WithAggregateTest {
@@ -222,7 +222,7 @@ class WithAggregateTest {
 
     @Test
     void badFunctionRejected() {
-        assertCode(DiwanDatabaseErrorCode.UNKNOWN_AGGREGATE_FUNCTION, () -> users().withAggregate("posts", "id", "group_concat"));
+        assertCode(EloquentErrorCode.UNKNOWN_AGGREGATE_FUNCTION, () -> users().withAggregate("posts", "id", "group_concat"));
     }
 
     @Test

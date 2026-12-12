@@ -22,10 +22,11 @@ import org.aristonis.diwan.database.event.QueryExecuted;
 import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
 import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.aristonis.diwan.database.migrations.Migration;
+import org.aristonis.diwan.database.migrations.Migrator;
 import org.aristonis.diwan.database.migrations.event.MigrationEvent;
 import org.aristonis.diwan.database.migrations.event.MigrationListener;
 import org.aristonis.diwan.database.schema.Schema;
-import org.aristonis.diwan.database.sqlite.SQLiteConnector;
+import org.aristonis.diwan.database.sqlite.jdbc.SQLiteConnector;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -185,33 +186,30 @@ class ManagerListenerTest {
 
         assertThrows(NullPointerException.class, () -> builder.listener(null));
         assertThrows(NullPointerException.class, () -> builder.managerListener(null));
-        assertThrows(NullPointerException.class, () -> builder.migrationListener(null));
     }
 
     @Test
-    void migratorReceivesTheManagersMigrationListeners(@TempDir Path folder) {
+    void migratorBuilderCarriesTheListenersAddedToIt(@TempDir Path folder) {
         List<String> ended = new ArrayList<>();
         List<String> second = new ArrayList<>();
         DatabaseConfig config = DatabaseConfig.builder().defaultConnection("main")
                 .connection(ConnectionConfig.builder("main").driver(SQLiteConnector.DRIVER)
                         .database(folder.resolve("main.db").toString()).build())
                 .build();
-        DatabaseManager manager = DatabaseManager.builder().config(config).connector(new SQLiteConnector())
-                .migrationListener(new MigrationListener() {
-                    @Override
-                    public void migrationEnded(MigrationEvent event) {
-                        ended.add(event.name());
-                    }
-                })
-                .migrationListener(new MigrationListener() {
-                    @Override
-                    public void migrationEnded(MigrationEvent event) {
-                        second.add(event.name());
-                    }
-                }).build();
+        DatabaseManager manager = DatabaseManager.builder().config(config).connector(new SQLiteConnector()).build();
 
         try {
-            manager.migrator("main").add(new Migration() {
+            Migrator.of(manager, "main").listener(new MigrationListener() {
+                @Override
+                public void migrationEnded(MigrationEvent event) {
+                    ended.add(event.name());
+                }
+            }).listener(new MigrationListener() {
+                @Override
+                public void migrationEnded(MigrationEvent event) {
+                    second.add(event.name());
+                }
+            }).add(new Migration() {
                 @Override
                 public String name() {
                     return "2026_01_create_things";

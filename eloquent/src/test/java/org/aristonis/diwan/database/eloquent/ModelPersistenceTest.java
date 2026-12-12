@@ -24,9 +24,9 @@ import org.aristonis.diwan.database.eloquent.TestModels.Doc;
 import org.aristonis.diwan.database.eloquent.TestModels.Event;
 import org.aristonis.diwan.database.eloquent.TestModels.Note;
 import org.aristonis.diwan.database.eloquent.TestModels.User;
-import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
 import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.junit.jupiter.api.Test;
+import org.aristonis.diwan.database.eloquent.exception.EloquentErrorCode;
 
 class ModelPersistenceTest {
 
@@ -152,7 +152,7 @@ class ModelPersistenceTest {
         }.bindTo(fake);
 
         DiwanDatabaseException e = assertThrows(DiwanDatabaseException.class, keyless::delete);
-        assertEquals(DiwanDatabaseErrorCode.NO_PRIMARY_KEY, e.errorCode());
+        assertEquals(EloquentErrorCode.NO_PRIMARY_KEY, e.errorCode());
         assertEquals("diwan.database.NO_PRIMARY_KEY: No primary key defined on model.", e.getMessage());
     }
 
@@ -171,7 +171,7 @@ class ModelPersistenceTest {
     void incrementOnAModelNotInTheDatabaseIsRefused() {
         User user = users.newModel();
 
-        assertEquals(DiwanDatabaseErrorCode.MODEL_NOT_PERSISTED,
+        assertEquals(EloquentErrorCode.MODEL_NOT_PERSISTED,
                 assertThrows(DiwanDatabaseException.class, () -> user.increment("votes")).errorCode());
         assertTrue(fake.calls.isEmpty());
     }
@@ -363,7 +363,7 @@ class ModelPersistenceTest {
         user.setAttribute("name", "x");
 
         DiwanDatabaseException e = assertThrows(DiwanDatabaseException.class, user::save);
-        assertEquals(DiwanDatabaseErrorCode.NO_CONNECTION_FOR_MODEL, e.errorCode());
+        assertEquals(EloquentErrorCode.NO_CONNECTION_FOR_MODEL, e.errorCode());
         assertTrue(e.getMessage().contains("No connection"), e.getMessage());
     }
 

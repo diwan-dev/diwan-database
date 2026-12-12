@@ -3,10 +3,10 @@
 // --- about end ---
 package org.aristonis.diwan.database.eloquent.factory;
 
-import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
 import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import org.aristonis.diwan.database.eloquent.exception.EloquentErrorCode;
 
 /**
  * Builds the errors of the model factories.
@@ -28,7 +28,7 @@ final class FactoryErrors {
     static DiwanDatabaseException factorySaveFailed(String message, String model) {
         Map<String, Object> context = new LinkedHashMap<>();
         context.put("model", model);
-        return DiwanDatabaseException.of(DiwanDatabaseErrorCode.FACTORY_SAVE_FAILED, message, context);
+        return DiwanDatabaseException.of(EloquentErrorCode.FACTORY_SAVE_FAILED, message, context);
     }
 
     /**
@@ -43,7 +43,7 @@ final class FactoryErrors {
         Map<String, Object> context = new LinkedHashMap<>();
         context.put("model", model);
         context.put("relation", relation);
-        return DiwanDatabaseException.of(DiwanDatabaseErrorCode.RELATION_TYPE_MISMATCH, message, context);
+        return DiwanDatabaseException.of(EloquentErrorCode.RELATION_TYPE_MISMATCH, message, context);
     }
 
     /**
@@ -53,7 +53,7 @@ final class FactoryErrors {
      * @return the error, ready to throw
      */
     static DiwanDatabaseException rawCannotCreateRelated(String message) {
-        return DiwanDatabaseException.of(DiwanDatabaseErrorCode.RAW_CANNOT_CREATE_RELATED, message, new LinkedHashMap<>());
+        return DiwanDatabaseException.of(EloquentErrorCode.RAW_CANNOT_CREATE_RELATED, message, new LinkedHashMap<>());
     }
 
     /**
@@ -70,7 +70,7 @@ final class FactoryErrors {
         Map<String, Object> context = new LinkedHashMap<>();
         context.put("model", model);
         context.put("attribute", attribute);
-        return DiwanDatabaseException.of(DiwanDatabaseErrorCode.INVALID_FACTORY_ATTRIBUTE, message, context, cause);
+        return DiwanDatabaseException.of(EloquentErrorCode.INVALID_FACTORY_ATTRIBUTE, message, context, cause);
     }
 
     /**
@@ -83,7 +83,7 @@ final class FactoryErrors {
     static DiwanDatabaseException factoryRecursionLimit(String message, Integer limit) {
         Map<String, Object> context = new LinkedHashMap<>();
         context.put("limit", limit);
-        return DiwanDatabaseException.of(DiwanDatabaseErrorCode.FACTORY_RECURSION_LIMIT, message, context);
+        return DiwanDatabaseException.of(EloquentErrorCode.FACTORY_RECURSION_LIMIT, message, context);
     }
 
     /**
@@ -93,7 +93,7 @@ final class FactoryErrors {
      * @return the error, ready to throw
      */
     static DiwanDatabaseException emptyFactoryInput(String message) {
-        return DiwanDatabaseException.of(DiwanDatabaseErrorCode.EMPTY_FACTORY_INPUT, message, new LinkedHashMap<>());
+        return DiwanDatabaseException.of(EloquentErrorCode.EMPTY_FACTORY_INPUT, message, new LinkedHashMap<>());
     }
 
     /**
@@ -105,6 +105,6 @@ final class FactoryErrors {
      */
     static DiwanDatabaseException sequenceTooLarge(String message, Throwable cause) {
         return DiwanDatabaseException.of(
-                DiwanDatabaseErrorCode.SEQUENCE_TOO_LARGE, message, new LinkedHashMap<>(), cause);
+                EloquentErrorCode.SEQUENCE_TOO_LARGE, message, new LinkedHashMap<>(), cause);
     }
 }

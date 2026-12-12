@@ -6,7 +6,6 @@ package org.aristonis.diwan.database.migrations;
 
 import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
 import org.aristonis.diwan.database.exception.DiwanDatabaseException;
-import org.aristonis.diwan.database.exception.MigrationFailedException;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
@@ -51,7 +50,17 @@ class MigratorBuildTest {
     void createSchema() {
         SQLiteDataSource dataSource = new SQLiteDataSource();
         dataSource.setUrl("jdbc:sqlite:" + folder.resolve("test.db"));
-        schema = Schema.of(Connection.builder().name("main").dataSource(dataSource).build(), new SchemaGrammar() { });
+        schema = Schema.of(Connection.builder().name("main").dataSource(dataSource).build(), new SchemaGrammar() {
+            @Override
+            public int maxIdentifierLength() {
+                return 63;
+            }
+
+            @Override
+            public int identifierLength(String name) {
+                return name.length();
+            }
+        });
     }
 
     @Test
@@ -67,13 +76,13 @@ class MigratorBuildTest {
 
     @Test
     void refusesBadListsBeforeAnythingRuns() {
-        assertEquals(DiwanDatabaseErrorCode.DUPLICATE_MIGRATION_NAME, assertThrows(DiwanDatabaseException.class,
+        assertEquals(MigrationErrorCode.DUPLICATE_MIGRATION_NAME, assertThrows(DiwanDatabaseException.class,
                 () -> Migrator.builder(schema).add(named("a", null)).add(named("a", null)).build()).errorCode());
-        assertEquals(DiwanDatabaseErrorCode.INVALID_MIGRATION_NAME, assertThrows(DiwanDatabaseException.class, () -> Migrator.builder(schema).add(named(" ", null)).build()).errorCode());
-        assertEquals(DiwanDatabaseErrorCode.UNKNOWN_MIGRATION_CONNECTION, assertThrows(DiwanDatabaseException.class, () -> Migrator.builder(schema).add(named("a", "reports")).build()).errorCode());
-        assertEquals(DiwanDatabaseErrorCode.INVALID_MIGRATIONS_TABLE_NAME, assertThrows(DiwanDatabaseException.class, () -> Migrator.builder(schema).table("Bad Name").build()).errorCode());
+        assertEquals(MigrationErrorCode.INVALID_MIGRATION_NAME, assertThrows(DiwanDatabaseException.class, () -> Migrator.builder(schema).add(named(" ", null)).build()).errorCode());
+        assertEquals(MigrationErrorCode.UNKNOWN_MIGRATION_CONNECTION, assertThrows(DiwanDatabaseException.class, () -> Migrator.builder(schema).add(named("a", "reports")).build()).errorCode());
+        assertEquals(MigrationErrorCode.INVALID_MIGRATIONS_TABLE_NAME, assertThrows(DiwanDatabaseException.class, () -> Migrator.builder(schema).table("Bad Name").build()).errorCode());
         assertEquals(DiwanDatabaseErrorCode.INVALID_CONNECTION_NAME, assertThrows(DiwanDatabaseException.class, () -> Migrator.builder(schema).connection(" ", schema)).errorCode());
-        assertEquals(DiwanDatabaseErrorCode.DUPLICATE_CONNECTION_NAME, assertThrows(DiwanDatabaseException.class,
+        assertEquals(MigrationErrorCode.DUPLICATE_CONNECTION_NAME, assertThrows(DiwanDatabaseException.class,
                 () -> Migrator.builder(schema).connection("r", schema).connection("r", schema)).errorCode());
         assertThrows(NullPointerException.class, () -> Migrator.builder(null));
         assertThrows(NullPointerException.class, () -> Migrator.builder(schema).add(null));
@@ -81,7 +90,7 @@ class MigratorBuildTest {
                 () -> Migrator.builder(schema).migrations(Collections.<Migration>singletonList(null)));
         assertThrows(NullPointerException.class, () -> Migrator.builder(schema).table(null));
         assertThrows(NullPointerException.class, () -> Migrator.builder(schema).lock(null));
-        assertEquals(DiwanDatabaseErrorCode.INVALID_STEPS, assertThrows(DiwanDatabaseException.class, () -> Migrator.builder(schema).build().rollbackSteps(0)).errorCode());
+        assertEquals(MigrationErrorCode.INVALID_STEPS, assertThrows(DiwanDatabaseException.class, () -> Migrator.builder(schema).build().rollbackSteps(0)).errorCode());
     }
 
     @Test
@@ -97,11 +106,11 @@ class MigratorBuildTest {
 
         schema.connection().transaction(tx -> {
             Migrator inside = Migrator.builder(Schema.of(tx, schema.grammar())).build();
-            assertEquals(DiwanDatabaseErrorCode.MIGRATION_IN_TRANSACTION, assertThrows(DiwanDatabaseException.class, inside::run).errorCode());
-            assertEquals(DiwanDatabaseErrorCode.MIGRATION_IN_TRANSACTION, assertThrows(DiwanDatabaseException.class, inside::rollback).errorCode());
-            assertEquals(DiwanDatabaseErrorCode.MIGRATION_IN_TRANSACTION, assertThrows(DiwanDatabaseException.class, inside::reset).errorCode());
-            assertEquals(DiwanDatabaseErrorCode.MIGRATION_IN_TRANSACTION, assertThrows(DiwanDatabaseException.class, inside::pretendRun).errorCode());
-            assertEquals(DiwanDatabaseErrorCode.MIGRATION_IN_TRANSACTION, assertThrows(DiwanDatabaseException.class, () -> Migrator.builder(schema).connection("tx",
+            assertEquals(MigrationErrorCode.MIGRATION_IN_TRANSACTION, assertThrows(DiwanDatabaseException.class, inside::run).errorCode());
+            assertEquals(MigrationErrorCode.MIGRATION_IN_TRANSACTION, assertThrows(DiwanDatabaseException.class, inside::rollback).errorCode());
+            assertEquals(MigrationErrorCode.MIGRATION_IN_TRANSACTION, assertThrows(DiwanDatabaseException.class, inside::reset).errorCode());
+            assertEquals(MigrationErrorCode.MIGRATION_IN_TRANSACTION, assertThrows(DiwanDatabaseException.class, inside::pretendRun).errorCode());
+            assertEquals(MigrationErrorCode.MIGRATION_IN_TRANSACTION, assertThrows(DiwanDatabaseException.class, () -> Migrator.builder(schema).connection("tx",
                     Schema.of(tx, schema.grammar())).build().rollbackBatch(1)).errorCode());
             return null;
         });
