@@ -25,6 +25,7 @@ The entries use the [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) sec
 - Error codes `DIALECT_MODULE_MISSING` (CONFIG), `DIALECT_PROVIDER_FAILED` (CONFIG) and `DIALECT_WITHOUT_JDBC_DRIVER` (USAGE).
 - New module `org.aristonis:diwan-database-sqlite-jdbc` with `SQLiteConnector` (package `org.aristonis.diwan.database.sqlite.jdbc`) for JVM apps. It depends on `diwan-database-sqlite` and brings the xerial driver `org.xerial:sqlite-jdbc` 3.54.1.0 as a runtime dependency, so a JVM app adds one line. An app may pin another `sqlite-jdbc` version; Diwan reports the SQLite feature it needs when the engine is older.
 - New shared option type `org.aristonis.diwan.database.sqlite.SqliteTransactionMode` (`deferred`, `immediate`, `exclusive`) for the `transaction_mode` option; both SQLite drivers use it.
+- `DatabaseConfig.CONNECTIONS`, the key prefix of the connection settings (`database.connections`), and `ConnectionConfig.lockWaitMillis()`.
 
 ### Changed
 - **BREAKING**: `DatabaseManager.migrator(name)` is removed. Use `Migrator.of(manager, name)`, which returns the same `Migrator.Builder` with the connection's lock.
@@ -37,7 +38,7 @@ The entries use the [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) sec
 - **BREAKING**: `DatabaseException` and `EloquentException` are removed. Catch `DiwanDatabaseException` or `DiwanDatabaseDriverException`, or `DiwanException` for both.
 - **BREAKING**: `DatabaseConfigException`, `InvalidCastException`, `MigrationChecksumException`, `MissingMigrationsException`, `ForeignKeysOffRequiredException`, `InvalidRelationException` and `UnregisteredModelException` no longer extend `IllegalArgumentException` or `IllegalStateException`; a `catch` of the JDK type no longer sees them.
 - **BREAKING**: errors for misuse, configuration, state and environment are now `DiwanDatabaseException` with an error code, where they were `IllegalArgumentException`, `IllegalStateException` or `UnsupportedOperationException`; a `catch` of those JDK types no longer sees them. Null arguments still throw `NullPointerException`; `Iterator.remove` and read-only results still throw `UnsupportedOperationException`.
-- **BREAKING**: a `Row` read outside the range of the requested type throws `ROW_VALUE_OUT_OF_RANGE` instead of `ArithmeticException`; an unreadable configuration file throws `CONFIG_READ_FAILED` and a SQLite file failure `DATABASE_FILE_FAILED`, instead of `UncheckedIOException`; a relation of the wrong type throws `RELATION_TYPE_MISMATCH` instead of `ClassCastException`.
+- **BREAKING**: a `Row` read outside the range of the requested type throws `ROW_VALUE_OUT_OF_RANGE` instead of `ArithmeticException`; a SQLite file failure throws `DATABASE_FILE_FAILED`, instead of `UncheckedIOException`; a relation of the wrong type throws `RELATION_TYPE_MISMATCH` instead of `ClassCastException`.
 - **BREAKING**: every exception message starts with its error code. Code that matches message text must branch on `errorCode()` instead.
 - **BREAKING**: the message of `ModelNotFoundException` no longer lists the ids; it carries the model and the count.
 - **BREAKING**: the constructors of `ForeignKeysOffRequiredException` and `MassAssignmentException` changed.
@@ -72,6 +73,17 @@ The entries use the [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) sec
 - **BREAKING**: `RefreshDatabase.truncate` on PostgreSQL with an empty `search_path` throws `SEARCH_PATH_EMPTY`; it assumed `public` before. The default schema is read from the database (`main` on SQLite, `current_schema()` on PostgreSQL).
 - **BREAKING**: `RefreshDatabase.truncate` with a custom `SchemaGrammar` that does not override `defaultSchemaName(Connection)` fails with `UNSUPPORTED_BY_DRIVER`.
 - Template mode finds the template engine of each database on the class path (`TemplateCopiesProvider`, one per database module), so the same test class runs on SQLite and PostgreSQL. New error codes `TEMPLATE_PROVIDER_CONFLICT` and `TEMPLATE_PROVIDER_FAILED` (CONFIG); a database with no engine fails with `TEMPLATE_DRIVER_UNSUPPORTED`.
+- **BREAKING**: config comes only through the contracts `org.aristonis.diwan.contracts.config.ConfigSource`, in `DatabaseConfig.from(source)`. The package `org.aristonis.diwan.database.config` is removed (`ConfigSource`, `MapConfigSource`, `EnvConfigSource`, `PropertiesConfigSource`, `LayeredConfigSource`, `ConfigInterpolator`, `LockWaitOption`). Ready-made sources belong to diwan-config; otherwise write your own two-method source.
+- **BREAKING**: `DatabaseConfig.from(source, vars)` is removed. `${VAR}` is no longer replaced and the environment is not read: such text reaches the driver as written.
+- **BREAKING**: `DatabaseConfig.builder()` and `DatabaseConfig.Builder` are removed; `ConnectionConfig.builder(...)`, `ConnectionConfig.Builder` and `ReadSide.Builder` are no longer public; `Builder.option(...)` is removed.
+- **BREAKING**: `ConnectionConfig.options()` is removed and `ConnectionConfig.source()` is added. A connector reads an option with the contracts getters and the full key `DatabaseConfig.CONNECTIONS + "." + name() + "." + option`.
+- **BREAKING**: values are read exactly as written, with no trim. Some forms are narrower: `port` is plain digits (`5432`, no `+`, no spaces); `strict_transactions`, `thread_bound_transactions` and `foreign_keys` are `true` or `false` only (no `1`, `0`, `on`, `off`); `transaction_mode` is the enum name in ASCII case; `lock_wait` and `busy_timeout` are whole milliseconds (`5000`, no `5s`, `500ms`, and no `+` for `busy_timeout`); `timezone` is not trimmed and an empty value fails.
+- **BREAKING**: a bad config value throws the contracts `ConfigException` (`CONFIG_VALUE_INVALID`), which is not a `DiwanDatabaseException`. Range and cross-key rules still throw `DatabaseConfigException`.
+- **BREAKING**: `busy_timeout` above 2147483647 is refused with `DatabaseConfigException`, the same limit as `lock_wait`; the SQLite JDBC driver reads the busy timeout as a 32-bit number.
+- **BREAKING**: `ConnectionConfig.toString()` lists option names, not values.
+- **BREAKING**: a PostgreSQL `host` that holds `/ ? # & ; = @ \`, brackets outside an IPv6 address, `%` outside brackets, a space or a control character is refused with `DatabaseConfigException`, so a host value can no longer add parts to the JDBC URL.
+- **BREAKING**: a SQLite `database` value that holds `?` is refused with `DatabaseConfigException`; driver settings belong in `url`.
+- `MISSING_CONFIG_KEY` and `CONFIG_READ_FAILED` are no longer thrown; they stay in the enum.
 
 ### Removed
 - **BREAKING**: `DatabaseFamily` (public enum in `org.aristonis.diwan.database.driver`) is removed. Read the product name from `DriverInfo.databaseName()` and the dialect from `DriverInfo.dialect()`.
@@ -81,6 +93,9 @@ The entries use the [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) sec
 - **BREAKING**: `SchemaGrammar.supportsCopyStrategy` is removed; a strategy the database does not list is refused with `UNSUPPORTED_BY_DRIVER`.
 
 ### Fixed
+- Four places in the core and PostgreSQL modules used `List.of`, `Map.of` or `Set.of`, which Android API 28 lacks; they now use the `Collections` forms.
+- `ConnectionConfig.mask` hides every URL parameter whose name ends in `password`, `passwd` or `pwd`, or is `secret` or `token` (`sslpassword`, `PGPASSWORD`), and a user-info password that holds `/`, `?` or `#`.
+- The SQLite connector checks only the query part of a URL when it decides whether `foreign_keys`, `busy_timeout` or `transaction_mode` is already set, so a path that holds such a name no longer drops the default.
 - Schema names (columns and indexes) compare ignoring the case of ASCII letters only, so the Kelvin sign no longer matches `k`.
 - `where(column, "LIKE", null)` no longer becomes `is not null`; it throws `INVALID_WHERE_OPERATOR`.
 - On PostgreSQL a `where` or `having` with `&` or `|` is written as `(column op ?) <> 0`, so it runs on `smallint`, `integer` and `bigint` columns.

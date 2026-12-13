@@ -14,6 +14,7 @@ import java.util.List;
 import java.util.Map;
 import org.aristonis.diwan.database.Connection;
 import org.aristonis.diwan.database.exception.DiwanDatabaseDriverException;
+import org.aristonis.diwan.database.fixtures.TestConfigs;
 import org.aristonis.diwan.database.manager.ConnectionConfig;
 import org.aristonis.diwan.database.migrations.DatabaseMigrationRepository;
 import org.aristonis.diwan.database.query.QueryFactory;
@@ -47,13 +48,15 @@ class SQLiteReadWriteTest {
     }
 
     private ConnectionConfig config(String readDatabase) {
-        return ConnectionConfig.builder("main").driver("sqlite").database(writeFile.toString())
-                .read(r -> r.database(readDatabase)).build();
+        return TestConfigs.connection("main", TestConfigs.map(
+                "driver", "sqlite",
+                "database", writeFile.toString(),
+                "read.database", readDatabase));
     }
 
     private Connection plain(Path file) {
-        ConnectionConfig config = ConnectionConfig.builder("plain").driver("sqlite").database(file.toString())
-                .build();
+        ConnectionConfig config = TestConfigs.connection("plain",
+                TestConfigs.map("driver", "sqlite", "database", file.toString()));
         return connector.connect(config, null);
     }
 
@@ -128,7 +131,7 @@ class SQLiteReadWriteTest {
     @Test
     void aReadOnlyUrlRefusesADirectInsert() {
         String url = "jdbc:sqlite:file:" + readFile + "?mode=ro";
-        ConnectionConfig readOnly = ConnectionConfig.builder("ro").driver("sqlite").url(url).build();
+        ConnectionConfig readOnly = TestConfigs.connection("ro", TestConfigs.map("driver", "sqlite", "url", url));
         Connection second = connector.connect(readOnly, null);
 
         assertThrows(DiwanDatabaseDriverException.class, () -> second.statement("insert into t (id, name) values (1, 'x')"));

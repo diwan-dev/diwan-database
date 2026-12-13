@@ -1,45 +1,72 @@
 // --- about start ---
-// desc: Tests reading typed values, defaults and error messages of a database config.
+// desc: Tests reading a database config from a contracts config source: typed core keys,
+//   defaults, option names, the read group, ordering, literal text and source errors.
+// outline: DatabaseConfigTest, SwitchableSource
 // --- about end ---
 package org.aristonis.diwan.database.manager;
 
-import org.aristonis.diwan.database.exception.DatabaseConfigException;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import java.util.HashMap;
 import java.util.Map;
-import org.aristonis.diwan.database.config.MapConfigSource;
+import java.util.Optional;
+import java.util.Set;
+import org.aristonis.diwan.contracts.config.ConfigException;
+import org.aristonis.diwan.contracts.config.ConfigSource;
+import org.aristonis.diwan.contracts.error.DiwanContractsErrorCode;
+import org.aristonis.diwan.database.exception.DatabaseConfigException;
+import org.aristonis.diwan.database.fixtures.TestConfigSource;
+import org.aristonis.diwan.database.fixtures.TestConfigs;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 class DatabaseConfigTest {
 
+    private static final String P = DatabaseConfig.CONNECTIONS + ".";
+
     private static Map<String, String> base() {
-        Map<String, String> values = new HashMap<>();
-        values.put("database.default", "main");
-        values.put("database.connections.main.driver", "pgsql");
-        values.put("database.connections.main.host", "db.local");
-        values.put("database.connections.main.port", "5433");
-        values.put("database.connections.main.database", "app");
-        values.put("database.connections.main.username", "app_user");
-        values.put("database.connections.main.password", "s3cret");
-        values.put("database.connections.main.prefix", "x_");
-        values.put("database.connections.main.strict_transactions", "false");
-        values.put("database.connections.main.sslmode", "require");
-        values.put("database.connections.cache.driver", "sqlite");
-        values.put("database.connections.cache.database", ":memory:");
+        return TestConfigs.map(
+                "database.default", "main",
+                P + "main.driver", "pgsql",
+                P + "main.host", "db.local",
+                P + "main.port", "5433",
+                P + "main.database", "app",
+                P + "main.username", "app_user",
+                P + "main.password", "s3cret",
+                P + "main.prefix", "x_",
+                P + "main.strict_transactions", "false",
+                P + "main.sslmode", "require",
+                P + "cache.driver", "sqlite",
+                P + "cache.database", ":memory:");
+    }
+
+    private static Map<String, String> with(String... pairs) {
+        Map<String, String> values = base();
+        values.putAll(TestConfigs.map(pairs));
         return values;
     }
 
-    @Test
-    void readsTypedValuesAndCollectsUnknownKeysAsOptions() {
-        DatabaseConfig config = DatabaseConfig.from(MapConfigSource.of(base()), MapConfigSource.of(new HashMap<>()));
+    private static DatabaseConfigException databaseFailure(Map<String, String> values) {
+        return assertThrows(DatabaseConfigException.class, () -> TestConfigs.config(values));
+    }
 
-        ConnectionConfig main = config.connection("main").get();
+    private static ConfigException contractsFailure(Map<String, String> values) {
+        return assertThrows(ConfigException.class, () -> TestConfigs.config(values));
+    }
+
+    private static ConnectionConfig main(Map<String, String> values) {
+        return TestConfigs.config(values).connection("main").orElseThrow(AssertionError::new);
+    }
+
+    @Test
+    void readsTypedCoreKeysAndKeepsOnlyOptionNames() {
+        DatabaseConfig config = TestConfigs.config(base());
+
+        ConnectionConfig main = config.connection("main").orElseThrow(AssertionError::new);
+
         assertEquals("main", config.defaultConnection());
         assertEquals("pgsql", main.driver());
         assertEquals("db.local", main.host().get());
@@ -49,284 +76,478 @@ class DatabaseConfigTest {
         assertEquals("s3cret", main.password().get());
         assertEquals("x_", main.prefix());
         assertFalse(main.strictTransactions());
-        assertEquals("require", main.options().get("sslmode"));
+        assertTrue(main.toString().contains("options=[sslmode]"), main.toString());
+        assertFalse(main.toString().contains("require"));
         assertEquals("[cache, main]", config.names().toString());
     }
 
     @Test
     void appliesDefaultsWhenOptionalKeysAreAbsent() {
-        ConnectionConfig cache = DatabaseConfig.from(MapConfigSource.of(base()), MapConfigSource.of(new HashMap<>()))
-                .connection("cache").get();
+        ConnectionConfig cache = TestConfigs.config(base()).connection("cache").get();
 
         assertEquals("", cache.prefix());
         assertTrue(cache.strictTransactions());
         assertTrue(cache.threadBoundTransactions());
         assertFalse(cache.port().isPresent());
         assertFalse(cache.password().isPresent());
-        assertTrue(cache.options().isEmpty());
+        assertTrue(cache.toString().contains("options=[]"), cache.toString());
     }
 
     @Test
-    void resolvesReferencesFromTheVariableSource() {
-        Map<String, String> values = base();
-        values.put("database.connections.main.password", "${DB_PASS}");
-
-        DatabaseConfig config = DatabaseConfig.from(MapConfigSource.of(values),
-                MapConfigSource.of(Map.of("DB_PASS", "from-env")));
-
-        assertEquals("from-env", config.connection("main").get().password().get());
+    void rejectsANullSource() {
+        assertThrows(NullPointerException.class, () -> DatabaseConfig.from(null));
     }
 
     @Test
-    void failsOnAMissingVariableWithoutShowingTheValue() {
-        Map<String, String> values = base();
-        values.put("database.connections.main.password", "${DB_PASS}");
+    void failsWhenTheDefaultKeyIsMissingOrStoredNull() {
+        Map<String, String> missing = base();
+        missing.remove("database.default");
+        Map<String, String> stored = with("database.default", null);
 
-        DatabaseConfigException failure = assertThrows(DatabaseConfigException.class,
-                () -> DatabaseConfig.from(MapConfigSource.of(values), MapConfigSource.of(new HashMap<>())));
+        for (Map<String, String> values : java.util.Arrays.asList(missing, stored)) {
+            DatabaseConfigException failure = databaseFailure(values);
 
-        assertTrue(failure.getMessage().contains("DB_PASS"));
-        assertEquals("database.connections.main.password", failure.key().get());
-        assertEquals("main", failure.connection().get());
+            assertEquals("database.default", failure.key().get());
+            assertFalse(failure.connection().isPresent());
+            assertTrue(failure.getMessage().contains("database.default"));
+        }
+    }
+
+    @Test
+    void failsWhenTheDefaultNamesNoConnectionAndListsKnownNamesSorted() {
+        Map<String, String> values = TestConfigs.map(
+                "database.default", "nope",
+                P + "z.driver", "sqlite", P + "a.driver", "sqlite", P + "m.driver", "sqlite");
+
+        DatabaseConfigException failure = databaseFailure(values);
+
+        assertTrue(failure.getMessage().contains("nope"));
+        assertTrue(failure.getMessage().contains("[a, m, z]"), failure.getMessage());
+        assertEquals("database.default", failure.key().get());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"main\n", " main", "main ", "\tmain", "", "${HOME}"})
+    void aDefaultThatIsNotExactlyAConnectionNameIsUnknown(String value) {
+        DatabaseConfigException failure = databaseFailure(with("database.default", value));
+
+        assertEquals("database.default", failure.key().get());
+        assertTrue(failure.getMessage().contains("Known connections"));
+    }
+
+    @Test
+    void failsWhenNoConnectionIsConfigured() {
+        DatabaseConfigException failure =
+                databaseFailure(TestConfigs.map("database.default", "main"));
+
+        assertTrue(failure.getMessage().contains("Known connections: []"));
     }
 
     @Test
     void namesTheConnectionAndKeyWhenTheDriverIsMissing() {
         Map<String, String> values = base();
-        values.remove("database.connections.cache.driver");
+        values.remove(P + "cache.driver");
 
-        DatabaseConfigException failure = assertThrows(DatabaseConfigException.class,
-                () -> DatabaseConfig.from(MapConfigSource.of(values), MapConfigSource.of(new HashMap<>())));
+        DatabaseConfigException failure = databaseFailure(values);
 
-        assertTrue(failure.getMessage().contains("cache"));
         assertEquals("cache", failure.connection().get());
         assertEquals("driver", failure.key().get());
     }
 
-    @Test
-    void failsWhenTheDefaultKeyIsMissing() {
-        Map<String, String> values = base();
-        values.remove("database.default");
+    @ParameterizedTest
+    @ValueSource(strings = {"", "\n", " ", "\r\n"})
+    void refusesAnEmptyOrBlankDriver(String driver) {
+        DatabaseConfigException failure = databaseFailure(with(P + "main.driver", driver));
 
-        DatabaseConfigException failure = assertThrows(DatabaseConfigException.class,
-                () -> DatabaseConfig.from(MapConfigSource.of(values), MapConfigSource.of(new HashMap<>())));
-
-        assertEquals("database.default", failure.key().get());
+        assertEquals("main", failure.connection().get());
+        assertEquals("driver", failure.key().get());
     }
 
     @Test
-    void failsWhenTheDefaultNamesNoConnection() {
-        Map<String, String> values = base();
-        values.put("database.default", "nope");
+    void refusesADriverThatIsStoredNull() {
+        DatabaseConfigException failure = databaseFailure(with(P + "main.driver", null));
 
-        DatabaseConfigException failure = assertThrows(DatabaseConfigException.class,
-                () -> DatabaseConfig.from(MapConfigSource.of(values), MapConfigSource.of(new HashMap<>())));
-
-        assertTrue(failure.getMessage().contains("nope"));
-        assertTrue(failure.getMessage().contains("[cache, main]"));
+        assertEquals("driver", failure.key().get());
     }
 
     @Test
-    void rejectsABadPortWithoutEchoingIt() {
-        Map<String, String> values = base();
-        values.put("database.connections.main.port", "55a55");
+    void keepsStringValuesExactlyAsWrittenWithoutTrimming() {
+        ConnectionConfig main = main(with(
+                P + "main.host", " db.local\n", P + "main.prefix", "\tx_ ",
+                P + "main.database", ""));
 
-        DatabaseConfigException failure = assertThrows(DatabaseConfigException.class,
-                () -> DatabaseConfig.from(MapConfigSource.of(values), MapConfigSource.of(new HashMap<>())));
-
-        assertEquals("database.connections.main.port", failure.key().get());
-        assertFalse(failure.getMessage().contains("55a55"));
+        assertEquals(" db.local\n", main.host().get());
+        assertEquals("\tx_ ", main.prefix());
+        assertEquals("", main.database().get());
     }
 
     @Test
-    void rejectsAPortOutOfRange() {
-        ConnectionConfig.Builder builder = ConnectionConfig.builder("main").driver("x");
+    void leavesReferenceTextLiteral() {
+        ConnectionConfig main = main(with(P + "main.password", "${HOME}"));
 
-        assertThrows(DatabaseConfigException.class, () -> builder.port(0));
-        assertThrows(DatabaseConfigException.class, () -> builder.port(65_536));
+        assertEquals("${HOME}", main.password().get());
+        assertEquals("${HOME}", main.source().getString(P + "main.password").get());
     }
 
     @Test
-    void rejectsABadBoolean() {
+    void aStoredNullPortMeansNoPort() {
+        assertFalse(main(with(P + "main.port", null)).port().isPresent());
+    }
+
+    @Test
+    void aMissingPortMeansNoPort() {
         Map<String, String> values = base();
-        values.put("database.connections.main.strict_transactions", "maybe");
+        values.remove(P + "main.port");
 
-        DatabaseConfigException failure = assertThrows(DatabaseConfigException.class,
-                () -> DatabaseConfig.from(MapConfigSource.of(values), MapConfigSource.of(new HashMap<>())));
+        assertFalse(main(values).port().isPresent());
+    }
 
-        assertEquals("database.connections.main.strict_transactions", failure.key().get());
+    @Test
+    void anEmptyPortIsAContractsErrorNamingTheKey() {
+        ConfigException failure = contractsFailure(with(P + "main.port", ""));
+
+        assertEquals(P + "main.port", failure.context().get("key"));
     }
 
     @ParameterizedTest
-    @CsvSource({"true, true", "TRUE, true", "' False ', false"})
-    void readsTheThreadBoundKeyAsTrueOrFalseInAnyCaseWithSpacesTrimmed(String raw, boolean expected) {
-        Map<String, String> values = base();
-        values.put("database.connections.main.thread_bound_transactions", raw);
+    @ValueSource(strings = {"\u0665\u0664\u0663\u0663", "55a55", "+5432", " 5432", "5432\n",
+        "99999999999999999999"})
+    void aPortThatIsNotASimpleWholeNumberIsAContractsErrorWithoutTheValue(String value) {
+        ConfigException failure = contractsFailure(with(P + "main.port", value));
 
-        ConnectionConfig main = DatabaseConfig.from(MapConfigSource.of(values), MapConfigSource.of(new HashMap<>()))
-                .connection("main").get();
-
-        assertEquals(expected, main.threadBoundTransactions());
+        assertEquals(P + "main.port", failure.context().get("key"));
+        TestConfigs.assertNoValue(failure, value);
     }
 
-    @Test
-    void rejectsAThreadBoundValueThatIsNotABooleanWithoutEchoingIt() {
-        Map<String, String> values = base();
-        values.put("database.connections.main.thread_bound_transactions", "yes");
+    @ParameterizedTest
+    @ValueSource(strings = {"0", "65536", "-1"})
+    void aPortOutOfRangeIsADatabaseErrorNamingTheConnection(String value) {
+        DatabaseConfigException failure = databaseFailure(with(P + "main.port", value));
 
-        DatabaseConfigException failure = assertThrows(DatabaseConfigException.class,
-                () -> DatabaseConfig.from(MapConfigSource.of(values), MapConfigSource.of(new HashMap<>())));
-
-        assertEquals("database.connections.main.thread_bound_transactions", failure.key().get());
         assertEquals("main", failure.connection().get());
-        assertTrue(failure.getMessage().contains("must be true or false"));
-        assertFalse(failure.getMessage().contains("yes"));
+        assertEquals("port", failure.key().get());
+        if (value.length() > 3) {
+            // a short value also occurs in stack-trace line numbers
+            TestConfigs.assertNoValue(failure, value);
+        }
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"1", "65535"})
+    void acceptsBothPortBounds(String value) {
+        ConnectionConfig main = main(with(P + "main.port", value));
+
+        assertEquals(Integer.parseInt(value), main.port().getAsInt());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"maybe", "yes", "1", "on", "", "true\n", " true", "fal\u017fe",
+        "FAL\u017fE"})
+    void aBooleanKeyThatIsNotTrueOrFalseIsAContractsError(String value) {
+        for (String key : new String[] {"strict_transactions", "thread_bound_transactions"}) {
+            ConfigException failure = contractsFailure(with(P + "main." + key, value));
+
+            assertEquals(P + "main." + key, failure.context().get("key"));
+        }
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"true", "TRUE", "True"})
+    void readsTrueInAnyAsciiCase(String value) {
+        ConnectionConfig main = main(with(
+                P + "main.strict_transactions", value,
+                P + "main.thread_bound_transactions", value));
+
+        assertTrue(main.strictTransactions());
+        assertTrue(main.threadBoundTransactions());
     }
 
     @Test
-    void connectionConfigBindsThreadsByDefault() {
-        ConnectionConfig config = ConnectionConfig.builder("main").driver("x").build();
+    void aStoredNullBooleanKeepsTheDefault() {
+        ConnectionConfig main = main(with(
+                P + "main.strict_transactions", null, P + "main.thread_bound_transactions", null));
 
-        assertTrue(config.threadBoundTransactions());
+        assertTrue(main.strictTransactions());
+        assertTrue(main.threadBoundTransactions());
     }
 
     @Test
-    void connectionConfigSwitchesThreadBindingOffWhenAskedTo() {
-        ConnectionConfig config = ConnectionConfig.builder("main").driver("x").threadBoundTransactions(false).build();
+    void readsTheThreadBoundKeyAsFalse() {
+        ConnectionConfig main = main(with(P + "main.thread_bound_transactions", "FALSE"));
 
-        assertFalse(config.threadBoundTransactions());
-    }
-
-    @Test
-    void builderRejectsADuplicateConnectionAndAnUnknownDefault() {
-        ConnectionConfig one = ConnectionConfig.builder("a").driver("x").build();
-        DatabaseConfig.Builder duplicate = DatabaseConfig.builder().connection(one);
-
-        assertThrows(DatabaseConfigException.class, () -> duplicate.connection(one));
-        assertThrows(DatabaseConfigException.class, () -> DatabaseConfig.builder().connection(one).build());
-        assertThrows(DatabaseConfigException.class,
-                () -> DatabaseConfig.builder().defaultConnection("zzz").connection(one).build());
+        assertFalse(main.threadBoundTransactions());
     }
 
     @Test
     void connectionLookupOfAnUnknownNameIsEmpty() {
-        DatabaseConfig config = ManagerFixtures.config("a");
+        DatabaseConfig config = TestConfigs.config(base());
 
-        assertFalse(config.connection("b").isPresent());
+        assertFalse(config.connection("zzz").isPresent());
         assertFalse(config.connection(null).isPresent());
     }
 
-    private static DatabaseConfig load(Map<String, String> values) {
-        return DatabaseConfig.from(MapConfigSource.of(values), MapConfigSource.of(new HashMap<>()));
-    }
+    @Test
+    void aDottedFlatNameIsWalkedByLevelAndBecomesTwoLevels() {
+        Map<String, String> values = TestConfigs.map(
+                "database.default", "a",
+                P + "a.driver", "sqlite", P + "a.b.driver", "sqlite");
 
-    private static DatabaseConfigException loadFailure(Map<String, String> values) {
-        return assertThrows(DatabaseConfigException.class, () -> load(values));
+        DatabaseConfig config = TestConfigs.config(values);
+
+        assertEquals("[a]", config.names().toString());
+        assertTrue(config.connection("a").get().toString().contains("options=[b]"));
+        assertFalse(config.connection("a.b").isPresent());
     }
 
     @Test
-    void readKeysBuildTheSameReadSideAsTheBuilder() {
-        Map<String, String> values = base();
-        values.put("database.connections.main.read.host", "replica.local");
-        values.put("database.connections.main.read.port", "6543");
-        values.put("database.connections.main.read.database", "app_ro");
-        values.put("database.connections.main.read.username", "reader");
-        values.put("database.connections.main.read.password", "ro-pass");
-        values.put("database.connections.main.read.url", "jdbc:postgresql://replica.local/app_ro");
+    void aConnectionWithOnlyADottedDriverKeyHasNoDriver() {
+        Map<String, String> values = TestConfigs.map(
+                "database.default", "a", P + "a.b.driver", "sqlite");
 
-        ReadSide fromKeys = load(values).connection("main").get().read().get();
-        ReadSide fromBuilder = ConnectionConfig.builder("main").driver("pgsql")
-                .read(side -> side.host("replica.local").port(6543).database("app_ro").username("reader")
-                        .password("ro-pass").url("jdbc:postgresql://replica.local/app_ro"))
-                .build().read().get();
+        DatabaseConfigException failure = databaseFailure(values);
 
-        assertEquals(fromBuilder.host(), fromKeys.host());
-        assertEquals(fromBuilder.port(), fromKeys.port());
-        assertEquals(fromBuilder.database(), fromKeys.database());
-        assertEquals(fromBuilder.username(), fromKeys.username());
-        assertEquals(fromBuilder.password(), fromKeys.password());
-        assertEquals(fromBuilder.url(), fromKeys.url());
-        assertEquals("replica.local", fromKeys.host().get());
-        assertEquals(6543, fromKeys.port().getAsInt());
+        assertEquals("a", failure.connection().get());
+        assertEquals("driver", failure.key().get());
     }
 
     @Test
-    void aReadKeyResolvesReferencesFromTheVariableSource() {
-        Map<String, String> values = base();
-        values.put("database.connections.main.read.host", "${READ_HOST}");
+    void sortsNumericLookingNamesAsPlainStrings() {
+        Map<String, String> values = TestConfigs.map("database.default", "1");
+        for (String name : new String[] {"a2", "10", "01", "a10", "2", "1"}) {
+            values.put(P + name + ".driver", "sqlite");
+        }
 
-        DatabaseConfig config = DatabaseConfig.from(MapConfigSource.of(values),
-                MapConfigSource.of(Map.of("READ_HOST", "replica-from-env")));
+        DatabaseConfig config = TestConfigs.config(values);
 
-        assertEquals("replica-from-env", config.connection("main").get().read().get().host().get());
+        assertEquals("[01, 1, 10, 2, a10, a2]", config.names().toString());
+        assertTrue(config.connection("10").isPresent());
     }
 
     @Test
-    void aBadReadPortNamesTheConnectionAndKeyWithoutEchoingTheValue() {
-        Map<String, String> values = base();
-        values.put("database.connections.main.read.port", "abc");
+    void sortsOptionNamesNumericLookingAndInsertedOutOfOrder() {
+        Map<String, String> values = with(
+                P + "main.z", "1", P + "main.a", "2", P + "main.m", "3", P + "main.10", "4",
+                P + "main.2", "5");
 
-        DatabaseConfigException failure = loadFailure(values);
+        String text = main(values).toString();
 
-        assertEquals("main", failure.connection().get());
-        assertEquals("database.connections.main.read.port", failure.key().get());
-        assertFalse(failure.getMessage().contains("abc"));
+        assertTrue(text.contains("options=[10, 2, a, m, sslmode, z]"), text);
     }
 
     @Test
-    void anUnknownReadKeyIsRejectedNamingTheKey() {
-        Map<String, String> values = base();
-        values.put("database.connections.main.read.foo", "1");
+    void namesAreSortedWhateverTheInsertionOrder() {
+        Map<String, String> values = TestConfigs.map("database.default", "a");
+        for (String name : new String[] {"z", "a", "m"}) {
+            values.put(P + name + ".driver", "sqlite");
+        }
 
-        DatabaseConfigException failure = loadFailure(values);
+        DatabaseConfig config = TestConfigs.config(values);
 
-        assertEquals("main", failure.connection().get());
-        assertEquals("database.connections.main.read.foo", failure.key().get());
+        assertEquals("[a, m, z]", config.names().toString());
+        assertTrue(config.toString().contains("connections=[a, m, z]"));
     }
 
     @Test
-    void aNestedUnknownReadKeyIsRejectedNamingTheKey() {
-        Map<String, String> values = base();
-        values.put("database.connections.main.read.foo.bar", "1");
+    void theSetOfNamesCannotBeChanged() {
+        Set<String> names = TestConfigs.config(base()).names();
 
-        DatabaseConfigException failure = loadFailure(values);
-
-        assertEquals("main", failure.connection().get());
-        assertEquals("database.connections.main.read.foo", failure.key().get());
+        assertThrows(UnsupportedOperationException.class, () -> names.add("x"));
+        assertThrows(UnsupportedOperationException.class, () -> names.remove("main"));
+        assertEquals("[cache, main]", TestConfigs.config(base()).names().toString());
     }
 
     @Test
-    void aValueOnTheReadKeyItselfIsRejected() {
-        Map<String, String> values = base();
-        values.put("database.connections.main.read", "x");
+    void doesNotCopyOptionValuesIntoTheConfigText() {
+        ConnectionConfig main = main(with(P + "main.sslmode", "very-secret-mode"));
 
-        DatabaseConfigException failure = loadFailure(values);
+        TestConfigs.assertNoValue(new RuntimeException(main.toString()), "very-secret-mode");
+        TestConfigs.assertNoValue(new RuntimeException(main.toString()), "s3cret");
+    }
 
-        assertEquals("main", failure.connection().get());
-        assertEquals("database.connections.main.read", failure.key().get());
+    @Test
+    void readsTheReadGroupKeysIntoTheReadSide() {
+        ReadSide side = main(with(
+                P + "main.read.host", "replica.local", P + "main.read.port", "6543",
+                P + "main.read.database", "app_ro", P + "main.read.username", "reader",
+                P + "main.read.password", "ro-pass", P + "main.read.url", "jdbc:x://r/app_ro"))
+                .read().get();
+
+        assertEquals("replica.local", side.host().get());
+        assertEquals(6543, side.port().getAsInt());
+        assertEquals("app_ro", side.database().get());
+        assertEquals("reader", side.username().get());
+        assertEquals("ro-pass", side.password().get());
+        assertEquals("jdbc:x://r/app_ro", side.url().get());
+    }
+
+    @Test
+    void theReadGroupIsNotAnOptionName() {
+        ConnectionConfig main = main(with(P + "main.read.host", "replica.local"));
+
+        assertTrue(main.toString().contains("options=[sslmode]"), main.toString());
     }
 
     @Test
     void withoutReadKeysTheReadSideIsEmpty() {
-        ConnectionConfig main = load(base()).connection("main").get();
+        assertFalse(main(base()).read().isPresent());
+    }
+
+    @Test
+    void storedNullReadKeysLeaveNoReadSide() {
+        ConnectionConfig main = main(with(P + "main.read.host", null, P + "main.read.port", null));
 
         assertFalse(main.read().isPresent());
     }
 
     @Test
-    void failureMessagesNeverContainTheReadPassword() {
-        Map<String, String> badPort = base();
-        badPort.put("database.connections.main.read.password", "ro-secret-value");
-        badPort.put("database.connections.main.read.port", "abc");
-        Map<String, String> unknownKey = base();
-        unknownKey.put("database.connections.main.read.password", "ro-secret-value");
-        unknownKey.put("database.connections.main.read.foo", "1");
-        Map<String, String> missingVariable = base();
-        missingVariable.put("database.connections.main.read.password", "ro-secret-value");
-        missingVariable.put("database.connections.main.read.host", "${NO_SUCH_VAR}");
+    void anEmptyReadHostIsAValueAndTheReadUrlToo() {
+        ReadSide side = main(with(P + "main.read.host", "", P + "main.read.url", "")).read().get();
 
-        assertFalse(loadFailure(badPort).getMessage().contains("ro-secret-value"));
-        assertFalse(loadFailure(unknownKey).getMessage().contains("ro-secret-value"));
-        assertFalse(loadFailure(missingVariable).getMessage().contains("ro-secret-value"));
+        assertEquals("", side.host().get());
+        assertEquals("", side.url().get());
+    }
+
+    @Test
+    void aReadPortOutOfRangeNamesTheReadPortKey() {
+        DatabaseConfigException failure = databaseFailure(with(P + "main.read.port", "70000"));
+
+        assertEquals("main", failure.connection().get());
+        assertTrue(failure.key().get().endsWith("read.port"), failure.key().get());
+        TestConfigs.assertNoValue(failure, "70000");
+    }
+
+    @Test
+    void aBadReadPortIsAContractsErrorWithoutTheValue() {
+        ConfigException failure = contractsFailure(with(P + "main.read.port", "abc"));
+
+        assertEquals(P + "main.read.port", failure.context().get("key"));
+        TestConfigs.assertNoValue(failure, "abc");
+    }
+
+    @Test
+    void anUnknownReadKeyIsRejectedNamingTheKey() {
+        DatabaseConfigException failure = databaseFailure(with(P + "main.read.foo", "1"));
+
+        assertEquals("main", failure.connection().get());
+        assertEquals(P + "main.read.foo", failure.key().get());
+    }
+
+    @Test
+    void aNestedUnknownReadKeyIsRejectedNamingTheFirstLevel() {
+        DatabaseConfigException failure = databaseFailure(with(P + "main.read.foo.bar", "1"));
+
+        assertEquals(P + "main.read.foo", failure.key().get());
+    }
+
+    @Test
+    void aValueOnTheReadKeyItselfIsRejected() {
+        DatabaseConfigException failure = databaseFailure(with(P + "main.read", "x"));
+
+        assertEquals("main", failure.connection().get());
+        assertEquals(P + "main.read", failure.key().get());
+    }
+
+    @Test
+    void readFailuresNeverContainTheReadPassword() {
+        Map<String, String> badKey = with(
+                P + "main.read.password", "ro-secret-value", P + "main.read.foo", "1");
+        Map<String, String> badPort = with(
+                P + "main.read.password", "ro-secret-value", P + "main.read.port", "70000");
+
+        TestConfigs.assertNoValue(databaseFailure(badKey), "ro-secret-value");
+        TestConfigs.assertNoValue(databaseFailure(badPort), "ro-secret-value");
+    }
+
+    @Test
+    void aCustomConnectorReadsCoreKeysAndItsOptionFromTheSource() {
+        ConnectionConfig config =
+                main(with(P + "main.my_option", "value-x", P + "main.port", "6000"));
+
+        String seen = config.host().get() + ":" + config.port().getAsInt() + ":"
+                + config.source().getString(DatabaseConfig.CONNECTIONS + "." + config.name()
+                        + ".my_option").get();
+
+        assertEquals("db.local:6000:value-x", seen);
+    }
+
+    @Test
+    void aSourceKeyListedButReadingEmptyIsNotSet() {
+        TestConfigSource inner = new TestConfigSource(with(
+                P + "main.read.host", "r", P + "main.extra", "v"));
+        ConfigSource torn = new ConfigSource() {
+            @Override
+            public Optional<String> get(String key) {
+                return key.endsWith(".host") ? Optional.empty() : inner.get(key);
+            }
+
+            @Override
+            public Set<String> keys(String prefix) {
+                return inner.keys(prefix);
+            }
+        };
+
+        ConnectionConfig main = DatabaseConfig.from(torn).connection("main").get();
+
+        assertFalse(main.host().isPresent());
+        assertFalse(main.read().isPresent());
+        assertEquals("pgsql", main.driver());
+    }
+
+    @Test
+    void aLaterChangeOfTheSourceIsSeenByTheConnectionConfig() {
+        SwitchableSource source = new SwitchableSource(new TestConfigSource(with(
+                P + "main.lock_wait", "250")));
+        ConnectionConfig main = DatabaseConfig.from(source).connection("main").get();
+        assertEquals(250L, main.lockWaitMillis().getAsLong());
+
+        source.current = new TestConfigSource(with(P + "main.lock_wait", "900"));
+
+        assertEquals(900L, main.lockWaitMillis().getAsLong());
+    }
+
+    @Test
+    void anEmptySegmentInAConnectionKeyPassesTheContractsErrorThrough() {
+        for (String key : new String[] {P + ".host", P + "main..port"}) {
+            ConfigException failure = contractsFailure(with(key, "1"));
+
+            assertEquals(DiwanContractsErrorCode.CONFIG_KEY_MALFORMED, failure.errorCode());
+        }
+    }
+
+    @Test
+    void aSourceErrorIsNotWrapped() {
+        ConfigSource failing = new ConfigSource() {
+            @Override
+            public Optional<String> get(String key) {
+                throw ConfigException.keyMalformed(key);
+            }
+
+            @Override
+            public Set<String> keys(String prefix) {
+                return java.util.Collections.emptySet();
+            }
+        };
+
+        assertThrows(ConfigException.class, () -> DatabaseConfig.from(failing));
+    }
+
+    /** A source whose content can be replaced after it was handed over. */
+    private static final class SwitchableSource implements ConfigSource {
+
+        private volatile ConfigSource current;
+
+        SwitchableSource(ConfigSource current) {
+            this.current = current;
+        }
+
+        @Override
+        public Optional<String> get(String key) {
+            return current.get(key);
+        }
+
+        @Override
+        public Set<String> keys(String prefix) {
+            return current.keys(prefix);
+        }
     }
 }

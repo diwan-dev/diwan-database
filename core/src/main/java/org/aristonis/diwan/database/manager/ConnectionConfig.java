@@ -1,6 +1,7 @@
 // --- about start ---
 // desc: Holds the typed settings of one named connection, with every secret masked in text forms.
-// outline: builder, mask, name, driver, url, timeZone, readConfig, options, toString
+// outline: builder, mask, name, driver, url, source, timeZone, lockWaitMillis, readConfig,
+// toString
 // --- about end ---
 package org.aristonis.diwan.database.manager;
 
@@ -9,20 +10,23 @@ import java.time.DateTimeException;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.util.Collections;
-import java.util.LinkedHashMap;
-import java.util.Locale;
-import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.OptionalInt;
+import java.util.OptionalLong;
+import java.util.SortedSet;
+import java.util.TreeSet;
 import java.util.function.Consumer;
 import java.util.regex.Pattern;
+import org.aristonis.diwan.contracts.config.ConfigSource;
 
 /**
  * The typed settings of one named connection.
  *
- * <p>Instances are immutable and safe to share between threads. Every string form masks the
- * password, the password inside a URL, and any option whose key names a secret, so a config can
+ * <p>Instances are immutable and safe to share between threads. The typed settings are copied
+ * when the config is built. The driver-specific options stay in the {@link ConfigSource} the
+ * config was read from, see {@link #source()}. Every string form masks the password and the
+ * password inside a URL, and lists the names of the options without their values, so a config can
  * be logged and put in an exception message.
  */
 public final class ConnectionConfig {
@@ -31,14 +35,20 @@ public final class ConnectionConfig {
     public static final String MASK = "***";
 
     private static final String TIMEZONE_OPTION = "timezone";
+    private static final String LOCK_WAIT_OPTION = "lock_wait";
     // The value may be sent to a database as text, so it must not be able to carry SQL.
     private static final Pattern TIME_ZONE_VALUE = Pattern.compile("[A-Za-z0-9/_+:-]+");
     private static final String TIME_ZONE_CHARACTERS_REASON = "may hold only letters, digits and / _ + - :";
     private static final String TIME_ZONE_NAME_REASON = "must name a time zone, a short id or a whole-minute offset";
     private static final int SECONDS_PER_MINUTE = 60;
     private static final int MAX_PORT = 65_535;
-    private static final Pattern URL_SECRET = Pattern.compile("(?i)\\b(password|passwd|pwd)=[^&;\\s]*");
-    private static final Pattern URL_USER_INFO = Pattern.compile("(?<=://)([^/:@\\s]*):[^\\s/?#]*@");
+    private static final int MIN_LOCK_WAIT_MILLIS = 1;
+    // The lookbehind starts a match only at the start of a parameter name, which keeps the scan linear.
+    private static final Pattern URL_SECRET = Pattern.compile(
+            "(?i)(?<![A-Za-z0-9_.-])([A-Za-z0-9_.-]*(?:password|passwd|pwd|secret|token))=[^&;\\s]*");
+    // The password runs to the last @ before a query parameter starts, so it may hold / ? and #.
+    private static final Pattern URL_USER_INFO = Pattern.compile(
+            "(?<=://)([^/:@\\s]*):(?:(?!\\?[\\w.-]+=)\\S)*@");
 
     private final String name;
     private final String driver;
@@ -51,7 +61,8 @@ public final class ConnectionConfig {
     private final String prefix;
     private final boolean isStrictTransactions;
     private final boolean isThreadBoundTransactions;
-    private final Map<String, String> options;
+    private final ConfigSource source;
+    private final SortedSet<String> optionNames;
     private final ReadSide read;
 
     private ConnectionConfig(Builder builder) {
@@ -66,7 +77,8 @@ public final class ConnectionConfig {
         this.prefix = builder.prefix;
         this.isStrictTransactions = builder.isStrictTransactions;
         this.isThreadBoundTransactions = builder.isThreadBoundTransactions;
-        this.options = Collections.unmodifiableMap(new LinkedHashMap<>(builder.options));
+        this.source = builder.source;
+        this.optionNames = builder.optionNames;
         this.read = builder.read;
     }
 
@@ -78,15 +90,17 @@ public final class ConnectionConfig {
      * @throws NullPointerException if {@code name} is {@code null}
      * @throws DatabaseConfigException with code {@code INVALID_CONFIG} if {@code name} is blank
      */
-    public static Builder builder(String name) {
+    static Builder builder(String name) {
         return new Builder(name);
     }
 
     /**
      * Replaces the secrets in a text with {@link #MASK}.
      *
-     * <p>Masks {@code password=}, {@code passwd=} and {@code pwd=} values and the password of a
-     * {@code scheme://user:password@host} URL. Use it before a URL goes into a message or a log.
+     * <p>Masks the value of every parameter whose name ends in {@code password}, {@code passwd},
+     * {@code pwd}, {@code secret} or {@code token}, such as {@code sslpassword=}, and the password
+     * of a {@code scheme://user:password@host} URL, up to the last {@code @} before a query
+     * parameter. Use it before a URL goes into a message or a log.
      *
      * @param text the text, or {@code null}
      * @return the masked text, or {@code null} when {@code text} is {@code null}
@@ -200,30 +214,41 @@ public final class ConnectionConfig {
     }
 
     /**
-     * Returns the driver-specific options.
+     * Returns the config source this connection was read from.
      *
-     * @return an unmodifiable map in insertion order, never {@code null}; values may hold secrets
+     * <p>It is the source given to {@link DatabaseConfig#from(ConfigSource)}. A connector reads
+     * its driver-specific options from it with the typed getters of {@link ConfigSource}, using
+     * the full key {@code DatabaseConfig.CONNECTIONS + "." + name() + "." + option}. The source
+     * must not change after {@code from}, because a connector reads it again at connect time.
+     * The source may hold secrets, so treat a {@code ConnectionConfig} as a secret holder and
+     * never serialize or log its source; {@link #toString()} is safe.
+     *
+     * @return the source, never {@code null}
      */
-    public Map<String, String> options() {
-        return options;
+    public ConfigSource source() {
+        return source;
     }
 
     /**
      * Returns the time zone named by the {@code timezone} option.
      *
-     * <p>The value is trimmed and read as a region id, a short id such as {@code EST}, or a fixed
-     * offset. An offset with seconds is refused.
+     * <p>The value is read from the source as it is stored, with no trimming, and is read as a
+     * region id, a short id such as {@code EST}, or a fixed offset. An empty or blank text is a
+     * value and fails the check like any other text that names no zone. An offset with seconds is
+     * refused.
      *
-     * @return the zone, empty when the option is absent or blank
+     * @return the zone, empty when the option is missing or stored as null
      * @throws DatabaseConfigException if the value holds other characters, names no zone, or is an
      *     offset with seconds
+     * @throws org.aristonis.diwan.contracts.config.ConfigException if the source cannot return
+     *     the stored value as text
      */
     public Optional<ZoneId> timeZone() {
-        String raw = options.get(TIMEZONE_OPTION);
-        if (raw == null || raw.trim().isEmpty()) {
+        Optional<String> raw = source.getString(optionKey(TIMEZONE_OPTION));
+        if (!raw.isPresent()) {
             return Optional.empty();
         }
-        String id = raw.trim();
+        String id = raw.get();
         if (!TIME_ZONE_VALUE.matcher(id).matches()) {
             throw timeZoneFailure(TIME_ZONE_CHARACTERS_REASON);
         }
@@ -233,6 +258,36 @@ public final class ConnectionConfig {
             throw timeZoneFailure(TIME_ZONE_NAME_REASON);
         }
         return Optional.of(zone);
+    }
+
+    /**
+     * Returns how long the driver waits for a lock, from the {@code lock_wait} option.
+     *
+     * <p>The value is a whole number of milliseconds from 1 to 2147483647, read with
+     * {@link ConfigSource#getLong(String)}.
+     *
+     * @return the wait in milliseconds, empty when the option is missing or stored as null
+     * @throws DatabaseConfigException if the number is zero, negative or above 2147483647; the
+     *     message names the connection and the key, never the value
+     * @throws org.aristonis.diwan.contracts.config.ConfigException if the stored value is not a
+     *     whole number
+     */
+    public OptionalLong lockWaitMillis() {
+        Optional<Long> raw = source.getLong(optionKey(LOCK_WAIT_OPTION));
+        if (!raw.isPresent()) {
+            return OptionalLong.empty();
+        }
+        long millis = raw.get();
+        if (millis < MIN_LOCK_WAIT_MILLIS || millis > Integer.MAX_VALUE) {
+            throw new DatabaseConfigException("Connection [" + name + "] option " + LOCK_WAIT_OPTION
+                    + " must be between " + MIN_LOCK_WAIT_MILLIS + " and " + Integer.MAX_VALUE
+                    + " milliseconds", name, LOCK_WAIT_OPTION);
+        }
+        return OptionalLong.of(millis);
+    }
+
+    private String optionKey(String option) {
+        return DatabaseConfig.CONNECTIONS + "." + name + "." + option;
     }
 
     // The JDK message quotes the value, so the failure is replaced rather than kept as the cause.
@@ -262,7 +317,10 @@ public final class ConnectionConfig {
      * Returns this config with the read side values laid over it.
      *
      * <p>The base URL is kept only when the read side sets none of URL, host, port and database; a
-     * read URL replaces it. The returned config has no read side of its own.
+     * read URL replaces it. The returned config has no read side of its own. It keeps the name
+     * and the source of this config, so a connector reads the driver-specific options of a read
+     * side at {@code DatabaseConfig.CONNECTIONS + "." + name() + "." + option}, never under
+     * {@code read.}.
      *
      * @return the config for the read connection, empty when no read side is set
      */
@@ -283,14 +341,15 @@ public final class ConnectionConfig {
         merged.prefix = prefix;
         merged.isStrictTransactions = isStrictTransactions;
         merged.isThreadBoundTransactions = isThreadBoundTransactions;
-        merged.options.putAll(options);
+        merged.source = source;
+        merged.optionNames = optionNames;
         return Optional.of(new ConnectionConfig(merged));
     }
 
     /**
      * Describes the config with every secret masked.
      *
-     * @return the description, never containing the password
+     * @return the description with the option names only, never a password or an option value
      */
     @Override
     public String toString() {
@@ -305,14 +364,7 @@ public final class ConnectionConfig {
         out.append(", prefix=").append(prefix);
         out.append(", strictTransactions=").append(isStrictTransactions);
         out.append(", threadBoundTransactions=").append(isThreadBoundTransactions);
-        out.append(", options={");
-        String separator = "";
-        for (Map.Entry<String, String> entry : options.entrySet()) {
-            out.append(separator).append(entry.getKey()).append('=')
-                    .append(isSecretKey(entry.getKey()) ? MASK : mask(entry.getValue()));
-            separator = ", ";
-        }
-        out.append('}');
+        out.append(", options=").append(optionNames);
         if (read != null) {
             out.append(", read=").append(read);
         }
@@ -332,21 +384,14 @@ public final class ConnectionConfig {
         }
     }
 
-    private static boolean isSecretKey(String key) {
-        String lower = key.toLowerCase(Locale.ROOT);
-        return lower.contains("password") || lower.contains("passwd") || lower.contains("secret")
-                || lower.contains("token") || lower.equals("pwd");
-    }
-
     /**
      * Collects the settings of a {@link ConnectionConfig}.
      *
      * <p>A builder is not thread-safe. Each setter returns the builder.
      */
-    public static final class Builder {
+    static final class Builder {
 
         private final String name;
-        private final Map<String, String> options = new LinkedHashMap<>();
         private String driver;
         private String url;
         private String host;
@@ -358,6 +403,8 @@ public final class ConnectionConfig {
         private boolean isStrictTransactions = true;
         private boolean isThreadBoundTransactions = true;
         private ReadSide read;
+        private ConfigSource source;
+        private SortedSet<String> optionNames = Collections.unmodifiableSortedSet(new TreeSet<>());
 
         private Builder(String name) {
             Objects.requireNonNull(name, "name");
@@ -487,21 +534,27 @@ public final class ConnectionConfig {
         }
 
         /**
-         * Sets a driver-specific option, replacing an earlier value of the same key.
+         * Sets the source the config reads its driver-specific options from.
          *
-         * @param key the option key, never {@code null} or blank
-         * @param value the option value, never {@code null}
+         * @param source the source, never {@code null}
          * @return this builder
-         * @throws NullPointerException if an argument is {@code null}
-         * @throws DatabaseConfigException with code {@code INVALID_CONFIG} if {@code key} is blank
+         * @throws NullPointerException if {@code source} is {@code null}
          */
-        public Builder option(String key, String value) {
-            Objects.requireNonNull(key, "key");
-            Objects.requireNonNull(value, "value");
-            if (key.trim().isEmpty()) {
-                throw new DatabaseConfigException("option key must not be blank", null, null);
-            }
-            options.put(key, value);
+        Builder source(ConfigSource source) {
+            this.source = Objects.requireNonNull(source, "source");
+            return this;
+        }
+
+        /**
+         * Sets the names of the driver-specific options, for the string form only.
+         *
+         * @param names the option names, never {@code null}; copied into an immutable sorted set
+         * @return this builder
+         * @throws NullPointerException if {@code names} is {@code null}
+         */
+        Builder optionNames(SortedSet<String> names) {
+            Objects.requireNonNull(names, "names");
+            this.optionNames = Collections.unmodifiableSortedSet(new TreeSet<>(names));
             return this;
         }
 
@@ -526,9 +579,11 @@ public final class ConnectionConfig {
          * Builds the config.
          *
          * @return the config, never {@code null}
+         * @throws NullPointerException if no source was set
          * @throws DatabaseConfigException if the driver is missing or blank
          */
         public ConnectionConfig build() {
+            Objects.requireNonNull(source, "source");
             if (driver == null || driver.trim().isEmpty()) {
                 throw new DatabaseConfigException("Connection [" + name + "] needs a driver", name, "driver");
             }

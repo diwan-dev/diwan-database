@@ -130,7 +130,7 @@ public final class ReadSide {
      *
      * <p>A builder is not thread-safe. Each setter returns the builder.
      */
-    public static final class Builder {
+    static final class Builder {
 
         private final String name;
         private String host;

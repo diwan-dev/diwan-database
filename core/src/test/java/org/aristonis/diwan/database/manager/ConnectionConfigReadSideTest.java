@@ -3,24 +3,36 @@
 // --- about end ---
 package org.aristonis.diwan.database.manager;
 
+import static org.aristonis.diwan.database.fixtures.TestConfigs.assertNoValue;
+import static org.aristonis.diwan.database.fixtures.TestConfigs.connection;
+import static org.aristonis.diwan.database.fixtures.TestConfigs.map;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.Map;
 import org.aristonis.diwan.database.exception.DatabaseConfigException;
 import org.junit.jupiter.api.Test;
 
 class ConnectionConfigReadSideTest {
 
-    private static ConnectionConfig.Builder base() {
-        return ConnectionConfig.builder("main").driver("pgsql").host("w").port(5432)
-                .database("app").username("u").password("p");
+    private static final String PREFIX_KEY = DatabaseConfig.CONNECTIONS + ".main.";
+
+    private static Map<String, String> baseKeys() {
+        return map("driver", "pgsql", "host", "w", "port", "5432", "database", "app",
+                "username", "u", "password", "p");
+    }
+
+    private static ConnectionConfig withRead(String... extra) {
+        Map<String, String> keys = new java.util.LinkedHashMap<>(baseKeys());
+        keys.putAll(map(extra));
+        return connection("main", keys);
     }
 
     @Test
-    void readHoldsOnlyTheValuesTheCallbackSet() {
-        ConnectionConfig config = base().read(r -> r.host("r")).build();
+    void readHoldsOnlyTheValuesTheKeysSet() {
+        ConnectionConfig config = withRead("read.host", "r");
 
         ReadSide side = config.read().orElseThrow();
 
@@ -34,7 +46,7 @@ class ConnectionConfigReadSideTest {
 
     @Test
     void readConfigLaysReadValuesOverTheBase() {
-        ConnectionConfig config = base().prefix("t_").option("k", "v").read(r -> r.host("r")).build();
+        ConnectionConfig config = withRead("prefix", "t_", "k", "v", "read.host", "r");
 
         ConnectionConfig effective = config.readConfig().orElseThrow();
 
@@ -45,14 +57,14 @@ class ConnectionConfigReadSideTest {
         assertEquals("p", effective.password().orElseThrow());
         assertEquals("pgsql", effective.driver());
         assertEquals("t_", effective.prefix());
-        assertEquals("v", effective.options().get("k"));
+        assertEquals("v", effective.source().getString(PREFIX_KEY + "k").orElseThrow());
         assertTrue(effective.read().isEmpty());
     }
 
     @Test
     void readValuesOverrideEveryBaseValueTheyName() {
-        ConnectionConfig config = base().read(r -> r.host("r").port(5433).database("replica")
-                .username("ro").password("rp")).build();
+        ConnectionConfig config = withRead("read.host", "r", "read.port", "5433",
+                "read.database", "replica", "read.username", "ro", "read.password", "rp");
 
         ConnectionConfig effective = config.readConfig().orElseThrow();
 
@@ -64,43 +76,24 @@ class ConnectionConfigReadSideTest {
     }
 
     @Test
-    void secondReadCallReplacesTheFirst() {
-        ConnectionConfig config = base().read(r -> r.host("first").port(5433))
-                .read(r -> r.database("second")).build();
-
-        ReadSide side = config.read().orElseThrow();
-
-        assertTrue(side.host().isEmpty());
-        assertTrue(side.port().isEmpty());
-        assertEquals("second", side.database().orElseThrow());
-    }
-
-    @Test
-    void readCallbackSettingNothingLeavesReadEmpty() {
-        ConnectionConfig config = base().read(r -> { }).build();
+    void readKeysStoredAsNullLeaveReadEmpty() {
+        ConnectionConfig config = withRead("read.host", null, "read.port", null);
 
         assertTrue(config.read().isEmpty());
         assertTrue(config.readConfig().isEmpty());
     }
 
     @Test
-    void configWithoutReadCallHasNoReadSide() {
-        ConnectionConfig config = base().build();
+    void configWithoutReadKeysHasNoReadSide() {
+        ConnectionConfig config = withRead();
 
         assertTrue(config.read().isEmpty());
         assertTrue(config.readConfig().isEmpty());
-    }
-
-    @Test
-    void emptyReadCallReplacesAnEarlierSide() {
-        ConnectionConfig config = base().read(r -> r.host("r")).read(r -> { }).build();
-
-        assertTrue(config.read().isEmpty());
     }
 
     @Test
     void readHostDropsTheBaseUrl() {
-        ConnectionConfig config = base().url("jdbc:postgresql://w/app").read(r -> r.host("r")).build();
+        ConnectionConfig config = withRead("url", "jdbc:postgresql://w/app", "read.host", "r");
 
         ConnectionConfig effective = config.readConfig().orElseThrow();
 
@@ -110,29 +103,29 @@ class ConnectionConfigReadSideTest {
 
     @Test
     void readPortDropsTheBaseUrl() {
-        ConnectionConfig config = base().url("jdbc:postgresql://w/app").read(r -> r.port(5433)).build();
+        ConnectionConfig config = withRead("url", "jdbc:postgresql://w/app", "read.port", "5433");
 
         assertTrue(config.readConfig().orElseThrow().url().isEmpty());
     }
 
     @Test
     void readDatabaseDropsTheBaseUrl() {
-        ConnectionConfig config = base().url("jdbc:postgresql://w/app").read(r -> r.database("replica")).build();
+        ConnectionConfig config = withRead("url", "jdbc:postgresql://w/app", "read.database", "replica");
 
         assertTrue(config.readConfig().orElseThrow().url().isEmpty());
     }
 
     @Test
     void readUrlReplacesTheBaseUrl() {
-        ConnectionConfig config = base().url("jdbc:postgresql://w/app")
-                .read(r -> r.url("jdbc:postgresql://r/app")).build();
+        ConnectionConfig config = withRead("url", "jdbc:postgresql://w/app",
+                "read.url", "jdbc:postgresql://r/app");
 
         assertEquals("jdbc:postgresql://r/app", config.readConfig().orElseThrow().url().orElseThrow());
     }
 
     @Test
     void readWithOnlyCredentialsInheritsTheBaseUrl() {
-        ConnectionConfig config = base().url("jdbc:postgresql://w/app").read(r -> r.username("ro")).build();
+        ConnectionConfig config = withRead("url", "jdbc:postgresql://w/app", "read.username", "ro");
 
         ConnectionConfig effective = config.readConfig().orElseThrow();
 
@@ -142,8 +135,8 @@ class ConnectionConfigReadSideTest {
 
     @Test
     void toStringNeverShowsReadSecrets() {
-        ConnectionConfig config = base().read(r -> r.password("s3cret")
-                .url("jdbc:postgresql://r/app?password=s3cret")).build();
+        ConnectionConfig config = withRead("read.password", "s3cret",
+                "read.url", "jdbc:postgresql://r/app?password=s3cret");
 
         assertFalse(config.toString().contains("s3cret"));
         assertFalse(config.read().orElseThrow().toString().contains("s3cret"));
@@ -152,16 +145,17 @@ class ConnectionConfigReadSideTest {
     @Test
     void readPortZeroIsRejected() {
         DatabaseConfigException failure = assertThrows(DatabaseConfigException.class,
-                () -> base().read(r -> r.port(0)));
+                () -> withRead("read.port", "0"));
 
-        assertEquals("read.port", failure.key().orElseThrow());
+        assertTrue(failure.key().orElseThrow().endsWith("read.port"));
     }
 
     @Test
-    void readPortAboveRangeIsRejected() {
+    void readPortAboveRangeIsRejectedWithoutTheValue() {
         DatabaseConfigException failure = assertThrows(DatabaseConfigException.class,
-                () -> base().read(r -> r.port(70_000)));
+                () -> withRead("read.port", "70000"));
 
-        assertEquals("read.port", failure.key().orElseThrow());
+        assertTrue(failure.key().orElseThrow().endsWith("read.port"));
+        assertNoValue(failure, "70000");
     }
 }

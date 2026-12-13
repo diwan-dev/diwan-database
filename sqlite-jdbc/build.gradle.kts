@@ -14,4 +14,5 @@ dependencies {
     runtimeOnly("org.xerial:sqlite-jdbc:${property("xerialSqliteJdbcVersion")}")
 
     testImplementation("com.zaxxer:HikariCP:5.1.0")
+    testImplementation(testFixtures(project(":core")))
 }

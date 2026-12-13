@@ -4,6 +4,9 @@
 // --- about end ---
 package org.aristonis.diwan.database.manager;
 
+import static org.aristonis.diwan.database.fixtures.TestConfigs.assertNoValue;
+import static org.aristonis.diwan.database.fixtures.TestConfigs.connection;
+import static org.aristonis.diwan.database.fixtures.TestConfigs.map;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -19,7 +22,7 @@ import org.junit.jupiter.api.Test;
 class ConnectionConfigTimeZoneTest {
 
     private static ConnectionConfig withZone(String value) {
-        return ConnectionConfig.builder("main").driver("sqlite").option("timezone", value).build();
+        return connection("main", map("driver", "sqlite", "timezone", value));
     }
 
     private static void assertRejected(String value) {
@@ -27,24 +30,38 @@ class ConnectionConfigTimeZoneTest {
 
         DatabaseConfigException failure = assertThrows(DatabaseConfigException.class, config::timeZone);
 
+        String visible = value.trim();
         assertTrue(failure.getMessage().contains("main"), failure.getMessage());
         assertTrue(failure.getMessage().contains("timezone"), failure.getMessage());
-        assertFalse(failure.getMessage().contains(value), failure.getMessage());
         assertEquals(Optional.of("main"), failure.connection());
         assertEquals(Optional.of("timezone"), failure.key());
         assertNull(failure.getCause());
+        if (!visible.isEmpty()) {
+            assertFalse(failure.getMessage().contains(visible), failure.getMessage());
+            assertNoValue(failure, visible);
+        }
     }
 
     @Test
     void isEmptyWhenTheOptionIsAbsent() {
-        ConnectionConfig config = ConnectionConfig.builder("main").driver("sqlite").build();
+        ConnectionConfig config = connection("main", map("driver", "sqlite"));
 
         assertEquals(Optional.empty(), config.timeZone());
     }
 
     @Test
-    void isEmptyWhenTheOptionIsBlank() {
-        assertEquals(Optional.empty(), withZone("   ").timeZone());
+    void isEmptyWhenTheOptionIsStoredAsNull() {
+        assertEquals(Optional.empty(), withZone(null).timeZone());
+    }
+
+    @Test
+    void refusesAnEmptyValue() {
+        assertRejected("");
+    }
+
+    @Test
+    void refusesABlankValue() {
+        assertRejected("   ");
     }
 
     @Test
@@ -53,8 +70,23 @@ class ConnectionConfigTimeZoneTest {
     }
 
     @Test
-    void trimsSurroundingWhitespace() {
-        assertEquals(Optional.of(ZoneId.of("Asia/Dubai")), withZone(" Asia/Dubai ").timeZone());
+    void refusesSurroundingSpaces() {
+        assertRejected(" Asia/Dubai ");
+    }
+
+    @Test
+    void refusesATrailingLineFeed() {
+        assertRejected("Asia/Dubai\n");
+    }
+
+    @Test
+    void refusesATrailingCarriageReturnAndLineFeed() {
+        assertRejected("Asia/Dubai\r\n");
+    }
+
+    @Test
+    void refusesALeadingTab() {
+        assertRejected("\tAsia/Dubai");
     }
 
     @Test
@@ -82,6 +114,28 @@ class ConnectionConfigTimeZoneTest {
     }
 
     @Test
+    void acceptsTheZuluLetter() {
+        assertEquals(Optional.of(ZoneOffset.UTC), withZone("Z").timeZone().map(ZoneId::normalized));
+    }
+
+    @Test
+    void acceptsAnOffsetWithoutColonOrPadding() {
+        assertEquals(Optional.of(ZoneOffset.ofHours(5)), withZone("+5").timeZone().map(ZoneId::normalized));
+    }
+
+    @Test
+    void acceptsAGmtPrefixedOffset() {
+        assertEquals(Optional.of(ZoneOffset.ofHours(1)),
+                withZone("GMT+1").timeZone().map(ZoneId::normalized));
+    }
+
+    @Test
+    void acceptsAUtcPrefixedOffset() {
+        assertEquals(Optional.of(ZoneOffset.ofHours(1)),
+                withZone("UTC+01:00").timeZone().map(ZoneId::normalized));
+    }
+
+    @Test
     void refusesAnUnknownRegion() {
         assertRejected("Mars/Olympus");
     }
@@ -89,5 +143,10 @@ class ConnectionConfigTimeZoneTest {
     @Test
     void refusesAnOffsetWithSeconds() {
         assertRejected("+03:00:30");
+    }
+
+    @Test
+    void refusesSqlCharacters() {
+        assertRejected("UTC'; DROP TABLE users;--");
     }
 }

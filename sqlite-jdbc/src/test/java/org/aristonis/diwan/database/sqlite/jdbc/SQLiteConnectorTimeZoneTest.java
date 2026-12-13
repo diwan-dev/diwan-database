@@ -12,6 +12,7 @@ import java.nio.file.Path;
 import java.time.ZoneId;
 import java.util.Optional;
 import org.aristonis.diwan.database.exception.DatabaseConfigException;
+import org.aristonis.diwan.database.fixtures.TestConfigs;
 import org.aristonis.diwan.database.manager.ConnectionConfig;
 import org.aristonis.diwan.database.manager.DatabaseManager;
 import org.junit.jupiter.api.Test;
@@ -23,11 +24,11 @@ class SQLiteConnectorTimeZoneTest {
     Path folder;
 
     private static ConnectionConfig memory(String zone) {
-        ConnectionConfig.Builder builder = ConnectionConfig.builder("main").driver("sqlite").database(":memory:");
-        if (zone != null) {
-            builder.option("timezone", zone);
+        if (zone == null) {
+            return TestConfigs.connection("main", TestConfigs.map("driver", "sqlite", "database", ":memory:"));
         }
-        return builder.build();
+        return TestConfigs.connection("main",
+                TestConfigs.map("driver", "sqlite", "database", ":memory:", "timezone", zone));
     }
 
     @Test
@@ -53,9 +54,11 @@ class SQLiteConnectorTimeZoneTest {
 
     @Test
     void aConnectionWithAReadSideKeepsTheTimezoneOption() {
-        ConnectionConfig config = ConnectionConfig.builder("main").driver("sqlite")
-                .database(folder.resolve("write.db").toString()).option("timezone", "Asia/Dubai")
-                .read(side -> side.database(folder.resolve("read.db").toString())).build();
+        ConnectionConfig config = TestConfigs.connection("main", TestConfigs.map(
+                "driver", "sqlite",
+                "database", folder.resolve("write.db").toString(),
+                "timezone", "Asia/Dubai",
+                "read.database", folder.resolve("read.db").toString()));
 
         try (DatabaseManager manager = manager(config)) {
             assertEquals(Optional.of(ZoneId.of("Asia/Dubai")), manager.connection("main").getTimeZone());

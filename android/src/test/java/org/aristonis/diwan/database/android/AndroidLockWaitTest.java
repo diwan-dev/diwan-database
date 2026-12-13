@@ -10,11 +10,12 @@ import static org.junit.Assert.assertTrue;
 import android.database.sqlite.SQLiteDatabase;
 import android.database.sqlite.SQLiteOpenHelper;
 import java.time.Duration;
+import org.aristonis.diwan.contracts.config.ConfigException;
 import org.aristonis.diwan.database.Connection;
 import org.aristonis.diwan.database.TransactionOptions;
-import org.aristonis.diwan.database.exception.DatabaseConfigException;
 import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
 import org.aristonis.diwan.database.exception.DiwanDatabaseException;
+import org.aristonis.diwan.database.fixtures.TestConfigs;
 import org.aristonis.diwan.database.manager.ConnectionConfig;
 import org.aristonis.diwan.database.sqlite.SQLiteQuery;
 import org.aristonis.diwan.database.sqlite.SQLiteSchema;
@@ -41,14 +42,19 @@ public class AndroidLockWaitTest {
         };
     }
 
-    private static Connection connect(String lockWait) {
-        ConnectionConfig.Builder builder = ConnectionConfig.builder("app").driver("android");
-        if (lockWait != null) {
-            builder.option("lock_wait", lockWait);
-        }
+    private static ConnectionConfig config(String lockWait) {
+        return TestConfigs.connection("app",
+                TestConfigs.map("driver", "android", "lock_wait", lockWait));
+    }
+
+    private static Connection connect(ConnectionConfig config) {
         AndroidConnector connector = AndroidConnector.of(AndroidLockWaitTest::memoryHelper,
                 SQLiteQuery::of, SQLiteSchema::of);
-        return connector.connect(builder.build(), null);
+        return connector.connect(config, null);
+    }
+
+    private static Connection connect(String lockWait) {
+        return connect(config(lockWait));
     }
 
     private static long busyTimeout(Connection connection) {
@@ -57,7 +63,7 @@ public class AndroidLockWaitTest {
 
     @Test
     public void busyTimeoutIsSetInsideAndRestoredAfterCommit() {
-        Connection db = connect(null);
+        Connection db = connect((String) null);
         long before = busyTimeout(db);
 
         long inside = db.transaction(tx -> busyTimeout(tx), TransactionOptions.lockWait(Duration.ofMillis(1234)));
@@ -68,7 +74,7 @@ public class AndroidLockWaitTest {
 
     @Test
     public void busyTimeoutIsRestoredAfterAThrowingCallback() {
-        Connection db = connect(null);
+        Connection db = connect((String) null);
         long before = busyTimeout(db);
 
         assertThrows(IllegalStateException.class, () -> db.transaction(tx -> {
@@ -80,7 +86,7 @@ public class AndroidLockWaitTest {
 
     @Test
     public void statementLockWaitIsRefusedWithTheSqliteMessage() {
-        Connection db = connect(null);
+        Connection db = connect((String) null);
         DiwanDatabaseException e = assertThrows(DiwanDatabaseException.class,
                 () -> AndroidSqliteDriver.of(memoryHelper()).open().statementLockWait(100));
         assertEquals(DiwanDatabaseErrorCode.UNSUPPORTED_BY_DRIVER, e.errorCode());
@@ -96,15 +102,23 @@ public class AndroidLockWaitTest {
     }
 
     @Test
-    public void lockWaitOptionSetsTheBusyTimeoutOnOpen() {
-        assertEquals(2000L, busyTimeout(connect("2s")));
-        assertEquals(250L, busyTimeout(connect("250ms")));
+    public void lockWaitOptionSetsTheBusyTimeoutOnOpenInMilliseconds() {
+        assertEquals(5000L, busyTimeout(connect("5000")));
+        assertEquals(250L, busyTimeout(connect("250")));
     }
 
     @Test
-    public void badLockWaitOptionIsRefused() {
-        DatabaseConfigException e = assertThrows(DatabaseConfigException.class, () -> connect("soon"));
+    public void largestLockWaitIsPassedUnchanged() {
+        assertEquals(2147483647L, busyTimeout(connect("2147483647")));
+    }
 
-        assertTrue(e.getMessage(), e.getMessage().contains("app") && e.getMessage().contains("lock_wait"));
+    @Test
+    public void durationTextLockWaitIsRefusedNamingTheKeyButNotTheValue() {
+        ConnectionConfig config = config("5s");
+
+        ConfigException e = assertThrows(ConfigException.class, () -> connect(config));
+
+        assertEquals("database.connections.app.lock_wait", e.context().get("key"));
+        TestConfigs.assertNoValue(e, "5s");
     }
 }

@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.Map;
 import java.util.concurrent.CyclicBarrier;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -15,7 +16,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.aristonis.diwan.database.Connection;
 import org.aristonis.diwan.database.exception.QueryException;
-import org.aristonis.diwan.database.manager.ConnectionConfig;
+import org.aristonis.diwan.database.fixtures.TestConfigs;
 import org.aristonis.diwan.database.manager.DatabaseConfig;
 import org.aristonis.diwan.database.manager.DatabaseManager;
 import org.aristonis.diwan.database.pgsql.fixtures.PostgresServer;
@@ -28,14 +29,17 @@ class PostgresConnectionEdgesTest {
     private static final int WAIT_SECONDS = 30;
     private static final int ATTEMPTS = 5;
 
-    private static DatabaseManager manager(ConnectionConfig config) {
-        DatabaseConfig all = DatabaseConfig.builder().defaultConnection("main").connection(config).build();
+    // Keys are relative to the connection "main"; the option pairs are key, value, key, value.
+    private static DatabaseManager manager(Map<String, String> keys) {
+        DatabaseConfig all = TestConfigs.connections("main", Map.of("main", keys));
         return DatabaseManager.builder().config(all).connector(new PostgresConnector()).build();
     }
 
-    private static ConnectionConfig.Builder over(PGSimpleDataSource server, String database) {
-        return ConnectionConfig.builder("main").driver("pgsql").host(server.getServerNames()[0])
-                .port(server.getPortNumbers()[0]).database(database).username("postgres");
+    private static Map<String, String> over(PGSimpleDataSource server, String database, String... options) {
+        Map<String, String> keys = TestConfigs.map("driver", "pgsql", "host", server.getServerNames()[0],
+                "port", String.valueOf(server.getPortNumbers()[0]), "database", database, "username", "postgres");
+        keys.putAll(TestConfigs.map(options));
+        return keys;
     }
 
     @Test
@@ -53,7 +57,7 @@ class PostgresConnectionEdgesTest {
         PGSimpleDataSource server = PostgresServer.dataSource(database);
         Connection.builder().name("admin").dataSource(server).build().statement("create schema tenant");
 
-        try (DatabaseManager manager = manager(over(server, database).option("search_path", "tenant").build())) {
+        try (DatabaseManager manager = manager(over(server, database, "search_path", "tenant"))) {
             assertEquals("tenant", manager.connection().scalar("select current_schema()").orElseThrow());
         }
     }
@@ -64,7 +68,7 @@ class PostgresConnectionEdgesTest {
         PGSimpleDataSource server = PostgresServer.dataSource(database);
         Connection.builder().name("admin").dataSource(server).build().statement("create schema other");
 
-        try (DatabaseManager manager = manager(over(server, database).option("schema", "other").build())) {
+        try (DatabaseManager manager = manager(over(server, database, "schema", "other"))) {
             assertEquals("other", manager.connection().scalar("select current_schema()").orElseThrow());
         }
     }
@@ -74,7 +78,7 @@ class PostgresConnectionEdgesTest {
         String database = PostgresServer.newDatabaseName();
         PGSimpleDataSource server = PostgresServer.dataSource(database);
 
-        try (DatabaseManager manager = manager(over(server, database).build())) {
+        try (DatabaseManager manager = manager(over(server, database))) {
             assertEquals("public", manager.connection().scalar("select current_schema()").orElseThrow());
         }
     }
@@ -87,7 +91,7 @@ class PostgresConnectionEdgesTest {
                 + database + "?ApplicationName=diwan-test&tcpKeepAlive=true";
 
         try (DatabaseManager manager = manager(
-                ConnectionConfig.builder("main").driver("pgsql").url(url).username("postgres").build())) {
+                TestConfigs.map("driver", "pgsql", "url", url, "username", "postgres"))) {
             assertEquals("diwan-test", manager.connection().scalar("show application_name").orElseThrow());
         }
     }

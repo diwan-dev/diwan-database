@@ -15,8 +15,10 @@ import java.io.File;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
+import org.aristonis.diwan.contracts.config.ConfigException;
 import org.aristonis.diwan.database.Connection;
 import org.aristonis.diwan.database.exception.DiwanDatabaseException;
+import org.aristonis.diwan.database.fixtures.TestConfigs;
 import org.aristonis.diwan.database.manager.ConnectionConfig;
 import org.aristonis.diwan.database.migrations.Migration;
 import org.aristonis.diwan.database.manager.MigrationLock;
@@ -51,11 +53,7 @@ public class AndroidMigrationLockTest {
     }
 
     private static ConnectionConfig config(String lockWait) {
-        ConnectionConfig.Builder builder = ConnectionConfig.builder("app").driver("android");
-        if (lockWait != null) {
-            builder.option("lock_wait", lockWait);
-        }
-        return builder.build();
+        return TestConfigs.connection("app", TestConfigs.map("driver", "android", "lock_wait", lockWait));
     }
 
     private static AndroidConnector connector(SQLiteOpenHelper helper) {
@@ -112,8 +110,8 @@ public class AndroidMigrationLockTest {
     public void lockIsFreeAfterTheRun() {
         SQLiteOpenHelper helper = helper(DATABASE_NAME);
         AndroidConnector connector = connector(helper);
-        Connection db = connector.connect(config("1s"), null);
-        MigrationLock lock = connector.lock(config("1s"), null).get();
+        Connection db = connector.connect(config("1000"), null);
+        MigrationLock lock = connector.lock(config("1000"), null).get();
         Migrator.builder(SQLiteSchema.of(db)).add(probe(() -> { })).lock(lock).build().run();
         File database = RuntimeEnvironment.getApplication().getDatabasePath(DATABASE_NAME);
 
@@ -130,14 +128,14 @@ public class AndroidMigrationLockTest {
 
         assertFalse(connector.lock(config(null), null).isPresent());
         assertEquals("no lock for an in-memory helper, with a lock_wait too", false,
-                connector.lock(config("2s"), null).isPresent());
+                connector.lock(config("2000"), null).isPresent());
     }
 
     @Test
     public void badLockWaitIsRefusedWhenTheLockIsBuilt() {
         AndroidConnector connector = connector(helper(DATABASE_NAME));
 
-        assertThrows(org.aristonis.diwan.database.exception.DatabaseConfigException.class,
+        assertThrows(ConfigException.class,
                 () -> connector.lock(config("soon"), null));
     }
 }

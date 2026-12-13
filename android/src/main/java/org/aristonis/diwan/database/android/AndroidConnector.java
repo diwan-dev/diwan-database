@@ -13,9 +13,9 @@ import java.util.concurrent.TimeUnit;
 import java.util.function.Function;
 import java.util.function.Supplier;
 import javax.sql.DataSource;
+import org.aristonis.diwan.contracts.config.ConfigException;
 import org.aristonis.diwan.database.Connection;
 import org.aristonis.diwan.database.ConnectionBuilder;
-import org.aristonis.diwan.database.config.LockWaitOption;
 import org.aristonis.diwan.database.exception.DatabaseConfigException;
 import org.aristonis.diwan.database.manager.ConnectionConfig;
 import org.aristonis.diwan.database.manager.Connector;
@@ -36,16 +36,18 @@ import org.aristonis.diwan.database.sqlite.SqliteTransactionMode;
  * supplied {@link DataSource}; the helper decides where the database lives.
  *
  * <p>The {@code transaction_mode} option chooses how a transaction begins. Unset or {@code exclusive}
- * (any case) uses {@code beginTransaction()}, as before; {@code immediate} uses
+ * (any ASCII letter case) uses {@code beginTransaction()}, as before; {@code immediate} uses
  * {@code beginTransactionNonExclusive()}, which takes the write lock at the start. {@code deferred} is
- * refused, because Android cannot begin a deferred transaction, and so is any other value. In
- * write-ahead-logging mode immediate and exclusive behave alike, since readers do not block the writer.
+ * refused, because Android cannot begin a deferred transaction; any other value is a configuration
+ * error. In write-ahead-logging mode immediate and exclusive behave alike, since readers do not
+ * block the writer.
  *
  * <p>The {@code timezone} option, an IANA name or an offset such as {@code +03:00}, is the zone models
  * read and write wall time in.
  *
- * <p>The {@code lock_wait} option, such as {@code 5s} or {@code 500ms}, sets {@code PRAGMA busy_timeout}
- * once the database opens, so every statement waits that long for a lock before it fails.
+ * <p>The {@code lock_wait} option, a whole number of milliseconds from 1 to 2147483647, sets
+ * {@code PRAGMA busy_timeout} once the database opens, so every statement waits that long for a
+ * lock before it fails.
  *
  * <p>A migrator run is serialised by a {@link FileMigrationLock} on a file beside the database, named
  * from the helper's database file with {@code .migrate.lock} added; the lock waits as long as
@@ -102,8 +104,10 @@ public final class AndroidConnector implements Connector {
      * {@inheritDoc}
      *
      * @throws DatabaseConfigException if the configuration has a read side, which Android does not
-     *     support, if {@code transaction_mode} is {@code deferred} or is not {@code immediate} or
-     *     {@code exclusive}, or if {@code lock_wait} is not a positive duration
+     *     support, if {@code transaction_mode} is {@code deferred}, or if {@code lock_wait} is
+     *     outside 1 to 2147483647 milliseconds
+     * @throws ConfigException if {@code transaction_mode} is not {@code deferred}, {@code immediate}
+     *     or {@code exclusive}, or if {@code lock_wait} is not a whole number
      * @throws NullPointerException if the helper supplier returns {@code null}
      */
     @Override
@@ -129,7 +133,8 @@ public final class AndroidConnector implements Connector {
      * <p>The helper's database file is not opened here; the lock opens it when it is acquired.
      *
      * @throws NullPointerException if the helper supplier returns {@code null}
-     * @throws DatabaseConfigException if {@code lock_wait} is not a positive duration
+     * @throws DatabaseConfigException if {@code lock_wait} is outside 1 to 2147483647 milliseconds
+     * @throws ConfigException if {@code lock_wait} is not a whole number
      */
     @Override
     public Optional<MigrationLock> lock(ConnectionConfig config, DataSource dataSource) {
@@ -145,8 +150,7 @@ public final class AndroidConnector implements Connector {
 
     // Zero means the option is unset and the database keeps its own busy timeout.
     private static long busyTimeout(ConnectionConfig config) {
-        String raw = config.options().get(LockWaitOption.KEY);
-        return raw == null ? 0L : LockWaitOption.parseMillis(config.name(), LockWaitOption.KEY, raw);
+        return config.lockWaitMillis().orElse(0L);
     }
 
     private static boolean isNonExclusive(ConnectionConfig config) {

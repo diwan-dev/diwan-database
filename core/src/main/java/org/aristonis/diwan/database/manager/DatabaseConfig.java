@@ -1,10 +1,10 @@
 // --- about start ---
-// desc: Holds the named connection configs and the name of the default one.
-// outline: builder, from, defaultConnection, connection, names
+// desc: Holds the named connection configs and the name of the default one, read from a
+//   contracts config source.
+// outline: CONNECTIONS, from, defaultConnection, connection, names
 // --- about end ---
 package org.aristonis.diwan.database.manager;
 
-import org.aristonis.diwan.database.exception.DatabaseConfigException;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.LinkedHashMap;
@@ -12,38 +12,34 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.SortedSet;
 import java.util.TreeSet;
-import org.aristonis.diwan.database.config.ConfigInterpolator;
-import org.aristonis.diwan.database.config.ConfigSource;
-import org.aristonis.diwan.database.config.EnvConfigSource;
+import org.aristonis.diwan.contracts.config.ConfigSource;
+import org.aristonis.diwan.database.exception.DatabaseConfigException;
 
 /**
  * The set of named connection configs and the name of the default one.
  *
- * <p>Read from a {@link ConfigSource} with {@link #from(ConfigSource)}, which uses these keys:
+ * <p>Read from a contracts {@link ConfigSource} with {@link #from(ConfigSource)}. The keys are
+ * listed on that method. The config keeps no copy of the settings that drivers read: each
+ * {@link ConnectionConfig} holds the source itself, and a driver reads its own options from it
+ * when it connects.
  *
- * <ul>
- *   <li>{@code database.default}: the default connection name, required;
- *   <li>{@code database.connections.<name>.driver}: required;
- *   <li>{@code database.connections.<name>.url}, {@code host}, {@code port}, {@code database},
- *       {@code username}, {@code password}, {@code prefix}, {@code strict_transactions},
- *       {@code thread_bound_transactions};
- *   <li>any other key directly under a connection becomes an entry of
- *       {@link ConnectionConfig#options()}.
- * </ul>
- *
- * <p>Instances are immutable and safe to share between threads.
+ * <p>Instances are immutable and safe to share between threads, as long as the source is.
  */
 public final class DatabaseConfig {
 
     private static final String DEFAULT_KEY = "database.default";
-    private static final String CONNECTIONS_KEY = "database.connections";
+    /** The key prefix under which every named connection is stored. */
+    public static final String CONNECTIONS = "database.connections";
     private static final String READ_KEY = "read";
-    private static final Set<String> READ_SIDE_KEYS =
-            Collections.unmodifiableSet(new TreeSet<>(
-                    Arrays.asList("host", "port", "database", "username", "password", "url")));
-    private static final String STRICT_KEY = "strict_transactions";
-    private static final String THREAD_BOUND_KEY = "thread_bound_transactions";
+    private static final Set<String> READ_SIDE_KEYS = Collections.unmodifiableSet(
+            new TreeSet<>(Arrays.asList(
+                    "host", "port", "database", "username", "password", "url")));
+    private static final Set<String> CORE_KEYS = Collections.unmodifiableSet(
+            new TreeSet<>(Arrays.asList(
+                    "driver", "url", "host", "port", "database", "username", "password",
+                    "prefix", "strict_transactions", "thread_bound_transactions")));
 
     private final String defaultConnection;
     private final Map<String, ConnectionConfig> connections;
@@ -54,168 +50,115 @@ public final class DatabaseConfig {
     }
 
     /**
-     * Starts a config in code.
+     * Reads the config from a contracts config source.
      *
-     * @return a new builder, never {@code null}
-     */
-    public static Builder builder() {
-        return new Builder();
-    }
-
-    /**
-     * Reads the config from a source, resolving {@code ${NAME}} references from the process
-     * environment.
+     * <p>Values are used exactly as written: nothing is trimmed, no {@code ${NAME}} reference is
+     * resolved and no case is folded. Every key is read with the getter named here, so a value
+     * of the wrong form fails with the contracts error that names the key.
      *
-     * @param source the config source, never {@code null}
+     * <ul>
+     *   <li>{@code database.default}: the default connection name, required, text;
+     *   <li>{@code database.connections.<name>.driver}: required, text, not empty;
+     *   <li>{@code database.connections.<name>.url}, {@code host}, {@code database},
+     *       {@code username}, {@code password}: text;
+     *   <li>{@code database.connections.<name>.prefix}: text, default empty;
+     *   <li>{@code database.connections.<name>.port}: whole number from 1 to 65535;
+     *   <li>{@code database.connections.<name>.strict_transactions} and
+     *       {@code thread_bound_transactions}: {@code true} or {@code false}, default
+     *       {@code true};
+     *   <li>{@code database.connections.<name>.read.host}, {@code database}, {@code username},
+     *       {@code password}, {@code url}: text; {@code read.port}: whole number from 1 to
+     *       65535; {@code read} itself holds no value and no other key under it is allowed;
+     *   <li>{@code database.connections.<name>.lock_wait} and {@code busy_timeout}: whole
+     *       milliseconds; they are read by the drivers when they connect, not here;
+     *   <li>any other key directly under a connection is an option that a driver reads from the
+     *       source. Only its name is kept here.
+     * </ul>
+     *
+     * <p>A missing key and a stored null both read as not set; an empty text is a value.
+     *
+     * <p>The source must not change during this call. It must not change afterwards either: each
+     * {@link ConnectionConfig} reads its options from this same source when a driver connects,
+     * and sees what the source holds at that moment.
+     *
+     * @param source the contracts config source, never {@code null}
      * @return the config, never {@code null}
      * @throws NullPointerException if {@code source} is {@code null}
-     * @throws DatabaseConfigException if a key is missing or invalid, or a reference cannot be resolved
+     * @throws org.aristonis.diwan.contracts.config.ConfigException if a key is malformed or a
+     *     value has the wrong form for its getter; the source's own errors pass through
+     * @throws DatabaseConfigException if the default key is missing or names no connection, a
+     *     driver is missing, a port is out of range, or the read group is not valid
      */
     public static DatabaseConfig from(ConfigSource source) {
-        return from(source, EnvConfigSource.system());
-    }
-
-    /**
-     * Reads the config from a source, resolving {@code ${NAME}} references from another source.
-     *
-     * @param source the config source, never {@code null}
-     * @param vars the source of variable values, never {@code null}
-     * @return the config, never {@code null}
-     * @throws NullPointerException if an argument is {@code null}
-     * @throws DatabaseConfigException if a key is missing or invalid, or a reference cannot be resolved
-     */
-    public static DatabaseConfig from(ConfigSource source, ConfigSource vars) {
         Objects.requireNonNull(source, "source");
-        Objects.requireNonNull(vars, "vars");
-        Builder builder = new Builder();
-        String defaultName = source.get(DEFAULT_KEY)
-                .map(raw -> ConfigInterpolator.resolve(DEFAULT_KEY, raw, vars))
-                .orElseThrow(() -> new DatabaseConfigException(
+        String defaultName = source.getString(DEFAULT_KEY).orElseThrow(() ->
+                new DatabaseConfigException(
                         "Missing config key [" + DEFAULT_KEY + "]", null, DEFAULT_KEY));
-        builder.defaultConnection(defaultName);
-        for (String name : source.keys(CONNECTIONS_KEY)) {
-            builder.connection(readConnection(source, vars, name));
+        Map<String, ConnectionConfig> found = new LinkedHashMap<>();
+        for (String name : source.keys(CONNECTIONS)) {
+            found.put(name, readConnection(source, name));
         }
-        return builder.build();
+        if (!found.containsKey(defaultName)) {
+            throw new DatabaseConfigException("Default connection [" + defaultName
+                    + "] is not configured. Known connections: " + new TreeSet<>(found.keySet()),
+                    defaultName, DEFAULT_KEY);
+        }
+        return new DatabaseConfig(defaultName, found);
     }
 
-    private static ConnectionConfig readConnection(ConfigSource source, ConfigSource vars, String name) {
-        String base = CONNECTIONS_KEY + "." + name;
-        ConnectionConfig.Builder out = ConnectionConfig.builder(name);
+    private static ConnectionConfig readConnection(ConfigSource source, String name) {
+        String base = CONNECTIONS + "." + name;
+        ConnectionConfig.Builder out = ConnectionConfig.builder(name).source(source);
+        readCore(out, source, base);
+        SortedSet<String> optionNames = new TreeSet<>();
         for (String child : source.keys(base)) {
-            String key = base + "." + child;
             if (READ_KEY.equals(child)) {
-                readSide(out, source, vars, name, key);
-                continue;
-            }
-            Optional<String> raw = source.get(key);
-            if (raw.isPresent()) {
-                apply(out, name, child, key, ConfigInterpolator.resolve(key, raw.get(), vars));
+                readSide(out, source, name, base + "." + READ_KEY);
+            } else if (!CORE_KEYS.contains(child)) {
+                optionNames.add(child);
             }
         }
-        return out.build();
+        return out.optionNames(optionNames).build();
+    }
+
+    private static void readCore(ConnectionConfig.Builder out, ConfigSource source, String base) {
+        source.getString(base + ".driver").ifPresent(out::driver);
+        source.getString(base + ".url").ifPresent(out::url);
+        source.getString(base + ".host").ifPresent(out::host);
+        source.getInt(base + ".port").ifPresent(out::port);
+        source.getString(base + ".database").ifPresent(out::database);
+        source.getString(base + ".username").ifPresent(out::username);
+        source.getString(base + ".password").ifPresent(out::password);
+        source.getString(base + ".prefix").ifPresent(out::prefix);
+        source.getBoolean(base + ".strict_transactions").ifPresent(out::strictTransactions);
+        source.getBoolean(base + ".thread_bound_transactions")
+                .ifPresent(out::threadBoundTransactions);
     }
 
     private static void readSide(
-            ConnectionConfig.Builder out, ConfigSource source, ConfigSource vars, String name, String key) {
+            ConnectionConfig.Builder out, ConfigSource source, String name, String key) {
         if (source.get(key).isPresent()) {
-            throw new DatabaseConfigException("Config key [" + key + "] is a group, not a value", name, key);
+            throw new DatabaseConfigException(
+                    "Config key [" + key + "] is a group, not a value", name, key);
+        }
+        for (String child : source.keys(key)) {
+            if (!READ_SIDE_KEYS.contains(child)) {
+                String full = key + "." + child;
+                throw new DatabaseConfigException(
+                        "Config key [" + full + "] is not a read-side key", name, full);
+            }
         }
         out.read(side -> {
-            for (String child : source.keys(key)) {
-                String full = key + "." + child;
-                if (!READ_SIDE_KEYS.contains(child)) {
-                    throw new DatabaseConfigException(
-                            "Config key [" + full + "] is not a read-side key", name, full);
-                }
-                Optional<String> raw = source.get(full);
-                if (raw.isPresent()) {
-                    applyRead(side, name, child, full, ConfigInterpolator.resolve(full, raw.get(), vars));
-                }
-            }
+            source.getString(key + ".host").ifPresent(side::host);
+            source.getInt(key + ".port").ifPresent(port -> {
+                ConnectionConfig.requirePort(name, key + ".port", port);
+                side.port(port);
+            });
+            source.getString(key + ".database").ifPresent(side::database);
+            source.getString(key + ".username").ifPresent(side::username);
+            source.getString(key + ".password").ifPresent(side::password);
+            source.getString(key + ".url").ifPresent(side::url);
         });
-    }
-
-    private static void applyRead(ReadSide.Builder side, String name, String child, String key, String value) {
-        switch (child) {
-            case "host":
-                side.host(value);
-                break;
-            case "port":
-                side.port(parsePort(name, key, value));
-                break;
-            case "database":
-                side.database(value);
-                break;
-            case "username":
-                side.username(value);
-                break;
-            case "password":
-                side.password(value);
-                break;
-            default:
-                side.url(value);
-                break;
-        }
-    }
-
-    private static void apply(ConnectionConfig.Builder out, String name, String child, String key, String value) {
-        switch (child) {
-            case "driver":
-                out.driver(value);
-                break;
-            case "url":
-                out.url(value);
-                break;
-            case "host":
-                out.host(value);
-                break;
-            case "port":
-                out.port(parsePort(name, key, value));
-                break;
-            case "database":
-                out.database(value);
-                break;
-            case "username":
-                out.username(value);
-                break;
-            case "password":
-                out.password(value);
-                break;
-            case "prefix":
-                out.prefix(value);
-                break;
-            case STRICT_KEY:
-                out.strictTransactions(parseBoolean(name, key, value));
-                break;
-            case THREAD_BOUND_KEY:
-                out.threadBoundTransactions(parseBoolean(name, key, value));
-                break;
-            default:
-                out.option(child, value);
-                break;
-        }
-    }
-
-    // The value is left out of the messages: a mistyped secret must not reach a log.
-    private static int parsePort(String name, String key, String value) {
-        try {
-            return Integer.parseInt(value.trim());
-        } catch (NumberFormatException e) {
-            throw new DatabaseConfigException(
-                    "Config key [" + key + "] must be a whole number", name, key);
-        }
-    }
-
-    private static boolean parseBoolean(String name, String key, String value) {
-        String text = value.trim();
-        if ("true".equalsIgnoreCase(text)) {
-            return true;
-        }
-        if ("false".equalsIgnoreCase(text)) {
-            return false;
-        }
-        throw new DatabaseConfigException("Config key [" + key + "] must be true or false", name, key);
     }
 
     /**
@@ -254,68 +197,5 @@ public final class DatabaseConfig {
     @Override
     public String toString() {
         return "DatabaseConfig{default=" + defaultConnection + ", connections=" + names() + "}";
-    }
-
-    /**
-     * Collects connection configs in code.
-     *
-     * <p>A builder is not thread-safe.
-     */
-    public static final class Builder {
-
-        private final Map<String, ConnectionConfig> connections = new LinkedHashMap<>();
-        private String defaultConnection;
-
-        private Builder() {
-        }
-
-        /**
-         * Sets the default connection name.
-         *
-         * @param name the name of a connection added to this builder, never {@code null}
-         * @return this builder
-         * @throws NullPointerException if {@code name} is {@code null}
-         */
-        public Builder defaultConnection(String name) {
-            this.defaultConnection = Objects.requireNonNull(name, "name");
-            return this;
-        }
-
-        /**
-         * Adds a connection config.
-         *
-         * @param config the config, never {@code null}
-         * @return this builder
-         * @throws NullPointerException if {@code config} is {@code null}
-         * @throws DatabaseConfigException if a connection with that name was already added
-         */
-        public Builder connection(ConnectionConfig config) {
-            Objects.requireNonNull(config, "config");
-            if (connections.containsKey(config.name())) {
-                throw new DatabaseConfigException(
-                        "Connection [" + config.name() + "] is configured twice", config.name(), null);
-            }
-            connections.put(config.name(), config);
-            return this;
-        }
-
-        /**
-         * Checks the parts and builds the config.
-         *
-         * @return the config, never {@code null}
-         * @throws DatabaseConfigException if no default name was set or it names no added connection
-         */
-        public DatabaseConfig build() {
-            if (defaultConnection == null) {
-                throw new DatabaseConfigException(
-                        "Missing config key [" + DEFAULT_KEY + "]", null, DEFAULT_KEY);
-            }
-            if (!connections.containsKey(defaultConnection)) {
-                throw new DatabaseConfigException("Default connection [" + defaultConnection
-                        + "] is not configured. Known connections: " + new TreeSet<>(connections.keySet()),
-                        defaultConnection, DEFAULT_KEY);
-            }
-            return new DatabaseConfig(defaultConnection, connections);
-        }
     }
 }

@@ -12,6 +12,7 @@ import java.util.Map;
 import org.aristonis.diwan.database.Connection;
 import org.aristonis.diwan.database.Row;
 import org.aristonis.diwan.database.exception.QueryException;
+import org.aristonis.diwan.database.fixtures.TestConfigs;
 import org.aristonis.diwan.database.manager.ConnectionConfig;
 import org.aristonis.diwan.database.pgsql.fixtures.PostgresServer;
 import org.aristonis.diwan.database.query.QueryFactory;
@@ -210,9 +211,9 @@ class PostgresRestartIdentitiesTest {
     void restartingIdentitiesGoesToTheWriteSideWhenAnUnreachableReadSideIsConfigured() {
         String database = PostgresServer.newDatabaseName();
         PGSimpleDataSource source = PostgresServer.dataSource(database);
-        ConnectionConfig config = ConnectionConfig.builder("main").driver("pgsql").host("127.0.0.1")
-                .port(source.getPortNumbers()[0]).database(database).username("postgres")
-                .read(side -> side.host("127.0.0.1").port(1)).build();
+        ConnectionConfig config = TestConfigs.connection("main", TestConfigs.map("driver", "pgsql",
+                "host", "127.0.0.1", "port", String.valueOf(source.getPortNumbers()[0]), "database", database,
+                "username", "postgres", "read.host", "127.0.0.1", "read.port", "1"));
         Connection connection = new PostgresConnector().connect(config, null);
         connection.statement("create table t (id serial primary key, label text)");
         QueryFactory db = PostgresQuery.of(connection);

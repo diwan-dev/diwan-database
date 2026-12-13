@@ -14,6 +14,7 @@ import com.zaxxer.hikari.HikariDataSource;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -24,6 +25,7 @@ import org.aristonis.diwan.database.Connection;
 import org.aristonis.diwan.database.event.ConnectionListener;
 import org.aristonis.diwan.database.exception.QueryException;
 import org.aristonis.diwan.database.event.QueryFailed;
+import org.aristonis.diwan.database.fixtures.TestConfigs;
 import org.aristonis.diwan.database.manager.DatabaseConfig;
 import org.aristonis.diwan.database.manager.DatabaseManager;
 import org.junit.jupiter.api.AfterEach;
@@ -168,8 +170,8 @@ class SQLiteHikariPoolTest {
     void purgeClosesThePoolAndTheNextCallGetsANewWorkingOne() {
         AtomicInteger builds = new AtomicInteger();
         List<HikariDataSource> built = new ArrayList<>();
-        DatabaseConfig config = DatabaseConfig.builder().defaultConnection("main")
-                .connection(ManagerFixtures.sqlite("main", folder.resolve("purge.db").toString())).build();
+        DatabaseConfig config = TestConfigs.connections("main", Map.of("main", TestConfigs.map(
+                "driver", "sqlite", "database", folder.resolve("purge.db").toString())));
         try (DatabaseManager manager = DatabaseManager.builder().config(config).connector(new SQLiteConnector())
                 .dataSource("main", () -> {
                     builds.incrementAndGet();

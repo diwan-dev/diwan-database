@@ -15,9 +15,11 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
+import org.aristonis.diwan.contracts.config.ConfigException;
 import org.aristonis.diwan.database.Connection;
 import org.aristonis.diwan.database.TransactionOptions;
 import org.aristonis.diwan.database.exception.QueryException;
+import org.aristonis.diwan.database.fixtures.TestConfigs;
 import org.aristonis.diwan.database.manager.ConnectionConfig;
 import org.aristonis.diwan.database.pgsql.fixtures.PostgresServer;
 import org.junit.jupiter.api.Test;
@@ -32,6 +34,7 @@ class PostgresLockWaitTest {
     private static final long MAX_WAIT_MILLIS = 15_000;
     private static final long RELEASE_AFTER_MILLIS = 500;
     private static final String UPDATE_ROW = "update items set name = 'x' where id = 1";
+    private static final String LOCK_WAIT_KEY = "database.connections.main.lock_wait";
 
     private static Connection items() {
         Connection db = PostgresServer.newDatabase();
@@ -54,8 +57,8 @@ class PostgresLockWaitTest {
         });
         setup.insert("insert into items (name) values ('a')");
         String url = "jdbc:postgresql://127.0.0.1:" + source.getPortNumbers()[0] + "/" + database;
-        ConnectionConfig config = ConnectionConfig.builder("main").driver("pgsql").url(url).username("postgres")
-                .option("lock_wait", lockWait).build();
+        ConnectionConfig config = TestConfigs.connection("main",
+                TestConfigs.map("driver", "pgsql", "url", url, "username", "postgres", "lock_wait", lockWait));
         return new PostgresConnector().connect(config, null);
     }
 
@@ -160,7 +163,7 @@ class PostgresLockWaitTest {
     @Test
     @SuppressWarnings("try") // the holder only keeps the row locked
     void configDefault() throws Exception {
-        Connection db = configured("1s");
+        Connection db = configured("1000");
         try (Holder holder = new Holder(db)) {
             long started = System.nanoTime();
 
@@ -174,7 +177,7 @@ class PostgresLockWaitTest {
 
     @Test
     void transactionOverridesConfig() {
-        Connection db = configured("5s");
+        Connection db = configured("5000");
 
         db.session(held -> {
             String inside = held.transaction(tx -> String.valueOf(tx.scalar("show lock_timeout").get()),
@@ -185,5 +188,17 @@ class PostgresLockWaitTest {
             assertEquals("5s", after);
             return null;
         });
+    }
+
+    @Test
+    void lockWaitWithAUnitIsRefusedByTheContractsErrorNamingTheKey() {
+        ConnectionConfig config = TestConfigs.connection("main",
+                TestConfigs.map("driver", "pgsql", "host", "h", "database", "d", "lock_wait", "5s"));
+
+        ConfigException error = assertThrows(ConfigException.class,
+                () -> new PostgresConnector().connect(config, null));
+
+        assertEquals(LOCK_WAIT_KEY, error.context().get("key"));
+        TestConfigs.assertNoValue(error, "5s");
     }
 }

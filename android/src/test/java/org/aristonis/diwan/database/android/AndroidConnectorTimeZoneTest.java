@@ -8,8 +8,9 @@ import static org.junit.Assert.assertEquals;
 import android.database.sqlite.SQLiteDatabase;
 import android.database.sqlite.SQLiteOpenHelper;
 import java.time.ZoneId;
+import java.util.Map;
 import java.util.Optional;
-import org.aristonis.diwan.database.manager.ConnectionConfig;
+import org.aristonis.diwan.database.fixtures.TestConfigs;
 import org.aristonis.diwan.database.manager.DatabaseConfig;
 import org.aristonis.diwan.database.manager.DatabaseManager;
 import org.aristonis.diwan.database.sqlite.SQLiteQuery;
@@ -39,11 +40,8 @@ public class AndroidConnectorTimeZoneTest {
     }
 
     private static DatabaseManager manager(String zone) {
-        ConnectionConfig.Builder builder = ConnectionConfig.builder("app").driver("android");
-        if (zone != null) {
-            builder.option("timezone", zone);
-        }
-        DatabaseConfig all = DatabaseConfig.builder().defaultConnection("app").connection(builder.build()).build();
+        DatabaseConfig all = TestConfigs.connections("app",
+                Map.of("app", TestConfigs.map("driver", "android", "timezone", zone)));
         SQLiteOpenHelper helper = memoryHelper();
         AndroidConnector connector = AndroidConnector.of(() -> helper, SQLiteQuery::of, SQLiteSchema::of);
         return DatabaseManager.builder().config(all).connector(connector).build();

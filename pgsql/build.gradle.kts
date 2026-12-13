@@ -14,6 +14,7 @@ dependencies {
     testFixturesApi("org.postgresql:postgresql:42.7.14")
     testImplementation("org.postgresql:postgresql:42.7.14")
     testImplementation("com.zaxxer:HikariCP:5.1.0")
+    testImplementation(testFixtures(project(":core")))
 }
 
 // HikariCP checks a connection idle for over 500 ms before handing it out and silently replaces a dead

@@ -10,4 +10,5 @@ dependencies {
 
     // The tests open real SQLite through the JDBC dialect.
     testImplementation(project(":sqlite-jdbc"))
+    testImplementation(testFixtures(project(":core")))
 }

@@ -1,28 +1,26 @@
 // --- about start ---
-// desc: Tests reading the transaction_mode connection option: unset, any case, surrounding
-//   spaces, the default locale and an unknown value.
+// desc: Tests reading the transaction_mode connection option: unset, stored null, ASCII letter
+//   case, and the texts the contracts reader refuses.
 // --- about end ---
 package org.aristonis.diwan.database.sqlite;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
-import java.util.Locale;
 import java.util.Optional;
-import org.aristonis.diwan.database.exception.DatabaseConfigException;
+import org.aristonis.diwan.contracts.config.ConfigException;
+import org.aristonis.diwan.database.fixtures.TestConfigs;
 import org.aristonis.diwan.database.manager.ConnectionConfig;
 import org.junit.jupiter.api.Test;
 
 class SqliteTransactionModeTest {
 
+    private static final String FULL_KEY = "database.connections.main.transaction_mode";
+
     private static ConnectionConfig config(String mode) {
-        ConnectionConfig.Builder builder = ConnectionConfig.builder("main").driver("sqlite")
-                .database("x.db");
-        if (mode != null) {
-            builder.option(SqliteTransactionMode.KEY, mode);
-        }
-        return builder.build();
+        return TestConfigs.connection("main",
+                TestConfigs.map("driver", "sqlite", "database", "x.db",
+                        SqliteTransactionMode.KEY, mode));
     }
 
     @Test
@@ -32,43 +30,48 @@ class SqliteTransactionModeTest {
 
     @Test
     void anUnsetOptionGivesNoMode() {
-        assertFalse(SqliteTransactionMode.from(config(null)).isPresent());
+        ConnectionConfig config = TestConfigs.connection("main",
+                TestConfigs.map("driver", "sqlite", "database", "x.db"));
+
+        assertEquals(Optional.empty(), SqliteTransactionMode.from(config));
     }
 
     @Test
-    void eachModeIsReadInAnyCaseAndWithSurroundingSpaces() {
+    void aStoredNullGivesNoMode() {
+        assertEquals(Optional.empty(), SqliteTransactionMode.from(config(null)));
+    }
+
+    @Test
+    void eachModeIsReadInAnyAsciiLetterCase() {
         assertEquals(Optional.of(SqliteTransactionMode.DEFERRED),
-                SqliteTransactionMode.from(config("deferred")));
+                SqliteTransactionMode.from(config("Deferred")));
         assertEquals(Optional.of(SqliteTransactionMode.IMMEDIATE),
-                SqliteTransactionMode.from(config(" IMMEDIATE ")));
+                SqliteTransactionMode.from(config("IMMEDIATE")));
+        assertEquals(Optional.of(SqliteTransactionMode.IMMEDIATE),
+                SqliteTransactionMode.from(config("immediate")));
         assertEquals(Optional.of(SqliteTransactionMode.EXCLUSIVE),
                 SqliteTransactionMode.from(config("Exclusive")));
     }
 
     @Test
-    void theDefaultLocaleDoesNotChangeTheReading() {
-        Locale saved = Locale.getDefault();
-        try {
-            Locale.setDefault(Locale.forLanguageTag("tr-TR"));
+    void aTextThatIsNotExactlyAModeIsRefusedNamingTheKeyButNotTheValue() {
+        String[] texts = {"excluſive", "ımmediate", "exclusive ", "exclusive\n",
+            "\texclusive", "+immediate"};
+        for (String text : texts) {
+            ConfigException failure = assertThrows(ConfigException.class,
+                    () -> SqliteTransactionMode.from(config(text)));
 
-            assertEquals(Optional.of(SqliteTransactionMode.IMMEDIATE),
-                    SqliteTransactionMode.from(config("immediate")));
-            assertEquals(Optional.of(SqliteTransactionMode.DEFERRED),
-                    SqliteTransactionMode.from(config("DEFERRED")));
-        } finally {
-            Locale.setDefault(saved);
+            assertEquals(FULL_KEY, failure.context().get("key"));
+            TestConfigs.assertNoValue(failure, text);
         }
     }
 
     @Test
-    void anUnknownValueIsRefusedNamingTheConnectionAndKeyButNotTheValue() {
-        DatabaseConfigException failure = assertThrows(DatabaseConfigException.class,
-                () -> SqliteTransactionMode.from(config("eager")));
+    void anEmptyValueIsRefusedNamingTheKey() {
+        ConfigException failure = assertThrows(ConfigException.class,
+                () -> SqliteTransactionMode.from(config("")));
 
-        assertEquals("diwan.database.INVALID_CONFIG: Connection [main] option transaction_mode must be one "
-                + "of deferred, immediate, exclusive", failure.getMessage());
-        assertEquals(Optional.of("main"), failure.connection());
-        assertEquals(Optional.of("transaction_mode"), failure.key());
+        assertEquals(FULL_KEY, failure.context().get("key"));
     }
 
     @Test

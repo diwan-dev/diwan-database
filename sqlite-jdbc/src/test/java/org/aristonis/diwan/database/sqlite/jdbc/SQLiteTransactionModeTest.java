@@ -21,6 +21,7 @@ import java.util.concurrent.TimeUnit;
 import org.aristonis.diwan.database.Connection;
 import org.aristonis.diwan.database.exception.DriverException;
 import org.aristonis.diwan.database.exception.QueryException;
+import org.aristonis.diwan.database.fixtures.TestConfigs;
 import org.aristonis.diwan.database.manager.ConnectionConfig;
 import org.aristonis.diwan.database.manager.DatabaseManager;
 import org.junit.jupiter.api.Test;
@@ -36,15 +37,10 @@ class SQLiteTransactionModeTest {
     Path folder;
 
     private ConnectionConfig config(String mode, String busyTimeout) {
-        ConnectionConfig.Builder builder = ConnectionConfig.builder("main").driver("sqlite")
-                .database(folder.resolve("modes.db").toString());
-        if (mode != null) {
-            builder.option("transaction_mode", mode);
-        }
-        if (busyTimeout != null) {
-            builder.option("busy_timeout", busyTimeout);
-        }
-        return builder.build();
+        // A null value is a stored null, which reads as not set.
+        return TestConfigs.connection("main", TestConfigs.map("driver", "sqlite",
+                "database", folder.resolve("modes.db").toString(),
+                "transaction_mode", mode, "busy_timeout", busyTimeout));
     }
 
     private static Connection prepared(DatabaseManager manager) {

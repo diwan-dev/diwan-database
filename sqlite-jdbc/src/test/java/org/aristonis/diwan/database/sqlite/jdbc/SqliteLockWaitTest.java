@@ -18,6 +18,7 @@ import java.util.OptionalInt;
 import org.aristonis.diwan.database.Connection;
 import org.aristonis.diwan.database.TransactionOptions;
 import org.aristonis.diwan.database.exception.QueryException;
+import org.aristonis.diwan.database.fixtures.TestConfigs;
 import org.aristonis.diwan.database.manager.ConnectionConfig;
 import org.aristonis.diwan.database.manager.DatabaseManager;
 import org.junit.jupiter.api.Test;
@@ -40,8 +41,8 @@ class SqliteLockWaitTest {
     }
 
     private DatabaseManager manager() {
-        ConnectionConfig config = ConnectionConfig.builder("main").driver("sqlite")
-                .database(folder.resolve("lock.db").toString()).option("busy_timeout", CONFIGURED_TIMEOUT).build();
+        ConnectionConfig config = TestConfigs.connection("main", TestConfigs.map("driver", "sqlite",
+                "database", folder.resolve("lock.db").toString(), "busy_timeout", CONFIGURED_TIMEOUT));
         return ManagerFixtures.manager(config);
     }
 

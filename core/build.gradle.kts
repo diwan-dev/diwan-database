@@ -1,5 +1,6 @@
 plugins {
     id("diwan.java-library")
+    `java-test-fixtures`
 }
 
 description = "Diwan Database core: connections and transactions, the JDBC adapter, the query and schema builders, and migrations."
@@ -19,4 +20,13 @@ dependencies {
     // Migrator behaviour is tested against real SQLite DDL; core's main code never sees the module.
     testImplementation(project(":sqlite"))
     testImplementation(project(":sqlite-jdbc"))
+}
+
+// Test helpers never ship. The publish plugin adds the fixture sources variant only after
+// evaluation, so the skips run then.
+afterEvaluate {
+    val javaComponent = components["java"] as AdhocComponentWithVariants
+    listOf("testFixturesApiElements", "testFixturesRuntimeElements", "testFixturesSourcesElements").forEach {
+        javaComponent.withVariantsFromConfiguration(configurations[it]) { skip() }
+    }
 }

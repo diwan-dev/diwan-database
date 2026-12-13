@@ -4,14 +4,15 @@
 package org.aristonis.diwan.database.android;
 
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 
 import android.database.sqlite.SQLiteDatabase;
 import android.database.sqlite.SQLiteOpenHelper;
+import org.aristonis.diwan.contracts.config.ConfigException;
 import org.aristonis.diwan.database.Connection;
 import org.aristonis.diwan.database.exception.DatabaseConfigException;
+import org.aristonis.diwan.database.fixtures.TestConfigs;
 import org.aristonis.diwan.database.manager.ConnectionConfig;
 import org.aristonis.diwan.database.sqlite.SQLiteQuery;
 import org.aristonis.diwan.database.sqlite.SQLiteSchema;
@@ -38,21 +39,26 @@ public class AndroidTransactionModeTest {
         };
     }
 
-    private static Connection connect(String mode) {
-        ConnectionConfig.Builder builder = ConnectionConfig.builder("app").driver("android");
-        if (mode != null) {
-            builder.option("transaction_mode", mode);
-        }
+    private static ConnectionConfig config(String mode) {
+        return TestConfigs.connection("app",
+                TestConfigs.map("driver", "android", "transaction_mode", mode));
+    }
+
+    private static Connection connect(ConnectionConfig config) {
         AndroidConnector connector = AndroidConnector.of(AndroidTransactionModeTest::memoryHelper,
                 SQLiteQuery::of, SQLiteSchema::of);
-        return connector.connect(builder.build(), null);
+        return connector.connect(config, null);
+    }
+
+    private static Connection connect(String mode) {
+        return connect(config(mode));
     }
 
     // The begin call itself is not observable without a mock library; each mode must still run and
     // commit a transaction.
     @Test
     public void modesMapToBeginCalls() {
-        for (String mode : new String[] {null, "exclusive", "IMMEDIATE"}) {
+        for (String mode : new String[] {null, "exclusive", "EXCLUSIVE", "Immediate"}) {
             Connection db = connect(mode);
             db.statement("create table t (i integer)");
 
@@ -64,22 +70,26 @@ public class AndroidTransactionModeTest {
 
     @Test
     public void deferredIsRefusedWithTheAndroidMessage() {
-        DatabaseConfigException e = assertThrows(DatabaseConfigException.class, () -> connect("deferred"));
+        ConnectionConfig config = config("deferred");
+
+        DatabaseConfigException e = assertThrows(DatabaseConfigException.class, () -> connect(config));
 
         assertTrue(e.getMessage(), e.getMessage().contains("Connection [app] option transaction_mode: "
                 + "Android cannot begin a deferred transaction; use immediate or exclusive"));
     }
 
     @Test
-    public void deferredIsRefusedWhateverItsCaseAndSpacing() {
-        DatabaseConfigException e = assertThrows(DatabaseConfigException.class, () -> connect("  DeFerred "));
+    public void deferredIsRefusedWhateverItsCase() {
+        ConnectionConfig config = config("DeFerred");
+
+        DatabaseConfigException e = assertThrows(DatabaseConfigException.class, () -> connect(config));
 
         assertTrue(e.getMessage(), e.getMessage().contains("Android cannot begin a deferred transaction"));
     }
 
     @Test
-    public void mixedCaseAndSpacedValueIsAccepted() {
-        Connection db = connect("  ImmEdiate ");
+    public void mixedCaseValueIsAccepted() {
+        Connection db = connect("ImmEdiate");
         db.statement("create table t (i integer)");
 
         db.transaction(tx -> tx.insert("insert into t (i) values (1)"));
@@ -88,11 +98,14 @@ public class AndroidTransactionModeTest {
     }
 
     @Test
-    public void badValueIsRefusedWithTheSharedMessageAndWithoutTheValue() {
-        DatabaseConfigException e = assertThrows(DatabaseConfigException.class, () -> connect("SECRET-xyz"));
+    public void textThatIsNotExactlyAModeIsRefusedNamingTheKeyButNotTheValue() {
+        for (String text : new String[] {"excluſive", "immediate ", "SECRET-xyz"}) {
+            ConnectionConfig config = config(text);
 
-        assertTrue(e.getMessage(), e.getMessage().contains("Connection [app] option transaction_mode must be "
-                + "one of deferred, immediate, exclusive"));
-        assertFalse(e.getMessage(), e.getMessage().contains("SECRET-xyz"));
+            ConfigException e = assertThrows(ConfigException.class, () -> connect(config));
+
+            assertEquals("database.connections.app.transaction_mode", e.context().get("key"));
+            TestConfigs.assertNoValue(e, text);
+        }
     }
 }

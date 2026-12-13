@@ -5,18 +5,19 @@
 // --- about end ---
 package org.aristonis.diwan.database.sqlite;
 
-import java.util.Locale;
 import java.util.Objects;
 import java.util.Optional;
-import org.aristonis.diwan.database.exception.DatabaseConfigException;
+import org.aristonis.diwan.contracts.config.ConfigException;
 import org.aristonis.diwan.database.manager.ConnectionConfig;
+import org.aristonis.diwan.database.manager.DatabaseConfig;
 
 /**
  * The way SQLite starts a transaction, chosen with the {@code transaction_mode} connection option.
  *
  * <p>{@code DEFERRED} takes locks when the first statement needs them, {@code IMMEDIATE} takes the
  * write lock at once, and {@code EXCLUSIVE} also keeps readers out. Which modes a driver
- * accepts is the driver's decision.
+ * accepts is the driver's decision. The accepted values are {@code deferred}, {@code immediate}
+ * and {@code exclusive}, in any ASCII letter case and with no other change to the text.
  */
 public enum SqliteTransactionMode {
 
@@ -38,22 +39,13 @@ public enum SqliteTransactionMode {
      * @param config the connection configuration, never {@code null}
      * @return the mode, or an empty optional when the option is not set
      * @throws NullPointerException if {@code config} is {@code null}
-     * @throws DatabaseConfigException if the value is not {@code deferred}, {@code immediate} or
-     *     {@code exclusive}, in any case and ignoring surrounding whitespace
+     * @throws ConfigException if the value is not {@code deferred}, {@code immediate} or
+     *     {@code exclusive} in any ASCII letter case, exact text
      */
     public static Optional<SqliteTransactionMode> from(ConnectionConfig config) {
         Objects.requireNonNull(config, "config");
-        String value = config.options().get(KEY);
-        if (value == null) {
-            return Optional.empty();
-        }
-        String text = value.trim().toUpperCase(Locale.ROOT);
-        for (SqliteTransactionMode mode : values()) {
-            if (mode.name().equals(text)) {
-                return Optional.of(mode);
-            }
-        }
-        throw new DatabaseConfigException("Connection [" + config.name() + "] option " + KEY
-                + " must be one of deferred, immediate, exclusive", config.name(), KEY);
+        return config.source().getEnum(
+                DatabaseConfig.CONNECTIONS + "." + config.name() + "." + KEY,
+                SqliteTransactionMode.class);
     }
 }

@@ -3,8 +3,11 @@
 // --- about end ---
 package org.aristonis.diwan.database.sqlite.jdbc;
 
+import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.function.Consumer;
+import org.aristonis.diwan.contracts.config.ConfigSource;
+import org.aristonis.diwan.database.fixtures.TestConfigs;
 import org.aristonis.diwan.database.manager.ConnectionConfig;
 import org.aristonis.diwan.database.manager.DatabaseConfig;
 import org.aristonis.diwan.database.manager.DatabaseManager;
@@ -21,16 +24,35 @@ final class ManagerFixtures {
 
     /** Returns a SQLite connection setting for a name and a database path or {@code :memory:}. */
     static ConnectionConfig sqlite(String name, String database) {
-        return ConnectionConfig.builder(name).driver("sqlite").database(database).build();
+        return TestConfigs.connection(name, TestConfigs.map("driver", "sqlite", "database", database));
     }
 
     /** Returns a manager over the given connections, the first one being the default. */
     static DatabaseManager manager(ConnectionConfig first, ConnectionConfig... more) {
-        DatabaseConfig.Builder config = DatabaseConfig.builder().defaultConnection(first.name()).connection(first);
+        Map<String, Map<String, String>> byName = new LinkedHashMap<>();
+        byName.put(first.name(), optionsOf(first));
         for (ConnectionConfig other : more) {
-            config.connection(other);
+            byName.put(other.name(), optionsOf(other));
         }
-        return DatabaseManager.builder().config(config.build()).connector(new SQLiteConnector()).build();
+        DatabaseConfig config = TestConfigs.connections(first.name(), byName);
+        return DatabaseManager.builder().config(config).connector(new SQLiteConnector()).build();
+    }
+
+    /** Returns the option keys of a connection, relative to that connection, as its source holds them. */
+    private static Map<String, String> optionsOf(ConnectionConfig connection) {
+        Map<String, String> options = new LinkedHashMap<>();
+        copyUnder(connection.source(), DatabaseConfig.CONNECTIONS + "." + connection.name(), "", options);
+        return options;
+    }
+
+    /** Copies every value under a full key prefix, naming each key relative to the connection. */
+    private static void copyUnder(ConfigSource source, String prefix, String relative, Map<String, String> out) {
+        for (String child : source.keys(prefix)) {
+            String key = prefix + "." + child;
+            String name = relative.isEmpty() ? child : relative + "." + child;
+            source.get(key).ifPresent(value -> out.put(name, value));
+            copyUnder(source, key, name, out);
+        }
     }
 
     /** Returns a migration that creates a {@code users} table with a name and an optional email. */

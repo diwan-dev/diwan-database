@@ -11,7 +11,7 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import org.aristonis.diwan.database.manager.ConnectionConfig;
+import org.aristonis.diwan.database.fixtures.TestConfigs;
 import org.aristonis.diwan.database.manager.DatabaseConfig;
 import org.aristonis.diwan.database.manager.DatabaseManager;
 import org.aristonis.diwan.database.query.QueryFactory;
@@ -35,11 +35,9 @@ class SeedMigrationTest {
 
     @BeforeEach
     void openManager() {
-        ConnectionConfig config = ConnectionConfig.builder("main").driver("sqlite")
-                .database(folder.resolve("seed.db").toString()).build();
-        manager = DatabaseManager.builder()
-                .config(DatabaseConfig.builder().defaultConnection("main").connection(config).build())
-                .connector(new SQLiteConnector()).build();
+        DatabaseConfig config = TestConfigs.connections("main", Map.of("main", TestConfigs.map(
+                "driver", "sqlite", "database", folder.resolve("seed.db").toString())));
+        manager = DatabaseManager.builder().config(config).connector(new SQLiteConnector()).build();
         query = manager.query();
         manager.connection().statement("create table roles (name text primary key, label text not null)");
     }

@@ -19,7 +19,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Predicate;
 import org.aristonis.diwan.database.Connection;
 import org.aristonis.diwan.database.Row;
-import org.aristonis.diwan.database.manager.ConnectionConfig;
+import org.aristonis.diwan.database.fixtures.TestConfigs;
 import org.aristonis.diwan.database.manager.DatabaseConfig;
 import org.aristonis.diwan.database.manager.DatabaseManager;
 import org.aristonis.diwan.database.migrations.Migration;
@@ -46,10 +46,10 @@ public final class PostgresTemplateFixtures {
 
     /** Opens a manager on a database of the server behind {@code server}. */
     public static DatabaseManager manager(PGSimpleDataSource server, String database, String user) {
-        ConnectionConfig connection = ConnectionConfig.builder("main").driver("pgsql")
-                .host(server.getServerNames()[0]).port(server.getPortNumbers()[0]).database(database)
-                .username(user).build();
-        DatabaseConfig config = DatabaseConfig.builder().defaultConnection("main").connection(connection).build();
+        DatabaseConfig config = TestConfigs.connections("main", Map.of(
+                "main", TestConfigs.map("driver", "pgsql", "host", server.getServerNames()[0],
+                        "port", String.valueOf(server.getPortNumbers()[0]), "database", database,
+                        "username", user)));
         return DatabaseManager.builder().config(config).connector(new PostgresConnector()).build();
     }
 

@@ -23,6 +23,7 @@ import org.aristonis.diwan.database.Connection;
 import org.aristonis.diwan.database.Row;
 import org.aristonis.diwan.database.exception.QueryException;
 import org.aristonis.diwan.database.exception.UniqueConstraintViolationException;
+import org.aristonis.diwan.database.fixtures.TestConfigs;
 import org.aristonis.diwan.database.manager.ConnectionConfig;
 import org.aristonis.diwan.database.pgsql.fixtures.PostgresServer;
 import org.junit.jupiter.api.Test;
@@ -121,9 +122,9 @@ class PostgresValuesTest {
     private static Connection utcSession() {
         String database = PostgresServer.newDatabaseName();
         PGSimpleDataSource server = PostgresServer.dataSource(database);
-        ConnectionConfig config = ConnectionConfig.builder("main").driver("pgsql")
-                .host(server.getServerNames()[0]).port(server.getPortNumbers()[0]).database(database)
-                .username("postgres").option("timezone", "UTC").build();
+        ConnectionConfig config = TestConfigs.connection("main", TestConfigs.map("driver", "pgsql",
+                "host", server.getServerNames()[0], "port", String.valueOf(server.getPortNumbers()[0]),
+                "database", database, "username", "postgres", "timezone", "UTC"));
         return new PostgresConnector().connect(config, null);
     }
 

@@ -9,10 +9,12 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.sql.SQLException;
 import java.time.ZoneId;
+import java.util.Map;
 import java.util.Optional;
 import javax.sql.DataSource;
 import org.aristonis.diwan.database.Connection;
 import org.aristonis.diwan.database.exception.DatabaseConfigException;
+import org.aristonis.diwan.database.fixtures.TestConfigs;
 import org.aristonis.diwan.database.manager.ConnectionConfig;
 import org.aristonis.diwan.database.pgsql.fixtures.PostgresServer;
 import org.junit.jupiter.api.Test;
@@ -22,18 +24,19 @@ class PostgresTimeZoneTest {
 
     private static final String MOMENT_TEXT = "select '2026-01-01 12:00:00+00'::timestamptz::text";
 
-    private static ConnectionConfig.Builder pg() {
-        return ConnectionConfig.builder("main").driver("pgsql");
+    // Keys are relative to the connection "main"; pairs are key, value, key, value.
+    private static ConnectionConfig pg(String... pairs) {
+        Map<String, String> keys = TestConfigs.map("driver", "pgsql");
+        keys.putAll(TestConfigs.map(pairs));
+        return TestConfigs.connection("main", keys);
     }
 
     private static Connection live(String database, String... options) {
         PGSimpleDataSource server = PostgresServer.dataSource(database);
-        ConnectionConfig.Builder builder = pg().host(server.getServerNames()[0]).port(server.getPortNumbers()[0])
-                .database(database).username("postgres");
-        for (int i = 0; i < options.length; i += 2) {
-            builder.option(options[i], options[i + 1]);
-        }
-        return new PostgresConnector().connect(builder.build(), null);
+        Map<String, String> keys = TestConfigs.map("driver", "pgsql", "host", server.getServerNames()[0],
+                "port", String.valueOf(server.getPortNumbers()[0]), "database", database, "username", "postgres");
+        keys.putAll(TestConfigs.map(options));
+        return new PostgresConnector().connect(TestConfigs.connection("main", keys), null);
     }
 
     private static Connection liveZone(String zone) {
@@ -93,7 +96,7 @@ class PostgresTimeZoneTest {
     @Test
     void anUnknownZoneIsRefusedAtBuildNamingTheOption() {
         DatabaseConfigException error = assertThrows(DatabaseConfigException.class, () -> new PostgresConnector()
-                .connect(pg().host("h").database("d").option("timezone", "Mars/Olympus").build(), null));
+                .connect(pg("host", "h", "database", "d", "timezone", "Mars/Olympus"), null));
 
         assertTrue(error.getMessage().contains("timezone"), error.getMessage());
     }
@@ -111,7 +114,7 @@ class PostgresTimeZoneTest {
                 return connection;
             }
         };
-        Connection db = new PostgresConnector().connect(pg().option("timezone", "+03:00").build(), manualCommit);
+        Connection db = new PostgresConnector().connect(pg("timezone", "+03:00"), manualCommit);
 
         assertThrows(IllegalStateException.class, () -> db.transaction(inner -> {
             throw new IllegalStateException("roll back");

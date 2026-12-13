@@ -34,6 +34,7 @@ dependencies {
     testImplementation("org.robolectric:robolectric:4.17")
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.aristonis:diwan-contracts-testing:${property("diwanContractsVersion")}")
+    testImplementation(testFixtures(project(":core")))
     testRuntimeOnly("org.junit.vintage:junit-vintage-engine")
 }
 

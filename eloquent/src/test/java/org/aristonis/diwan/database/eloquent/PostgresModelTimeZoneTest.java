@@ -13,6 +13,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import org.aristonis.diwan.database.Connection;
+import org.aristonis.diwan.database.fixtures.TestConfigs;
 import org.aristonis.diwan.database.manager.ConnectionConfig;
 import org.aristonis.diwan.database.pgsql.PostgresConnector;
 import org.aristonis.diwan.database.pgsql.PostgresQuery;
@@ -27,8 +28,8 @@ class PostgresModelTimeZoneTest {
 
     private static Connection open(String zone) {
         String database = PostgresServer.newDatabaseName();
-        ConnectionConfig config = ConnectionConfig.builder("main").driver("pgsql")
-                .database(database).option("timezone", zone).build();
+        ConnectionConfig config = TestConfigs.connection("main", TestConfigs.map(
+                "driver", "pgsql", "database", database, "timezone", zone));
         Connection connection = new PostgresConnector().connect(config, PostgresServer.dataSource(database));
         connection.unprepared("create table stamps (id serial primary key, name text, "
                 + "created_at timestamp, updated_at timestamp, seen_at timestamp default CURRENT_TIMESTAMP)");

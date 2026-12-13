@@ -17,6 +17,7 @@ import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.util.concurrent.TimeUnit;
+import org.aristonis.diwan.database.fixtures.TestConfigs;
 import org.aristonis.diwan.database.manager.ConnectionConfig;
 import org.aristonis.diwan.database.manager.DatabaseManager;
 import org.aristonis.diwan.database.migrations.Migrator;
@@ -30,7 +31,7 @@ class SqliteMigrationLockProcessTest {
     private static final long START_TIMEOUT_SECONDS = 60;
     private static final long EXIT_TIMEOUT_SECONDS = 30;
     private static final long SHORT_WAIT_MILLIS = 500;
-    private static final long LONG_WAIT_SECONDS = 60;
+    private static final long LONG_WAIT_MILLIS = 60_000;
     private static final long AFTER_KILL_LIMIT_SECONDS = 5;
     private static final long RELEASE_DELAY_MILLIS = 1500;
 
@@ -44,7 +45,8 @@ class SqliteMigrationLockProcessTest {
         try {
             awaitHeld(child);
 
-            RuntimeException failure = assertThrows(RuntimeException.class, () -> migrate(db, SHORT_WAIT_MILLIS + "ms"));
+            RuntimeException failure = assertThrows(RuntimeException.class,
+                    () -> migrate(db, Long.toString(SHORT_WAIT_MILLIS)));
 
             assertTrue(messages(failure).contains("held.db.migrate.lock"), messages(failure));
         } finally {
@@ -68,7 +70,7 @@ class SqliteMigrationLockProcessTest {
             });
             killer.start();
 
-            migrate(db, LONG_WAIT_SECONDS + "s");
+            migrate(db, Long.toString(LONG_WAIT_MILLIS));
 
             killer.join(TimeUnit.SECONDS.toMillis(EXIT_TIMEOUT_SECONDS));
             assertTrue(child.waitFor(EXIT_TIMEOUT_SECONDS, TimeUnit.SECONDS));
@@ -95,8 +97,8 @@ class SqliteMigrationLockProcessTest {
     }
 
     private static void migrate(File db, String lockWait) {
-        ConnectionConfig config = ConnectionConfig.builder("main").driver("sqlite").database(db.toString())
-                .option("lock_wait", lockWait).build();
+        ConnectionConfig config = TestConfigs.connection("main", TestConfigs.map(
+                "driver", "sqlite", "database", db.toString(), "lock_wait", lockWait));
         try (DatabaseManager manager = manager(config)) {
             Migrator.of(manager, "main").add(createUsers()).build().run();
             assertEquals(0, manager.query("main").table("users").count());

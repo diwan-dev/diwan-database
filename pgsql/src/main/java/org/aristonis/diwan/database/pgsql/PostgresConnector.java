@@ -1,6 +1,6 @@
 // --- about start ---
 // desc: Connects to PostgreSQL: builds the JDBC URL, sessions, query, schema and migration lock.
-// outline: PostgresConnector, DRIVER, DEFAULT_PORT, driver, connect, query, schema, lock
+// outline: PostgresConnector, DRIVER, DEFAULT_PORT, driver, connect, query, schema, lock, jdbcUrl
 // --- about end ---
 package org.aristonis.diwan.database.pgsql;
 
@@ -8,15 +8,16 @@ import java.io.UnsupportedEncodingException;
 import java.net.URLEncoder;
 import java.time.ZoneId;
 import java.util.Optional;
+import java.util.OptionalLong;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import javax.sql.DataSource;
 import org.aristonis.diwan.database.Connection;
 import org.aristonis.diwan.database.ConnectionBuilder;
-import org.aristonis.diwan.database.config.LockWaitOption;
 import org.aristonis.diwan.database.exception.internal.QueryErrors;
 import org.aristonis.diwan.database.jdbc.DriverManagerDataSource;
 import org.aristonis.diwan.database.manager.ConnectionConfig;
+import org.aristonis.diwan.database.manager.DatabaseConfig;
 import org.aristonis.diwan.database.manager.Connector;
 import org.aristonis.diwan.database.exception.DatabaseConfigException;
 import org.aristonis.diwan.database.manager.MigrationLock;
@@ -30,10 +31,12 @@ import org.aristonis.diwan.database.schema.Schema;
  * {@code port} (default 5432) and {@code database}. The {@code sslmode} option and the
  * {@code search_path} option (also spelled {@code schema}) are added to the URL as the
  * {@code sslmode} and {@code currentSchema} parameters of the PostgreSQL JDBC driver, unless the
- * URL already sets them. The user name and password are never put in the URL; they go to the
- * driver separately. The PostgreSQL JDBC driver must be on the application's class path.
+ * URL already sets them. Each value is read from the connection's config source and used as it
+ * is stored, with no trimming; an option stored as null or missing adds nothing, and an empty
+ * value is added as an empty parameter. The user name and password are never put in the URL;
+ * they go to the driver separately. The PostgreSQL JDBC driver must be on the application's class path.
  *
- * <p>The {@code lock_wait} option, a duration such as {@code 5s} or {@code 500ms}, sets the
+ * <p>The {@code lock_wait} option, a whole number of milliseconds such as {@code 5000}, sets the
  * {@code lock_timeout} of every session through the {@code options} parameter of the URL; a value the
  * URL already has in {@code options} is kept and the setting is added after it.
  *
@@ -47,8 +50,9 @@ import org.aristonis.diwan.database.schema.Schema;
  *
  * <p>The migration lock is a {@link PostgresMigrationLock} over the connection's data source. The
  * optional {@code migration_lock} option names that lock; connections that name the same lock wait
- * for each other. It defaults to {@link PostgresMigrationLock#DEFAULT_NAME}, and a blank value is
- * refused.
+ * for each other. It defaults to {@link PostgresMigrationLock#DEFAULT_NAME}. The name is used as
+ * it is stored, so a name with spaces or a line break around it keeps them, and a blank value, one
+ * of only whitespace, is refused.
  *
  * <p>The connection is built with {@link PostgresDialect}, on the write and the read side, so the
  * database is not detected from its product name.
@@ -82,7 +86,10 @@ public final class PostgresConnector implements Connector {
      * {@inheritDoc}
      *
      * @throws DatabaseConfigException if neither {@code url} nor {@code host} and
-     *     {@code database} are set, or the {@code timezone} option is not a valid zone
+     *     {@code database} are set, the {@code timezone} option is not a valid zone, or
+     *     {@code lock_wait} is outside 1 to 2147483647 milliseconds
+     * @throws org.aristonis.diwan.contracts.config.ConfigException if a stored option cannot be
+     *     read as text, or {@code lock_wait} is not a whole number
      */
     @Override
     public Connection connect(ConnectionConfig config, DataSource dataSource) {
@@ -109,10 +116,14 @@ public final class PostgresConnector implements Connector {
     /**
      * {@inheritDoc}
      *
-     * @return a {@link PostgresMigrationLock} named by the {@code migration_lock} option, or by
-     *     {@link PostgresMigrationLock#DEFAULT_NAME} when the option is absent, over the supplied data
+     * @return a {@link PostgresMigrationLock} named by the {@code migration_lock} option as
+     *     stored, or by {@link PostgresMigrationLock#DEFAULT_NAME} when the option is missing or
+     *     stored as null, over the supplied data
      *     source or over a new one built from the settings when none is supplied
-     * @throws DatabaseConfigException if the {@code migration_lock} option is blank
+     * @throws DatabaseConfigException if the {@code migration_lock} option is blank, or the
+     *     settings are not valid for the data source built from them
+     * @throws org.aristonis.diwan.contracts.config.ConfigException if a stored option cannot be
+     *     read as text, or {@code lock_wait} is not a whole number
      */
     @Override
     public Optional<MigrationLock> lock(ConnectionConfig config, DataSource dataSource) {
@@ -120,16 +131,18 @@ public final class PostgresConnector implements Connector {
     }
 
     private static String lockNameOf(ConnectionConfig config) {
-        String raw = config.options().get(MIGRATION_LOCK_OPTION);
-        if (raw == null) {
-            return PostgresMigrationLock.DEFAULT_NAME;
-        }
-        String name = raw.trim();
-        if (name.isEmpty()) {
+        String name = optionOf(config, MIGRATION_LOCK_OPTION).orElse(PostgresMigrationLock.DEFAULT_NAME);
+        // Blank is judged on a trimmed copy only; the name itself is kept as written.
+        if (name.trim().isEmpty()) {
             throw new DatabaseConfigException("Connection [" + config.name() + "] option " + MIGRATION_LOCK_OPTION
                     + " must not be blank", config.name(), MIGRATION_LOCK_OPTION);
         }
         return name;
+    }
+
+    // The stored text of a connection option; empty when it is missing or stored as null.
+    private static Optional<String> optionOf(ConnectionConfig config, String option) {
+        return config.source().getString(DatabaseConfig.CONNECTIONS + "." + config.name() + "." + option);
     }
 
     private static DataSource sourceOf(ConnectionConfig config, DataSource dataSource) {
@@ -143,21 +156,17 @@ public final class PostgresConnector implements Connector {
     // Package-private so tests can check the URL without a server.
     static String jdbcUrl(ConnectionConfig config) {
         String base = config.url().orElseGet(() -> hostUrl(config));
-        base = withParameter(base, "sslmode", config.options().get("sslmode"));
-        String schema = config.options().get("search_path");
-        if (schema == null) {
-            schema = config.options().get("schema");
-        }
+        base = withParameter(base, "sslmode", optionOf(config, "sslmode").orElse(null));
+        String schema = optionOf(config, "search_path").orElseGet(() -> optionOf(config, "schema").orElse(null));
         return withLockTimeout(withParameter(base, "currentSchema", schema), config);
     }
 
     private static String withLockTimeout(String url, ConnectionConfig config) {
-        String raw = config.options().get(LockWaitOption.KEY);
-        if (raw == null) {
+        OptionalLong millis = config.lockWaitMillis();
+        if (!millis.isPresent()) {
             return url;
         }
-        long millis = LockWaitOption.parseMillis(config.name(), LockWaitOption.KEY, raw);
-        return withServerSetting(url, "-c lock_timeout=" + millis);
+        return withServerSetting(url, "-c lock_timeout=" + millis.getAsLong());
     }
 
     // Adds one "-c name=value" setting to the options parameter, after any value the URL already has.
@@ -180,6 +189,7 @@ public final class PostgresConnector implements Connector {
     private static String hostUrl(ConnectionConfig config) {
         String host = config.host().orElseThrow(() -> new DatabaseConfigException(
                 "Connection [" + config.name() + "] needs a url or a host (key host)", config.name(), "host"));
+        requireSafeHost(host, config);
         String database = config.database().orElse("");
         if (database.trim().isEmpty()) {
             throw new DatabaseConfigException(
@@ -190,11 +200,43 @@ public final class PostgresConnector implements Connector {
         return URL_PREFIX + hostText + ":" + port + "/" + encode(database);
     }
 
+    // The host goes into the URL unencoded, so a value that could open a path, a query, a
+    // fragment or a credential part is refused. A comma separates hosts; "%" is allowed only
+    // inside brackets, for an IPv6 zone id.
+    private static void requireSafeHost(String host, ConnectionConfig config) {
+        boolean isSafe = !host.isEmpty();
+        for (String entry : host.split(",", -1)) {
+            isSafe = isSafe && isSafeHostEntry(entry);
+        }
+        if (!isSafe) {
+            throw new DatabaseConfigException("Connection [" + config.name()
+                    + "] has a host that is not a plain host name or address (key host)",
+                    config.name(), "host");
+        }
+    }
+
+    private static boolean isSafeHostEntry(String entry) {
+        boolean isBracketed = entry.length() > 2 && entry.startsWith("[") && entry.endsWith("]");
+        String text = isBracketed ? entry.substring(1, entry.length() - 1) : entry;
+        if (text.isEmpty()) {
+            return false;
+        }
+        for (int i = 0; i < text.length(); i++) {
+            char c = text.charAt(i);
+            boolean isBad = c <= ' ' || c == 0x7f || Character.isWhitespace(c)
+                    || "/?#&;=@\\[]".indexOf(c) >= 0 || (c == '%' && !isBracketed);
+            if (isBad) {
+                return false;
+            }
+        }
+        return true;
+    }
+
     private static String withParameter(String url, String name, String value) {
-        if (value == null || value.trim().isEmpty() || hasParameter(url, name)) {
+        if (value == null || hasParameter(url, name)) {
             return url;
         }
-        return url + (url.indexOf('?') >= 0 ? "&" : "?") + name + "=" + encode(value.trim());
+        return url + (url.indexOf('?') >= 0 ? "&" : "?") + name + "=" + encode(value);
     }
 
     private static boolean hasParameter(String url, String name) {

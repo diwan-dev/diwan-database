@@ -11,6 +11,7 @@ dependencies {
     testImplementation(project(":sqlite-jdbc"))
     testImplementation(project(":pgsql"))
     testImplementation(testFixtures(project(":pgsql")))
+    testImplementation(testFixtures(project(":core")))
     testImplementation("org.aristonis:diwan-contracts-testing:${property("diwanContractsVersion")}")
     testImplementation("org.postgresql:postgresql:42.7.14")
 }

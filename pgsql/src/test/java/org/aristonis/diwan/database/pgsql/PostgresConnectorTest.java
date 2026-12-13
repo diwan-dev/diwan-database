@@ -1,5 +1,7 @@
 // --- about start ---
-// desc: Tests PostgreSQL connector URL building, options and migration lock naming.
+// desc: Tests PostgreSQL connector URL building, options read from the config source and
+//   migration lock naming, with no value trimmed.
+// outline: PostgresConnectorTest
 // --- about end ---
 package org.aristonis.diwan.database.pgsql;
 
@@ -18,12 +20,14 @@ import java.util.Map;
 import java.util.concurrent.TimeUnit;
 import javax.sql.DataSource;
 import org.aristonis.diwan.database.Connection;
+import org.aristonis.diwan.contracts.config.ConfigException;
 import org.aristonis.diwan.database.driver.DriverFailureKind;
 import org.aristonis.diwan.database.exception.DatabaseConfigException;
 import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
 import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.aristonis.diwan.database.exception.DriverException;
 import org.aristonis.diwan.database.exception.QueryException;
+import org.aristonis.diwan.database.fixtures.TestConfigs;
 import org.aristonis.diwan.database.manager.ConnectionConfig;
 import org.aristonis.diwan.database.manager.DatabaseConfig;
 import org.aristonis.diwan.database.manager.DatabaseManager;
@@ -41,16 +45,27 @@ class PostgresConnectorTest {
 
     private static final long SHORT_WAIT_MILLIS = 300;
 
-    private static ConnectionConfig.Builder pg() {
-        return ConnectionConfig.builder("main").driver("pgsql");
+    private static final String LOCK_WAIT_KEY = "database.connections.main.lock_wait";
+
+    // Keys are relative to the connection "main"; pairs are key, value, key, value.
+    private static ConnectionConfig pg(String... pairs) {
+        Map<String, String> keys = TestConfigs.map("driver", "pgsql");
+        keys.putAll(TestConfigs.map(pairs));
+        return TestConfigs.connection("main", keys);
+    }
+
+    private static ConnectionConfig pgHost(String... pairs) {
+        String[] all = new String[pairs.length + 4];
+        all[0] = "host";
+        all[1] = "h";
+        all[2] = "database";
+        all[3] = "d";
+        System.arraycopy(pairs, 0, all, 4, pairs.length);
+        return pg(all);
     }
 
     private static PostgresMigrationLock connectorLock(DataSource source, String... options) {
-        ConnectionConfig.Builder builder = pg().host("h").database("d");
-        for (int i = 0; i < options.length; i += 2) {
-            builder.option(options[i], options[i + 1]);
-        }
-        return (PostgresMigrationLock) new PostgresConnector().lock(builder.build(), source).get();
+        return (PostgresMigrationLock) new PostgresConnector().lock(pgHost(options), source).get();
     }
 
     @Test
@@ -99,55 +114,143 @@ class PostgresConnectorTest {
 
     @Test
     void aBlankMigrationLockOptionIsRefusedNamingTheConnectionAndOption() {
-        DataSource source = PostgresServer.dataSource(PostgresServer.newDatabaseName());
-        for (String blank : new String[] {"", "   "}) {
+        DataSource source = new PGSimpleDataSource();
+        for (String blank : new String[] {"", "   ", "\n", "\r\n", "\t"}) {
             DatabaseConfigException error = assertThrows(DatabaseConfigException.class,
                     () -> connectorLock(source, "migration_lock", blank));
 
             assertTrue(error.getMessage().contains("main") && error.getMessage().contains("migration_lock"),
                     error.getMessage());
+            assertEquals("migration_lock", error.key().orElse(null));
+        }
+    }
+
+    @Test
+    void aMigrationLockNameIsKeptAsWrittenWithSpacesAndLineBreaks() {
+        DataSource source = PostgresServer.dataSource(PostgresServer.newDatabaseName());
+        for (String written : new String[] {" name ", "name\n", "\tname", "name\r\n"}) {
+            PostgresMigrationLock configured = connectorLock(source, "migration_lock", written);
+            configured.acquire();
+            try {
+                PostgresMigrationLock sameText = new PostgresMigrationLock(source, written,
+                        SHORT_WAIT_MILLIS, TimeUnit.MILLISECONDS);
+                PostgresMigrationLock trimmed = new PostgresMigrationLock(source, written.trim());
+
+                assertEquals(DiwanDatabaseErrorCode.MIGRATION_LOCK_TIMEOUT,
+                        assertThrows(DiwanDatabaseException.class, sameText::acquire).errorCode());
+                assertDoesNotThrow(trimmed::acquire);
+                trimmed.release();
+            } finally {
+                configured.release();
+            }
+        }
+    }
+
+    @Test
+    void aMigrationLockStoredAsNullOrMissingUsesTheDefaultName() {
+        DataSource source = PostgresServer.dataSource(PostgresServer.newDatabaseName());
+
+        PostgresMigrationLock stored = connectorLock(source, "migration_lock", null);
+        PostgresMigrationLock missing = connectorLock(source);
+        PostgresMigrationLock probe = new PostgresMigrationLock(source, PostgresMigrationLock.DEFAULT_NAME,
+                SHORT_WAIT_MILLIS, TimeUnit.MILLISECONDS);
+        stored.acquire();
+        try {
+            assertEquals(DiwanDatabaseErrorCode.MIGRATION_LOCK_TIMEOUT,
+                    assertThrows(DiwanDatabaseException.class, probe::acquire).errorCode());
+        } finally {
+            stored.release();
+        }
+        missing.acquire();
+        try {
+            assertEquals(DiwanDatabaseErrorCode.MIGRATION_LOCK_TIMEOUT,
+                    assertThrows(DiwanDatabaseException.class, probe::acquire).errorCode());
+        } finally {
+            missing.release();
         }
     }
 
     @Test
     void theUrlComesFromHostPortAndDatabaseWithPort5432ByDefault() {
         assertEquals("jdbc:postgresql://db.local:5432/app",
-                PostgresConnector.jdbcUrl(pg().host("db.local").database("app").build()));
+                PostgresConnector.jdbcUrl(pg("host", "db.local", "database", "app")));
         assertEquals("jdbc:postgresql://db.local:6543/app",
-                PostgresConnector.jdbcUrl(pg().host("db.local").port(6543).database("app").build()));
+                PostgresConnector.jdbcUrl(pg("host", "db.local", "port", "6543", "database", "app")));
     }
 
     @Test
     void anIpv6HostIsBracketedAndTheDatabaseIsEncoded() {
         assertEquals("jdbc:postgresql://[::1]:5432/my%20db",
-                PostgresConnector.jdbcUrl(pg().host("::1").database("my db").build()));
+                PostgresConnector.jdbcUrl(pg("host", "::1", "database", "my db")));
+    }
+
+    @Test
+    void aHostThatCouldInjectUrlPartsIsRefusedWithoutEchoingIt() {
+        String[] bad = {"h:5432/db?sslmode=disable", "h?x=1", "h#f", "h&a=b", "h;x", "h=1",
+                "user@h", "h h", "h\n", "h%41", "h\\x", "", "[::1", "[]"};
+        for (String host : bad) {
+            DatabaseConfigException error = assertThrows(DatabaseConfigException.class,
+                    () -> PostgresConnector.jdbcUrl(pg("host", host, "database", "d")), host);
+
+            assertTrue(error.getMessage().contains("main") && error.getMessage().contains("host"));
+        }
+    }
+
+    @Test
+    void aSecretLikeBadHostIsNeverEchoed() {
+        DatabaseConfigException error = assertThrows(DatabaseConfigException.class,
+                () -> PostgresConnector.jdbcUrl(pg("host", "zq9-secret/x", "database", "d")));
+
+        TestConfigs.assertNoValue(error, "zq9-secret");
+    }
+
+    @Test
+    void aReadSideHostIsRefusedTheSameWay() {
+        ConnectionConfig config = pg("host", "primary", "database", "d", "read.host", "r?x=1");
+
+        assertThrows(DatabaseConfigException.class,
+                () -> PostgresConnector.jdbcUrl(config.readConfig().get()));
+    }
+
+    @Test
+    void plainHostsAddressesAndHostListsAreAccepted() {
+        assertEquals("jdbc:postgresql://db.example.com:5432/d",
+                PostgresConnector.jdbcUrl(pg("host", "db.example.com", "database", "d")));
+        assertEquals("jdbc:postgresql://10.0.0.1:5432/d",
+                PostgresConnector.jdbcUrl(pg("host", "10.0.0.1", "database", "d")));
+        assertEquals("jdbc:postgresql://[::1]:5432/d",
+                PostgresConnector.jdbcUrl(pg("host", "[::1]", "database", "d")));
+        assertEquals("jdbc:postgresql://[fe80::1%25eth0]:5432/d",
+                PostgresConnector.jdbcUrl(pg("host", "[fe80::1%25eth0]", "database", "d")));
+        assertEquals("jdbc:postgresql://h1,h2:5432/d",
+                PostgresConnector.jdbcUrl(pg("host", "h1,h2", "database", "d")));
     }
 
     @Test
     void sslmodeAndSearchPathBecomeUrlParameters() {
-        String url = PostgresConnector.jdbcUrl(pg().host("h").database("d")
-                .option("sslmode", "require").option("search_path", "tenant_1").build());
+        String url = PostgresConnector.jdbcUrl(
+                pgHost("sslmode", "require", "search_path", "tenant_1"));
 
         assertEquals("jdbc:postgresql://h:5432/d?sslmode=require&currentSchema=tenant_1", url);
     }
 
     @Test
     void theSchemaOptionIsAnAliasOfSearchPath() {
-        assertTrue(PostgresConnector.jdbcUrl(pg().host("h").database("d").option("schema", "s").build())
+        assertTrue(PostgresConnector.jdbcUrl(pgHost("schema", "s"))
                 .endsWith("?currentSchema=s"));
     }
 
     @Test
     void anExplicitUrlIsKeptAndKeepsItsOwnParameters() {
-        String url = PostgresConnector.jdbcUrl(pg().url("jdbc:postgresql://x/y?sslmode=disable")
-                .option("sslmode", "require").option("search_path", "s").build());
+        String url = PostgresConnector.jdbcUrl(pg("url", "jdbc:postgresql://x/y?sslmode=disable",
+                "sslmode", "require", "search_path", "s"));
 
         assertEquals("jdbc:postgresql://x/y?sslmode=disable&currentSchema=s", url);
     }
 
     @Test
     void thePasswordNeverEntersTheUrl() {
-        String url = PostgresConnector.jdbcUrl(pg().host("h").database("d").username("u").password("s3cret").build());
+        String url = PostgresConnector.jdbcUrl(pgHost("username", "u", "password", "s3cret"));
 
         assertFalse(url.contains("s3cret"), url);
         assertFalse(url.contains("password"), url);
@@ -156,9 +259,9 @@ class PostgresConnectorTest {
     @Test
     void aMissingHostOrDatabaseNamesTheConnection() {
         DatabaseConfigException noHost = assertThrows(DatabaseConfigException.class,
-                () -> PostgresConnector.jdbcUrl(pg().database("d").build()));
+                () -> PostgresConnector.jdbcUrl(pg("database", "d")));
         DatabaseConfigException noDatabase = assertThrows(DatabaseConfigException.class,
-                () -> PostgresConnector.jdbcUrl(pg().host("h").build()));
+                () -> PostgresConnector.jdbcUrl(pg("host", "h")));
 
         assertTrue(noHost.getMessage().contains("main") && noHost.getMessage().contains("host"));
         assertTrue(noDatabase.getMessage().contains("main") && noDatabase.getMessage().contains("database"));
@@ -170,16 +273,19 @@ class PostgresConnectorTest {
         PGSimpleDataSource source = new PGSimpleDataSource();
 
         assertEquals("pgsql", connector.driver());
-        assertTrue(connector.lock(pg().host("h").database("d").build(), source).get() instanceof PostgresMigrationLock);
+        assertTrue(connector.lock(pgHost(), source).get() instanceof PostgresMigrationLock);
     }
 
     @Test
     void liveManagerMigratesAndSeedsOverHostAndPort() {
         String database = PostgresServer.newDatabaseName();
         PGSimpleDataSource server = PostgresServer.dataSource(database);
-        ConnectionConfig config = pg().host(server.getServerNames()[0]).port(server.getPortNumbers()[0])
-                .database(database).username("postgres").build();
-        DatabaseConfig all = DatabaseConfig.builder().defaultConnection("main").connection(config).build();
+        DatabaseConfig all = TestConfigs.config(TestConfigs.map("database.default", "main",
+                "database.connections.main.driver", "pgsql",
+                "database.connections.main.host", server.getServerNames()[0],
+                "database.connections.main.port", String.valueOf(server.getPortNumbers()[0]),
+                "database.connections.main.database", database,
+                "database.connections.main.username", "postgres"));
 
         try (DatabaseManager manager = DatabaseManager.builder().config(all).connector(new PostgresConnector())
                 .build()) {
@@ -194,7 +300,8 @@ class PostgresConnectorTest {
     void liveManagerUsesASuppliedDataSource() {
         String database = PostgresServer.newDatabaseName();
         PGSimpleDataSource source = PostgresServer.dataSource(database);
-        DatabaseConfig all = DatabaseConfig.builder().defaultConnection("main").connection(pg().build()).build();
+        DatabaseConfig all = TestConfigs.config(TestConfigs.map("database.default", "main",
+                "database.connections.main.driver", "pgsql"));
 
         try (DatabaseManager manager = DatabaseManager.builder().config(all).connector(new PostgresConnector())
                 .dataSource("main", () -> source).build()) {
@@ -206,12 +313,11 @@ class PostgresConnectorTest {
 
     private static Connection live(String database, String... options) {
         PGSimpleDataSource server = PostgresServer.dataSource(database);
-        ConnectionConfig.Builder builder = pg().host(server.getServerNames()[0]).port(server.getPortNumbers()[0])
-                .database(database).username("postgres");
-        for (int i = 0; i < options.length; i += 2) {
-            builder.option(options[i], options[i + 1]);
-        }
-        return new PostgresConnector().connect(builder.build(), null);
+        Map<String, String> keys = TestConfigs.map("driver", "pgsql",
+                "host", server.getServerNames()[0], "port", String.valueOf(server.getPortNumbers()[0]),
+                "database", database, "username", "postgres");
+        keys.putAll(TestConfigs.map(options));
+        return new PostgresConnector().connect(TestConfigs.connection("main", keys), null);
     }
 
     @Test
@@ -237,7 +343,7 @@ class PostgresConnectorTest {
                     }
                     return null;
                 });
-        Connection db = new PostgresConnector().connect(pg().build(), starting);
+        Connection db = new PostgresConnector().connect(pg(), starting);
 
         QueryException thrown = assertThrows(QueryException.class, db::getDriverInfo);
 
@@ -248,7 +354,7 @@ class PostgresConnectorTest {
 
     @Test
     void theTimezoneOptionDoesNotChangeTheUrl() {
-        String url = PostgresConnector.jdbcUrl(pg().host("h").database("d").option("timezone", "+03:00").build());
+        String url = PostgresConnector.jdbcUrl(pgHost("timezone", "+03:00"));
 
         assertEquals("jdbc:postgresql://h:5432/d", url);
     }
@@ -256,7 +362,7 @@ class PostgresConnectorTest {
     @Test
     void aSuppliedDataSourceGetsTheTimezoneToo() {
         PGSimpleDataSource source = PostgresServer.dataSource(PostgresServer.newDatabaseName());
-        ConnectionConfig config = pg().option("timezone", "Asia/Tokyo").build();
+        ConnectionConfig config = pg("timezone", "Asia/Tokyo");
 
         Connection db = new PostgresConnector().connect(config, source);
 
@@ -292,16 +398,32 @@ class PostgresConnectorTest {
     @Test
     void noTimezoneOptionLeavesTheUrlUntouched() {
         assertEquals("jdbc:postgresql://h:5432/d",
-                PostgresConnector.jdbcUrl(pg().host("h").database("d").build()));
+                PostgresConnector.jdbcUrl(pgHost()));
     }
 
     @Test
     void anInvalidTimezoneIsRefusedNamingTheOptionWithoutEchoingIt() {
-        DatabaseConfigException error = assertThrows(DatabaseConfigException.class, () -> new PostgresConnector()
-                .connect(pg().host("h").database("d").option("timezone", "UTC'; drop table x").build(), null));
+        ConnectionConfig config = pgHost("timezone", "UTC'; drop table x");
+
+        DatabaseConfigException error = assertThrows(DatabaseConfigException.class,
+                () -> new PostgresConnector().connect(config, null));
 
         assertTrue(error.getMessage().contains("timezone"));
         assertFalse(error.getMessage().contains("drop table"));
+        TestConfigs.assertNoValue(error, "drop table");
+    }
+
+    @Test
+    void aTimezoneWithSpacesAroundItIsRefusedAndNotTrimmed() {
+        for (String written : new String[] {" Asia/Dubai ", "Asia/Dubai\n", "\tAsia/Dubai"}) {
+            ConnectionConfig config = pgHost("timezone", written);
+
+            DatabaseConfigException error = assertThrows(DatabaseConfigException.class,
+                    () -> new PostgresConnector().connect(config, new PGSimpleDataSource()));
+
+            assertTrue(error.getMessage().contains("timezone"), error.getMessage());
+            TestConfigs.assertNoValue(error, "Asia/Dubai");
+        }
     }
 
     @Test
@@ -318,8 +440,8 @@ class PostgresConnectorTest {
 
     @Test
     void aReadHostKeepsTheSslmodeSchemaAndLockTimeoutOfTheBaseAndReplacesTheHost() {
-        ConnectionConfig config = pg().host("primary").database("d").option("sslmode", "require")
-                .option("search_path", "tenant_1").option("lock_wait", "1s").read(r -> r.host("replica")).build();
+        ConnectionConfig config = pg("host", "primary", "database", "d", "sslmode", "require",
+                "search_path", "tenant_1", "lock_wait", "1000", "read.host", "replica");
 
         String readUrl = PostgresConnector.jdbcUrl(config.readConfig().get());
         String writeUrl = PostgresConnector.jdbcUrl(config);
@@ -328,13 +450,14 @@ class PostgresConnectorTest {
         assertTrue(readUrl.contains("sslmode=require"), readUrl);
         assertTrue(readUrl.contains("currentSchema=tenant_1"), readUrl);
         assertTrue(readUrl.contains("lock_timeout"), readUrl);
+        assertTrue(readUrl.contains("lock_timeout%3D1000"), readUrl);
         assertEquals(writeUrl.replace("//primary:", "//replica:"), readUrl);
     }
 
     @Test
     void aReadUrlWithTargetServerTypeAndLoadBalanceHostsIsUsedAsGiven() {
         String given = "jdbc:postgresql://r1,r2/d?targetServerType=secondary&loadBalanceHosts=true";
-        ConnectionConfig config = pg().host("primary").database("d").read(r -> r.url(given)).build();
+        ConnectionConfig config = pg("host", "primary", "database", "d", "read.url", given);
 
         String readUrl = PostgresConnector.jdbcUrl(config.readConfig().get());
 
@@ -343,11 +466,119 @@ class PostgresConnectorTest {
 
     @Test
     void aReadSideDoesNotChangeTheWriteUrl() {
-        ConnectionConfig plain = pg().host("primary").database("d").option("sslmode", "require").build();
-        ConnectionConfig withRead = pg().host("primary").database("d").option("sslmode", "require")
-                .read(r -> r.host("replica").port(6543)).build();
+        ConnectionConfig plain = pg("host", "primary", "database", "d", "sslmode", "require");
+        ConnectionConfig withRead = pg("host", "primary", "database", "d", "sslmode", "require",
+                "read.host", "replica", "read.port", "6543");
 
         assertEquals(PostgresConnector.jdbcUrl(plain), PostgresConnector.jdbcUrl(withRead));
+    }
+
+    @Test
+    void aLockWaitInMillisecondsBecomesTheSessionLockTimeout() {
+        String url = PostgresConnector.jdbcUrl(pgHost("lock_wait", "5000"));
+
+        assertEquals("jdbc:postgresql://h:5432/d?options=-c%20lock_timeout%3D5000", url);
+    }
+
+    @Test
+    void aLockWaitIsAddedAfterAnOptionsParameterTheUrlAlreadyHas() {
+        String url = PostgresConnector.jdbcUrl(
+                pg("url", "jdbc:postgresql://x/y?options=-c%20search_path%3Dz", "lock_wait", "250"));
+
+        assertEquals("jdbc:postgresql://x/y?options=-c%20search_path%3Dz%20-c%20lock_timeout%3D250", url);
+    }
+
+    @Test
+    void aLockWaitWithAUnitIsRefusedByTheContractsErrorNamingTheKey() {
+        for (String written : new String[] {"5s", "500ms", "5000\n"}) {
+            ConnectionConfig config = pgHost("lock_wait", written);
+
+            ConfigException error = assertThrows(ConfigException.class,
+                    () -> PostgresConnector.jdbcUrl(config));
+
+            assertEquals(LOCK_WAIT_KEY, error.context().get("key"));
+            TestConfigs.assertNoValue(error, written);
+        }
+    }
+
+    @Test
+    void aLockWaitOutOfRangeIsRefusedAndTheMessageHasNoValue() {
+        for (String written : new String[] {"0", "-7", "2147483648"}) {
+            ConnectionConfig config = pgHost("lock_wait", written);
+
+            DatabaseConfigException error = assertThrows(DatabaseConfigException.class,
+                    () -> PostgresConnector.jdbcUrl(config));
+
+            assertEquals("lock_wait", error.key().orElse(null));
+            if (written.length() > 1) {
+                TestConfigs.assertNoValue(error, written);
+            }
+        }
+    }
+
+    @Test
+    void aLockWaitStoredAsNullOrMissingAddsNothing() {
+        assertEquals("jdbc:postgresql://h:5432/d", PostgresConnector.jdbcUrl(pgHost("lock_wait", null)));
+        assertEquals("jdbc:postgresql://h:5432/d", PostgresConnector.jdbcUrl(pgHost()));
+    }
+
+    @Test
+    void sslmodeSearchPathAndSchemaStoredAsNullOrMissingAddNothing() {
+        String stored = PostgresConnector.jdbcUrl(
+                pgHost("sslmode", null, "search_path", null, "schema", null));
+        String missing = PostgresConnector.jdbcUrl(pgHost());
+
+        assertEquals("jdbc:postgresql://h:5432/d", stored);
+        assertEquals("jdbc:postgresql://h:5432/d", missing);
+    }
+
+    @Test
+    void aSearchPathStoredAsNullFallsBackToTheSchemaAlias() {
+        String url = PostgresConnector.jdbcUrl(pgHost("search_path", null, "schema", "s"));
+
+        assertEquals("jdbc:postgresql://h:5432/d?currentSchema=s", url);
+    }
+
+    @Test
+    void sslmodeAndSearchPathValuesAreAddedAsWrittenWithNoTrimming() {
+        String url = PostgresConnector.jdbcUrl(pgHost("sslmode", " require ", "search_path", "a\nb"));
+
+        assertEquals("jdbc:postgresql://h:5432/d?sslmode=%20require%20&currentSchema=a%0Ab", url);
+    }
+
+    @Test
+    void anEmptySslmodeAndSearchPathAreAddedAsEmptyParameters() {
+        String url = PostgresConnector.jdbcUrl(pgHost("sslmode", "", "search_path", ""));
+
+        assertEquals("jdbc:postgresql://h:5432/d?sslmode=&currentSchema=", url);
+    }
+
+    @Test
+    void anEmptySearchPathIsAValueSoTheSchemaAliasIsNotUsed() {
+        String url = PostgresConnector.jdbcUrl(pgHost("search_path", "", "schema", "s"));
+
+        assertEquals("jdbc:postgresql://h:5432/d?currentSchema=", url);
+    }
+
+    @Test
+    void aReadSideReadsTheSameOptionKeysAsTheWriteSide() {
+        ConnectionConfig config = pg("host", "primary", "database", "d", "sslmode", " require ",
+                "schema", "s", "read.host", "replica");
+
+        String readUrl = PostgresConnector.jdbcUrl(config.readConfig().get());
+
+        assertEquals("jdbc:postgresql://replica:5432/d?sslmode=%20require%20&currentSchema=s", readUrl);
+    }
+
+    @Test
+    void aReadSideWithALockWaitOfAnUnitIsRefusedNamingTheKey() {
+        ConnectionConfig config = pg("host", "primary", "database", "d", "lock_wait", "5s",
+                "read.host", "replica");
+        ConnectionConfig read = config.readConfig().get();
+
+        ConfigException error = assertThrows(ConfigException.class, () -> PostgresConnector.jdbcUrl(read));
+
+        assertEquals(LOCK_WAIT_KEY, error.context().get("key"));
     }
 
     private static Migration users() {

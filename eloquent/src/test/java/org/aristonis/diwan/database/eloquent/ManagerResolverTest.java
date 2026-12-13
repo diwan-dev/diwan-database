@@ -9,6 +9,7 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicInteger;
 import javax.sql.DataSource;
@@ -16,6 +17,7 @@ import org.aristonis.diwan.database.Connection;
 import org.aristonis.diwan.database.eloquent.TestModels.Person;
 import org.aristonis.diwan.database.eloquent.TestModels.User;
 import org.aristonis.diwan.database.exception.DiwanDatabaseException;
+import org.aristonis.diwan.database.fixtures.TestConfigs;
 import org.aristonis.diwan.database.manager.ConnectionConfig;
 import org.aristonis.diwan.database.manager.Connector;
 import org.aristonis.diwan.database.manager.DatabaseConfig;
@@ -74,10 +76,9 @@ class ManagerResolverTest {
 
     @BeforeEach
     void open() {
-        DatabaseConfig config = DatabaseConfig.builder().defaultConnection("main")
-                .connection(ConnectionConfig.builder("main").driver("sqlite").database(":memory:").build())
-                .connection(ConnectionConfig.builder("crm").driver("sqlite").database(":memory:").build())
-                .build();
+        DatabaseConfig config = TestConfigs.connections("main", Map.of(
+                "main", TestConfigs.map("driver", "sqlite", "database", ":memory:"),
+                "crm", TestConfigs.map("driver", "sqlite", "database", ":memory:")));
         manager = DatabaseManager.builder().config(config).connector(connector).build();
     }
 

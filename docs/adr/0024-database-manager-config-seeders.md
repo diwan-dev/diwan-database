@@ -2,7 +2,12 @@
 
 ## Status
 
-Accepted
+Accepted. Superseded in part (2026-12-13): configuration now comes only through the contracts
+`ConfigSource` (`org.aristonis.diwan.contracts.config.ConfigSource`), given to
+`DatabaseConfig.from(source)`. The package ships no sources, no `${VAR}` step and no config builder;
+ready sources belong to the diwan-config package. Decisions 1 and 2 below, and the map, properties,
+environment and layering adapters they name, describe the earlier design. The rest of this record
+stands.
 
 ## Context
 

@@ -24,11 +24,10 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import org.aristonis.diwan.database.Connection;
-import org.aristonis.diwan.database.config.MapConfigSource;
+import org.aristonis.diwan.contracts.config.ConfigException;
 import org.aristonis.diwan.database.exception.DatabaseConfigException;
 import org.aristonis.diwan.database.exception.ForeignKeyViolationException;
 import org.aristonis.diwan.database.manager.ConnectionConfig;
-import org.aristonis.diwan.database.manager.DatabaseConfig;
 import org.aristonis.diwan.database.manager.DatabaseManager;
 import org.aristonis.diwan.database.seeding.Seeding;
 import org.aristonis.diwan.database.migrations.Migrator;
@@ -39,6 +38,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
 import org.aristonis.diwan.database.exception.DiwanDatabaseException;
+import org.aristonis.diwan.database.fixtures.TestConfigs;
 
 class SQLiteConnectorTest {
 
@@ -104,8 +104,7 @@ class SQLiteConnectorTest {
 
     @Test
     void theForeignKeysOptionTurnsEnforcementOff() {
-        ConnectionConfig config = ConnectionConfig.builder("main").driver("sqlite")
-                .database(folder.resolve("nofk.db").toString()).option("foreign_keys", "false").build();
+        ConnectionConfig config = conn("main", "database", folder.resolve("nofk.db").toString(), "foreign_keys", "false");
         try (DatabaseManager manager = manager(config)) {
             Migrator.of(manager, "main").add(parentAndChild()).build().run();
 
@@ -123,11 +122,9 @@ class SQLiteConnectorTest {
 
     @Test
     void anExplicitUrlIsUsedAsGivenPlusTheForeignKeysOption() {
-        ConnectionConfig config = ConnectionConfig.builder("main").driver("sqlite").url("jdbc:sqlite:/tmp/y.db").build();
-        ConnectionConfig off = ConnectionConfig.builder("main").driver("sqlite").url("jdbc:sqlite:/tmp/y.db?a=b")
-                .option("foreign_keys", "false").build();
-        ConnectionConfig own = ConnectionConfig.builder("main").driver("sqlite")
-                .url("jdbc:sqlite:/tmp/y.db?foreign_keys=false").build();
+        ConnectionConfig config = conn("main", "url", "jdbc:sqlite:/tmp/y.db");
+        ConnectionConfig off = conn("main", "url", "jdbc:sqlite:/tmp/y.db?a=b", "foreign_keys", "false");
+        ConnectionConfig own = conn("main", "url", "jdbc:sqlite:/tmp/y.db?foreign_keys=false");
 
         assertEquals("jdbc:sqlite:/tmp/y.db?foreign_keys=true", SQLiteConnector.jdbcUrl(config));
         assertEquals("jdbc:sqlite:/tmp/y.db?a=b&foreign_keys=false", SQLiteConnector.jdbcUrl(off));
@@ -147,7 +144,7 @@ class SQLiteConnectorTest {
 
     @Test
     void aUserMemoryUrlGetsOneSharedConnectionAndForeignKeys() {
-        ConnectionConfig config = ConnectionConfig.builder("mem").driver("sqlite").url("jdbc:sqlite::memory:").build();
+        ConnectionConfig config = conn("mem", "url", "jdbc:sqlite::memory:");
         try (DatabaseManager manager = manager(config)) {
             Migrator.of(manager, "mem").add(parentAndChild()).build().run();
 
@@ -208,8 +205,7 @@ class SQLiteConnectorTest {
 
     @Test
     void aSessionThatWaitsLongerThanBusyTimeoutFailsNamingTheDatabase() throws Exception {
-        ConnectionConfig config = ConnectionConfig.builder("mem").driver("sqlite").database(":memory:")
-                .option("busy_timeout", "100").build();
+        ConnectionConfig config = conn("mem", "database", ":memory:", "busy_timeout", "100");
         try (DatabaseManager manager = manager(config)) {
             Migrator.of(manager, "mem").add(createUsers()).build().run();
             CountDownLatch holding = new CountDownLatch(1);
@@ -255,14 +251,13 @@ class SQLiteConnectorTest {
 
     @Test
     void aRootWriteInsideATransactionSurvivesRollbackWhenThreadBindingIsOff() {
-        Map<String, String> values = Map.of(
+        Map<String, String> values = TestConfigs.map(
                 "database.default", "main",
                 "database.connections.main.driver", "sqlite",
                 "database.connections.main.database", folder.resolve("unbound.db").toString(),
                 "database.connections.main.thread_bound_transactions", "false",
                 "database.connections.main.strict_transactions", "false");
-        ConnectionConfig main = DatabaseConfig.from(MapConfigSource.of(values), MapConfigSource.of(Map.of()))
-                .connection("main").get();
+        ConnectionConfig main = TestConfigs.config(values).connection("main").get();
         try (DatabaseManager manager = manager(main)) {
             Migrator.of(manager, "main").add(createUsers()).build().run();
             Connection connection = manager.connection("main");
@@ -278,8 +273,7 @@ class SQLiteConnectorTest {
 
     @Test
     void aBadBusyTimeoutIsRefused() {
-        ConnectionConfig config = ConnectionConfig.builder("mem").driver("sqlite").database(":memory:")
-                .option("busy_timeout", "soon").build();
+        ConnectionConfig config = conn("mem", "database", ":memory:", "busy_timeout", "soon");
         try (DatabaseManager manager = manager(config)) {
             RuntimeException e = assertThrows(RuntimeException.class, () -> manager.connection("mem"));
 
@@ -288,8 +282,35 @@ class SQLiteConnectorTest {
     }
 
     @Test
+    void aDatabaseValueWithAQuestionMarkIsRefusedWithoutEchoingIt() {
+        ConnectionConfig config = conn("main", "database", "/tmp/a?open_mode=1");
+
+        DatabaseConfigException e = assertThrows(DatabaseConfigException.class, () -> SQLiteConnector.jdbcUrl(config));
+
+        assertTrue(e.getMessage().contains("main") && e.getMessage().contains("database"), e.getMessage());
+        assertEquals("database", e.key().orElseThrow());
+        TestConfigs.assertNoValue(e, "open_mode");
+    }
+
+    @Test
+    void aPathContainingTheOptionNameStillGetsTheForeignKeysDefault() {
+        ConnectionConfig file = conn("main", "database", "/tmp/foreign_keys=x/a.db");
+        ConnectionConfig rawUrl = conn("main", "url", "jdbc:sqlite:/tmp/foreign_keys=x/a.db");
+
+        assertEquals("jdbc:sqlite:/tmp/foreign_keys=x/a.db?foreign_keys=true", SQLiteConnector.jdbcUrl(file));
+        assertEquals("jdbc:sqlite:/tmp/foreign_keys=x/a.db?foreign_keys=true", SQLiteConnector.jdbcUrl(rawUrl));
+    }
+
+    @Test
+    void aQueryParameterIsMatchedByExactNameOnly() {
+        ConnectionConfig config = conn("main", "url", "jdbc:sqlite:/tmp/a.db?x_foreign_keys=1");
+
+        assertEquals("jdbc:sqlite:/tmp/a.db?x_foreign_keys=1&foreign_keys=true", SQLiteConnector.jdbcUrl(config));
+    }
+
+    @Test
     void aMissingDatabaseNamesTheConnectionAndKey() {
-        ConnectionConfig config = ConnectionConfig.builder("main").driver("sqlite").build();
+        ConnectionConfig config = conn("main");
 
         DatabaseConfigException e = assertThrows(DatabaseConfigException.class, () -> SQLiteConnector.jdbcUrl(config));
 
@@ -298,27 +319,24 @@ class SQLiteConnectorTest {
 
     @Test
     void aBadForeignKeysValueIsRefused() {
-        ConnectionConfig config = ConnectionConfig.builder("main").driver("sqlite").database("x.db")
-                .option("foreign_keys", "maybe").build();
+        ConnectionConfig config = conn("main", "database", "x.db", "foreign_keys", "maybe");
 
-        DatabaseConfigException e = assertThrows(DatabaseConfigException.class, () -> SQLiteConnector.jdbcUrl(config));
+        ConfigException e = assertThrows(ConfigException.class, () -> SQLiteConnector.jdbcUrl(config));
 
         assertTrue(e.getMessage().contains("foreign_keys"), e.getMessage());
     }
 
     @Test
     void noTransactionModeByDefault() {
-        ConnectionConfig config = ConnectionConfig.builder("main").driver("sqlite").database("/tmp/z.db").build();
+        ConnectionConfig config = conn("main", "database", "/tmp/z.db");
 
         assertEquals("jdbc:sqlite:/tmp/z.db?foreign_keys=true", SQLiteConnector.jdbcUrl(config));
     }
 
     @Test
-    void transactionModeIsAppendedInUpperCase() {
-        ConnectionConfig file = ConnectionConfig.builder("main").driver("sqlite").database("/tmp/z.db")
-                .option("transaction_mode", "immediate").build();
-        ConnectionConfig memory = ConnectionConfig.builder("mem").driver("sqlite").database(":memory:")
-                .option("transaction_mode", "Exclusive").build();
+    void transactionModeIsAppendedInUpperCaseWhateverItsAsciiCase() {
+        ConnectionConfig file = conn("main", "database", "/tmp/z.db", "transaction_mode", "immediate");
+        ConnectionConfig memory = conn("mem", "database", ":memory:", "transaction_mode", "Exclusive");
 
         assertEquals("jdbc:sqlite:/tmp/z.db?foreign_keys=true&transaction_mode=IMMEDIATE",
                 SQLiteConnector.jdbcUrl(file));
@@ -328,8 +346,8 @@ class SQLiteConnectorTest {
 
     @Test
     void urlTransactionModeWins() {
-        ConnectionConfig config = ConnectionConfig.builder("main").driver("sqlite")
-                .url("jdbc:sqlite:/tmp/z.db?TRANSACTION_MODE=deferred").option("transaction_mode", "immediate").build();
+        ConnectionConfig config = conn("main", "url", "jdbc:sqlite:/tmp/z.db?TRANSACTION_MODE=deferred",
+                "transaction_mode", "IMMEDIATE");
 
         assertEquals("jdbc:sqlite:/tmp/z.db?TRANSACTION_MODE=deferred&foreign_keys=true",
                 SQLiteConnector.jdbcUrl(config));
@@ -337,10 +355,9 @@ class SQLiteConnectorTest {
 
     @Test
     void badTransactionModeIsRefused() {
-        ConnectionConfig config = ConnectionConfig.builder("main").driver("sqlite").database("x.db")
-                .option("transaction_mode", "eager").build();
+        ConnectionConfig config = conn("main", "database", "x.db", "transaction_mode", "eager");
 
-        DatabaseConfigException e = assertThrows(DatabaseConfigException.class, () -> SQLiteConnector.jdbcUrl(config));
+        ConfigException e = assertThrows(ConfigException.class, () -> SQLiteConnector.jdbcUrl(config));
 
         assertTrue(e.getMessage().contains("main") && e.getMessage().contains("transaction_mode"), e.getMessage());
     }
@@ -361,21 +378,19 @@ class SQLiteConnectorTest {
     }
 
     private static void assertConfigErrorOmitsValue(String key) {
-        ConnectionConfig config = ConnectionConfig.builder("main").driver("sqlite").database("x.db")
-                .option(key, "SECRET-xyz").build();
+        ConnectionConfig config = conn("main", "database", "x.db", key, "SECRET-xyz");
 
-        DatabaseConfigException e = assertThrows(DatabaseConfigException.class, () -> SQLiteConnector.jdbcUrl(config));
+        ConfigException e = assertThrows(ConfigException.class, () -> SQLiteConnector.jdbcUrl(config));
 
         assertTrue(e.getMessage().contains("main") && e.getMessage().contains(key), e.getMessage());
-        assertFalse(e.getMessage().contains("SECRET-xyz"), e.getMessage());
+        TestConfigs.assertNoValue(e, "SECRET-xyz");
     }
 
     @Test
     void busyTimeoutAppendedWhenSet() {
-        ConnectionConfig config = ConnectionConfig.builder("main").driver("sqlite").database("/tmp/z.db")
-                .option("busy_timeout", "250").build();
-        ConnectionConfig own = ConnectionConfig.builder("main").driver("sqlite")
-                .url("jdbc:sqlite:/tmp/z.db?busy_timeout=9").option("busy_timeout", "250").build();
+        ConnectionConfig config = conn("main", "database", "/tmp/z.db", "busy_timeout", "250");
+        ConnectionConfig own = conn("main", "url", "jdbc:sqlite:/tmp/z.db?busy_timeout=9",
+                "busy_timeout", "250");
 
         assertEquals("jdbc:sqlite:/tmp/z.db?foreign_keys=true&busy_timeout=250", SQLiteConnector.jdbcUrl(config));
         assertEquals("jdbc:sqlite:/tmp/z.db?busy_timeout=9&foreign_keys=true", SQLiteConnector.jdbcUrl(own));
@@ -383,8 +398,7 @@ class SQLiteConnectorTest {
 
     @Test
     void lockWaitConflictsWithBusyTimeout() {
-        ConnectionConfig config = ConnectionConfig.builder("main").driver("sqlite").database("/tmp/z.db")
-                .option("lock_wait", "2s").option("busy_timeout", "250").build();
+        ConnectionConfig config = conn("main", "database", "/tmp/z.db", "lock_wait", "2000", "busy_timeout", "250");
 
         DatabaseConfigException e = assertThrows(DatabaseConfigException.class, () -> SQLiteConnector.jdbcUrl(config));
 
@@ -393,16 +407,14 @@ class SQLiteConnectorTest {
 
     @Test
     void lockWaitAgreeingWithBusyTimeoutIsAccepted() {
-        ConnectionConfig config = ConnectionConfig.builder("main").driver("sqlite").database("/tmp/z.db")
-                .option("lock_wait", "250ms").option("busy_timeout", "250").build();
+        ConnectionConfig config = conn("main", "database", "/tmp/z.db", "lock_wait", "250", "busy_timeout", "250");
 
         assertEquals("jdbc:sqlite:/tmp/z.db?foreign_keys=true&busy_timeout=250", SQLiteConnector.jdbcUrl(config));
     }
 
     @Test
     void lockWaitSetsBusyTimeout() {
-        ConnectionConfig config = ConnectionConfig.builder("main").driver("sqlite").database("/tmp/z.db")
-                .option("lock_wait", "2s").build();
+        ConnectionConfig config = conn("main", "database", "/tmp/z.db", "lock_wait", "2000");
 
         assertEquals("jdbc:sqlite:/tmp/z.db?foreign_keys=true&busy_timeout=2000", SQLiteConnector.jdbcUrl(config));
     }
@@ -456,7 +468,7 @@ class SQLiteConnectorTest {
         SQLiteConnector connector = new SQLiteConnector();
         File db = folder.resolve("supplied.db").toFile();
         DriverManagerDataSource supplied = new DriverManagerDataSource("jdbc:sqlite:" + db, null, null);
-        ConnectionConfig noPath = ConnectionConfig.builder("main").driver("sqlite").build();
+        ConnectionConfig noPath = conn("main");
 
         assertTrue(connector.lock(sqlite("main", db.toString()), supplied).isPresent());
         assertFalse(connector.lock(noPath, supplied).isPresent());
@@ -465,8 +477,7 @@ class SQLiteConnectorTest {
     @Test
     void theLockWaitOptionSetsHowLongTheLockWaits() {
         File db = folder.resolve("wait.db").toFile();
-        ConnectionConfig config = ConnectionConfig.builder("main").driver("sqlite").database(db.toString())
-                .option("lock_wait", "300ms").build();
+        ConnectionConfig config = conn("main", "database", db.toString(), "lock_wait", "300");
         MigrationLock lock = new SQLiteConnector().lock(config, null).orElseThrow(AssertionError::new);
         MigrationLock holder = new FileMigrationLock(() -> db);
         holder.acquire();
@@ -483,17 +494,16 @@ class SQLiteConnectorTest {
 
     @Test
     void anInvalidLockWaitIsAConfigError() {
-        ConnectionConfig config = ConnectionConfig.builder("main").driver("sqlite")
-                .database(folder.resolve("bad.db").toString()).option("lock_wait", "soon").build();
+        ConnectionConfig config = conn("main", "database", folder.resolve("bad.db").toString(),
+                "lock_wait", "soon");
 
-        assertThrows(DatabaseConfigException.class, () -> new SQLiteConnector().lock(config, null));
+        assertThrows(ConfigException.class, () -> new SQLiteConnector().lock(config, null));
     }
 
     @Test
     void anInMemoryReadDatabaseIsRefusedNamingTheConnectionAndOpensNothing() {
         File write = folder.resolve("write.db").toFile();
-        ConnectionConfig config = ConnectionConfig.builder("main").driver("sqlite").database(write.toString())
-                .read(side -> side.database(":memory:")).build();
+        ConnectionConfig config = conn("main", "database", write.toString(), "read.database", ":memory:");
 
         DatabaseConfigException e = assertThrows(DatabaseConfigException.class,
                 () -> new SQLiteConnector().connect(config, null));
@@ -505,8 +515,8 @@ class SQLiteConnectorTest {
     @Test
     void aMemoryModeReadUrlIsRefusedNamingTheConnectionAndOpensNothing() {
         File write = folder.resolve("write.db").toFile();
-        ConnectionConfig config = ConnectionConfig.builder("main").driver("sqlite").database(write.toString())
-                .read(side -> side.url("jdbc:sqlite:file:r?mode=memory&cache=shared")).build();
+        ConnectionConfig config = conn("main", "database", write.toString(),
+                "read.url", "jdbc:sqlite:file:r?mode=memory&cache=shared");
 
         DatabaseConfigException e = assertThrows(DatabaseConfigException.class,
                 () -> new SQLiteConnector().connect(config, null));
@@ -518,8 +528,7 @@ class SQLiteConnectorTest {
     @Test
     void aReadUrlOfAnotherDriverIsRefusedNamingTheConnectionAndKeyWithoutTheValue() {
         File write = folder.resolve("write.db").toFile();
-        ConnectionConfig config = ConnectionConfig.builder("main").driver("sqlite").database(write.toString())
-                .read(side -> side.url("jdbc:postgresql://r/app")).build();
+        ConnectionConfig config = conn("main", "database", write.toString(), "read.url", "jdbc:postgresql://r/app");
 
         DatabaseConfigException e = assertThrows(DatabaseConfigException.class,
                 () -> new SQLiteConnector().connect(config, null));
@@ -533,11 +542,9 @@ class SQLiteConnectorTest {
     @Test
     void anInMemoryWriteDatabaseWithAReadSideIsRefusedBeforeAnythingOpens() {
         File read = folder.resolve("read.db").toFile();
-        ConnectionConfig config = ConnectionConfig.builder("main").driver("sqlite").database(":memory:")
-                .read(side -> side.database(read.toString())).build();
-        ConnectionConfig modeUrl = ConnectionConfig.builder("main").driver("sqlite")
-                .url("jdbc:sqlite:file:w?mode=memory&cache=shared")
-                .read(side -> side.database(read.toString())).build();
+        ConnectionConfig config = conn("main", "database", ":memory:", "read.database", read.toString());
+        ConnectionConfig modeUrl = conn("main", "url", "jdbc:sqlite:file:w?mode=memory&cache=shared",
+                "read.database", read.toString());
 
         DatabaseConfigException plain = assertThrows(DatabaseConfigException.class,
                 () -> new SQLiteConnector().connect(config, null));
@@ -554,8 +561,8 @@ class SQLiteConnectorTest {
                 java.sql.Statement statement = seed.createStatement()) {
             statement.execute("create table t (id integer)");
         }
-        ConnectionConfig config = ConnectionConfig.builder("main").driver("sqlite")
-                .database(folder.resolve("write.db").toString()).read(side -> side.database(read.toString())).build();
+        ConnectionConfig config = conn("main", "database", folder.resolve("write.db").toString(),
+                "read.database", read.toString());
 
         try (java.sql.Connection connection = SQLiteConnector.readSource(config, null).getConnection();
                 java.sql.Statement statement = connection.createStatement()) {
@@ -566,8 +573,8 @@ class SQLiteConnectorTest {
     @Test
     void aMissingReadFileIsNotCreatedAndTheReadFails() {
         File read = folder.resolve("absent.db").toFile();
-        ConnectionConfig config = ConnectionConfig.builder("main").driver("sqlite")
-                .database(folder.resolve("write.db").toString()).read(side -> side.database(read.toString())).build();
+        ConnectionConfig config = conn("main", "database", folder.resolve("write.db").toString(),
+                "read.database", read.toString());
 
         assertThrows(java.sql.SQLException.class, () -> {
             try (java.sql.Connection connection = SQLiteConnector.readSource(config, null).getConnection();
@@ -582,9 +589,8 @@ class SQLiteConnectorTest {
     @Test
     void aFileReadDatabaseConnects() {
         SQLiteConnector connector = new SQLiteConnector();
-        ConnectionConfig config = ConnectionConfig.builder("main").driver("sqlite")
-                .database(folder.resolve("write.db").toString())
-                .read(side -> side.database(folder.resolve("read.db").toString())).build();
+        ConnectionConfig config = conn("main", "database", folder.resolve("write.db").toString(),
+                "read.database", folder.resolve("read.db").toString());
 
         Connection connection = connector.connect(config, null);
         try {
@@ -596,9 +602,8 @@ class SQLiteConnectorTest {
 
     @Test
     void aReadSideThatSetsOnlyTheDatabaseInheritsTheWriteOptions() {
-        ConnectionConfig config = ConnectionConfig.builder("main").driver("sqlite")
-                .database(folder.resolve("write.db").toString()).option("foreign_keys", "false")
-                .option("busy_timeout", "250").read(side -> side.database("/tmp/replica.db")).build();
+        ConnectionConfig config = conn("main", "database", folder.resolve("write.db").toString(), "foreign_keys", "false",
+                "busy_timeout", "250", "read.database", "/tmp/replica.db");
 
         ConnectionConfig read = config.readConfig().orElseThrow(AssertionError::new);
 
@@ -608,8 +613,8 @@ class SQLiteConnectorTest {
     @Test
     void theMigrationLockOpensTheWriteFileOnly() {
         File write = folder.resolve("write.db").toFile();
-        ConnectionConfig config = ConnectionConfig.builder("main").driver("sqlite").database(write.toString())
-                .option("lock_wait", "200ms").read(side -> side.database(folder.resolve("read.db").toString())).build();
+        ConnectionConfig config = conn("main", "database", write.toString(), "lock_wait", "200",
+                "read.database", folder.resolve("read.db").toString());
         MigrationLock lock = new SQLiteConnector().lock(config, null).orElseThrow(AssertionError::new);
         MigrationLock holder = new FileMigrationLock(() -> write);
         holder.acquire();
@@ -626,7 +631,15 @@ class SQLiteConnectorTest {
     }
 
     private static ConnectionConfig urlConfig(String url) {
-        return ConnectionConfig.builder("main").driver("sqlite").url(url).build();
+        return conn("main", "url", url);
+    }
+
+    private static ConnectionConfig conn(String name, String... pairs) {
+        String[] keys = new String[pairs.length + 2];
+        keys[0] = "driver";
+        keys[1] = "sqlite";
+        System.arraycopy(pairs, 0, keys, 2, pairs.length);
+        return TestConfigs.connection(name, TestConfigs.map(keys));
     }
 
     private static String messages(Throwable e) {

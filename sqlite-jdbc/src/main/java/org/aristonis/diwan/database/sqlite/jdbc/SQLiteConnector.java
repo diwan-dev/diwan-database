@@ -13,15 +13,16 @@ import java.util.IdentityHashMap;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.OptionalLong;
 import java.util.concurrent.TimeUnit;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 import javax.sql.DataSource;
 import org.aristonis.diwan.database.Connection;
 import org.aristonis.diwan.database.ConnectionBuilder;
-import org.aristonis.diwan.database.config.LockWaitOption;
 import org.aristonis.diwan.database.jdbc.DriverManagerDataSource;
 import org.aristonis.diwan.database.manager.ConnectionConfig;
+import org.aristonis.diwan.database.manager.DatabaseConfig;
 import org.aristonis.diwan.database.manager.Connector;
 import org.aristonis.diwan.database.exception.DatabaseConfigException;
 import org.aristonis.diwan.database.exception.DriverException;
@@ -40,27 +41,29 @@ import org.aristonis.diwan.database.sqlite.SqliteTransactionMode;
  *
  * <p>The {@code database} setting is a file path or {@code :memory:}. A {@code url} setting, when
  * present, replaces both and is used as given. The {@code foreign_keys} option turns foreign key
- * enforcement on or off for every connection; it is on unless set to {@code false}.
+ * enforcement on or off for every connection; it is {@code true} or {@code false}, and on unless
+ * set to {@code false}.
  *
  * <p>An in-memory database ({@code :memory:}, or a {@code url} of {@code jdbc:sqlite::memory:},
  * {@code jdbc:sqlite:file::memory:} or any URL with {@code mode=memory}) is private to one JDBC
  * connection in SQLite. The connector therefore opens one connection, keeps it for the life of the
  * Diwan connection and lends it to one session at a time; a second session waits until the first
- * ends, up to the {@code busy_timeout} option in milliseconds (default 30000), then fails with an
+ * ends, up to the {@code busy_timeout} option in whole milliseconds (default 30000), then fails with an
  * {@link SQLException}. The data lives until {@link #close(Connection)} runs, that is, until the
  * manager purges or closes the connection. A session that needs the database while another session
  * of the same thread holds it, such as a seeder that queries inside its own transaction, must use
  * the transaction's connection.
  *
  * <p>The {@code transaction_mode} option, {@code deferred}, {@code immediate} or {@code exclusive} in
- * any case, sets how a transaction begins and is passed to the driver as {@code transaction_mode=<UPPER>}
+ * any ASCII letter case, sets how a transaction begins and is passed to the driver as {@code transaction_mode=<UPPER>}
  * unless the URL already names it; unset leaves the driver's default, deferred. A deferred transaction
  * that reads and then writes can fail with a busy error when another writer got in between; immediate
  * takes the write lock at the start and makes writers queue. The {@code busy_timeout} option, when set,
  * is also passed to every URL the connector builds, file or in-memory, as {@code busy_timeout=<milliseconds>}
  * unless the URL names it, so a writer waits that long for the lock; unset leaves the driver's own wait.
- * The {@code lock_wait} option, a duration such as {@code 5s} or {@code 500ms}, is another spelling of
- * {@code busy_timeout}; when both are set they must name the same number of milliseconds.
+ * The {@code lock_wait} option, a whole number of milliseconds, is another spelling of
+ * {@code busy_timeout}; when both are set they must name the same number of milliseconds. Both
+ * are plain whole numbers: a unit suffix, a sign or spaces are refused.
  *
  * <p>The {@code timezone} option, an IANA name or an offset such as {@code +03:00}, is the zone models
  * read and write wall time in.
@@ -92,6 +95,7 @@ public final class SQLiteConnector implements Connector {
     private static final String FILE_SCHEME = "file:";
     private static final String FOREIGN_KEYS = "foreign_keys";
     private static final String BUSY_TIMEOUT = "busy_timeout";
+    private static final String LOCK_WAIT = "lock_wait";
     private static final String OPEN_MODE = "open_mode";
     // SQLITE_OPEN_READONLY, read by the driver as the open flags.
     private static final String READ_ONLY_FLAG = "1";
@@ -116,11 +120,13 @@ public final class SQLiteConnector implements Connector {
      * {@inheritDoc}
      *
      * @throws DatabaseConfigException if neither {@code url} nor {@code database} is set, if
-     *     {@code foreign_keys} is not a boolean, if {@code transaction_mode} is not deferred, immediate
-     *     or exclusive, if {@code busy_timeout} is not a number of milliseconds, zero or more, if {@code lock_wait}
-     *     is not a positive duration, if both are set and differ, if the read side is an in-memory
-     *     database, if a read {@code url} does not start with {@code jdbc:sqlite:}, or if the database is
-     *     in memory and a read side is set
+     *     {@code database} contains a {@code ?}, if {@code busy_timeout} is negative or above the largest 32-bit number of milliseconds, if
+     *     {@code lock_wait} is outside its range, if both are set and differ, if the read side is an
+     *     in-memory database, if a read {@code url} does not start with {@code jdbc:sqlite:}, or if
+     *     the database is in memory and a read side is set
+     * @throws org.aristonis.diwan.contracts.config.ConfigException if {@code foreign_keys} is not
+     *     {@code true} or {@code false}, if {@code transaction_mode} is not deferred, immediate or
+     *     exclusive, or if {@code busy_timeout} or {@code lock_wait} is not a whole number
      * @throws DriverException if the in-memory database cannot be opened
      */
     @Override
@@ -202,7 +208,9 @@ public final class SQLiteConnector implements Connector {
      * <p>The lock is a {@link FileMigrationLock} on the database file; it is empty for an in-memory
      * database and when no setting names the file.
      *
-     * @throws DatabaseConfigException if {@code lock_wait} is not a positive duration
+     * @throws DatabaseConfigException if {@code lock_wait} is outside its range
+     * @throws org.aristonis.diwan.contracts.config.ConfigException if {@code lock_wait} is not a
+     *     whole number
      */
     @Override
     public Optional<MigrationLock> lock(ConnectionConfig config, DataSource dataSource) {
@@ -210,13 +218,11 @@ public final class SQLiteConnector implements Connector {
         if (!file.isPresent()) {
             return Optional.empty();
         }
-        String lockWait = config.options().get(LockWaitOption.KEY);
+        OptionalLong lockWait = config.lockWaitMillis();
         File database = file.get();
-        MigrationLock lock = lockWait == null
-                ? new FileMigrationLock(() -> database)
-                : new FileMigrationLock(() -> database,
-                        LockWaitOption.parseMillis(config.name(), LockWaitOption.KEY, lockWait),
-                        TimeUnit.MILLISECONDS);
+        MigrationLock lock = lockWait.isPresent()
+                ? new FileMigrationLock(() -> database, lockWait.getAsLong(), TimeUnit.MILLISECONDS)
+                : new FileMigrationLock(() -> database);
         return Optional.of(lock);
     }
 
@@ -256,6 +262,12 @@ public final class SQLiteConnector implements Connector {
                     "Connection [" + config.name() + "] needs a database path or :memory: (key database)",
                     config.name(), "database");
         }
+        if (database.indexOf('?') >= 0) {
+            // A ? would turn the rest of the path into driver parameters such as open_mode.
+            throw new DatabaseConfigException(
+                    "Connection [" + config.name() + "] key database must not contain a ? character",
+                    config.name(), "database");
+        }
         return withOptions(URL_PREFIX + database.trim(), config);
     }
 
@@ -269,38 +281,44 @@ public final class SQLiteConnector implements Connector {
     }
 
     private static String withBusyTimeout(String url, ConnectionConfig config) {
-        if (config.options().get(BUSY_TIMEOUT) == null && config.options().get(LockWaitOption.KEY) == null) {
+        if (!busyTimeoutOption(config).isPresent() && !config.lockWaitMillis().isPresent()) {
             return url;
         }
         return appendOption(url, BUSY_TIMEOUT, Long.toString(busyTimeoutMillis(config)));
     }
 
     private static String appendOption(String url, String name, String value) {
-        if (url.toLowerCase(Locale.ROOT).contains(name + "=")) {
+        if (hasQueryParameter(url, name)) {
             return url;
         }
         return url + (url.indexOf('?') >= 0 ? "&" : "?") + name + "=" + value;
     }
 
+    // Only the query part counts, so a path that happens to contain name= is not mistaken for the parameter.
+    private static boolean hasQueryParameter(String url, String name) {
+        int query = url.indexOf('?');
+        if (query < 0) {
+            return false;
+        }
+        String wanted = name.toLowerCase(Locale.ROOT) + "=";
+        for (String pair : url.substring(query + 1).split("&")) {
+            if (pair.toLowerCase(Locale.ROOT).startsWith(wanted)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     private static String withForeignKeys(String url, ConnectionConfig config) {
-        if (url.toLowerCase(Locale.ROOT).contains(FOREIGN_KEYS + "=")) {
+        if (hasQueryParameter(url, FOREIGN_KEYS)) {
             return url;
         }
-        String raw = config.options().get(FOREIGN_KEYS);
-        boolean isEnabled = raw == null || parseBoolean(config, raw);
+        boolean isEnabled = config.source().getBoolean(optionKey(config, FOREIGN_KEYS)).orElse(true);
         return url + (url.indexOf('?') >= 0 ? "&" : "?") + FOREIGN_KEYS + "=" + isEnabled;
     }
 
-    private static boolean parseBoolean(ConnectionConfig config, String raw) {
-        String text = raw.trim().toLowerCase(Locale.ROOT);
-        if (text.equals("true") || text.equals("1") || text.equals("on")) {
-            return true;
-        }
-        if (text.equals("false") || text.equals("0") || text.equals("off")) {
-            return false;
-        }
-        throw new DatabaseConfigException("Connection [" + config.name() + "] option " + FOREIGN_KEYS
-                + " must be one of true, false, 1, 0, on, off", config.name(), FOREIGN_KEYS);
+    private static String optionKey(ConnectionConfig config, String option) {
+        return DatabaseConfig.CONNECTIONS + "." + config.name() + "." + option;
     }
 
     // Package-private so tests can check which URLs get a single connection.
@@ -341,34 +359,27 @@ public final class SQLiteConnector implements Connector {
 
     // busy_timeout and lock_wait name the same wait; one of them, or both when they agree, sets it.
     private static long busyTimeoutMillis(ConnectionConfig config) {
-        String lockWait = config.options().get(LockWaitOption.KEY);
-        long fromBusy = parseBusyTimeout(config);
-        if (lockWait == null) {
-            return fromBusy;
+        Optional<Long> busy = busyTimeoutOption(config);
+        OptionalLong lockWait = config.lockWaitMillis();
+        if (!lockWait.isPresent()) {
+            return busy.orElse(DEFAULT_BUSY_TIMEOUT_MILLIS);
         }
-        long fromLockWait = LockWaitOption.parseMillis(config.name(), LockWaitOption.KEY, lockWait);
-        if (config.options().get(BUSY_TIMEOUT) != null && fromBusy != fromLockWait) {
+        if (busy.isPresent() && busy.get() != lockWait.getAsLong()) {
             throw new DatabaseConfigException("Connection [" + config.name() + "] options " + BUSY_TIMEOUT + " and "
-                    + LockWaitOption.KEY + " name the same wait and must agree", config.name(), LockWaitOption.KEY);
+                    + LOCK_WAIT + " name the same wait and must agree", config.name(), LOCK_WAIT);
         }
-        return fromLockWait;
+        return lockWait.getAsLong();
     }
 
-    private static long parseBusyTimeout(ConnectionConfig config) {
-        String raw = config.options().get(BUSY_TIMEOUT);
-        if (raw == null) {
-            return DEFAULT_BUSY_TIMEOUT_MILLIS;
+    // The driver reads the wait as a 32-bit number, so a larger one is refused rather than wrapped.
+    private static Optional<Long> busyTimeoutOption(ConnectionConfig config) {
+        Optional<Long> busy = config.source().getLong(optionKey(config, BUSY_TIMEOUT));
+        if (busy.isPresent() && (busy.get() < 0 || busy.get() > Integer.MAX_VALUE)) {
+            throw new DatabaseConfigException("Connection [" + config.name() + "] option " + BUSY_TIMEOUT
+                    + " must be a number of milliseconds from 0 to " + Integer.MAX_VALUE,
+                    config.name(), BUSY_TIMEOUT);
         }
-        try {
-            long value = Long.parseLong(raw.trim());
-            if (value >= 0) {
-                return value;
-            }
-        } catch (NumberFormatException e) {
-            // Falls through to the same message as a negative number.
-        }
-        throw new DatabaseConfigException("Connection [" + config.name() + "] option " + BUSY_TIMEOUT
-                + " must be a number of milliseconds, zero or more", config.name(), BUSY_TIMEOUT);
+        return busy;
     }
 
     private static void closeQuietly(SingleConnectionDataSource memory) {

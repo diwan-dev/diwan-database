@@ -13,6 +13,7 @@ import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Supplier;
 import org.aristonis.diwan.database.exception.DatabaseConfigException;
+import org.aristonis.diwan.database.fixtures.TestConfigs;
 import org.aristonis.diwan.database.manager.ConnectionConfig;
 import org.aristonis.diwan.database.manager.DatabaseConfig;
 import org.aristonis.diwan.database.manager.DatabaseManager;
@@ -49,8 +50,7 @@ public class AndroidConnectorTest {
     }
 
     private static DatabaseManager manager(AndroidConnector connector) {
-        ConnectionConfig config = ConnectionConfig.builder("app").driver("android").build();
-        DatabaseConfig all = DatabaseConfig.builder().defaultConnection("app").connection(config).build();
+        DatabaseConfig all = TestConfigs.connections("app", Map.of("app", TestConfigs.map("driver", "android")));
         return DatabaseManager.builder().config(all).connector(connector).build();
     }
 
@@ -133,8 +133,8 @@ public class AndroidConnectorTest {
             return memoryHelper();
         };
         AndroidConnector connector = AndroidConnector.of(supplier, SQLiteQuery::of, SQLiteSchema::of);
-        ConnectionConfig config = ConnectionConfig.builder("app").driver("android")
-                .read(r -> r.database("x")).build();
+        ConnectionConfig config = TestConfigs.connection("app",
+                TestConfigs.map("driver", "android", "read.database", "x"));
 
         DatabaseConfigException thrown = assertThrows(DatabaseConfigException.class,
                 () -> connector.connect(config, null));
@@ -151,7 +151,7 @@ public class AndroidConnectorTest {
             return memoryHelper();
         };
         AndroidConnector connector = AndroidConnector.of(supplier, SQLiteQuery::of, SQLiteSchema::of);
-        ConnectionConfig config = ConnectionConfig.builder("app").driver("android").build();
+        ConnectionConfig config = TestConfigs.connection("app", TestConfigs.map("driver", "android"));
 
         connector.connect(config, null);
 

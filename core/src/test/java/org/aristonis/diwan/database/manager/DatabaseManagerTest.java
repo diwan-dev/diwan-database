@@ -15,10 +15,10 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.aristonis.diwan.database.Connection;
-import org.aristonis.diwan.database.config.MapConfigSource;
 import org.aristonis.diwan.database.exception.DatabaseConfigException;
 import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
 import org.aristonis.diwan.database.exception.DiwanDatabaseException;
+import org.aristonis.diwan.database.fixtures.TestConfigs;
 import org.aristonis.diwan.database.migrations.Migrator;
 import org.junit.jupiter.api.Test;
 
@@ -44,8 +44,8 @@ class DatabaseManagerTest {
     @Test
     void passesTheConfigToTheConnector() {
         FakeConnector connector = new FakeConnector("fake");
-        DatabaseConfig config = DatabaseConfig.builder().defaultConnection("main")
-                .connection(ConnectionConfig.builder("main").driver("fake").prefix("p_").build()).build();
+        DatabaseConfig config = TestConfigs.connections("main",
+                Map.of("main", TestConfigs.map("driver", "fake", "prefix", "p_")));
 
         DatabaseManager manager = DatabaseManager.builder().config(config).connector(connector).build();
 
@@ -88,13 +88,13 @@ class DatabaseManagerTest {
 
         manager.connection();
 
-        assertTrue(connector.lastConfig().options().isEmpty());
+        assertTrue(connector.lastConfig().toString().contains("options=[]"));
     }
 
     private static DatabaseConfig configFrom(Map<String, String> connectionValues) {
         Map<String, String> values = new HashMap<>(connectionValues);
         values.put("database.default", "main");
-        return DatabaseConfig.from(MapConfigSource.of(values), MapConfigSource.of(Map.of()));
+        return TestConfigs.config(values);
     }
 
     @Test
@@ -111,8 +111,8 @@ class DatabaseManagerTest {
 
     @Test
     void unknownDriverListsTheRegisteredOnesSorted() {
-        DatabaseConfig config = DatabaseConfig.builder().defaultConnection("main")
-                .connection(ConnectionConfig.builder("main").driver("ghost").build()).build();
+        DatabaseConfig config = TestConfigs.connections("main",
+                Map.of("main", TestConfigs.map("driver", "ghost")));
         DatabaseManager manager = DatabaseManager.builder().config(config)
                 .connector(new FakeConnector("zed"), new FakeConnector("abc")).build();
 

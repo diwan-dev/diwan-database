@@ -9,11 +9,12 @@ import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.aristonis.diwan.database.Connection;
 import org.aristonis.diwan.database.eloquent.Model;
 import org.aristonis.diwan.database.eloquent.ModelQuery;
-import org.aristonis.diwan.database.manager.ConnectionConfig;
+import org.aristonis.diwan.database.fixtures.TestConfigs;
 import org.aristonis.diwan.database.manager.DatabaseConfig;
 import org.aristonis.diwan.database.manager.DatabaseManager;
 import org.aristonis.diwan.database.migrations.Migration;
@@ -42,8 +43,8 @@ public final class Fixtures {
 
     /** Returns a manager over one SQLite file, the shape {@code perDatabase} has in template mode. */
     public static DatabaseManager fileManager(String file) {
-        ConnectionConfig connection = ConnectionConfig.builder("main").driver("sqlite").database(file).build();
-        DatabaseConfig config = DatabaseConfig.builder().defaultConnection("main").connection(connection).build();
+        DatabaseConfig config = TestConfigs.connections("main", Map.of(
+                "main", TestConfigs.map("driver", "sqlite", "database", file)));
         return DatabaseManager.builder().config(config).connector(new SQLiteConnector()).build();
     }
 

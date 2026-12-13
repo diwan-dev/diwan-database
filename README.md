@@ -68,7 +68,7 @@ implementation("org.aristonis:diwan-database-eloquent:0.7.0") // optional
 ```java
 // Configuration names the driver, so this code never imports a SQLite or PostgreSQL class.
 DatabaseManager manager = DatabaseManager.builder()
-        .config(DatabaseConfig.from(MapConfigSource.of(Map.of(
+        .config(DatabaseConfig.from(new MapSource(Map.of(
                 "database.default", "main",
                 "database.connections.main.driver", "sqlite",
                 "database.connections.main.database", "app.db"))))
@@ -96,6 +96,42 @@ public final class User extends Model {
     }
 }
 User ada = User.query.on(db).create(Map.of("name", "Ada", "email", "ada@example.com"));
+```
+
+`DatabaseConfig.from` takes a `org.aristonis.diwan.contracts.config.ConfigSource`. The
+diwan-config package gives ready sources (map, env, properties file, layered, `${VAR}`); with only
+diwan-database you write this small class:
+
+```java
+final class MapSource implements ConfigSource {
+    private final Map<String, String> entries;
+
+    MapSource(Map<String, String> entries) { this.entries = new HashMap<>(entries); }
+
+    @Override public Optional<String> get(String key) {
+        ConfigKeys.requireKey(key);
+        return Optional.ofNullable(entries.get(key));
+    }
+
+    @Override public Set<String> keys(String prefix) {
+        ConfigKeys.requirePrefix(prefix);
+        List<String> head = prefix.isEmpty() ? Collections.emptyList() : ConfigKeys.segments(prefix);
+        Set<String> names = new TreeSet<>();
+        for (String key : entries.keySet()) {
+            List<String> parts = ConfigKeys.segments(key);
+            if (parts.size() > head.size() && parts.subList(0, head.size()).equals(head)) {
+                names.add(parts.get(head.size()));
+            }
+        }
+        return Collections.unmodifiableSet(names);
+    }
+}
+```
+
+Check it in a test (test scope `org.aristonis:diwan-contracts-testing`):
+
+```java
+new ConfigSourceContract(MapSource::new).verifyAll();
 ```
 
 Switching to PostgreSQL changes the `driver` and adds a host in the configuration, and registers

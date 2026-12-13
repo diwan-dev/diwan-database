@@ -34,14 +34,6 @@ class CoreErrorsTest {
     }
 
     @Test
-    void missingConfigKeyCarriesItsCodeAndContext() {
-        DiwanDatabaseException error = CoreErrors.missingConfigKey(MESSAGE, "database.host");
-
-        assertError(DiwanDatabaseErrorCode.MISSING_CONFIG_KEY, context("key", "database.host"), error);
-        assertNull(error.getCause());
-    }
-
-    @Test
     void instantNotRepresentableCarriesItsCodeAndContext() {
         DiwanDatabaseException error = CoreErrors.instantNotRepresentable(MESSAGE);
 
@@ -56,16 +48,6 @@ class CoreErrorsTest {
         DiwanDatabaseException error = CoreErrors.instantNotRepresentable(MESSAGE, cause);
 
         assertError(DiwanDatabaseErrorCode.INSTANT_NOT_REPRESENTABLE, Collections.<String, Object>emptyMap(), error);
-        assertSame(cause, error.getCause());
-    }
-
-    @Test
-    void configReadFailedCarriesItsCodeAndCause() {
-        java.io.IOException cause = new java.io.IOException("unreadable");
-
-        DiwanDatabaseException error = CoreErrors.configReadFailed(MESSAGE, cause);
-
-        assertError(DiwanDatabaseErrorCode.CONFIG_READ_FAILED, Collections.<String, Object>emptyMap(), error);
         assertSame(cause, error.getCause());
     }
 

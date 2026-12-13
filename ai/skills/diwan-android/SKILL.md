@@ -19,10 +19,12 @@ description: Run Diwan Database on Android (API 28 and later) over SQLiteDatabas
 ## Example
 
 ```java
-DatabaseConfig config = DatabaseConfig.builder()
-        .defaultConnection("app")
-        .connection(ConnectionConfig.builder("app").driver("android").build())
-        .build();
+// MapSource: your own map-backed ConfigSource (diwan-config gives ready ones).
+// On Android API 28 use Collections.emptyList() and new HashMap<>(), not List.of or Map.of.
+Map<String, String> entries = new HashMap<>();
+entries.put("database.default", "app");
+entries.put("database.connections.app.driver", "android");
+DatabaseConfig config = DatabaseConfig.from(new MapSource(entries));
 DatabaseManager manager = DatabaseManager.builder()
         .config(config)
         .connector(AndroidConnector.of(() -> new AppDb(context), SQLiteQuery::of, SQLiteSchema::of))
@@ -34,10 +36,9 @@ QueryFactory db = manager.query();
 Kotlin:
 
 ```kotlin
-val config = DatabaseConfig.builder()
-    .defaultConnection("app")
-    .connection(ConnectionConfig.builder("app").driver("android").build())
-    .build()
+val config = DatabaseConfig.from(MapSource(mapOf(
+    "database.default" to "app",
+    "database.connections.app.driver" to "android")))
 val manager = DatabaseManager.builder()
     .config(config)
     .connector(AndroidConnector.of({ AppDb(context) }, SQLiteQuery::of, SQLiteSchema::of))
@@ -59,7 +60,8 @@ val db = manager.query()
   a coded `DiwanDatabaseException`. Use a read-then-write inside a transaction there.
   Right joins need API 34.
 - Without write-ahead logging a long transaction blocks reads from other threads.
-- `transaction_mode` on Android: unset or `exclusive` uses `beginTransaction()`, `immediate` uses `beginTransactionNonExclusive()`, and `deferred` is refused at connect time.
+- `transaction_mode` on Android: unset or `exclusive` uses `beginTransaction()`, `immediate` uses `beginTransactionNonExclusive()`, and `deferred` is refused at connect time. The name matches in any ASCII letter case, with no spaces around it.
+- `lock_wait` (and `busy_timeout`) is whole milliseconds, such as `5000`.
 - `cursor()` refills its window by re-running the query. Prefer `chunkById` or `lazyById`.
 - R8 only breaks defaults taken from class names. Override `table()` on models, name relation keys,
   and give each migration a fixed `name()`. Use `checksum()`, not bytecode, to detect an edit.

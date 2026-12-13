@@ -7,7 +7,7 @@ package org.aristonis.diwan.database.sqlite.jdbc;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import java.nio.file.Path;
-import org.aristonis.diwan.database.manager.ConnectionConfig;
+import org.aristonis.diwan.database.fixtures.TestConfigs;
 import org.aristonis.diwan.database.manager.DatabaseManager;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -20,7 +20,8 @@ class SQLitePragmaOptionsTest {
 
     private DatabaseManager managerOver(String query) {
         String url = "jdbc:sqlite:" + folder.resolve("pragma.db") + query;
-        return ManagerFixtures.manager(ConnectionConfig.builder("main").driver("sqlite").url(url).build());
+        return ManagerFixtures.manager(
+                TestConfigs.connection("main", TestConfigs.map("driver", "sqlite", "url", url)));
     }
 
     private static int number(Object value) {

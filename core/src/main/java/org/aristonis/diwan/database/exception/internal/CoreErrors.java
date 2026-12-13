@@ -1,8 +1,8 @@
 // --- about start ---
-// desc: Builds the errors of the small core areas: locks, configuration and stored values.
-// outline: missingConfigKey, instantNotRepresentable, nonFiniteBinding,
-//   refuseNonFinite, configReadFailed, dateNotRepresentable, invalidLockWait,
-//   migrationLockAlreadyHeld, migrationLockFailed, migrationLockTimeout
+// desc: Builds the errors of the small core areas: locks and stored values.
+// outline: instantNotRepresentable, nonFiniteBinding, refuseNonFinite,
+//   dateNotRepresentable, invalidLockWait, migrationLockAlreadyHeld,
+//   migrationLockFailed, migrationLockTimeout
 // --- about end ---
 package org.aristonis.diwan.database.exception.internal;
 
@@ -14,7 +14,7 @@ import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
 import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 
 /**
- * Builds the errors of the small core areas: locks, configuration and stored values.
+ * Builds the errors of the small core areas: locks and stored values.
  *
  * <p>Each method returns the error so the caller writes {@code throw CoreErrors.x(...)}.
  */
@@ -39,17 +39,6 @@ public final class CoreErrors {
         return context;
     }
 
-
-    /**
-     * Builds the error for a required config key that is absent.
-     *
-     * @param message the description of the problem
-     * @param key the config key
-     * @return the error, ready to throw
-     */
-    public static DiwanDatabaseException missingConfigKey(String message, String key) {
-        return build(DiwanDatabaseErrorCode.MISSING_CONFIG_KEY, message, of("key", key), null);
-    }
 
     /**
      * Builds the error for an instant that cannot be stored at microsecond precision.
@@ -106,17 +95,6 @@ public final class CoreErrors {
      */
     public static DiwanDatabaseException instantNotRepresentable(String message, Throwable cause) {
         return build(DiwanDatabaseErrorCode.INSTANT_NOT_REPRESENTABLE, message, none(), cause);
-    }
-
-    /**
-     * Builds the error for a config file, stream or resource that could not be read.
-     *
-     * @param message the description of the problem
-     * @param cause the failure that led to this one
-     * @return the error, ready to throw
-     */
-    public static DiwanDatabaseException configReadFailed(String message, Throwable cause) {
-        return build(DiwanDatabaseErrorCode.CONFIG_READ_FAILED, message, none(), cause);
     }
 
     /**

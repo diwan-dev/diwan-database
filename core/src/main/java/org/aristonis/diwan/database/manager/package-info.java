@@ -10,8 +10,9 @@
  * {@link org.aristonis.diwan.database.manager.DatabaseConfig}), the
  * {@link org.aristonis.diwan.database.manager.Connector} factory interface that each database module
  * implements, and the {@link org.aristonis.diwan.database.manager.DatabaseManager} that caches what
- * the connectors build. The raw configuration sources live in
- * {@link org.aristonis.diwan.database.config}.
+ * the connectors build. The configuration is read from a
+ * {@link org.aristonis.diwan.contracts.config.ConfigSource} of diwan-contracts, which this package
+ * only reads and never implements.
  *
  * <p>This package does not hold a database driver, a JDBC URL builder or a connection pool: a
  * connector builds its own data source, and a pool is plugged in through

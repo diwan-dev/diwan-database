@@ -9,10 +9,11 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.Map;
 import java.util.function.Supplier;
 import org.aristonis.diwan.database.eloquent.EventFixtures.Recorder;
 import org.aristonis.diwan.database.eloquent.TestModels.User;
-import org.aristonis.diwan.database.manager.ConnectionConfig;
+import org.aristonis.diwan.database.fixtures.TestConfigs;
 import org.aristonis.diwan.database.manager.DatabaseConfig;
 import org.aristonis.diwan.database.manager.DatabaseManager;
 import org.aristonis.diwan.database.seeding.Seeding;
@@ -32,9 +33,8 @@ class ModelSeedingTest {
 
     @BeforeEach
     void open() {
-        DatabaseConfig config = DatabaseConfig.builder().defaultConnection("main")
-                .connection(ConnectionConfig.builder("main").driver("sqlite").database(":memory:").build())
-                .build();
+        DatabaseConfig config = TestConfigs.connections("main", Map.of(
+                "main", TestConfigs.map("driver", "sqlite", "database", ":memory:")));
         manager = DatabaseManager.builder().config(config).connector(new SQLiteConnector()).build();
         manager.connection().statement("create table users (id integer primary key autoincrement, name text,"
                 + " email text, created_at text, updated_at text)");

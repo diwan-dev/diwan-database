@@ -13,6 +13,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -21,6 +22,7 @@ import org.aristonis.diwan.database.event.ConnectionListener;
 import org.aristonis.diwan.database.event.QueryExecuted;
 import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
 import org.aristonis.diwan.database.exception.DiwanDatabaseException;
+import org.aristonis.diwan.database.fixtures.TestConfigs;
 import org.aristonis.diwan.database.migrations.Migration;
 import org.aristonis.diwan.database.migrations.Migrator;
 import org.aristonis.diwan.database.migrations.event.MigrationEvent;
@@ -192,10 +194,8 @@ class ManagerListenerTest {
     void migratorBuilderCarriesTheListenersAddedToIt(@TempDir Path folder) {
         List<String> ended = new ArrayList<>();
         List<String> second = new ArrayList<>();
-        DatabaseConfig config = DatabaseConfig.builder().defaultConnection("main")
-                .connection(ConnectionConfig.builder("main").driver(SQLiteConnector.DRIVER)
-                        .database(folder.resolve("main.db").toString()).build())
-                .build();
+        DatabaseConfig config = TestConfigs.connections("main", Map.of("main", TestConfigs.map(
+                "driver", SQLiteConnector.DRIVER, "database", folder.resolve("main.db").toString())));
         DatabaseManager manager = DatabaseManager.builder().config(config).connector(new SQLiteConnector()).build();
 
         try {

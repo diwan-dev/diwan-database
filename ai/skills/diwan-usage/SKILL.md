@@ -18,6 +18,11 @@ description: Set up Diwan Database in a Java or Android project and run SQL and 
    SQL dialect from the JDBC product name; `dialect(...)` on the builder overrides it, and
    `DriverInfo.dialect()` names the one in use (`sqlite`, `postgresql` or `generic`). For PostgreSQL
    on a plain `DataSource`, `.dialect(PostgresDialect.INSTANCE)` is optional: it skips the lookup.
+   The config entry is `DatabaseConfig.from(ConfigSource)`, with `ConfigSource` from
+   `org.aristonis.diwan.contracts.config`. Values are read exactly as written (no trim). A bad value
+   or form throws the contracts `ConfigException`, not a `DiwanDatabaseException`. A driver or custom
+   connector reads its own options with `config.source()` and the full key, built from
+   `DatabaseConfig.CONNECTIONS` (`database.connections.<name>.<option>`).
 3. Get the factories from the manager: `manager.query()`, `manager.schema()`,
    `Migrator.of(manager, name)`. Never import `SQLiteQuery` or `PostgresQuery` in application code.
    Without a manager, use `SQLiteQuery.of(connection)` and the other grammar entry points.
@@ -27,7 +32,7 @@ description: Set up Diwan Database in a Java or Android project and run SQL and 
 
 ```java
 DatabaseManager manager = DatabaseManager.builder()
-        .config(DatabaseConfig.from(source))      // driver, host, database per connection
+        .config(DatabaseConfig.from(source))      // a contracts ConfigSource: driver, host, database per connection
         .connector(new SQLiteConnector())
         .build();
 Connection db = manager.connection();
@@ -79,10 +84,11 @@ The handler runs on the committing thread inside the write call: only signal the
   a coded `DiwanDatabaseException`. Inside a transaction, pass `tx` down; never call the root connection there. For the query factory or schema, call `db.on(tx)` so the work runs on the transaction.
 - Bound a lock wait with `db.transaction(cb, TransactionOptions.lockWait(Duration.ofSeconds(2)).withAttempts(3))`
   (outermost transaction only; a nested one throws a coded `DiwanDatabaseException`), or with the connection key
-  `lock_wait` (`5s`, `500ms` or ms digits; the same as `busy_timeout` on SQLite). A timeout is a
+  `lock_wait` (whole milliseconds, such as `5000`; the same as `busy_timeout` on SQLite). A timeout is a
   concurrency `QueryException`, so `attempts` retries it. On PostgreSQL `lock_wait` also bounds
   migration DDL, and PgBouncer transaction pooling may reject it: use `TransactionOptions` there.
 - A retried transaction runs the whole callback again, so keep outside effects in `afterCommit`.
+- `foreign_keys` is `true` or `false`.
 - On SQLite, set `transaction_mode` to `immediate` when transactions read then update the same rows. With the default `deferred`, the second one fails at once with a busy error.
 - A failed `COMMIT` is never retried. If the connection drops during `COMMIT`, check the database
   before you undo anything.
