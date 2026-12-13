@@ -58,7 +58,7 @@ public class PostgresQueryGrammar extends QueryGrammar {
             "~", "~*", "!~", "!~*", "similar to", "not similar to", "~~*", "!~~*",
             "&&", "@>", "<@", "||", "-", "@@", "#-",
             "is distinct from", "is not distinct from")));
-    private static final Set<String> BITWISE = Set.of("&", "|");
+    private static final Set<String> BITWISE = Collections.unmodifiableSet(new LinkedHashSet<>(Arrays.asList("&", "|")));
     private static final Pattern ALIAS = Pattern.compile("\\s+as\\s+", Pattern.CASE_INSENSITIVE);
     private static final char[] HEX = "0123456789abcdef".toCharArray();
     private static final int NIBBLE = 4;

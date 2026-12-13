@@ -4,6 +4,8 @@
 // --- about end ---
 package org.aristonis.diwan.database.driver;
 
+import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -28,7 +30,7 @@ public final class DiwanErrorCodes {
     /** The code of a failure Diwan does not recognise. */
     public static final String UNKNOWN = "DWN-UNK-0000";
 
-    private static final List<Row> ROWS = List.of(
+    private static final List<Row> ROWS = Collections.unmodifiableList(Arrays.asList(
         new Row(DriverFailureKind.UNIQUE_VIOLATION, "DWN-CST-0001"),
         new Row(DriverFailureKind.FOREIGN_KEY_VIOLATION, "DWN-CST-0002"),
         new Row(DriverFailureKind.CHECK_VIOLATION, "DWN-CST-0003"),
@@ -44,7 +46,7 @@ public final class DiwanErrorCodes {
         new Row(DriverFailureKind.READ_ONLY, "DWN-ACC-0001"),
         new Row(DriverFailureKind.ACCESS_DENIED, "DWN-ACC-0002"),
         new Row(DriverFailureKind.DATA_EXCEPTION, "DWN-DAT-0001")
-    );
+    ));
 
     private DiwanErrorCodes() {
     }

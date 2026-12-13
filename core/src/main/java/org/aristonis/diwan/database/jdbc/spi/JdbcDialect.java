@@ -9,6 +9,7 @@ package org.aristonis.diwan.database.jdbc.spi;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.SQLException;
+import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -64,7 +65,7 @@ public interface JdbcDialect {
      * @return the statements; the whole script as one by default
      */
     default List<String> splitScript(String sql) {
-        return List.of(sql);
+        return Collections.singletonList(sql);
     }
 
     /**

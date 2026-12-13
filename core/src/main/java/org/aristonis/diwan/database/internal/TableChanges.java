@@ -6,6 +6,7 @@ package org.aristonis.diwan.database.internal;
 
 import java.util.Arrays;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.EnumSet;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -50,7 +51,7 @@ public final class TableChanges {
         }
         Set<TableChangeKind> set = EnumSet.noneOf(TableChangeKind.class);
         set.addAll(Arrays.asList(kinds));
-        ((AbstractConnection) connection).recordTableChanges(Map.of(withoutAlias(from), set));
+        ((AbstractConnection) connection).recordTableChanges(Collections.singletonMap(withoutAlias(from), set));
     }
 
     /**
