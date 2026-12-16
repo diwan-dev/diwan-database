@@ -1,5 +1,7 @@
 # Every driver code shipped in a release, with the DWN id of the failure class it stands for.
-# A shipped code never changes or goes away. Add new codes at the end.
+# A shipped code changes or is removed only on purpose, as a BREAKING change:
+# a minor bump in 0.x, a major bump from 1.0. A removed code is never reused.
+# Add new codes at the end. The pin test does not check line order; this is a convention.
 # Format: <code> <kind> <context keys or -> <DWN id>
 diwan.database.UNIQUE_VIOLATION DATA - DWN-CST-0001
 diwan.database.FOREIGN_KEY_VIOLATION DATA - DWN-CST-0002

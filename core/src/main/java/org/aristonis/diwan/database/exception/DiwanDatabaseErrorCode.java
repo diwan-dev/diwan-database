@@ -14,9 +14,10 @@ import org.aristonis.diwan.contracts.error.ErrorKind;
 /**
  * The error codes of diwan-database, in the {@code diwan.database} namespace.
  *
- * <p>A code that has shipped never changes or goes away, and new codes are added at the end. These
- * are the package codes, thrown as {@link DiwanDatabaseException}; the codes of driver failures are
- * in {@link DiwanDatabaseDriverErrorCode}.
+ * <p>A shipped code (its name, kind and context keys) changes or goes away only on purpose, as a
+ * breaking change, and a removed code is never reused. New codes are added at the end. These are
+ * the package codes, thrown as {@link DiwanDatabaseException}; the codes of driver failures are in
+ * {@link DiwanDatabaseDriverErrorCode}.
  *
  * <p>This enum holds the codes any database or module can raise. A code that only one module can
  * raise lives in that module's enum ({@code EloquentErrorCode}, {@code TestingErrorCode},

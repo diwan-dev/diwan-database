@@ -1,3 +1,5 @@
-# Every code shipped in a release. A shipped code never changes or goes away.
-# Add new codes at the end.
+# Every code shipped in a release.
+# A shipped code changes or is removed only on purpose, as a BREAKING change:
+# a minor bump in 0.x, a major bump from 1.0. A removed code is never reused.
+# Add new codes at the end. The pin test does not check line order; this is a convention.
 diwan.database.SEARCH_PATH_EMPTY CONFIG -

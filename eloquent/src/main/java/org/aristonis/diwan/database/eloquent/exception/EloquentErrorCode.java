@@ -14,8 +14,9 @@ import org.aristonis.diwan.contracts.error.ErrorKind;
 /**
  * The error codes only the model layer raises, in the {@code diwan.database} namespace.
  *
- * <p>The strings are the same as when these codes lived in {@code DiwanDatabaseErrorCode}. A code
- * that has shipped never changes or goes away, and new codes are added at the end.
+ * <p>The strings are the same as when these codes lived in {@code DiwanDatabaseErrorCode}. A
+ * shipped code (its name, kind and context keys) changes or goes away only on purpose, as a
+ * breaking change, and a removed code is never reused. New codes are added at the end.
  *
  * <p>The list grows with each release, so a {@code switch} over it needs a default branch.
  */

@@ -84,6 +84,7 @@ The entries use the [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) sec
 - **BREAKING**: a PostgreSQL `host` that holds `/ ? # & ; = @ \`, brackets outside an IPv6 address, `%` outside brackets, a space or a control character is refused with `DatabaseConfigException`, so a host value can no longer add parts to the JDBC URL.
 - **BREAKING**: a SQLite `database` value that holds `?` is refused with `DatabaseConfigException`; driver settings belong in `url`.
 - `MISSING_CONFIG_KEY` and `CONFIG_READ_FAILED` are no longer thrown; they stay in the enum.
+- The documented error-code stability rule now follows the contracts rule: a shipped code changes or is removed only as a **BREAKING** change (minor bump in 0.x, major from 1.0), a removed code is never reused, and new codes go at the end of the pin file by convention.
 
 ### Removed
 - **BREAKING**: `DatabaseFamily` (public enum in `org.aristonis.diwan.database.driver`) is removed. Read the product name from `DriverInfo.databaseName()` and the dialect from `DriverInfo.dialect()`.

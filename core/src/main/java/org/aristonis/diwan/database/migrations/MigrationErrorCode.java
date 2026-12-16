@@ -16,8 +16,9 @@ import org.aristonis.diwan.contracts.error.ErrorKind;
  * namespace. They live beside the migrator so the migrations packages can later move to their own
  * module unchanged.
  *
- * <p>A code that has shipped never changes or goes away, and new codes are added at the end. The
- * names stay unique across every diwan-database code enum.
+ * <p>A shipped code (its name, kind and context keys) changes or goes away only on purpose, as a
+ * breaking change, and a removed code is never reused. New codes are added at the end. The names
+ * stay unique across every diwan-database code enum.
  *
  * <p>The list grows with each release, so a {@code switch} over it needs a default branch.
  */

@@ -21,8 +21,9 @@ import org.aristonis.diwan.contracts.error.ErrorKind;
  * instead. These codes are thrown as {@link DiwanDatabaseDriverException}; the codes of Diwan's own
  * checks are in {@link DiwanDatabaseErrorCode}.
  *
- * <p>A code that has shipped never changes or goes away, and new codes are added at the end. The
- * list grows with each release, so a {@code switch} over it needs a default branch.
+ * <p>A shipped code (its name, kind and context keys) changes or goes away only on purpose, as a
+ * breaking change, and a removed code is never reused. New codes are added at the end. The list
+ * grows with each release, so a {@code switch} over it needs a default branch.
  */
 public enum DiwanDatabaseDriverErrorCode implements ErrorCode {
 
