@@ -13,7 +13,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.aristonis.diwan.collection.EnumerableList;
-import org.aristonis.diwan.collection.ItemNotFoundException;
+import org.aristonis.diwan.collection.exception.DiwanCollectionsItemNotFoundException;
 import org.aristonis.diwan.database.eloquent.casts.Attribute;
 import org.aristonis.diwan.database.eloquent.casts.AttributeEncrypter;
 import org.aristonis.diwan.database.eloquent.casts.Cast;
@@ -488,7 +488,7 @@ class ModelPluckCastTest {
     void pluckResultFirstOrFailThrowsOnEmpty() {
         EnumerableList<Object> values = Item.QUERY.on(database.db).query().where("id", 99).pluck("status");
 
-        assertThrows(ItemNotFoundException.class, values::firstOrFail);
+        assertThrows(DiwanCollectionsItemNotFoundException.class, values::firstOrFail);
     }
 
     @Test

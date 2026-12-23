@@ -3,26 +3,31 @@
 // --- about end ---
 package org.aristonis.diwan.database;
 
+import java.util.Collections;
+import java.util.Iterator;
+import java.util.ListIterator;
 import org.aristonis.diwan.collection.EnumerableList;
-import org.aristonis.diwan.collection.ItemNotFoundException;
-import org.aristonis.diwan.collection.MultipleItemsFoundException;
-import org.aristonis.diwan.database.internal.ResultRows;
+import org.aristonis.diwan.collection.EnumerableMap;
+import org.aristonis.diwan.collection.exception.DiwanCollectionsItemNotFoundException;
+import org.aristonis.diwan.collection.exception.DiwanCollectionsMultipleItemsFoundException;
+import org.aristonis.diwan.contracts.support.DiwanContractsJsonEncodingException;
 import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
 import org.aristonis.diwan.database.exception.DiwanDatabaseException;
-import java.util.ListIterator;
-import java.util.Iterator;
-import java.util.Collections;
+import org.aristonis.diwan.database.internal.ResultRows;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.time.Instant;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.UUID;
 import java.util.stream.Collectors;
 import org.junit.jupiter.api.Test;
 
@@ -52,6 +57,24 @@ class RowsTest {
         assertEquals(1, rows.get(0).get("id"));
         assertEquals(3, rows.get(2).get("id"));
         assertEquals(1, rows.indexOf(rows.get(1)));
+    }
+
+    @Test
+    void toJsonWritesPlainColumnValues() {
+        Rows rows = Rows.of(List.of(map("id", 1, "name", "ann", "active", true, "note", null)));
+
+        assertEquals("[{\"id\":1,\"name\":\"ann\",\"active\":true,\"note\":null}]", rows.toJson());
+    }
+
+    @Test
+    void toJsonRefusesColumnTypesJsonDoesNotHave() {
+        Object[] values = {Instant.EPOCH, LocalDate.EPOCH, new UUID(1, 2), new byte[] {1}};
+        for (Object value : values) {
+            Rows rows = Rows.of(List.of(map("v", value)));
+
+            assertThrows(DiwanContractsJsonEncodingException.class, rows::toJson);
+            assertThrows(DiwanContractsJsonEncodingException.class, () -> rows.values("v").toJson());
+        }
     }
 
     @Test
@@ -217,11 +240,12 @@ class RowsTest {
         Rows rows = Rows.of(List.of(
                 map("g", "x", "id", 1), map("g", "y", "id", 2), map("g", "x", "id", 3)));
 
-        Map<Object, List<Row>> groups = rows.groupBy(row -> row.get("g"));
+        EnumerableMap<Object, EnumerableList<Row>> groups = rows.groupBy(row -> row.get("g"));
 
         assertEquals(Arrays.asList("x", "y"), List.copyOf(groups.keySet()));
         assertEquals(2, groups.get("x").size());
         assertEquals(3, groups.get("x").get(1).get("id"));
+        assertThrows(UnsupportedOperationException.class, () -> groups.put("z", null));
     }
 
     @Test
@@ -291,14 +315,14 @@ class RowsTest {
     void rowsSoleOnEmptyThrowsItemNotFound() {
         Rows rows = Rows.of(List.of());
 
-        assertThrows(ItemNotFoundException.class, rows::sole);
+        assertThrows(DiwanCollectionsItemNotFoundException.class, rows::sole);
     }
 
     @Test
     void rowsSoleOnManyThrowsMultipleItemsFound() {
         Rows rows = sample();
 
-        assertThrows(MultipleItemsFoundException.class, rows::sole);
+        assertThrows(DiwanCollectionsMultipleItemsFoundException.class, rows::sole);
     }
 
     @Test
@@ -322,7 +346,7 @@ class RowsTest {
     void rowsFirstOrFailOnEmptyThrowsItemNotFound() {
         Rows rows = Rows.of(List.of());
 
-        assertThrows(ItemNotFoundException.class, rows::firstOrFail);
+        assertThrows(DiwanCollectionsItemNotFoundException.class, rows::firstOrFail);
     }
 
     @Test
@@ -333,7 +357,7 @@ class RowsTest {
 
         assertTrue(values.isEmpty());
         assertFalse(values.findFirst().isPresent());
-        assertThrows(ItemNotFoundException.class, values::sole);
+        assertThrows(DiwanCollectionsItemNotFoundException.class, values::sole);
     }
 
     private static final class MapBackedRow implements Row {

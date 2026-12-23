@@ -17,6 +17,7 @@ import java.util.Map;
 import java.util.Optional;
 import org.aristonis.diwan.collection.Enumerable;
 import org.aristonis.diwan.collection.EnumerableList;
+import org.aristonis.diwan.collection.EnumerableMap;
 import org.aristonis.diwan.database.eloquent.casts.Cast;
 import org.aristonis.diwan.database.eloquent.casts.Casts;
 import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
@@ -61,6 +62,26 @@ class ModelResultContractTest {
         @Override
         protected Map<String, Cast<?>> casts() {
             return Map.of("price", Casts.integer());
+        }
+    }
+
+    /** An item that hides its name. */
+    static final class Discreet extends Model {
+        static final ModelQuery<Discreet> QUERY = ModelQuery.of(Discreet.class, Discreet::new);
+
+        @Override
+        protected String table() {
+            return "things";
+        }
+
+        @Override
+        protected boolean timestamps() {
+            return false;
+        }
+
+        @Override
+        protected List<String> hidden() {
+            return List.of("name");
         }
     }
 
@@ -115,11 +136,22 @@ class ModelResultContractTest {
     void groupByGroupsByAnAttribute() {
         ModelCollection<Thing> models = all();
 
-        Map<Object, List<Thing>> groups = models.groupBy(m -> m.getAttribute("name"));
+        EnumerableMap<Object, EnumerableList<Thing>> groups =
+                models.groupBy(m -> m.getAttribute("name"));
 
         assertEquals(2, groups.size());
         assertEquals(Arrays.asList(models.get(0), models.get(2)), groups.get("a"));
         assertEquals(List.of(models.get(1)), groups.get("b"));
+        assertThrows(UnsupportedOperationException.class, () -> groups.put("z", null));
+    }
+
+    @Test
+    void toJsonLeavesHiddenAttributesOut() {
+        ModelCollection<Discreet> models = Discreet.QUERY.on(database.db).query().where("id", 1).get();
+
+        assertEquals("[{\"id\":1,\"price\":\"5\"}]", models.toJson());
+        assertFalse(models.toPrettyJson().contains("name"));
+        assertFalse(models.filter(model -> true).toJson().contains("name"));
     }
 
     @Test

@@ -96,7 +96,10 @@ class BuilderExecutionTest {
         db.returns("select \"name\" from \"t\"",
                 List.of(row("name", null), row("name", "b"), row("name", null)));
 
-        assertEquals(java.util.Arrays.asList(null, "b", null), db.db().table("t").pluck("name"));
+        List<Object> names = db.db().table("t").pluck("name");
+
+        assertEquals(java.util.Arrays.asList(null, "b", null), names);
+        assertThrows(UnsupportedOperationException.class, () -> names.add("x"));
     }
 
     @Test

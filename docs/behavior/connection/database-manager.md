@@ -110,12 +110,12 @@ same range.
 
 ### Errors
 
-A value of the wrong form is refused by the contracts getter with the contracts `ConfigException`
-(code `CONFIG_VALUE_INVALID`). It names the full key, never the value. It passes through `from`
-and the connect call as thrown: it is not caught, not wrapped, and it is not a
-`DiwanDatabaseException`. This covers a `port` that is not a whole number, a boolean that is not
-`true` or `false`, a `transaction_mode` outside the enum, a `lock_wait` or `busy_timeout` that is
-not a whole number, and a typed key stored as an empty string.
+A value of the wrong form is refused by the contracts getter with the contracts
+`DiwanContractsConfigException` (code `CONFIG_VALUE_INVALID`). It names the full key, never the
+value. It passes through `from` and the connect call as thrown: it is not caught, not wrapped, and
+it is not a `DiwanDatabaseException`. This covers a `port` that is not a whole number, a boolean
+that is not `true` or `false`, a `transaction_mode` outside the enum, a `lock_wait` or
+`busy_timeout` that is not a whole number, and a typed key stored as an empty string.
 
 Rules that the contracts do not know stay `DatabaseConfigException` (a `DiwanDatabaseException`,
 code `INVALID_CONFIG`). It names the connection and the key, never the value, so a mistyped secret

@@ -23,22 +23,22 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
+import org.aristonis.diwan.contracts.config.DiwanContractsConfigException;
 import org.aristonis.diwan.database.Connection;
-import org.aristonis.diwan.contracts.config.ConfigException;
 import org.aristonis.diwan.database.exception.DatabaseConfigException;
-import org.aristonis.diwan.database.exception.ForeignKeyViolationException;
-import org.aristonis.diwan.database.manager.ConnectionConfig;
-import org.aristonis.diwan.database.manager.DatabaseManager;
-import org.aristonis.diwan.database.seeding.Seeding;
-import org.aristonis.diwan.database.migrations.Migrator;
-import org.aristonis.diwan.database.jdbc.DriverManagerDataSource;
-import org.aristonis.diwan.database.sqlite.FileMigrationLock;
-import org.aristonis.diwan.database.manager.MigrationLock;
-import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.io.TempDir;
 import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
 import org.aristonis.diwan.database.exception.DiwanDatabaseException;
+import org.aristonis.diwan.database.exception.ForeignKeyViolationException;
 import org.aristonis.diwan.database.fixtures.TestConfigs;
+import org.aristonis.diwan.database.jdbc.DriverManagerDataSource;
+import org.aristonis.diwan.database.manager.ConnectionConfig;
+import org.aristonis.diwan.database.manager.DatabaseManager;
+import org.aristonis.diwan.database.manager.MigrationLock;
+import org.aristonis.diwan.database.migrations.Migrator;
+import org.aristonis.diwan.database.seeding.Seeding;
+import org.aristonis.diwan.database.sqlite.FileMigrationLock;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 class SQLiteConnectorTest {
 
@@ -321,7 +321,9 @@ class SQLiteConnectorTest {
     void aBadForeignKeysValueIsRefused() {
         ConnectionConfig config = conn("main", "database", "x.db", "foreign_keys", "maybe");
 
-        ConfigException e = assertThrows(ConfigException.class, () -> SQLiteConnector.jdbcUrl(config));
+        DiwanContractsConfigException e =
+                assertThrows(DiwanContractsConfigException.class,
+                        () -> SQLiteConnector.jdbcUrl(config));
 
         assertTrue(e.getMessage().contains("foreign_keys"), e.getMessage());
     }
@@ -357,7 +359,9 @@ class SQLiteConnectorTest {
     void badTransactionModeIsRefused() {
         ConnectionConfig config = conn("main", "database", "x.db", "transaction_mode", "eager");
 
-        ConfigException e = assertThrows(ConfigException.class, () -> SQLiteConnector.jdbcUrl(config));
+        DiwanContractsConfigException e =
+                assertThrows(DiwanContractsConfigException.class,
+                        () -> SQLiteConnector.jdbcUrl(config));
 
         assertTrue(e.getMessage().contains("main") && e.getMessage().contains("transaction_mode"), e.getMessage());
     }
@@ -380,7 +384,9 @@ class SQLiteConnectorTest {
     private static void assertConfigErrorOmitsValue(String key) {
         ConnectionConfig config = conn("main", "database", "x.db", key, "SECRET-xyz");
 
-        ConfigException e = assertThrows(ConfigException.class, () -> SQLiteConnector.jdbcUrl(config));
+        DiwanContractsConfigException e =
+                assertThrows(DiwanContractsConfigException.class,
+                        () -> SQLiteConnector.jdbcUrl(config));
 
         assertTrue(e.getMessage().contains("main") && e.getMessage().contains(key), e.getMessage());
         TestConfigs.assertNoValue(e, "SECRET-xyz");
@@ -497,7 +503,8 @@ class SQLiteConnectorTest {
         ConnectionConfig config = conn("main", "database", folder.resolve("bad.db").toString(),
                 "lock_wait", "soon");
 
-        assertThrows(ConfigException.class, () -> new SQLiteConnector().lock(config, null));
+        assertThrows(DiwanContractsConfigException.class,
+                () -> new SQLiteConnector().lock(config, null));
     }
 
     @Test

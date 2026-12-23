@@ -10,7 +10,7 @@ import static org.junit.Assert.assertTrue;
 import android.database.sqlite.SQLiteDatabase;
 import android.database.sqlite.SQLiteOpenHelper;
 import java.time.Duration;
-import org.aristonis.diwan.contracts.config.ConfigException;
+import org.aristonis.diwan.contracts.config.DiwanContractsConfigException;
 import org.aristonis.diwan.database.Connection;
 import org.aristonis.diwan.database.TransactionOptions;
 import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
@@ -21,8 +21,8 @@ import org.aristonis.diwan.database.sqlite.SQLiteQuery;
 import org.aristonis.diwan.database.sqlite.SQLiteSchema;
 import org.junit.Test;
 import org.junit.runner.RunWith;
-import org.robolectric.RuntimeEnvironment;
 import org.robolectric.RobolectricTestRunner;
+import org.robolectric.RuntimeEnvironment;
 import org.robolectric.annotation.Config;
 
 /** A lock wait sets {@code PRAGMA busy_timeout} for one transaction, and the connection option sets it for all. */
@@ -116,7 +116,8 @@ public class AndroidLockWaitTest {
     public void durationTextLockWaitIsRefusedNamingTheKeyButNotTheValue() {
         ConnectionConfig config = config("5s");
 
-        ConfigException e = assertThrows(ConfigException.class, () -> connect(config));
+        DiwanContractsConfigException e =
+                assertThrows(DiwanContractsConfigException.class, () -> connect(config));
 
         assertEquals("database.connections.app.lock_wait", e.context().get("key"));
         TestConfigs.assertNoValue(e, "5s");

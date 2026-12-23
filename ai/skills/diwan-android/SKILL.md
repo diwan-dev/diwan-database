@@ -19,7 +19,8 @@ description: Run Diwan Database on Android (API 28 and later) over SQLiteDatabas
 ## Example
 
 ```java
-// MapSource: your own map-backed ConfigSource (diwan-config gives ready ones).
+// MapSource: your own map-backed ConfigSource (diwan-config gives ready ones). It implements get,
+// keys and snapshot(prefix); the source that snapshot returns also overrides prefix().
 // On Android API 28 use Collections.emptyList() and new HashMap<>(), not List.of or Map.of.
 Map<String, String> entries = new HashMap<>();
 entries.put("database.default", "app");

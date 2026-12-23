@@ -13,7 +13,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.function.Function;
 import java.util.function.Supplier;
 import javax.sql.DataSource;
-import org.aristonis.diwan.contracts.config.ConfigException;
+import org.aristonis.diwan.contracts.config.DiwanContractsConfigException;
 import org.aristonis.diwan.database.Connection;
 import org.aristonis.diwan.database.ConnectionBuilder;
 import org.aristonis.diwan.database.exception.DatabaseConfigException;
@@ -106,8 +106,8 @@ public final class AndroidConnector implements Connector {
      * @throws DatabaseConfigException if the configuration has a read side, which Android does not
      *     support, if {@code transaction_mode} is {@code deferred}, or if {@code lock_wait} is
      *     outside 1 to 2147483647 milliseconds
-     * @throws ConfigException if {@code transaction_mode} is not {@code deferred}, {@code immediate}
-     *     or {@code exclusive}, or if {@code lock_wait} is not a whole number
+     * @throws DiwanContractsConfigException if {@code transaction_mode} is not {@code deferred},
+     *     {@code immediate} or {@code exclusive}, or if {@code lock_wait} is not a whole number
      * @throws NullPointerException if the helper supplier returns {@code null}
      */
     @Override
@@ -134,7 +134,7 @@ public final class AndroidConnector implements Connector {
      *
      * @throws NullPointerException if the helper supplier returns {@code null}
      * @throws DatabaseConfigException if {@code lock_wait} is outside 1 to 2147483647 milliseconds
-     * @throws ConfigException if {@code lock_wait} is not a whole number
+     * @throws DiwanContractsConfigException if {@code lock_wait} is not a whole number
      */
     @Override
     public Optional<MigrationLock> lock(ConnectionConfig config, DataSource dataSource) {

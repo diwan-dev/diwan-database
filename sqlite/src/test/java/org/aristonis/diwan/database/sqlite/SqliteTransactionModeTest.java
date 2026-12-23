@@ -8,7 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.util.Optional;
-import org.aristonis.diwan.contracts.config.ConfigException;
+import org.aristonis.diwan.contracts.config.DiwanContractsConfigException;
 import org.aristonis.diwan.database.fixtures.TestConfigs;
 import org.aristonis.diwan.database.manager.ConnectionConfig;
 import org.junit.jupiter.api.Test;
@@ -58,8 +58,9 @@ class SqliteTransactionModeTest {
         String[] texts = {"excluſive", "ımmediate", "exclusive ", "exclusive\n",
             "\texclusive", "+immediate"};
         for (String text : texts) {
-            ConfigException failure = assertThrows(ConfigException.class,
-                    () -> SqliteTransactionMode.from(config(text)));
+            DiwanContractsConfigException failure =
+                    assertThrows(DiwanContractsConfigException.class,
+                            () -> SqliteTransactionMode.from(config(text)));
 
             assertEquals(FULL_KEY, failure.context().get("key"));
             TestConfigs.assertNoValue(failure, text);
@@ -68,7 +69,7 @@ class SqliteTransactionModeTest {
 
     @Test
     void anEmptyValueIsRefusedNamingTheKey() {
-        ConfigException failure = assertThrows(ConfigException.class,
+        DiwanContractsConfigException failure = assertThrows(DiwanContractsConfigException.class,
                 () -> SqliteTransactionMode.from(config("")));
 
         assertEquals(FULL_KEY, failure.context().get("key"));

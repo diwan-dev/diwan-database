@@ -17,7 +17,7 @@ import java.util.EnumSet;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
-import org.aristonis.diwan.contracts.testing.ErrorCodePin;
+import org.aristonis.diwan.contracts.testing.error.ErrorCodePin;
 import org.aristonis.diwan.database.driver.DiwanErrorCodes;
 import org.aristonis.diwan.database.driver.DriverFailureKind;
 import org.junit.jupiter.api.Test;

@@ -10,7 +10,7 @@ import java.io.InputStream;
 import java.util.HashSet;
 import java.util.Set;
 import org.aristonis.diwan.contracts.error.ErrorCode;
-import org.aristonis.diwan.contracts.testing.ErrorCodePin;
+import org.aristonis.diwan.contracts.testing.error.ErrorCodePin;
 import org.aristonis.diwan.database.eloquent.exception.EloquentErrorCode;
 import org.aristonis.diwan.database.exception.DiwanDatabaseDriverErrorCode;
 import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;

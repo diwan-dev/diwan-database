@@ -1,6 +1,6 @@
 // --- about start ---
 // desc: A map-backed ConfigSource for tests that holds flat dot keys and reads them by contract.
-// outline: TestConfigSource, get, keys, toString
+// outline: TestConfigSource, prefix, snapshot, get, keys, toString
 // --- about end ---
 package org.aristonis.diwan.database.fixtures;
 
@@ -15,7 +15,7 @@ import org.aristonis.diwan.contracts.config.ConfigKeys;
 import org.aristonis.diwan.contracts.config.ConfigSource;
 
 /**
- * A test source that holds flat dot keys in a copied map and implements only the two reads.
+ * A test source that holds flat dot keys in a copied map, with reads and a branch snapshot.
  *
  * <p>A map value of {@code null} is a stored null and reads as empty. {@link #toString()} shows
  * the entry count only, so a failure message never carries a value.
@@ -23,6 +23,7 @@ import org.aristonis.diwan.contracts.config.ConfigSource;
 public final class TestConfigSource implements ConfigSource {
 
     private final Map<String, String> entries;
+    private final String branch;
 
     /**
      * Creates a source from flat dot keys.
@@ -30,19 +31,38 @@ public final class TestConfigSource implements ConfigSource {
      * @param entries the flat dot keys and their values; copied, so later changes are not seen
      */
     public TestConfigSource(Map<String, String> entries) {
+        this(entries, "");
+    }
+
+    private TestConfigSource(Map<String, String> entries, String branch) {
         this.entries = new HashMap<>(entries);
+        this.branch = branch;
+    }
+
+    @Override
+    public String prefix() {
+        return branch;
+    }
+
+    @Override
+    public ConfigSource snapshot(String prefix) {
+        String full = ConfigKeys.joinPrefix(branch, prefix);
+        ConfigKeys.requirePrefix(full, maxKeyDepth());
+        return new TestConfigSource(entries, full);
     }
 
     @Override
     public Optional<String> get(String key) {
-        ConfigKeys.requireKey(key);
-        return Optional.ofNullable(entries.get(key));
+        String full = ConfigKeys.join(branch, key);
+        ConfigKeys.requireKey(full, maxKeyDepth());
+        return Optional.ofNullable(entries.get(full));
     }
 
     @Override
     public Set<String> keys(String prefix) {
-        ConfigKeys.requirePrefix(prefix);
-        List<String> head = prefix.isEmpty() ? List.of() : ConfigKeys.segments(prefix);
+        String full = ConfigKeys.joinPrefix(branch, prefix);
+        ConfigKeys.requirePrefix(full, maxKeyDepth());
+        List<String> head = full.isEmpty() ? List.of() : ConfigKeys.segments(full);
         int depth = head.size();
         Set<String> names = new TreeSet<>();
         for (String key : entries.keySet()) {

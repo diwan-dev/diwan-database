@@ -13,8 +13,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
-import org.aristonis.diwan.contracts.config.ConfigException;
 import org.aristonis.diwan.contracts.config.ConfigSource;
+import org.aristonis.diwan.contracts.config.DiwanContractsConfigException;
+import org.aristonis.diwan.contracts.config.exception.DiwanContractsConfigKeyMalformedException;
 import org.aristonis.diwan.contracts.error.DiwanContractsErrorCode;
 import org.aristonis.diwan.database.exception.DatabaseConfigException;
 import org.aristonis.diwan.database.fixtures.TestConfigSource;
@@ -53,8 +54,8 @@ class DatabaseConfigTest {
         return assertThrows(DatabaseConfigException.class, () -> TestConfigs.config(values));
     }
 
-    private static ConfigException contractsFailure(Map<String, String> values) {
-        return assertThrows(ConfigException.class, () -> TestConfigs.config(values));
+    private static DiwanContractsConfigException contractsFailure(Map<String, String> values) {
+        return assertThrows(DiwanContractsConfigException.class, () -> TestConfigs.config(values));
     }
 
     private static ConnectionConfig main(Map<String, String> values) {
@@ -204,7 +205,7 @@ class DatabaseConfigTest {
 
     @Test
     void anEmptyPortIsAContractsErrorNamingTheKey() {
-        ConfigException failure = contractsFailure(with(P + "main.port", ""));
+        DiwanContractsConfigException failure = contractsFailure(with(P + "main.port", ""));
 
         assertEquals(P + "main.port", failure.context().get("key"));
     }
@@ -213,7 +214,7 @@ class DatabaseConfigTest {
     @ValueSource(strings = {"\u0665\u0664\u0663\u0663", "55a55", "+5432", " 5432", "5432\n",
         "99999999999999999999"})
     void aPortThatIsNotASimpleWholeNumberIsAContractsErrorWithoutTheValue(String value) {
-        ConfigException failure = contractsFailure(with(P + "main.port", value));
+        DiwanContractsConfigException failure = contractsFailure(with(P + "main.port", value));
 
         assertEquals(P + "main.port", failure.context().get("key"));
         TestConfigs.assertNoValue(failure, value);
@@ -245,7 +246,8 @@ class DatabaseConfigTest {
         "FAL\u017fE"})
     void aBooleanKeyThatIsNotTrueOrFalseIsAContractsError(String value) {
         for (String key : new String[] {"strict_transactions", "thread_bound_transactions"}) {
-            ConfigException failure = contractsFailure(with(P + "main." + key, value));
+            DiwanContractsConfigException failure =
+                    contractsFailure(with(P + "main." + key, value));
 
             assertEquals(P + "main." + key, failure.context().get("key"));
         }
@@ -418,7 +420,8 @@ class DatabaseConfigTest {
 
     @Test
     void aBadReadPortIsAContractsErrorWithoutTheValue() {
-        ConfigException failure = contractsFailure(with(P + "main.read.port", "abc"));
+        DiwanContractsConfigException failure =
+                contractsFailure(with(P + "main.read.port", "abc"));
 
         assertEquals(P + "main.read.port", failure.context().get("key"));
         TestConfigs.assertNoValue(failure, "abc");
@@ -476,6 +479,11 @@ class DatabaseConfigTest {
                 P + "main.read.host", "r", P + "main.extra", "v"));
         ConfigSource torn = new ConfigSource() {
             @Override
+            public ConfigSource snapshot(String prefix) {
+                throw new UnsupportedOperationException();
+            }
+
+            @Override
             public Optional<String> get(String key) {
                 return key.endsWith(".host") ? Optional.empty() : inner.get(key);
             }
@@ -508,7 +516,7 @@ class DatabaseConfigTest {
     @Test
     void anEmptySegmentInAConnectionKeyPassesTheContractsErrorThrough() {
         for (String key : new String[] {P + ".host", P + "main..port"}) {
-            ConfigException failure = contractsFailure(with(key, "1"));
+            DiwanContractsConfigException failure = contractsFailure(with(key, "1"));
 
             assertEquals(DiwanContractsErrorCode.CONFIG_KEY_MALFORMED, failure.errorCode());
         }
@@ -518,8 +526,13 @@ class DatabaseConfigTest {
     void aSourceErrorIsNotWrapped() {
         ConfigSource failing = new ConfigSource() {
             @Override
+            public ConfigSource snapshot(String prefix) {
+                throw new UnsupportedOperationException();
+            }
+
+            @Override
             public Optional<String> get(String key) {
-                throw ConfigException.keyMalformed(key);
+                throw new DiwanContractsConfigKeyMalformedException(key);
             }
 
             @Override
@@ -528,7 +541,7 @@ class DatabaseConfigTest {
             }
         };
 
-        assertThrows(ConfigException.class, () -> DatabaseConfig.from(failing));
+        assertThrows(DiwanContractsConfigException.class, () -> DatabaseConfig.from(failing));
     }
 
     /** A source whose content can be replaced after it was handed over. */
@@ -538,6 +551,11 @@ class DatabaseConfigTest {
 
         SwitchableSource(ConfigSource current) {
             this.current = current;
+        }
+
+        @Override
+        public ConfigSource snapshot(String prefix) {
+            return current.snapshot(prefix);
         }
 
         @Override

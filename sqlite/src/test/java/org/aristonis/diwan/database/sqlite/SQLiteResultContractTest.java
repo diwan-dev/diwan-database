@@ -228,6 +228,15 @@ class SQLiteResultContractTest {
     }
 
     @Test
+    void lazyStepsThatStopEarlyCloseTheCursor() {
+        QueryCursor<Row> cursor = db.table(TABLE).orderBy("id").cursor();
+
+        assertEquals(1, cursor.lazy().take(1).toList().size());
+
+        assertTrue(cursor.isClosed());
+    }
+
+    @Test
     void pluckFindFirstIsEmptyWhenFirstValueIsNullButGetKeepsNull() {
         EnumerableList<Object> names = db.table(TABLE).where("id", "=", NULL_NAME_ID).pluck("name");
 

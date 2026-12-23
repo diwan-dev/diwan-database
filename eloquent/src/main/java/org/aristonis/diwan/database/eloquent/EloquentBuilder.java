@@ -387,7 +387,7 @@ public final class EloquentBuilder<T extends Model> extends EloquentAggregates<T
         for (T read : hydrate(rows)) {
             values.add(read.getAttribute(name));
         }
-        return EnumerableList.of(values);
+        return EnumerableList.adopt(values);
     }
 
     /**

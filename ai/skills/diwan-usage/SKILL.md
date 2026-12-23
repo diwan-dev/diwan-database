@@ -20,7 +20,7 @@ description: Set up Diwan Database in a Java or Android project and run SQL and 
    on a plain `DataSource`, `.dialect(PostgresDialect.INSTANCE)` is optional: it skips the lookup.
    The config entry is `DatabaseConfig.from(ConfigSource)`, with `ConfigSource` from
    `org.aristonis.diwan.contracts.config`. Values are read exactly as written (no trim). A bad value
-   or form throws the contracts `ConfigException`, not a `DiwanDatabaseException`. A driver or custom
+   or form throws the contracts `DiwanContractsConfigException`, not a `DiwanDatabaseException`. A driver or custom
    connector reads its own options with `config.source()` and the full key, built from
    `DatabaseConfig.CONNECTIONS` (`database.connections.<name>.<option>`).
 3. Get the factories from the manager: `manager.query()`, `manager.schema()`,

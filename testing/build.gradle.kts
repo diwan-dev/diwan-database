@@ -4,6 +4,11 @@ plugins {
 
 description = "Diwan Database Testing: a JUnit 5 extension that resets the database between tests, and database assertions."
 
+// Gradle knows a project by group and name. Without its own group this module and the contracts
+// testing module are both org.aristonis:testing, and a source build of contracts resolves to this
+// module. The published coordinates do not change.
+group = "org.aristonis.database"
+
 dependencies {
     api(project(":core"))
     // The extension and the assertions need JUnit and, for model assertions, the eloquent module only

@@ -10,12 +10,12 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import java.time.Duration;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutionException;
-import java.util.concurrent.TimeoutException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
-import org.aristonis.diwan.contracts.config.ConfigException;
+import java.util.concurrent.TimeoutException;
+import org.aristonis.diwan.contracts.config.DiwanContractsConfigException;
 import org.aristonis.diwan.database.Connection;
 import org.aristonis.diwan.database.TransactionOptions;
 import org.aristonis.diwan.database.exception.QueryException;
@@ -195,7 +195,7 @@ class PostgresLockWaitTest {
         ConnectionConfig config = TestConfigs.connection("main",
                 TestConfigs.map("driver", "pgsql", "host", "h", "database", "d", "lock_wait", "5s"));
 
-        ConfigException error = assertThrows(ConfigException.class,
+        DiwanContractsConfigException error = assertThrows(DiwanContractsConfigException.class,
                 () -> new PostgresConnector().connect(config, null));
 
         assertEquals(LOCK_WAIT_KEY, error.context().get("key"));

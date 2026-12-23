@@ -19,8 +19,8 @@ import java.sql.Statement;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
 import javax.sql.DataSource;
+import org.aristonis.diwan.contracts.config.DiwanContractsConfigException;
 import org.aristonis.diwan.database.Connection;
-import org.aristonis.diwan.contracts.config.ConfigException;
 import org.aristonis.diwan.database.driver.DriverFailureKind;
 import org.aristonis.diwan.database.exception.DatabaseConfigException;
 import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
@@ -31,13 +31,13 @@ import org.aristonis.diwan.database.fixtures.TestConfigs;
 import org.aristonis.diwan.database.manager.ConnectionConfig;
 import org.aristonis.diwan.database.manager.DatabaseConfig;
 import org.aristonis.diwan.database.manager.DatabaseManager;
-import org.aristonis.diwan.database.seeding.Seeding;
-import org.aristonis.diwan.database.migrations.Migrator;
 import org.aristonis.diwan.database.migrations.Migration;
+import org.aristonis.diwan.database.migrations.Migrator;
 import org.aristonis.diwan.database.pgsql.fixtures.PostgresServer;
 import org.aristonis.diwan.database.schema.Schema;
 import org.aristonis.diwan.database.seeding.SeedContext;
 import org.aristonis.diwan.database.seeding.Seeder;
+import org.aristonis.diwan.database.seeding.Seeding;
 import org.junit.jupiter.api.Test;
 import org.postgresql.ds.PGSimpleDataSource;
 
@@ -493,7 +493,7 @@ class PostgresConnectorTest {
         for (String written : new String[] {"5s", "500ms", "5000\n"}) {
             ConnectionConfig config = pgHost("lock_wait", written);
 
-            ConfigException error = assertThrows(ConfigException.class,
+            DiwanContractsConfigException error = assertThrows(DiwanContractsConfigException.class,
                     () -> PostgresConnector.jdbcUrl(config));
 
             assertEquals(LOCK_WAIT_KEY, error.context().get("key"));
@@ -576,7 +576,9 @@ class PostgresConnectorTest {
                 "read.host", "replica");
         ConnectionConfig read = config.readConfig().get();
 
-        ConfigException error = assertThrows(ConfigException.class, () -> PostgresConnector.jdbcUrl(read));
+        DiwanContractsConfigException error =
+                assertThrows(DiwanContractsConfigException.class,
+                        () -> PostgresConnector.jdbcUrl(read));
 
         assertEquals(LOCK_WAIT_KEY, error.context().get("key"));
     }

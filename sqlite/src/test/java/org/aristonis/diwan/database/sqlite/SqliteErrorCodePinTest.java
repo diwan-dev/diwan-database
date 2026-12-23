@@ -4,7 +4,7 @@
 package org.aristonis.diwan.database.sqlite;
 
 import java.io.InputStream;
-import org.aristonis.diwan.contracts.testing.ErrorCodePin;
+import org.aristonis.diwan.contracts.testing.error.ErrorCodePin;
 import org.junit.jupiter.api.Test;
 
 class SqliteErrorCodePinTest {

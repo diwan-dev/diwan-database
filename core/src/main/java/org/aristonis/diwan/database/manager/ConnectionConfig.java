@@ -5,7 +5,6 @@
 // --- about end ---
 package org.aristonis.diwan.database.manager;
 
-import org.aristonis.diwan.database.exception.DatabaseConfigException;
 import java.time.DateTimeException;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
@@ -19,6 +18,7 @@ import java.util.TreeSet;
 import java.util.function.Consumer;
 import java.util.regex.Pattern;
 import org.aristonis.diwan.contracts.config.ConfigSource;
+import org.aristonis.diwan.database.exception.DatabaseConfigException;
 
 /**
  * The typed settings of one named connection.
@@ -240,8 +240,8 @@ public final class ConnectionConfig {
      * @return the zone, empty when the option is missing or stored as null
      * @throws DatabaseConfigException if the value holds other characters, names no zone, or is an
      *     offset with seconds
-     * @throws org.aristonis.diwan.contracts.config.ConfigException if the source cannot return
-     *     the stored value as text
+     * @throws org.aristonis.diwan.contracts.config.DiwanContractsConfigException if the source
+     *     cannot return the stored value as text
      */
     public Optional<ZoneId> timeZone() {
         Optional<String> raw = source.getString(optionKey(TIMEZONE_OPTION));
@@ -269,8 +269,8 @@ public final class ConnectionConfig {
      * @return the wait in milliseconds, empty when the option is missing or stored as null
      * @throws DatabaseConfigException if the number is zero, negative or above 2147483647; the
      *     message names the connection and the key, never the value
-     * @throws org.aristonis.diwan.contracts.config.ConfigException if the stored value is not a
-     *     whole number
+     * @throws org.aristonis.diwan.contracts.config.DiwanContractsConfigException if the stored
+     *     value is not a whole number
      */
     public OptionalLong lockWaitMillis() {
         Optional<Long> raw = source.getLong(optionKey(LOCK_WAIT_OPTION));

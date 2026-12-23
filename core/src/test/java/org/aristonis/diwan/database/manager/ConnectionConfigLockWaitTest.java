@@ -13,7 +13,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.util.Collections;
 import java.util.OptionalLong;
 import java.util.TreeSet;
-import org.aristonis.diwan.contracts.config.ConfigException;
+import org.aristonis.diwan.contracts.config.DiwanContractsConfigException;
 import org.aristonis.diwan.database.exception.DatabaseConfigException;
 import org.aristonis.diwan.database.fixtures.TestConfigs;
 import org.junit.jupiter.api.Test;
@@ -72,7 +72,8 @@ class ConnectionConfigLockWaitTest {
     void refusesTextThatIsNotAWholeNumberWithContractsError(String value) {
         ConnectionConfig config = withLockWait(value);
 
-        ConfigException failure = assertThrows(ConfigException.class, config::lockWaitMillis);
+        DiwanContractsConfigException failure =
+                assertThrows(DiwanContractsConfigException.class, config::lockWaitMillis);
 
         assertEquals(LOCK_WAIT_KEY, failure.context().get("key"));
         TestConfigs.assertNoValue(failure, value);

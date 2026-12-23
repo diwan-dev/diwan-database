@@ -13,8 +13,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
-import org.aristonis.diwan.collection.ItemNotFoundException;
-import org.aristonis.diwan.collection.MultipleItemsFoundException;
+import org.aristonis.diwan.collection.exception.DiwanCollectionsItemNotFoundException;
+import org.aristonis.diwan.collection.exception.DiwanCollectionsMultipleItemsFoundException;
 import org.aristonis.diwan.database.eloquent.TestModels.User;
 import org.junit.jupiter.api.Test;
 
@@ -73,7 +73,7 @@ class ModelCollectionTest {
 
         assertTrue(none.modelKeys().isEmpty());
         assertTrue(none.modelKeys().findFirst().isEmpty());
-        assertThrows(ItemNotFoundException.class, none::sole);
+        assertThrows(DiwanCollectionsItemNotFoundException.class, none::sole);
     }
 
     @Test
@@ -130,7 +130,8 @@ class ModelCollectionTest {
     void modelCollectionSoleThrowsOnTwoModels() {
         ModelCollection<User> models = two();
 
-        MultipleItemsFoundException thrown = assertThrows(MultipleItemsFoundException.class, models::sole);
+        DiwanCollectionsMultipleItemsFoundException thrown =
+                assertThrows(DiwanCollectionsMultipleItemsFoundException.class, models::sole);
 
         assertEquals(2, thrown.getCount());
     }

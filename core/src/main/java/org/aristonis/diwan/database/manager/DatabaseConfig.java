@@ -84,8 +84,9 @@ public final class DatabaseConfig {
      * @param source the contracts config source, never {@code null}
      * @return the config, never {@code null}
      * @throws NullPointerException if {@code source} is {@code null}
-     * @throws org.aristonis.diwan.contracts.config.ConfigException if a key is malformed or a
-     *     value has the wrong form for its getter; the source's own errors pass through
+     * @throws org.aristonis.diwan.contracts.config.DiwanContractsConfigException if a key is
+     *     malformed or a value has the wrong form for its getter; the source's own errors pass
+     *     through
      * @throws DatabaseConfigException if the default key is missing or names no connection, a
      *     driver is missing, a port is out of range, or the read group is not valid
      */

@@ -105,17 +105,25 @@ diwan-database you write this small class:
 ```java
 final class MapSource implements ConfigSource {
     private final Map<String, String> entries;
+    private final String branch;
 
-    MapSource(Map<String, String> entries) { this.entries = new HashMap<>(entries); }
+    MapSource(Map<String, String> entries) { this(new HashMap<>(entries), ""); }
+
+    private MapSource(Map<String, String> entries, String branch) {
+        this.entries = entries;
+        this.branch = branch;
+    }
+
+    @Override public String prefix() { return branch; }
 
     @Override public Optional<String> get(String key) {
-        ConfigKeys.requireKey(key);
-        return Optional.ofNullable(entries.get(key));
+        String full = ConfigKeys.requireKey(ConfigKeys.join(branch, key));
+        return Optional.ofNullable(entries.get(full));
     }
 
     @Override public Set<String> keys(String prefix) {
-        ConfigKeys.requirePrefix(prefix);
-        List<String> head = prefix.isEmpty() ? Collections.emptyList() : ConfigKeys.segments(prefix);
+        String full = ConfigKeys.requirePrefix(ConfigKeys.joinPrefix(branch, prefix));
+        List<String> head = full.isEmpty() ? Collections.emptyList() : ConfigKeys.segments(full);
         Set<String> names = new TreeSet<>();
         for (String key : entries.keySet()) {
             List<String> parts = ConfigKeys.segments(key);
@@ -124,6 +132,11 @@ final class MapSource implements ConfigSource {
             }
         }
         return Collections.unmodifiableSet(names);
+    }
+
+    @Override public ConfigSource snapshot(String prefix) {
+        String full = ConfigKeys.requirePrefix(ConfigKeys.joinPrefix(branch, prefix));
+        return new MapSource(entries, full);
     }
 }
 ```

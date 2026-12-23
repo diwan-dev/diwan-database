@@ -1,5 +1,6 @@
 // --- about start ---
-// desc: Tests the test config source and its helpers: contract rules, copying, order and secrets.
+// desc: Tests the test config source and its helpers: contract rules, copying, snapshots, order
+// and secrets.
 // --- about end ---
 package org.aristonis.diwan.database.fixtures;
 
@@ -12,8 +13,10 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
-import org.aristonis.diwan.contracts.testing.ConfigSourceContract;
+import org.aristonis.diwan.contracts.config.ConfigSource;
+import org.aristonis.diwan.contracts.testing.config.ConfigSourceContract;
 import org.junit.jupiter.api.Test;
 
 class TestConfigSourceTest {
@@ -48,6 +51,17 @@ class TestConfigSourceTest {
         entries.put("a.c", "2");
 
         assertEquals(Set.of("b"), source.keys("a"));
+    }
+
+    @Test
+    void snapshotReadsItsBranchByRelativeKey() {
+        TestConfigSource source = new TestConfigSource(Map.of("a.b.c", "1", "a.d", "2"));
+
+        ConfigSource branch = source.snapshot("a.b");
+
+        assertEquals("a.b", branch.prefix());
+        assertEquals(Optional.of("1"), branch.get("c"));
+        assertEquals(Set.of("c"), branch.keys(""));
     }
 
     @Test

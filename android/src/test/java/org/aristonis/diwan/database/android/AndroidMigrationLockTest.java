@@ -15,13 +15,13 @@ import java.io.File;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
-import org.aristonis.diwan.contracts.config.ConfigException;
+import org.aristonis.diwan.contracts.config.DiwanContractsConfigException;
 import org.aristonis.diwan.database.Connection;
 import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.aristonis.diwan.database.fixtures.TestConfigs;
 import org.aristonis.diwan.database.manager.ConnectionConfig;
-import org.aristonis.diwan.database.migrations.Migration;
 import org.aristonis.diwan.database.manager.MigrationLock;
+import org.aristonis.diwan.database.migrations.Migration;
 import org.aristonis.diwan.database.migrations.Migrator;
 import org.aristonis.diwan.database.schema.Schema;
 import org.aristonis.diwan.database.sqlite.FileMigrationLock;
@@ -29,9 +29,9 @@ import org.aristonis.diwan.database.sqlite.SQLiteQuery;
 import org.aristonis.diwan.database.sqlite.SQLiteSchema;
 import org.junit.Test;
 import org.junit.runner.RunWith;
+import org.robolectric.RobolectricTestRunner;
 import org.robolectric.RuntimeEnvironment;
 import org.robolectric.annotation.Config;
-import org.robolectric.RobolectricTestRunner;
 
 /** The Android connector's migration lock: a lock file beside a file database, none for an in-memory one. */
 @RunWith(RobolectricTestRunner.class)
@@ -135,7 +135,7 @@ public class AndroidMigrationLockTest {
     public void badLockWaitIsRefusedWhenTheLockIsBuilt() {
         AndroidConnector connector = connector(helper(DATABASE_NAME));
 
-        assertThrows(ConfigException.class,
+        assertThrows(DiwanContractsConfigException.class,
                 () -> connector.lock(config("soon"), null));
     }
 }

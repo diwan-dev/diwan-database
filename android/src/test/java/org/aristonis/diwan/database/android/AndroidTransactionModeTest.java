@@ -9,7 +9,7 @@ import static org.junit.Assert.assertTrue;
 
 import android.database.sqlite.SQLiteDatabase;
 import android.database.sqlite.SQLiteOpenHelper;
-import org.aristonis.diwan.contracts.config.ConfigException;
+import org.aristonis.diwan.contracts.config.DiwanContractsConfigException;
 import org.aristonis.diwan.database.Connection;
 import org.aristonis.diwan.database.exception.DatabaseConfigException;
 import org.aristonis.diwan.database.fixtures.TestConfigs;
@@ -18,8 +18,8 @@ import org.aristonis.diwan.database.sqlite.SQLiteQuery;
 import org.aristonis.diwan.database.sqlite.SQLiteSchema;
 import org.junit.Test;
 import org.junit.runner.RunWith;
-import org.robolectric.RuntimeEnvironment;
 import org.robolectric.RobolectricTestRunner;
+import org.robolectric.RuntimeEnvironment;
 import org.robolectric.annotation.Config;
 
 /** The {@code transaction_mode} option picks how Android sessions begin a transaction. */
@@ -102,7 +102,8 @@ public class AndroidTransactionModeTest {
         for (String text : new String[] {"excluſive", "immediate ", "SECRET-xyz"}) {
             ConnectionConfig config = config(text);
 
-            ConfigException e = assertThrows(ConfigException.class, () -> connect(config));
+            DiwanContractsConfigException e =
+                    assertThrows(DiwanContractsConfigException.class, () -> connect(config));
 
             assertEquals("database.connections.app.transaction_mode", e.context().get("key"));
             TestConfigs.assertNoValue(e, text);

@@ -97,6 +97,8 @@ fun find(id: Long): Optional<UnitInfo> {
   is the first of: the model hook `protected ZoneId timeZone()`, the connection option `timezone`,
   then UTC. Read it with `getTimeZone()`.
 - `toMap()` and `toJson()` stay UTC ISO text with `Z`. For display, `instant.atZone(model.getTimeZone())`.
+- `toJson()` on a model list (`ModelCollection`) leaves hidden attributes out but uses the built-in
+  writer, not the model's `JsonCodec`.
 - A moment in `where(...)`, `whereIn`, `whereBetween`, a date where, or a bulk write value on a model date
   column is converted to the stored form in the model's zone. A `String` is sent as written. A value finer
   than the stored form: a range is rewritten, equality throws `DATE_VALUE_NOT_STORABLE`. Nested closures

@@ -105,7 +105,7 @@ abstract class ReadQueries extends SubqueryClauses {
         for (Row row : selectFor(column, null)) {
             values.add(row.has(name) ? row.get(name) : null);
         }
-        return EnumerableList.of(values);
+        return EnumerableList.adopt(values);
     }
 
     /**

@@ -14,8 +14,9 @@ import java.util.Collections;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
-import org.aristonis.diwan.contracts.config.ConfigException;
 import org.aristonis.diwan.contracts.config.ConfigSource;
+import org.aristonis.diwan.contracts.config.DiwanContractsConfigException;
+import org.aristonis.diwan.contracts.config.exception.DiwanContractsConfigKeyMalformedException;
 import org.aristonis.diwan.contracts.error.DiwanContractsErrorCode;
 import org.aristonis.diwan.database.exception.DatabaseConfigException;
 import org.aristonis.diwan.database.exception.DiwanDatabaseException;
@@ -41,8 +42,8 @@ class DatabaseConfigTypedKeysTest {
         return TestConfigs.config(with(key, value)).connection("main").orElseThrow();
     }
 
-    private static ConfigException refused(String key, String value) {
-        ConfigException failure = assertThrows(ConfigException.class,
+    private static DiwanContractsConfigException refused(String key, String value) {
+        DiwanContractsConfigException failure = assertThrows(DiwanContractsConfigException.class,
                 () -> TestConfigs.config(with(key, value)));
 
         assertEquals(DiwanContractsErrorCode.CONFIG_VALUE_INVALID, failure.errorCode());
@@ -156,8 +157,13 @@ class DatabaseConfigTypedKeysTest {
     void aMalformedKeyErrorFromGetPassesThroughUnwrapped() {
         ConfigSource failing = new ConfigSource() {
             @Override
+            public ConfigSource snapshot(String prefix) {
+                throw new UnsupportedOperationException();
+            }
+
+            @Override
             public Optional<String> get(String key) {
-                throw ConfigException.keyMalformed(key);
+                throw new DiwanContractsConfigKeyMalformedException(key);
             }
 
             @Override
@@ -166,7 +172,7 @@ class DatabaseConfigTypedKeysTest {
             }
         };
 
-        ConfigException failure = assertThrows(ConfigException.class,
+        DiwanContractsConfigException failure = assertThrows(DiwanContractsConfigException.class,
                 () -> DatabaseConfig.from(failing));
 
         assertEquals(DiwanContractsErrorCode.CONFIG_KEY_MALFORMED, failure.errorCode());
@@ -176,17 +182,22 @@ class DatabaseConfigTypedKeysTest {
     void aMalformedKeyErrorFromKeysPassesThroughUnwrapped() {
         ConfigSource failing = new ConfigSource() {
             @Override
+            public ConfigSource snapshot(String prefix) {
+                throw new UnsupportedOperationException();
+            }
+
+            @Override
             public Optional<String> get(String key) {
                 return "database.default".equals(key) ? Optional.of("main") : Optional.empty();
             }
 
             @Override
             public Set<String> keys(String prefix) {
-                throw ConfigException.keyMalformed(prefix);
+                throw new DiwanContractsConfigKeyMalformedException(prefix);
             }
         };
 
-        ConfigException failure = assertThrows(ConfigException.class,
+        DiwanContractsConfigException failure = assertThrows(DiwanContractsConfigException.class,
                 () -> DatabaseConfig.from(failing));
 
         assertEquals(DiwanContractsErrorCode.CONFIG_KEY_MALFORMED, failure.errorCode());

@@ -13,7 +13,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.nio.file.Path;
 import java.util.LinkedHashMap;
 import java.util.Map;
-import org.aristonis.diwan.contracts.config.ConfigException;
+import org.aristonis.diwan.contracts.config.DiwanContractsConfigException;
 import org.aristonis.diwan.database.Connection;
 import org.aristonis.diwan.database.exception.DatabaseConfigException;
 import org.aristonis.diwan.database.fixtures.TestConfigs;
@@ -55,8 +55,10 @@ class SQLiteOptionFormsTest {
         return ((Number) db.scalar("pragma " + name).orElseThrow()).longValue();
     }
 
-    private static ConfigException refusedAsContractsError(ConnectionConfig config, String key) {
-        ConfigException failure = assertThrows(ConfigException.class, () -> connect(config));
+    private static DiwanContractsConfigException refusedAsContractsError(
+            ConnectionConfig config, String key) {
+        DiwanContractsConfigException failure =
+                assertThrows(DiwanContractsConfigException.class, () -> connect(config));
         assertEquals(key, failure.context().get("key"));
         return failure;
     }
@@ -97,7 +99,7 @@ class SQLiteOptionFormsTest {
     void foreignKeysRefuseEveryOtherSpellingWithTheContractsError(String value) {
         ConnectionConfig config = config("foreign_keys", value);
 
-        ConfigException failure = refusedAsContractsError(config, FOREIGN_KEYS_KEY);
+        DiwanContractsConfigException failure = refusedAsContractsError(config, FOREIGN_KEYS_KEY);
 
         // A short value such as "on" is also a piece of the fixed message text.
         if (value.length() > MIN_CHECKED_LENGTH) {
@@ -160,7 +162,7 @@ class SQLiteOptionFormsTest {
     void busyTimeoutRefusesTextThatIsNotAWholeNumberWithTheContractsError(String value) {
         ConnectionConfig config = config("busy_timeout", value);
 
-        ConfigException failure = refusedAsContractsError(config, BUSY_TIMEOUT_KEY);
+        DiwanContractsConfigException failure = refusedAsContractsError(config, BUSY_TIMEOUT_KEY);
 
         if (!value.isEmpty()) {
             TestConfigs.assertNoValue(failure, value);
@@ -172,7 +174,7 @@ class SQLiteOptionFormsTest {
     void lockWaitRefusesTextThatIsNotAWholeNumberWithTheContractsError(String value) {
         ConnectionConfig config = config("lock_wait", value);
 
-        ConfigException failure = refusedAsContractsError(config, LOCK_WAIT_KEY);
+        DiwanContractsConfigException failure = refusedAsContractsError(config, LOCK_WAIT_KEY);
 
         TestConfigs.assertNoValue(failure, value);
     }

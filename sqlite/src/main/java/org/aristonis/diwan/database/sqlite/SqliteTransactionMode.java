@@ -7,7 +7,7 @@ package org.aristonis.diwan.database.sqlite;
 
 import java.util.Objects;
 import java.util.Optional;
-import org.aristonis.diwan.contracts.config.ConfigException;
+import org.aristonis.diwan.contracts.config.DiwanContractsConfigException;
 import org.aristonis.diwan.database.manager.ConnectionConfig;
 import org.aristonis.diwan.database.manager.DatabaseConfig;
 
@@ -39,8 +39,8 @@ public enum SqliteTransactionMode {
      * @param config the connection configuration, never {@code null}
      * @return the mode, or an empty optional when the option is not set
      * @throws NullPointerException if {@code config} is {@code null}
-     * @throws ConfigException if the value is not {@code deferred}, {@code immediate} or
-     *     {@code exclusive} in any ASCII letter case, exact text
+     * @throws DiwanContractsConfigException if the value is not {@code deferred},
+     *     {@code immediate} or {@code exclusive} in any ASCII letter case, exact text
      */
     public static Optional<SqliteTransactionMode> from(ConnectionConfig config) {
         Objects.requireNonNull(config, "config");

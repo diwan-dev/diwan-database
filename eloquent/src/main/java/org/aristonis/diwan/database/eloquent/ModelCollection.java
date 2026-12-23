@@ -13,8 +13,8 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.RandomAccess;
 import java.util.function.Consumer;
-import org.aristonis.diwan.collection.AbstractEnumerableList;
 import org.aristonis.diwan.collection.EnumerableList;
+import org.aristonis.diwan.collection.list.AbstractEnumerableList;
 import org.aristonis.diwan.database.eloquent.internal.Access;
 import org.aristonis.diwan.database.eloquent.relations.Relation;
 
@@ -120,7 +120,7 @@ public final class ModelCollection<T extends Model> extends AbstractEnumerableLi
         for (T model : models) {
             keys.add(model.getKey());
         }
-        return EnumerableList.of(keys);
+        return EnumerableList.adopt(keys);
     }
 
     /**

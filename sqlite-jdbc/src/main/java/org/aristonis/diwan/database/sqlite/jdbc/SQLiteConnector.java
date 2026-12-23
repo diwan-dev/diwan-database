@@ -20,13 +20,13 @@ import java.util.logging.Logger;
 import javax.sql.DataSource;
 import org.aristonis.diwan.database.Connection;
 import org.aristonis.diwan.database.ConnectionBuilder;
-import org.aristonis.diwan.database.jdbc.DriverManagerDataSource;
-import org.aristonis.diwan.database.manager.ConnectionConfig;
-import org.aristonis.diwan.database.manager.DatabaseConfig;
-import org.aristonis.diwan.database.manager.Connector;
 import org.aristonis.diwan.database.exception.DatabaseConfigException;
 import org.aristonis.diwan.database.exception.DriverException;
+import org.aristonis.diwan.database.jdbc.DriverManagerDataSource;
 import org.aristonis.diwan.database.jdbc.JdbcFailures;
+import org.aristonis.diwan.database.manager.ConnectionConfig;
+import org.aristonis.diwan.database.manager.Connector;
+import org.aristonis.diwan.database.manager.DatabaseConfig;
 import org.aristonis.diwan.database.manager.MigrationLock;
 import org.aristonis.diwan.database.query.QueryFactory;
 import org.aristonis.diwan.database.schema.Schema;
@@ -124,9 +124,10 @@ public final class SQLiteConnector implements Connector {
      *     {@code lock_wait} is outside its range, if both are set and differ, if the read side is an
      *     in-memory database, if a read {@code url} does not start with {@code jdbc:sqlite:}, or if
      *     the database is in memory and a read side is set
-     * @throws org.aristonis.diwan.contracts.config.ConfigException if {@code foreign_keys} is not
-     *     {@code true} or {@code false}, if {@code transaction_mode} is not deferred, immediate or
-     *     exclusive, or if {@code busy_timeout} or {@code lock_wait} is not a whole number
+     * @throws org.aristonis.diwan.contracts.config.DiwanContractsConfigException if
+     *     {@code foreign_keys} is not {@code true} or {@code false}, if {@code transaction_mode}
+     *     is not deferred, immediate or exclusive, or if {@code busy_timeout} or {@code lock_wait}
+     *     is not a whole number
      * @throws DriverException if the in-memory database cannot be opened
      */
     @Override
@@ -209,8 +210,8 @@ public final class SQLiteConnector implements Connector {
      * database and when no setting names the file.
      *
      * @throws DatabaseConfigException if {@code lock_wait} is outside its range
-     * @throws org.aristonis.diwan.contracts.config.ConfigException if {@code lock_wait} is not a
-     *     whole number
+     * @throws org.aristonis.diwan.contracts.config.DiwanContractsConfigException if
+     *     {@code lock_wait} is not a whole number
      */
     @Override
     public Optional<MigrationLock> lock(ConnectionConfig config, DataSource dataSource) {

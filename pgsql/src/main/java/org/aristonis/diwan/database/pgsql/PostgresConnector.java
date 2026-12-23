@@ -14,12 +14,12 @@ import java.util.regex.Pattern;
 import javax.sql.DataSource;
 import org.aristonis.diwan.database.Connection;
 import org.aristonis.diwan.database.ConnectionBuilder;
+import org.aristonis.diwan.database.exception.DatabaseConfigException;
 import org.aristonis.diwan.database.exception.internal.QueryErrors;
 import org.aristonis.diwan.database.jdbc.DriverManagerDataSource;
 import org.aristonis.diwan.database.manager.ConnectionConfig;
-import org.aristonis.diwan.database.manager.DatabaseConfig;
 import org.aristonis.diwan.database.manager.Connector;
-import org.aristonis.diwan.database.exception.DatabaseConfigException;
+import org.aristonis.diwan.database.manager.DatabaseConfig;
 import org.aristonis.diwan.database.manager.MigrationLock;
 import org.aristonis.diwan.database.query.QueryFactory;
 import org.aristonis.diwan.database.schema.Schema;
@@ -88,8 +88,8 @@ public final class PostgresConnector implements Connector {
      * @throws DatabaseConfigException if neither {@code url} nor {@code host} and
      *     {@code database} are set, the {@code timezone} option is not a valid zone, or
      *     {@code lock_wait} is outside 1 to 2147483647 milliseconds
-     * @throws org.aristonis.diwan.contracts.config.ConfigException if a stored option cannot be
-     *     read as text, or {@code lock_wait} is not a whole number
+     * @throws org.aristonis.diwan.contracts.config.DiwanContractsConfigException if a stored
+     *     option cannot be read as text, or {@code lock_wait} is not a whole number
      */
     @Override
     public Connection connect(ConnectionConfig config, DataSource dataSource) {
@@ -122,8 +122,8 @@ public final class PostgresConnector implements Connector {
      *     source or over a new one built from the settings when none is supplied
      * @throws DatabaseConfigException if the {@code migration_lock} option is blank, or the
      *     settings are not valid for the data source built from them
-     * @throws org.aristonis.diwan.contracts.config.ConfigException if a stored option cannot be
-     *     read as text, or {@code lock_wait} is not a whole number
+     * @throws org.aristonis.diwan.contracts.config.DiwanContractsConfigException if a stored
+     *     option cannot be read as text, or {@code lock_wait} is not a whole number
      */
     @Override
     public Optional<MigrationLock> lock(ConnectionConfig config, DataSource dataSource) {
