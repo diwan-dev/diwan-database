@@ -12,6 +12,7 @@ import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import org.aristonis.diwan.database.eloquent.EloquentBuilder;
 import org.aristonis.diwan.database.eloquent.Model;
+import org.aristonis.diwan.database.eloquent.internal.Access;
 import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 
 /**
@@ -276,7 +277,7 @@ public final class MorphOne<R extends Model> extends MorphOneOrMany<R, MorphOne<
     }
 
     private R newRelatedFor(Model parent) {
-        R instance = getRelated().newInstance();
+        R instance = Access.eloquent().newRelated(getRelated(), parent);
         instance.setAttribute(getForeignKeyName(), parent.getAttribute(getLocalKeyName()));
         instance.setAttribute(getMorphTypeName(), parent.getMorphClass());
         // Linked before a withDefault callback runs.

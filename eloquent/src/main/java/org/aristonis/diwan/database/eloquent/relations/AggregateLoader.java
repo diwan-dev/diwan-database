@@ -19,9 +19,9 @@ import org.aristonis.diwan.database.eloquent.Model;
 import org.aristonis.diwan.database.eloquent.casts.Cast;
 import org.aristonis.diwan.database.eloquent.exception.RelationNotFoundException;
 import org.aristonis.diwan.database.eloquent.exception.internal.ModelErrors;
-import org.aristonis.diwan.database.eloquent.exception.internal.RelationErrors;
 import org.aristonis.diwan.database.eloquent.internal.Access;
 import org.aristonis.diwan.database.eloquent.internal.EloquentAccess;
+import org.aristonis.diwan.database.eloquent.internal.ModelClasses;
 import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.aristonis.diwan.database.query.QueryGrammar;
 
@@ -77,7 +77,8 @@ final class AggregateLoader {
         if (models.isEmpty()) {
             return;
         }
-        Model first = requireOneClass(models);
+        Model first = ModelClasses.requireOne(
+                models, "Cannot load aggregates onto models of different classes", "model");
         // Checked before the keys and without a query, so a bad name fails even when no model
         // has a key, and an unsaved model with no connection runs nothing.
         RelationAggregates.check(first, relations, column, function);
@@ -116,20 +117,6 @@ final class AggregateLoader {
         }
         copyBack(models, rows, m -> EagerKeys.normalise(m.getKey(), zone),
                 Collections.singletonList(keyName), access.castsToMerge(outer));
-    }
-
-    private static Model requireOneClass(List<? extends Model> models) {
-        Model first = Objects.requireNonNull(models.get(0), "model");
-        Class<?> type = first.getClass();
-        for (Model model : models) {
-            Objects.requireNonNull(model, "model");
-            if (model.getClass() != type) {
-                throw RelationErrors.modelClassMismatch("Cannot load aggregates onto models of different classes: ["
-                        + type.getName() + "] and [" + model.getClass().getName() + "]",
-                        type.getName(), model.getClass().getName());
-            }
-        }
-        return first;
     }
 
     private static int chunkSize(EloquentBuilder<Model> outer, boolean isInline, String names) {

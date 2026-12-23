@@ -16,8 +16,8 @@ import java.util.function.Consumer;
 import org.aristonis.diwan.database.eloquent.EloquentBuilder;
 import org.aristonis.diwan.database.eloquent.Model;
 import org.aristonis.diwan.database.eloquent.exception.RelationNotFoundException;
-import org.aristonis.diwan.database.eloquent.exception.internal.RelationErrors;
 import org.aristonis.diwan.database.eloquent.internal.Access;
+import org.aristonis.diwan.database.eloquent.internal.ModelClasses;
 import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 
 /**
@@ -42,6 +42,9 @@ final class EagerLoader {
         // Nothing to add: the relation's own eager filter is the whole query.
     };
 
+    private static final String CLASS_MISMATCH =
+            "Cannot eager load onto models of different classes";
+
     private EagerLoader() {
     }
 
@@ -60,7 +63,7 @@ final class EagerLoader {
         if (parents.isEmpty() || eager.isEmpty()) {
             return;
         }
-        Model sample = requireOneClass(parents);
+        Model sample = ModelClasses.requireOne(parents, CLASS_MISMATCH, "parent");
         validate(sample, eager.keySet());
         for (String name : topLevelNames(eager.keySet())) {
             loadOne(parents, sample, name, constraintOf(eager, name), nestedUnder(eager, name));
@@ -83,7 +86,7 @@ final class EagerLoader {
         if (parents.isEmpty() || eager.isEmpty()) {
             return;
         }
-        Model sample = requireOneClass(parents);
+        Model sample = ModelClasses.requireOne(parents, CLASS_MISMATCH, "parent");
         validate(sample, eager.keySet());
         for (String name : topLevelNames(eager.keySet())) {
             List<Model> missing = new ArrayList<>();
@@ -194,20 +197,6 @@ final class EagerLoader {
                     : MorphEagerConstraint.combine(existing, entry.getValue()));
         }
         return merged;
-    }
-
-    private static Model requireOneClass(List<? extends Model> parents) {
-        Model sample = Objects.requireNonNull(parents.get(0), "parent");
-        Class<?> type = sample.getClass();
-        for (Model parent : parents) {
-            Objects.requireNonNull(parent, "parent");
-            if (parent.getClass() != type) {
-                throw RelationErrors.modelClassMismatch("Cannot eager load onto models of different classes: ["
-                        + type.getName() + "] and [" + parent.getClass().getName() + "]",
-                        type.getName(), parent.getClass().getName());
-            }
-        }
-        return sample;
     }
 
     private static List<List<Model>> byClass(List<? extends Model> models) {

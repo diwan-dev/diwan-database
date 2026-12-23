@@ -1,6 +1,6 @@
 ---
 name: diwan-models-relations
-description: Define Diwan models, relations, casts, scopes, eager loading and JSON output in diwan-database-eloquent. Use when adding a model class, a hasMany or belongsTo relation, fixing an N+1, setting fillable and casts, or writing a model or a model list to JSON with toJson, toPrettyJson or a custom JsonCodec.
+description: Define Diwan models, relations, casts, scopes, eager loading and JSON output in diwan-database-eloquent. Use when adding a model class, a hasMany or belongsTo relation, fixing an N+1, comparing models with is, unique, contains or diff, saving through a relation on another connection, setting fillable and casts, or writing a model or a model list to JSON with toJson, toPrettyJson or a custom JsonCodec.
 ---
 
 # Diwan models and relations
@@ -92,6 +92,33 @@ fun find(id: Long): Optional<UnitInfo> {
 }
 ```
 
+## Same row
+
+- Compare rows with `a.is(b)`, never `equals`: same key, table and connection name. Whole number keys
+  compare by value (`1` and `1L`); `1` and `"1"` differ. A model without a key matches only itself.
+- `equals` and `hashCode` compare objects. Do not use models as `HashSet` or `HashMap` keys across loads;
+  `toSet()`, `stream().distinct()` and `List.equals` also see two loads as two. Key them instead:
+  `users.toMap(User::getKey)`.
+- On a `ModelCollection`, `unique`, `duplicates`, `diff`, `intersection`, `mode`, `contains`, `indexOf`
+  and `lastIndexOf` compare rows as `is` does. `contains`, `indexOf` and `lastIndexOf` also take a key.
+  `diff` and `intersection` take models, not keys; for keys use
+  `users.reject(u -> ids.contains(u.getKey()))`.
+- `filter`, `sortBy`, `take` and the like return model lists; `map`, `flatMap` and `pluck` return plain
+  lists that compare with `equals`.
+
+## Connections
+
+- A model loaded or first inserted on a connection stays on it for `save`, `delete`, `refresh`, `fresh`
+  and relations, also after `usingConnection` ends or the default changes. A new model follows the
+  default at the moment it is saved. `setConnection`, `on(...)` and `connectionName()` win.
+- A new child saved through a relation goes to the parent's connection, unless you bound the child or its
+  class names one. A parent class with `connectionName()` passes nothing on: name it on the related class
+  too. A child saved through a parent bound to a transaction cannot be saved again after the
+  transaction ends; load it again.
+- Name every connection differently: `is` treats two connections with one name as the same.
+- `load`, `loadMissing`, `loadMorph`, the aggregates and `fresh` on a list run once per connection, so a
+  list may hold models of several databases. A callback given to them runs once per connection.
+
 ## Time zone
 
 - Models hand date-times as `Instant`.
@@ -176,6 +203,7 @@ String one = users.get(0).toJson();                   // the codec from jsonCode
 - `cursor()` with eager loads is refused. Use `lazy()`.
 - Automatic eager loading does not batch a single-model read, `cursor()`, or a relation with its own limit or offset. It works with `preventLazyLoading(true)`: a grouped read loads and never throws. A held model keeps its whole result in memory.
 - `loadMissing` loads only the relations not loaded yet, and does not retry one loaded as null.
+- `load` and `fresh` on a list of two model classes throw `DiwanDatabaseException` with `MODEL_CLASS_MISMATCH`.
 - `preventLazyLoading(true)` refuses a lazy read on a model from a multi-row result; single-row results, new models and eager loads are allowed.
 - `fill` drops keys outside `fillable()`. `forceFill` and `Model.unguarded` bypass the guard, so keep
   them away from request data.

@@ -8,12 +8,16 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.lang.reflect.Proxy;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import org.aristonis.diwan.database.Connection;
 import org.aristonis.diwan.database.exception.DiwanDatabaseException;
+import org.aristonis.diwan.database.query.Processor;
+import org.aristonis.diwan.database.query.QueryFactory;
 import org.junit.jupiter.api.Test;
 import org.aristonis.diwan.database.eloquent.exception.EloquentErrorCode;
 
@@ -51,7 +55,7 @@ class CompositeKeyIdentityTest {
         }
     }
 
-    /** The same table and key columns on another connection name. */
+    /** The same table and key columns, in a class naming another connection. */
     static final class OtherConnectionPrice extends Model {
         static final ModelQuery<OtherConnectionPrice> QUERY =
                 ModelQuery.of(OtherConnectionPrice.class, OtherConnectionPrice::new);
@@ -89,6 +93,15 @@ class CompositeKeyIdentityTest {
 
     private final FakeDb fake = new FakeDb();
 
+    // FakeDb names its connection "fake", so a second name needs a wrapper around it.
+    private QueryFactory otherConnection() {
+        Connection renamed = (Connection) Proxy.newProxyInstance(Connection.class.getClassLoader(),
+                new Class<?>[] {Connection.class}, (proxy, method, args) ->
+                        "getName".equals(method.getName())
+                                ? "other" : method.invoke(fake.connection, args));
+        return QueryFactory.of(renamed, new FakeDb.Grammar(), new Processor());
+    }
+
     private ProductLevelPrice price(Object product, Object level) {
         ProductLevelPrice model = ProductLevelPrice.QUERY.on(fake.db).newModel();
         if (product != null) {
@@ -116,13 +129,22 @@ class CompositeKeyIdentityTest {
         ArchivedPrice archived = ArchivedPrice.QUERY.on(fake.db).newModel();
         archived.setAttribute("product_id", 1);
         archived.setAttribute("level_id", 2);
-        OtherConnectionPrice other = OtherConnectionPrice.QUERY.on(fake.db).newModel();
-        other.setAttribute("product_id", 1);
-        other.setAttribute("level_id", 2);
+        ProductLevelPrice elsewhere = ProductLevelPrice.QUERY.on(otherConnection()).newModel();
+        elsewhere.setAttribute("product_id", 1);
+        elsewhere.setAttribute("level_id", 2);
 
         assertFalse(price(1, 2).is(price(1, 3)));
         assertFalse(price(1, 2).is(archived));
-        assertFalse(price(1, 2).is(other));
+        assertFalse(price(1, 2).is(elsewhere));
+    }
+
+    @Test
+    void isTrueForAClassNamingAnotherConnectionButBoundToThisOne() {
+        OtherConnectionPrice named = OtherConnectionPrice.QUERY.on(fake.db).newModel();
+        named.setAttribute("product_id", 1);
+        named.setAttribute("level_id", 2);
+
+        assertTrue(price(1, 2).is(named));
     }
 
     @Test

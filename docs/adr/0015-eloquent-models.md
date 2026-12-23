@@ -138,3 +138,35 @@ cannot be done without breaking every model, so not adding one now keeps the fut
 - Storing timestamps as instants by default: does not fit the text columns `timestamps()`
   creates, and breaks reading tables that store timestamps as text.
 - A global connection container as the only path: hides state from tests and transactions.
+
+## Amendment: row identity and model lists (2026-12-24)
+
+1. `Model.is` answers whether two objects stand for one row: same key, table and connection name.
+   The connection is the one the model uses: the bound factory's, else the one behind its class's
+   name, the name it stays on, or the default. Two connections registered under one name count as
+   one. Whole number keys compare by value; other key types compare with `equals`, and `byte[]`
+   keys never match. A model is always itself, and two models without a key never match. `is` runs
+   no statement and builds no connection.
+2. `equals` and `hashCode` stay object identity. A model has no key before its insert, so a hash
+   made from the key changes while the model sits in a `HashSet`. One constant hash would keep the
+   contract but makes a `HashSet` of 10,000 objects take 1.7 s against 0.7 ms. Code that needs
+   models by key uses `toMap(User::getKey)`.
+3. `ModelCollection` compares rows as `is` does in `contains`, `indexOf`, `lastIndexOf`, `unique`,
+   `duplicates`, `diff`, `intersection` and `mode`. `unique` keeps the first copy and the order,
+   and never drops a model without a key. `contains`, `indexOf` and `lastIndexOf` also take a key,
+   matched as `find` does; `diff` and `intersection` read their argument as models.
+4. Filtering, ordering and splitting a model collection gives a model collection, so these rules
+   hold on the result. A result that holds `null` is a plain list, and `map`, `flatMap` and `pluck`
+   return plain lists that compare with `equals`.
+
+## Amendment: the connection a model stays on (2026-12-24)
+
+This adds to decision 7. A model that gets its connection from a `ConnectionResolver` stays on the
+connection it was loaded on or first inserted on: `save`, `delete`, `refresh`, `fresh`, relations,
+and children created or saved through a relation use it, whatever the default is by then. Before,
+the default was asked on every call, so a model loaded inside `usingConnection` and saved after it
+was written to another database. A query keeps the connection it was built on. A new model that is
+not saved yet follows the default at the moment of the save, and a replica keeps its source's. A
+bound factory (`setConnection`, `on`) wins, and a class with `connectionName()` always uses that
+name. A resolver installed later that lacks the kept name fails with `UNKNOWN_CONNECTION` and
+writes nowhere else.

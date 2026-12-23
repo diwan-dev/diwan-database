@@ -15,6 +15,7 @@ import org.aristonis.diwan.database.eloquent.EloquentBuilder;
 import org.aristonis.diwan.database.eloquent.Model;
 import org.aristonis.diwan.database.eloquent.exception.InvalidRelationException;
 import org.aristonis.diwan.database.eloquent.exception.internal.RelationErrors;
+import org.aristonis.diwan.database.eloquent.internal.Access;
 import org.aristonis.diwan.database.eloquent.internal.AliasCounter;
 import org.aristonis.diwan.database.eloquent.internal.KeyPairs;
 import org.aristonis.diwan.database.exception.DiwanDatabaseException;
@@ -557,6 +558,7 @@ public final class BelongsTo<R extends Model> extends Relation<R, BelongsTo<R>> 
     }
 
     private R defaultFor(Model child) {
-        return defaultModel.createFor(child, ignored -> getRelated().newInstance());
+        return defaultModel.createFor(child,
+                of -> Access.eloquent().newRelated(getRelated(), of));
     }
 }

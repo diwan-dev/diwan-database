@@ -261,3 +261,11 @@ With many-to-many relations:
 | E190 | The switch turned off after a grouped read | Reads on that result still batch; a new result is not grouped | `AutoloadTest#groupOutlivesTheSwitch` |
 | E191 | A lazy relation read that returns several rows, switch on | Those rows form a group; one nested read loads for all of them | `AutoloadTest#lazyRelationResultOfManyRowsIsGrouped` |
 | E192 | A group load whose second key chunk fails | The read throws; no model reports the relation loaded; the next read loads them | `AutoloadTest#failureInALaterKeyChunkLeavesNothingLoaded` |
+| E193 | A model loaded inside `usingConnection` and saved after the block | It is written to the connection it was loaded from | `KeptConnectionTest#aModelLoadedInTheBlockIsSavedThereAfterTheBlock` |
+| E194 | A resolver installed later without the kept connection name | `UNKNOWN_CONNECTION`; nothing is written | `KeptConnectionTest#aDefaultResolverWithoutTheKeptNameRefusesInsteadOfWritingElsewhere` |
+| E195 | A new child saved through a relation of a bound parent | It is written to the parent's connection | `KeptConnectionChildrenTest#plainChildrenSavedByAParentBoundToAFactoryGoToThatFactory` |
+| E196 | Two models with one key loaded from two databases | `is` is `false` | `RowIdentityTest#rowsOfTwoDatabasesLoadedInBlocksDiffer` |
+| E197 | A model put in a set before its insert | It is still found after the insert | `RowIdentityTest#aModelPutInASetBeforeTheSaveIsStillFoundAfterIt` |
+| E198 | `unique()` on a list that holds two loads of one row | The first copy stays | `ModelCollectionRowTest#uniqueKeepsTheFirstCopyOfEachRow` |
+| E199 | A key passed to `diff` or `intersection` | It matches no model | `ModelCollectionRowTest#aKeyInTheOtherListMatchesNoModel` |
+| E200 | `fresh()` on models of two classes | `MODEL_CLASS_MISMATCH` before any query | `ModelCollectionRowTest#freshRefusesModelsOfTwoClassesBeforeAnyQuery` |

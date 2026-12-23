@@ -15,7 +15,7 @@ Skills:
 | `diwan-usage` | Setting up a connection, running SQL, using transactions. |
 | `diwan-query-builder` | Reading or writing rows with `table(...)`. |
 | `diwan-migrations` | Writing or running a migration, changing the schema. |
-| `diwan-models-relations` | Defining models, relations, eager loading or writing models to JSON. |
+| `diwan-models-relations` | Defining models, relations, eager loading, comparing models or writing models to JSON. |
 | `diwan-android` | Running Diwan on Android. |
 | `diwan-report-issue` | Filing a bug against Diwan. |
 

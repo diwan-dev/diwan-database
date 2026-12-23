@@ -1,7 +1,7 @@
 // --- about start ---
 // desc: Maps connection names to query factories so each model reaches its named database.
-// outline: of, register, hasConnection, resolve, setDefault, getDefault, resetDefault,
-//   Installation
+// outline: of, register, hasConnection, resolve, connectionNameBehind, setDefault, getDefault,
+//   resetDefault, Installation
 // --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
@@ -12,6 +12,7 @@ import java.util.concurrent.ConcurrentMap;
 import java.util.concurrent.atomic.AtomicReference;
 import org.aristonis.diwan.database.eloquent.exception.internal.ModelErrors;
 import org.aristonis.diwan.database.exception.internal.ConnectionErrors;
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
 import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.aristonis.diwan.database.manager.DatabaseManager;
 import org.aristonis.diwan.database.query.QueryFactory;
@@ -117,6 +118,27 @@ public final class ConnectionResolver {
             throw ConnectionErrors.unknownConnection("No connection is registered as [" + key + "]", key);
         }
         return factory;
+    }
+
+    // The connection name that resolve(name) would reach, found without building a connection. A
+    // closed manager has no default to give, so a null name then stays null.
+    String connectionNameBehind(String name) {
+        if (manager == null) {
+            String key = name != null ? name : defaultConnection;
+            QueryFactory factory = factories.get(key);
+            return factory == null ? key : factory.connection().getName();
+        }
+        if (name != null) {
+            return name;
+        }
+        try {
+            return manager.getDefaultConnection();
+        } catch (DiwanDatabaseException e) {
+            if (e.errorCode() != DiwanDatabaseErrorCode.MANAGER_CLOSED) {
+                throw e;
+            }
+            return null;
+        }
     }
 
     /**

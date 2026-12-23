@@ -281,7 +281,7 @@ abstract class PivotModelWrites<R extends Model> extends PivotSync<R> {
         if (found.isPresent()) {
             return found.get();
         }
-        return getRelated().newInstance();
+        return access().newRelated(getRelated(), getParent());
     }
 
     /**
@@ -487,6 +487,8 @@ abstract class PivotModelWrites<R extends Model> extends PivotSync<R> {
     private R make(Map<String, ?> attributes) {
         R instance = getRelated().newInstance();
         instance.fill(Objects.requireNonNull(attributes, "attributes"));
+        // Only the parent's name, or the insert, may set one.
+        access().forgetName(instance);
         return instance;
     }
 
@@ -509,21 +511,21 @@ abstract class PivotModelWrites<R extends Model> extends PivotSync<R> {
     // Saves the model on the transaction's factory with its own touches off, then links it; a
     // vetoed save returns false and links nothing. Runs inside inTransaction.
     private boolean saveLinked(R model, Map<String, ?> pivotAttributes) {
+        // The parent's name goes on first, so the connections compared below are the right ones.
+        return access().saveThrough(getParent(), model, () -> saveRebound(model, pivotAttributes));
+    }
+
+    private boolean saveRebound(R model, Map<String, ?> pivotAttributes) {
         QueryFactory factory = activeFactory();
         boolean isRebound = factory != null && model.getConnection() == getParent().getConnection();
-        QueryFactory prior = isRebound ? access().swapFactory(model, factory) : null;
-        try {
+        return access().runOn(model, isRebound ? factory : null, () -> {
             Supplier<Boolean> save = model::save;
             if (!Model.withoutTouching(getRelated().getClass(), save)) {
                 return false;
             }
             attach(model, pivotAttributes, false);
             return true;
-        } finally {
-            if (isRebound) {
-                access().swapFactory(model, prior);
-            }
-        }
+        });
     }
 
     // Links an existing model; a unique violation from a racing link is swallowed when the link is

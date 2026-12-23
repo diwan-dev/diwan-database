@@ -338,6 +338,8 @@ abstract class ModelRelations extends ModelSerialization {
         if (!instance.isBound() && instance.getConnectionName() == null && parent.isBound()) {
             entry = entry.on(parent.getQueryFactory());
             instance = entry.newModel();
+        } else if (!parent.isBound()) {
+            KeptConnection.passOn(parent, instance);
         }
         return new EloquentBuilder<>(entry, instance);
     }
@@ -489,9 +491,9 @@ abstract class ModelRelations extends ModelSerialization {
 
     /**
      * Returns a relation's value: the loaded one, else the result of its lazy query, which is then
-     * kept as loaded. A model in an automatic eager loading group loads the relation for its whole
-     * group first, so the lazy-loading guard applies only to reads outside a group, or of a relation
-     * that cannot be batched.
+     * kept as loaded. A model in an automatic eager loading group loads the relation for every
+     * member of the group on its connection first, so the lazy-loading guard applies only to
+     * reads outside a group, or of a relation that cannot be batched.
      *
      * @param name the relation name, never {@code null}
      * @return a model, a collection, or {@code null} for a single relation with no match and no

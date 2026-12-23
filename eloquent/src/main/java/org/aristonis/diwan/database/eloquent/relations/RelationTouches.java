@@ -18,7 +18,6 @@ import org.aristonis.diwan.database.eloquent.internal.EloquentAccess;
 import org.aristonis.diwan.database.eloquent.internal.KeyPairs;
 import org.aristonis.diwan.database.eloquent.exception.UnregisteredModelException;
 import org.aristonis.diwan.database.eloquent.internal.VisitPath;
-import org.aristonis.diwan.database.query.QueryFactory;
 import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 
 /**
@@ -278,17 +277,13 @@ final class RelationTouches {
     private static void walkOwner(Model owner, boolean isSingle, VisitPath path) {
         EloquentAccess access = Access.eloquent();
         boolean isRebound = sharesTransaction(owner, path);
-        QueryFactory prior = isRebound ? access.swapFactory(owner, path.transaction()) : null;
-        try {
+        access.runOn(owner, isRebound ? path.transaction() : null, () -> {
             if (isSingle) {
                 access.fireSaved(owner);
             }
             touchOwners(owner, path);
-        } finally {
-            if (isRebound) {
-                access.swapFactory(owner, prior);
-            }
-        }
+            return null;
+        });
     }
 
     // An owner on another connection keeps its own binding: the transaction cannot cover it.

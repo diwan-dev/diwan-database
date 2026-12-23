@@ -13,6 +13,7 @@ import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import org.aristonis.diwan.database.eloquent.EloquentBuilder;
 import org.aristonis.diwan.database.eloquent.Model;
+import org.aristonis.diwan.database.eloquent.internal.Access;
 import org.aristonis.diwan.database.eloquent.internal.KeyPairs;
 import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 
@@ -298,7 +299,7 @@ public final class HasOne<R extends Model> extends HasOneOrMany<R, HasOne<R>> {
     }
 
     private R newRelatedFor(Model parent) {
-        R instance = getRelated().newInstance();
+        R instance = Access.eloquent().newRelated(getRelated(), parent);
         fillForeignKeys(instance, parent);
         // Linked before a withDefault callback runs.
         linkInverse(instance, parent);

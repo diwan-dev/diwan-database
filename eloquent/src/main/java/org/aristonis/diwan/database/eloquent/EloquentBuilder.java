@@ -58,12 +58,18 @@ public final class EloquentBuilder<T extends Model> extends EloquentAggregates<T
     private static final int DEFAULT_CHUNK = 1000;
 
     EloquentBuilder(ModelQuery<T> source, T model) {
-        this(source, model, model.newBaseQuery());
+        this(source, model, onCurrentConnection(model).newBaseQuery());
         attachClassScopes();
     }
 
     EloquentBuilder(ModelQuery<T> source, T model, Builder query) {
         super(source, model, query);
+    }
+
+    // Before the base query, so a query run later, and its models, stay where it was built.
+    private static <M extends Model> M onCurrentConnection(M template) {
+        template.kept.keep(template.kept.nameToKeep(template));
+        return template;
     }
 
     /**
@@ -108,6 +114,7 @@ public final class EloquentBuilder<T extends Model> extends EloquentAggregates<T
         if (!casts.isEmpty()) {
             loaded.mergeResolvedCasts(casts);
         }
+        KeptConnection.passOn(model, loaded);
         loaded.hydrateFrom(new LinkedHashMap<String, Object>(row));
         if (hook != null) {
             hook.accept(loaded);

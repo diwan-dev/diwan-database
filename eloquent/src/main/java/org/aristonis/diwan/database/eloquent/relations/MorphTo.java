@@ -457,6 +457,7 @@ public final class MorphTo<R extends Model> extends Relation<R, MorphTo<R>> {
     }
 
     private R defaultFor(Model child) {
-        return defaultModel.createFor(child, ignored -> getRelated().newInstance());
+        return defaultModel.createFor(child,
+                of -> Access.eloquent().newRelated(getRelated(), of));
     }
 }

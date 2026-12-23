@@ -18,6 +18,7 @@ import org.aristonis.diwan.database.eloquent.CompositeKey;
 import org.aristonis.diwan.database.eloquent.EloquentBuilder;
 import org.aristonis.diwan.database.eloquent.Model;
 import org.aristonis.diwan.database.eloquent.exception.RelationNotFoundException;
+import org.aristonis.diwan.database.eloquent.internal.Access;
 import org.aristonis.diwan.database.eloquent.exception.internal.RelationErrors;
 import org.aristonis.diwan.database.eloquent.internal.AliasCounter;
 import org.aristonis.diwan.database.eloquent.internal.KeyPairs;
@@ -186,7 +187,7 @@ public abstract class HasOneOrMany<R extends Model, S extends HasOneOrMany<R, S>
     public final R make(Map<String, ?> attributes) {
         Objects.requireNonNull(attributes, "attributes");
         requireParentKey();
-        R instance = getRelated().newInstance();
+        R instance = Access.eloquent().newRelated(getRelated(), getParent());
         instance.fill(attributes);
         setForeignAttributes(instance);
         linkInverse(instance, getParent());
@@ -210,7 +211,7 @@ public abstract class HasOneOrMany<R extends Model, S extends HasOneOrMany<R, S>
         setForeignAttributes(model);
         // Linked before the save, so hooks see the parent.
         linkInverse(model, getParent());
-        model.save();
+        Access.eloquent().saveThrough(getParent(), model, model::save);
         return model;
     }
 
@@ -248,7 +249,9 @@ public abstract class HasOneOrMany<R extends Model, S extends HasOneOrMany<R, S>
      */
     public final R create(Map<String, ?> attributes) {
         R instance = make(attributes);
-        instance.save();
+        // make() keeps the parent's name; a vetoed child must not.
+        Access.eloquent().forgetName(instance);
+        Access.eloquent().saveThrough(getParent(), instance, instance::save);
         return instance;
     }
 

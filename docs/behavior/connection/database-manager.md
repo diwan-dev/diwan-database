@@ -256,6 +256,9 @@ The override applies to the calling thread only, nests, and ends when the block 
 It does not cross threads: work you hand to an executor inside the block sees the manager's normal
 default. Pass the connection name to that work instead.
 
+A query built inside the block keeps that connection when it runs later, and so does a model loaded
+or inserted there; see [Eloquent](#eloquent).
+
 ### No pooling
 
 A connection built from configuration uses `DriverManager`, so each checkout opens a new JDBC
@@ -354,6 +357,11 @@ connection is built the first time a model uses it. A model that names none gets
 default, including a `usingConnection` override on the current thread. The resolver holds no state
 of its own: `register` and `setDefaultConnection` on it throw a `DiwanDatabaseException`.
 Change the manager instead.
+
+The default decides where a new model goes. A model that was loaded or inserted stays on that
+connection: `save`, `delete`, `refresh`, `fresh` and its relations use it after `usingConnection`
+ends and after `setDefaultConnection`. A new model that is not saved yet follows the default at the
+moment of the save.
 
 ## Design choices
 

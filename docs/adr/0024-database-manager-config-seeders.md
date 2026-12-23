@@ -140,3 +140,10 @@ This replaces decisions 1 and 2.
    the wrong form give the contracts errors; rules of this package, such as a range, give
    `DatabaseConfigException`. No error shows a value.
 
+## Amendment: models stay on their connection (2026-12-24)
+
+This narrows decision 8. The default name of `ConnectionResolver.of(manager)` still follows the
+manager, including `usingConnection`, but it now decides only where a new model and a new query go.
+A model that was loaded or inserted stays on that connection after the block ends or after
+`setDefaultConnection`. See ADR 0015.
+

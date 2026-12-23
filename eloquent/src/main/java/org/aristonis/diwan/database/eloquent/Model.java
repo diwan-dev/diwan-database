@@ -33,7 +33,7 @@ import org.aristonis.diwan.database.query.QueryFactory;
  * methods it needs ({@code table()}, {@code fillable()}, {@code timestamps()} and the rest). Every
  * statement goes through the core query builder of the model's {@link QueryFactory}, found in this
  * order: the factory the model was bound to, the {@link ConnectionResolver} it was bound to, then
- * the process-wide default resolver.
+ * the process-wide default resolver. A model once loaded or inserted stays on its connection name.
  *
  * <p>Saving writes only dirty attributes, finds the row by the key as it was last read, and keeps
  * {@code created_at}/{@code updated_at} as {@link TimestampFormat} says. Before-hooks
@@ -51,10 +51,9 @@ public abstract class Model extends ModelSoftDeletes
 
     private boolean exists;
     private boolean wasRecentlyCreated;
-    private QueryFactory factory;
-    private ConnectionResolver resolver;
     private ModelClock clock;
     private ModelQuery<?> source;
+    final KeptConnection kept = new KeptConnection();
 
     /**
      * Creates a model that is not yet in the database.
@@ -72,7 +71,7 @@ public abstract class Model extends ModelSoftDeletes
      * @throws NullPointerException if {@code queryFactory} is {@code null}
      */
     public Model setConnection(QueryFactory queryFactory) {
-        this.factory = Objects.requireNonNull(queryFactory, "queryFactory");
+        kept.factory = Objects.requireNonNull(queryFactory, "queryFactory");
         return this;
     }
 
@@ -88,16 +87,10 @@ public abstract class Model extends ModelSoftDeletes
         return this;
     }
 
-    final QueryFactory swapFactory(QueryFactory next) {
-        QueryFactory prior = factory;
-        factory = next;
-        return prior;
-    }
-
     final void bind(QueryFactory queryFactory, ConnectionResolver connections, ModelClock modelClock,
             ModelQuery<?> query) {
-        this.factory = queryFactory;
-        this.resolver = connections;
+        kept.factory = queryFactory;
+        kept.resolver = connections;
         this.clock = modelClock;
         this.source = query;
     }
@@ -111,19 +104,7 @@ public abstract class Model extends ModelSoftDeletes
      *     {@code UNKNOWN_CONNECTION} if the resolver has no connection of the model's name
      */
     public QueryFactory getQueryFactory() {
-        if (factory != null) {
-            return factory;
-        }
-        if (resolver != null) {
-            return resolver.resolve(getConnectionName());
-        }
-        Optional<ConnectionResolver> fallback = ConnectionResolver.getDefault();
-        if (!fallback.isPresent()) {
-            throw ModelErrors.noConnectionForModel("No connection for model [" + getClass().getName()
-                    + "]: use ModelQuery.on(...) or ModelQuery.using(...), or install ConnectionResolver.setDefault(...)",
-                    getClass().getName());
-        }
-        return fallback.get().resolve(getConnectionName());
+        return kept.resolve(this);
     }
 
     /**
@@ -177,7 +158,7 @@ public abstract class Model extends ModelSoftDeletes
     }
 
     final boolean isBound() {
-        return factory != null || resolver != null;
+        return kept.current() != null || kept.resolver != null;
     }
 
     final void hydrateFrom(Map<String, Object> row) {
@@ -240,7 +221,7 @@ public abstract class Model extends ModelSoftDeletes
      * @throws org.aristonis.diwan.database.exception.QueryException if the database refuses the statement
      */
     public boolean save() {
-        return save(null);
+        return save(null, null);
     }
 
     /**
@@ -269,10 +250,11 @@ public abstract class Model extends ModelSoftDeletes
      */
     public boolean saveOrFail() {
         QueryFactory outer = getQueryFactory();
-        QueryFactory bound = factory;
         boolean existed = exists;
         boolean wasCreated = wasRecentlyCreated;
         Snapshot before = snapshotAttributes();
+        String keptBefore = kept.name();
+        String connection = kept.nameToKeep(this);
         AtomicBoolean isCommitted = new AtomicBoolean();
         try {
             return outer.connection().transaction(c -> {
@@ -282,12 +264,8 @@ public abstract class Model extends ModelSoftDeletes
                     c.afterCommit(() -> isCommitted.set(true));
                 }
                 // Strict transactions refuse the root connection, so the save runs on the callback's.
-                factory = QueryFactory.of(c, outer.grammar(), outer.processor());
-                try {
-                    return save(outer);
-                } finally {
-                    factory = bound;
-                }
+                QueryFactory inside = QueryFactory.of(c, outer.grammar(), outer.processor());
+                return kept.runOn(inside, () -> save(outer, connection));
             });
         } catch (RuntimeException | Error e) {
             // A committed row stays backed by the database, so only a rollback undoes the model:
@@ -296,13 +274,14 @@ public abstract class Model extends ModelSoftDeletes
                 exists = existed;
                 wasRecentlyCreated = wasCreated;
                 restoreAttributes(before);
+                kept.restore(keptBefore);
             }
             throw e;
         }
     }
 
-    // A non-null outer is the factory a saveOrFail() transaction was opened on.
-    private boolean save(QueryFactory outer) {
+    // A non-null outer is the factory of the saveOrFail() transaction, connection its name.
+    private boolean save(QueryFactory outer, String connection) {
         requireDeferrable();
         if (!fireHalting(ModelEvent.SAVING)) {
             return false;
@@ -311,7 +290,7 @@ public abstract class Model extends ModelSoftDeletes
         if (exists) {
             saved = !isDirty() || performUpdate();
         } else {
-            saved = performInsert(outer != null);
+            saved = performInsert(outer != null, connection);
         }
         if (saved) {
             fire(ModelEvent.SAVED);
@@ -348,7 +327,7 @@ public abstract class Model extends ModelSoftDeletes
         return true;
     }
 
-    private boolean performInsert(boolean strict) {
+    private boolean performInsert(boolean strict, String connection) {
         if (getUniqueIdKind() != UniqueIdKind.NONE) {
             setUniqueIds();
         }
@@ -359,6 +338,8 @@ public abstract class Model extends ModelSoftDeletes
             updateTimestamps();
         }
         beforeWrite();
+        // Read next to the insert: a listener may have changed the default before it.
+        String target = strict ? connection : kept.nameToKeep(this);
         Map<String, Object> attributes = getAttributes();
         if (isCompositeKey()) {
             CompositeKeys.requireInsertValues(this, attributes);
@@ -378,6 +359,7 @@ public abstract class Model extends ModelSoftDeletes
         }
         exists = true;
         wasRecentlyCreated = true;
+        kept.keep(target);
         fire(ModelEvent.CREATED);
         return true;
     }
@@ -664,25 +646,37 @@ public abstract class Model extends ModelSoftDeletes
             throw new UnregisteredModelException(getClass());
         }
         Model copy = query.newBareModel();
-        copy.bind(factory, resolver, clock, query);
+        copy.bind(kept.current(), kept.resolver, clock, query);
+        KeptConnection.passOn(this, copy);
         return copy;
     }
 
     /**
-     * Returns whether another model is the same row: same key, table and connection name. Whole
-     * number keys compare by value, so {@code 1} and {@code 1L} match.
+     * Returns whether another model is this one or the same row: same key, table and connection.
+     * Whole number keys compare by value, so {@code 1} and {@code 1L} match. The connection is
+     * the bound factory's, else the one behind the class's, kept or default name; two of one name
+     * count as the same. Without a key, as is usual before an insert, only itself matches.
      *
      * @param other the other model, may be {@code null}
      * @return whether both are the same row
      */
     public boolean is(Model other) {
-        return other != null && AttributeValues.sameKey(getKey(), other.getKey())
-                && getTable().equals(other.getTable())
-                && Objects.equals(getConnectionName(), other.getConnectionName());
+        if (other == this) {
+            return true;
+        }
+        if (other == null) {
+            return false;
+        }
+        Object mine = getKey();
+        Object theirs = other.getKey();
+        // Keys first: a row identity is only worth building when they match.
+        return mine != null && theirs != null && AttributeValues.sameKey(mine, theirs)
+                && RowIdentity.of(this).equals(RowIdentity.of(other));
     }
 
     /**
-     * Returns whether another model is not the same row, as the negation of {@link #is(Model)}.
+     * Returns the negation of {@link #is(Model)}: {@code false} for this model itself, and
+     * {@code true} between two models without a key.
      *
      * @param other the other model, may be {@code null}
      * @return whether they differ

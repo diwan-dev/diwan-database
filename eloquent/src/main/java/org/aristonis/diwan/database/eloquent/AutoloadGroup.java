@@ -1,5 +1,5 @@
 // --- about start ---
-// desc: Loads a missing relation for every model of one result in a single eager load.
+// desc: Loads a missing relation in one eager load for the models of a result on one connection.
 // --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
@@ -10,7 +10,8 @@ import org.aristonis.diwan.database.eloquent.internal.Access;
 
 /**
  * The models of one result that load a missing relation together: the first read of a relation on
- * any member loads it for every member of the same class that lacks it, in one eager load.
+ * any member loads it for every member of the same class and connection that lacks it, in one
+ * eager load, so members of another database load their own.
  *
  * <p>A group is shared by its members and is not thread safe: a load changes every member from the
  * reader's thread. It holds its own read-only copy of the member list, so one held member keeps the
@@ -53,7 +54,8 @@ final class AutoloadGroup {
     }
 
     /**
-     * Loads a relation on every member of the reader's class that has not loaded it yet.
+     * Loads a relation on every member of the reader's class and connection that has not loaded it
+     * yet.
      *
      * @param reader the member that reads the relation, never {@code null}
      * @param name the relation name, never {@code null}
@@ -66,7 +68,8 @@ final class AutoloadGroup {
     boolean load(Model reader, String name) {
         List<Model> missing = new ArrayList<>();
         for (Model member : members) {
-            if (member.getClass() == reader.getClass() && !member.relationLoaded(name)) {
+            if (member.getClass() == reader.getClass() && !member.relationLoaded(name)
+                    && KeptConnection.isShared(reader, member)) {
                 missing.add(member);
             }
         }

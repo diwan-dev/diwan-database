@@ -35,7 +35,8 @@ found.delete();
 | See what changed | `isDirty`, `isClean`, `wasChanged`, `getDirty`, `getChanges`, `getOriginal`, `getPrevious`, `syncOriginal`, `discardChanges` |
 | Fill from input | `fill`, `forceFill`, `Model.unguarded`, `Model.preventSilentlyDiscardingAttributes` |
 | Write | `save`, `saveOrFail`, `update`, `delete`, `destroy`, `increment`, `decrement`, `touch` |
-| Reload or copy | `refresh`, `fresh`, `replicate`, `is`, `isNot` |
+| Reload or copy | `refresh`, `fresh`, `replicate`, `is`, `isNot`; see [which row a model is](#which-row-a-model-is) |
+| Work with a result list | `ModelCollection`: `find`, `contains`, `unique`, `diff`, `intersection`; see [model lists](#model-lists) |
 | Find | `find`, `findMany`, `findOrFail`, `first`, `firstOrFail`, `sole`, `firstWhere`, `value`, `all` |
 | Find or make | `firstOrNew`, `firstOrCreate`, `updateOrCreate`, `create`, `forceCreate` |
 | Write many rows at once | `upsert`, `insertOrIgnore` on the model query; see [bulk upsert](#bulk-upsert-and-insert-or-ignore) |
@@ -66,6 +67,61 @@ found.delete();
 | Eager load per parent class | `withMorph` with `morphWith`, `morphWithCount`, `constrain`; `loadMorph`, `loadMorphCount` |
 | Share one joining table across parent types | `morphToMany`, `morphedByMany`, `MorphPivot`; see [morph relations](morph-relations.md) |
 | Pick one related row per parent | `latestOfMany`, `oldestOfMany`, `ofMany`, `one()`; see [one of many](one-of-many.md) |
+
+## Which connection a model uses
+
+A model that gets its connection from a `ConnectionResolver` stays on the connection it was loaded
+on or first inserted on. `save`, `delete`, `refresh`, `fresh`, relations, and children created or
+saved through a relation use it, also after a `usingConnection` block ends or the default changes.
+
+- A new model that is not saved yet follows the default at the moment of the save.
+- A query keeps the connection it was built on, also when it runs later.
+- `replicate()` keeps the connection of its source.
+- `setConnection` and `on(...)` win. A class with `connectionName()` always uses that name.
+- `save` of a new child through a relation, such as `parent.posts().save(new Post())`, writes it to
+  the parent's connection, also for a parent bound with `on(...)` or one with its own resolver
+  (`using(resolver)`). A child you bound yourself, or whose class names a connection, stays where
+  it is. A child of a parent bound to a transaction cannot be saved after the transaction ends;
+  load it again.
+- A parent whose class has `connectionName()` passes nothing on: its relations and new children use
+  the default, unless the related class names the same connection.
+- Automatic eager loading runs one query per connection. `create` and `fillAndInsert` on a query
+  convert dates in the time zone of the query's connection.
+- A resolver installed later that does not know the kept name fails with `UNKNOWN_CONNECTION`.
+
+## Which row a model is
+
+`a.is(b)` is `true` when both have the same key, table and connection name. Other attributes do not
+count. Whole numbers compare by value (`Integer` 1 and `Long` 1). `1` and `"1"` differ, as do
+`BigDecimal` `1.0` and `1.00`, and a `byte[]` key never matches. A model is always itself, saved or
+not. Two models without a key never match; two unsaved models with the same key set by hand do.
+The connection is the bound one, else the one the model was loaded or inserted on, else its class's
+name or the default. Two connections given one name count as one, so name them differently. `is`
+runs no SQL and opens no connection.
+
+`equals` and `hashCode` compare objects, on purpose: a model has no key before its insert, so a
+hash made from the key would change while the model sits in a `HashSet`. So `HashSet`, `HashMap`,
+`toSet()`, `stream().distinct()` and `List.equals` treat two loads of one row as two. To look
+models up by key, use `users.toMap(User::getKey)`.
+
+## Model lists
+
+- `contains`, `indexOf`, `lastIndexOf`, `unique`, `duplicates`, `diff`, `intersection` and `mode`
+  compare rows with the rule of `is`. `unique()` keeps the first copy and the order of the list,
+  and never drops a model without a key.
+- `contains`, `indexOf` and `lastIndexOf` also take a key, matched as `find` does (`1`, `1L`,
+  `"1"`). `diff` and `intersection` take models, not keys; for keys use
+  `reject(u -> ids.contains(u.getKey()))`.
+- `filter`, `reject`, `sortBy`, `take`, `skip`, the `where` methods, `concat`, `partition`,
+  `chunk`, the `groupBy` groups and `subList` return a model list, so
+  `users.filter(...).contains(1L)` works and the result can be passed to `setRelation`. The
+  declared type is `EnumerableList`. A `concat` with a `null` gives a plain list.
+- `map`, `flatMap` and `pluck` return plain lists, which compare with `equals`.
+- `fresh()` on a list of two model classes throws `DiwanDatabaseException` with
+  `MODEL_CLASS_MISMATCH` before any query, as `load` does.
+- `load`, `loadMissing`, `loadMorph`, the aggregates and `fresh` run once per connection, so each
+  model of a list gets the rows of its own database. A callback given to them runs once per
+  connection too.
 
 ## Casts, accessors and serialization
 

@@ -12,6 +12,7 @@ import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import org.aristonis.diwan.database.eloquent.EloquentBuilder;
 import org.aristonis.diwan.database.eloquent.Model;
+import org.aristonis.diwan.database.eloquent.internal.Access;
 import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 
 /**
@@ -289,6 +290,7 @@ public final class HasOneThrough<R extends Model> extends HasOneOrManyThrough<R,
     }
 
     private R defaultFor(Model parent) {
-        return defaultModel.createFor(parent, ignored -> getRelated().newInstance());
+        return defaultModel.createFor(parent,
+                of -> Access.eloquent().newRelated(getRelated(), of));
     }
 }

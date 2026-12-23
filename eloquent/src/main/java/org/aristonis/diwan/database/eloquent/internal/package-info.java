@@ -21,9 +21,11 @@
  *
  * <p>{@link org.aristonis.diwan.database.eloquent.internal.Crockford} is the Crockford base-32 text
  * of a 128-bit value, shared by the id generator and the binary casts.
+ * {@link org.aristonis.diwan.database.eloquent.internal.ModelClasses} is the one-class check that
+ * eager loading, aggregate loading and reloading a list share.
  *
  * <p>This package holds the bridges, the self-relation alias counter, the visit path, the touch
- * scope and the Crockford text holder only. It holds no model,
+ * scope, the one-class check and the Crockford text holder only. It holds no model,
  * relation or query logic, and it is left out of the published Javadoc. Application code must not
  * call it.
  */

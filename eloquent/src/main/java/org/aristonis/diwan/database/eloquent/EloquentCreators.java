@@ -135,9 +135,25 @@ abstract class EloquentCreators<T extends Model> extends EloquentClauses<T> {
      * @throws MassAssignmentException as {@link Model#fill(Map)}
      */
     public final T create(Map<String, ?> values) {
-        T created = make(values);
-        created.save();
+        T created = filledForQuery(values);
+        try {
+            created.save();
+        } finally {
+            // Only an inserted model stays on a connection.
+            if (!created.exists()) {
+                created.kept.restore(null);
+            }
+        }
         return created;
+    }
+
+    // The query's connection, not the default of this moment, and kept before filling, because
+    // dates are converted in that connection's time zone.
+    private T filledForQuery(Map<String, ?> values) {
+        T built = source.newModel();
+        KeptConnection.passOn(model, built);
+        built.fill(values);
+        return built;
     }
 
     /**
@@ -660,7 +676,7 @@ abstract class EloquentCreators<T extends Model> extends EloquentClauses<T> {
         List<Map<String, Object>> attributes = new ArrayList<>(rows.size());
         for (Map<String, ?> row : rows) {
             Objects.requireNonNull(row, "row");
-            T filled = Model.unguarded(() -> make(row));
+            T filled = Model.unguarded(() -> filledForQuery(row));
             if (model.getUniqueIdKind() != UniqueIdKind.NONE) {
                 filled.setUniqueIds();
             }

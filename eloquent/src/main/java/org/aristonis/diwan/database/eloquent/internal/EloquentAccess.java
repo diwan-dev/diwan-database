@@ -1,8 +1,8 @@
 // --- about start ---
 // desc: Declares the calls the relation package makes into the model package's package-private
 //   members.
-// outline: newCollection, copy, aliases, touches, fireSaved, swapFactory, compositeKeyOf,
-//   autoload
+// outline: newCollection, copy, aliases, touches, fireSaved, runOn, compositeKeyOf,
+//   autoload, newRelated, saveThrough
 // --- about end ---
 package org.aristonis.diwan.database.eloquent.internal;
 
@@ -12,7 +12,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
+import java.util.function.Supplier;
 import org.aristonis.diwan.database.eloquent.CompositeKey;
 import org.aristonis.diwan.database.eloquent.EloquentBuilder;
 import org.aristonis.diwan.database.eloquent.Model;
@@ -147,7 +149,8 @@ public interface EloquentAccess {
 
     /**
      * Starts a query on the entry of a model's class, on the model's connection when the model
-     * is bound to one, as a relation's related query does.
+     * is bound to one, else on the resolver name the model keeps, as a relation's related query
+     * does.
      *
      * @param <T> the model type
      * @param model the model whose class and connection the query takes, never {@code null}
@@ -213,7 +216,8 @@ public interface EloquentAccess {
     /**
      * Creates a new model from the registry entry of a class, loading the class first when its entry
      * is missing. The new model is bound to {@code connectionOf}'s connection when it has no
-     * connection of its own and {@code connectionOf} is bound.
+     * connection of its own and {@code connectionOf} is bound; an unbound {@code connectionOf}
+     * passes on the resolver name it keeps.
      *
      * @param <M> the model class
      * @param type the model class, never {@code null}
@@ -227,6 +231,39 @@ public interface EloquentAccess {
     <M extends Model> M newRegistered(Class<M> type, Model connectionOf);
 
     /**
+     * Returns a new, unsaved instance of a relation's related model that keeps only the resolver
+     * name the parent keeps, so without one it follows the default of the moment it is saved.
+     *
+     * @param <M> the related model class
+     * @param template the relation's related model, never {@code null}
+     * @param parent the model the new instance is for, never {@code null}
+     * @return the new instance, never {@code null}
+     * @throws NullPointerException if {@code template} or {@code parent} is {@code null}
+     */
+    <M extends Model> M newRelated(M template, Model parent);
+
+    /**
+     * Drops the resolver name a model that is not in the database was created with.
+     *
+     * @param model the model, never {@code null}
+     * @throws NullPointerException if {@code model} is {@code null}
+     */
+    void forgetName(Model model);
+
+    /**
+     * Saves a child written through a relation. An unsaved child whose class names no connection
+     * first takes the parent's kept name and, when bound to nothing, the parent's factory or
+     * resolver; a child that is not inserted gets its earlier state back.
+     *
+     * @param parent the model the relation belongs to, never {@code null}
+     * @param child the related model, never {@code null}
+     * @param save the save of the child, never {@code null}
+     * @return the result of {@code save}
+     * @throws NullPointerException if {@code parent} or {@code child} is {@code null}
+     */
+    boolean saveThrough(Model parent, Model child, BooleanSupplier save);
+
+    /**
      * Runs a model's protected {@code saved()} hook.
      *
      * @param model the model, never {@code null}
@@ -235,15 +272,17 @@ public interface EloquentAccess {
     void fireSaved(Model model);
 
     /**
-     * Replaces the query factory a model is bound to and returns the one it had, so a caller can
-     * put it back in {@code finally}. A {@code null} factory leaves the model to its resolver.
+     * Runs work with a model on a temporary factory, which wins over its bound one until the work
+     * ends.
      *
+     * @param <R> the type of the result
      * @param model the model, never {@code null}
-     * @param next the factory to bind, or {@code null} for none
-     * @return the factory bound before, or {@code null} when there was none
-     * @throws NullPointerException if {@code model} is {@code null}
+     * @param factory the factory to run on, or {@code null} to run the work as things stand
+     * @param work the work, never {@code null}
+     * @return the result of the work
+     * @throws NullPointerException if {@code model} or {@code work} is {@code null}
      */
-    QueryFactory swapFactory(Model model, QueryFactory next);
+    <R> R runOn(Model model, QueryFactory factory, Supplier<R> work);
 
     /**
      * Returns the casts a builder's {@code withCasts} registered.

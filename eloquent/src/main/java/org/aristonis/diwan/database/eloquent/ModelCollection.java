@@ -1,33 +1,56 @@
 // --- about start ---
 // desc: Provides a read-only list of models with helpers to find, load and aggregate relations.
-// outline: find, contains, modelKeys, fresh, load, loadMissing, loadCount, loadAggregate
+// outline: find, contains, indexOf, subList, sameness, newList, fresh, load, loadAggregate,
+//   perConnection
 // --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.RandomAccess;
 import java.util.function.Consumer;
+import java.util.function.Predicate;
 import org.aristonis.diwan.collection.EnumerableList;
 import org.aristonis.diwan.collection.list.AbstractEnumerableList;
 import org.aristonis.diwan.database.eloquent.internal.Access;
+import org.aristonis.diwan.database.eloquent.internal.ModelClasses;
 import org.aristonis.diwan.database.eloquent.relations.Relation;
+import org.aristonis.diwan.database.query.QueryFactory;
 
 /**
  * A read-only list of models, with collection helpers for models.
  *
  * <p>Every {@code List} method that changes the list throws
- * {@link UnsupportedOperationException}. Unlike a plain list, {@link #contains(Object)} matches a
- * model as {@link Model#is(Model)} does and any other value as a primary key. The list is also an
+ * {@link UnsupportedOperationException}. Unlike a plain list, {@link #contains(Object)},
+ * {@link #indexOf(Object)} and {@link #lastIndexOf(Object)} match a model as
+ * {@link Model#is(Model)} does and any other value as a primary key. The list is also an
  * {@link org.aristonis.diwan.collection.Enumerable}, so {@code toList}, {@code toSet},
  * {@code toMap}, {@code groupBy}, {@code findFirst()} and {@code stream} work on it. Not safe to
  * share across threads while its models change. It is not an {@code Arrayable}, because a list is
  * already plain data; each model gives its own map form through {@code toMap()}.
+ *
+ * <p>{@code unique()}, {@code duplicates()}, {@code diff}, {@code intersection} and {@code mode()}
+ * compare models by row: connection, table and key, as {@link Model#is(Model)} does. A model
+ * without a key is a row of its own. The argument of {@code diff} and {@code intersection} is read
+ * as models, so a primary key in it matches nothing.
+ *
+ * <p>The results of {@code filter}, {@code reject}, {@code sortBy}, {@code take}, the
+ * {@code where} methods, {@code concat}, {@code partition}, {@code chunk}, the groups of
+ * {@code groupBy} and the like are model collections, as is {@link #subList(int, int)}. A result
+ * that holds {@code null} is a plain list. {@code equals}, {@code hashCode}, {@code toSet()},
+ * {@code stream().distinct()} and the lists that {@code map} and {@code flatMap} return compare
+ * objects, not rows.
+ *
+ * <p>{@link #fresh()} and the {@code load} methods run once for each connection the models are on,
+ * in order of first appearance, so each model gets the rows of its own database. Connections are
+ * told apart by name, as {@link Model#is(Model)} does. A constraint callback therefore runs once
+ * for each connection.
  *
  * <p>{@code toJson()} writes each model's map with the built-in writer, not with the model's JSON
  * codec; {@code toJson(encoder)} uses the encoder for the whole list. In
@@ -48,11 +71,12 @@ public final class ModelCollection<T extends Model> extends AbstractEnumerableLi
     /**
      * Creates a collection over a list the caller hands over.
      *
-     * <p>The list is wrapped, not copied, so each model is held once. The caller must
-     * own it alone (not a view of another list) and never change it again: a later change would
-     * show through this read-only collection. Parents that share a matched group share its list.
+     * <p>The list is wrapped, not copied, so each model is held once. The caller must never
+     * change it again: a later change would show through this read-only collection. It must own
+     * the list alone; a view is allowed only when its parent never changes, as in
+     * {@link #subList(int, int)}. Parents that share a matched group share its list.
      *
-     * @param models the models, never {@code null}, owned by the caller alone
+     * @param models the models, never {@code null}, changed by nobody
      * @param source the query the collection reloads and loads relations through
      */
     ModelCollection(List<T> models, ModelQuery<T> source) {
@@ -100,14 +124,90 @@ public final class ModelCollection<T extends Model> extends AbstractEnumerableLi
      *
      * @param value a model, compared with {@link Model#is(Model)}, or a key, compared as
      *     {@link #find(Object)} does
-     * @return whether it is held
+     * @return whether it is held; {@code false} for {@code null}
      */
     @Override
     public boolean contains(Object value) {
-        if (value instanceof Model other) {
-            return containsWhere(model -> model.is(other));
+        return indexOf(value) >= 0;
+    }
+
+    /**
+     * Returns the position of the first model that matches as {@link #contains(Object)} does.
+     *
+     * @param value a model or a key
+     * @return the position, or -1 when nothing matches
+     */
+    @Override
+    public int indexOf(Object value) {
+        for (int i = 0; i < models.size(); i++) {
+            if (matches(models.get(i), value)) {
+                return i;
+            }
         }
-        return value != null && find(value).isPresent();
+        return -1;
+    }
+
+    /**
+     * Returns the position of the last model that matches as {@link #contains(Object)} does.
+     *
+     * @param value a model or a key
+     * @return the position, or -1 when nothing matches
+     */
+    @Override
+    public int lastIndexOf(Object value) {
+        for (int i = models.size() - 1; i >= 0; i--) {
+            if (matches(models.get(i), value)) {
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    private static boolean matches(Model model, Object value) {
+        if (value instanceof Model other) {
+            return model.is(other);
+        }
+        return value != null && AttributeValues.looseKey(model.getKey(), value);
+    }
+
+    /**
+     * Returns a model collection over a range of this list, without copying it.
+     *
+     * @param fromIndex the start of the range, inclusive
+     * @param toIndex the end of the range, exclusive
+     * @return the read-only range
+     * @throws IndexOutOfBoundsException if an index is out of range
+     * @throws IllegalArgumentException if {@code fromIndex} is greater than {@code toIndex}
+     */
+    @Override
+    public List<T> subList(int fromIndex, int toIndex) {
+        return new ModelCollection<>(models.subList(fromIndex, toIndex), source);
+    }
+
+    /**
+     * Returns the row of a model, so set operations compare rows.
+     *
+     * @param element an element of this list or of the other iterable, possibly {@code null}
+     * @return the row; {@code null}, which makes the element its own key, for a model without a
+     *     key; any other element itself
+     */
+    @Override
+    protected Object sameness(Object element) {
+        return element instanceof Model model ? RowIdentity.of(model) : element;
+    }
+
+    /**
+     * Wraps the result of a list operation as a model collection with the same source.
+     *
+     * @param elements the elements of the result, handed over without a copy
+     * @return a new model collection, or a plain list when an element is {@code null}
+     */
+    @Override
+    protected EnumerableList<T> newList(List<T> elements) {
+        // A model collection's methods rely on every element being a model.
+        return elements.contains(null)
+                ? super.newList(elements)
+                : new ModelCollection<>(elements, source);
     }
 
     /**
@@ -128,25 +228,38 @@ public final class ModelCollection<T extends Model> extends AbstractEnumerableLi
     }
 
     /**
-     * Reloads the models with one query, keeping this list's order and leaving out models whose
-     * row is gone.
+     * Reloads the models with one query per connection of the stored models, keeping this list's
+     * order and leaving out unsaved models and models whose row is gone.
      *
      * @return a new collection of new instances, never {@code null}
      * @throws org.aristonis.diwan.database.exception.DiwanDatabaseException with code {@code NO_CONNECTION_FOR_MODEL} if the models have no connection
+     * @throws org.aristonis.diwan.database.exception.DiwanDatabaseException with code
+     *     {@code MODEL_CLASS_MISMATCH} if the models are not all of one class; no query has run
      */
     public ModelCollection<T> fresh() {
         if (models.isEmpty()) {
             return this;
         }
-        ModelCollection<T> loaded = source.query().withoutGlobalScopes().findMany(freshKeys());
-        Map<Object, T> byKey = new HashMap<>();
-        for (T row : loaded) {
-            byKey.putIfAbsent(AttributeValues.looseForm(row.getKey()), row);
+        // One query reads one table, so another class's key would match the wrong row.
+        ModelClasses.requireOne(models, "Cannot reload models of different classes", "model");
+        Map<String, Map<Object, T>> byConnection = new HashMap<>();
+        Map<Object, T> shared = null;
+        // Only a stored model has a row to read, so no other model may start a query of its own.
+        if (spansConnections(Model::exists)) {
+            connectionGroups(Model::exists).forEach(
+                    (name, group) -> byConnection.put(name, rowsByKey(group)));
+        } else {
+            shared = rowsByKey(models);
         }
         List<T> ordered = new ArrayList<>(models.size());
         for (T model : models) {
             Object key = model.exists() ? model.getKey() : null;
-            T match = key == null ? null : byKey.get(AttributeValues.looseForm(key));
+            if (key == null) {
+                continue;
+            }
+            Map<Object, T> rows = shared != null
+                    ? shared : byConnection.get(model.kept.connectionNameOf(model));
+            T match = rows.get(AttributeValues.looseForm(key));
             if (match != null) {
                 ordered.add(match);
             }
@@ -154,26 +267,96 @@ public final class ModelCollection<T extends Model> extends AbstractEnumerableLi
         return new ModelCollection<>(ordered, source);
     }
 
-    // An unsaved composite key model has a null key, which findMany refuses; leave those out.
-    private List<Object> freshKeys() {
-        List<Object> keys = modelKeys();
-        if (!models.get(0).isCompositeKey()) {
-            return keys;
+    private Map<Object, T> rowsByKey(List<T> group) {
+        Map<Object, T> byKey = new HashMap<>();
+        for (T row : freshQuery(group).withoutGlobalScopes().findMany(freshKeys(group))) {
+            byKey.putIfAbsent(AttributeValues.looseForm(row.getKey()), row);
         }
-        List<Object> present = new ArrayList<>(keys.size());
-        for (Object key : keys) {
-            if (key != null) {
-                present.add(key);
+        return byKey;
+    }
+
+    // The source's entry, so its clock and resolver stay, on the group's first stored connection.
+    private EloquentBuilder<T> freshQuery(List<T> group) {
+        for (T model : group) {
+            if (model.exists()) {
+                QueryFactory bound = model.kept.current();
+                ModelQuery<T> entry = bound == null ? source : source.on(bound);
+                T template = entry.newModel();
+                KeptConnection.passOn(model, template);
+                return new EloquentBuilder<>(entry, template);
             }
         }
-        return present;
+        return source.query();
+    }
+
+    // An unsaved composite key model has a null key, which findMany refuses; leave those out.
+    private List<Object> freshKeys(List<T> group) {
+        boolean isComposite = group.get(0).isCompositeKey();
+        List<Object> keys = new ArrayList<>(group.size());
+        for (T model : group) {
+            Object key = model.getKey();
+            if (key != null || !isComposite) {
+                keys.add(key);
+            }
+        }
+        return keys;
+    }
+
+    // Relation loads read through one model, so models of another connection need their own run.
+    private void perConnection(Consumer<List<T>> work, String mismatch, String nullName) {
+        Predicate<T> isPlaced = model -> model.exists() || model.isBound();
+        if (!spansConnections(isPlaced)) {
+            work.accept(models);
+            return;
+        }
+        // Checked on the whole list, or each group could pass alone and run its queries.
+        ModelClasses.requireOne(models, mismatch, nullName);
+        Map<String, List<T>> groups = connectionGroups(isPlaced);
+        List<T> first = groups.values().iterator().next();
+        for (T model : models) {
+            // A new, unbound model may have no connection at all, so it starts no run of its own.
+            if (!isPlaced.test(model)) {
+                groups.getOrDefault(model.kept.connectionNameOf(model), first).add(model);
+            }
+        }
+        groups.values().forEach(work);
+    }
+
+    // Asked before grouping, so a list of one connection is neither copied nor regrouped.
+    private boolean spansConnections(Predicate<? super T> isCounted) {
+        String first = null;
+        boolean isFound = false;
+        for (T model : models) {
+            if (!isCounted.test(model)) {
+                continue;
+            }
+            String name = model.kept.connectionNameOf(model);
+            if (!isFound) {
+                first = name;
+                isFound = true;
+            } else if (!Objects.equals(first, name)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private Map<String, List<T>> connectionGroups(Predicate<? super T> isCounted) {
+        Map<String, List<T>> groups = new LinkedHashMap<>();
+        for (T model : models) {
+            if (isCounted.test(model)) {
+                String name = model.kept.connectionNameOf(model);
+                groups.computeIfAbsent(name, key -> new ArrayList<>()).add(model);
+            }
+        }
+        return groups;
     }
 
     /**
      * Groups the models of this collection for automatic eager loading, whatever the process-wide
      * switch says. The first read of a relation that is not loaded on any model loads it for every
-     * model of that class here, and the related models it loads are grouped the same way. A
-     * one-model collection still batches the nested reads of its related models.
+     * model of that class and connection here, and the related models it loads are grouped the
+     * same way. A one-model collection still batches the nested reads of its related models.
      *
      * <p>Relations already loaded on the models keep no group, so reads on their related models
      * batch only from the next load. One model held by the caller keeps the whole group alive. The
@@ -187,8 +370,8 @@ public final class ModelCollection<T extends Model> extends AbstractEnumerableLi
     }
 
     /**
-     * Eager loads relations onto every model, one query per relation per level, replacing any
-     * loaded value. Paths are as {@link EloquentBuilder#with(String...)}.
+     * Eager loads relations onto every model, one query per relation per level and connection,
+     * replacing any loaded value. Paths are as {@link EloquentBuilder#with(String...)}.
      *
      * @param relations the relation paths, none {@code null}
      * @return this collection
@@ -199,8 +382,7 @@ public final class ModelCollection<T extends Model> extends AbstractEnumerableLi
      *     names no relation; checked before any query
      */
     public ModelCollection<T> load(String... relations) {
-        EloquentRelationQueries.eagerLoad(models, WithParser.parse(relations), false);
-        return this;
+        return eagerLoad(WithParser.parse(relations), false);
     }
 
     /**
@@ -232,8 +414,7 @@ public final class ModelCollection<T extends Model> extends AbstractEnumerableLi
      *     names no relation
      */
     public ModelCollection<T> load(Map<String, Consumer<EloquentBuilder<?>>> relations) {
-        EloquentRelationQueries.eagerLoad(models, WithParser.parse(relations), false);
-        return this;
+        return eagerLoad(WithParser.parse(relations), false);
     }
 
     /**
@@ -249,15 +430,25 @@ public final class ModelCollection<T extends Model> extends AbstractEnumerableLi
      *     names no relation
      */
     public ModelCollection<T> loadMissing(String... relations) {
-        EloquentRelationQueries.eagerLoad(models, WithParser.parse(relations), true);
+        return eagerLoad(WithParser.parse(relations), true);
+    }
+
+    private ModelCollection<T> eagerLoad(Map<String, Consumer<EloquentBuilder<?>>> parsed,
+            boolean isMissingOnly) {
+        // No paths load nothing, so there is no class to check either.
+        if (!parsed.isEmpty()) {
+            perConnection(
+                    group -> EloquentRelationQueries.eagerLoad(group, parsed, isMissingOnly),
+                    "Cannot eager load onto models of different classes", "parent");
+        }
         return this;
     }
 
     /**
      * Eager loads relations onto the owners the models' morph-to relation has loaded, choosing the
      * relations by owner class. The relation is first loaded on the
-     * models missing it, in one query per owner class; {@code null} owners are skipped, and the
-     * models themselves are not read again.
+     * models missing it, in one query per owner class and connection; {@code null} owners are
+     * skipped, and the models themselves are not read again.
      *
      * @param relation the morph-to relation's name, never {@code null}
      * @param relations the relation paths to load, by owner class, never {@code null}
@@ -268,7 +459,9 @@ public final class ModelCollection<T extends Model> extends AbstractEnumerableLi
      */
     public ModelCollection<T> loadMorph(String relation, Map<Class<? extends Model>, List<String>> relations) {
         Relation.ensureInitialised();
-        Access.relations().loadMorph(models, relation, relations, false);
+        perConnection(
+                group -> Access.relations().loadMorph(group, relation, relations, false),
+                "Cannot eager load onto models of different classes", "parent");
         return this;
     }
 
@@ -286,7 +479,9 @@ public final class ModelCollection<T extends Model> extends AbstractEnumerableLi
      */
     public ModelCollection<T> loadMorphCount(String relation, Map<Class<? extends Model>, List<String>> relations) {
         Relation.ensureInitialised();
-        Access.relations().loadMorph(models, relation, relations, true);
+        perConnection(
+                group -> Access.relations().loadMorph(group, relation, relations, true),
+                "Cannot eager load onto models of different classes", "parent");
         return this;
     }
 
@@ -294,8 +489,8 @@ public final class ModelCollection<T extends Model> extends AbstractEnumerableLi
 
     /**
      * Loads a {@code count(*)} per relation onto every model, named {@code relation_count}, in one
-     * key-only query. A model whose row is gone or whose key is {@code null} is skipped; the
-     * values become original attributes, so they are not dirty.
+     * key-only query per connection. A model whose row is gone or whose key is {@code null} is
+     * skipped; the values become original attributes, so they are not dirty.
      *
      * @param relations the relation names, each optionally {@code "name as alias"}, none
      *     {@code null}; none, or an empty collection, runs nothing
@@ -575,7 +770,9 @@ public final class ModelCollection<T extends Model> extends AbstractEnumerableLi
             String function) {
         // A class literal does not initialise Relation, and its initialiser registers the bridge.
         Relation.ensureInitialised();
-        Access.relations().loadAggregate(models, parsed, column, function);
+        perConnection(
+                group -> Access.relations().loadAggregate(group, parsed, column, function),
+                "Cannot load aggregates onto models of different classes", "model");
         return this;
     }
 }

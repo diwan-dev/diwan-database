@@ -507,7 +507,7 @@ abstract class PivotWrites<R extends Model> extends PivotReads<R> {
     Pivot pivotOn(Map<String, Object> attributes, boolean exists) {
         Pivot pivot = keyed(newPivot(attributes, exists));
         if (active != null) {
-            Access.eloquent().swapFactory(pivot, active);
+            pivot.setConnection(active);
         }
         return pivot;
     }

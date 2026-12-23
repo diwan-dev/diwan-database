@@ -1,7 +1,7 @@
 // --- about start ---
 // desc: Gives the relation package access to the model package members that are not public.
 // outline: newCollection, copy, touches, autoload, compositeKeyOf, markExisting, newQueryOn,
-//   relationMap
+//   relationMap, runOn, newRelated, saveThrough
 // --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
@@ -10,7 +10,9 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
+import java.util.function.Supplier;
 import org.aristonis.diwan.database.eloquent.casts.Cast;
 import org.aristonis.diwan.database.eloquent.exception.UnregisteredModelException;
 import org.aristonis.diwan.database.eloquent.internal.AliasCounter;
@@ -99,7 +101,11 @@ final class EloquentAccessImpl implements EloquentAccess {
         if (model.isBound()) {
             entry = entry.on(model.getQueryFactory());
         }
-        return new EloquentBuilder<>(entry, entry.newModel());
+        T template = entry.newModel();
+        if (!model.isBound()) {
+            KeptConnection.passOn(model, template);
+        }
+        return new EloquentBuilder<>(entry, template);
     }
 
     @Override
@@ -118,8 +124,46 @@ final class EloquentAccessImpl implements EloquentAccess {
     }
 
     @Override
-    public QueryFactory swapFactory(Model model, QueryFactory next) {
-        return Objects.requireNonNull(model, "model").swapFactory(next);
+    public <R> R runOn(Model model, QueryFactory factory, Supplier<R> work) {
+        Objects.requireNonNull(work, "work");
+        return Objects.requireNonNull(model, "model").kept.runOn(factory, work);
+    }
+
+    @Override
+    public <M extends Model> M newRelated(M template, Model parent) {
+        M instance = Objects.requireNonNull(template, "template").newInstance();
+        Model related = instance;
+        // The template's name is the default of when the relation was built.
+        related.kept.restore(null);
+        KeptConnection.passOn(Objects.requireNonNull(parent, "parent"), related);
+        return instance;
+    }
+
+    @Override
+    public void forgetName(Model model) {
+        if (!Objects.requireNonNull(model, "model").exists()) {
+            model.kept.restore(null);
+        }
+    }
+
+    @Override
+    public boolean saveThrough(Model parent, Model child, BooleanSupplier save) {
+        Objects.requireNonNull(parent, "parent");
+        KeptConnection kept = Objects.requireNonNull(child, "child").kept;
+        QueryFactory factory = kept.factory;
+        ConnectionResolver resolver = kept.resolver;
+        String name = kept.name();
+        QueryFactory shared = KeptConnection.adopt(parent, child);
+        try {
+            return kept.runOn(shared, save::getAsBoolean);
+        } finally {
+            // Only an inserted model stays on a connection.
+            if (!child.exists()) {
+                kept.factory = factory;
+                kept.resolver = resolver;
+                kept.restore(name);
+            }
+        }
     }
 
     @Override
@@ -151,6 +195,8 @@ final class EloquentAccessImpl implements EloquentAccess {
         // A registered entry is never bound, so its connection name decides.
         if (!model.isBound() && model.getConnectionName() == null && connectionOf != null && connectionOf.isBound()) {
             model = entry.on(connectionOf.getQueryFactory()).newModel();
+        } else if (connectionOf != null && !connectionOf.isBound()) {
+            KeptConnection.passOn(connectionOf, model);
         }
         return type.cast(model);
     }
