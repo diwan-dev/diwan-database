@@ -9,6 +9,7 @@ import static org.junit.Assert.assertTrue;
 
 import android.database.sqlite.SQLiteDatabase;
 import android.database.sqlite.SQLiteOpenHelper;
+import java.util.Optional;
 import org.aristonis.diwan.contracts.config.DiwanContractsConfigException;
 import org.aristonis.diwan.database.Connection;
 import org.aristonis.diwan.database.exception.DatabaseConfigException;
@@ -74,8 +75,12 @@ public class AndroidTransactionModeTest {
 
         DatabaseConfigException e = assertThrows(DatabaseConfigException.class, () -> connect(config));
 
-        assertTrue(e.getMessage(), e.getMessage().contains("Connection [app] option transaction_mode: "
-                + "Android cannot begin a deferred transaction; use immediate or exclusive"));
+        String key = "database.connections.app.transaction_mode";
+        assertEquals(Optional.of(key), e.key());
+        String message = e.getMessage();
+        assertTrue(message, message.startsWith(
+                "diwan.database.INVALID_CONFIG: Config key [" + key + "] "));
+        assertTrue(message, message.contains("Android cannot begin a deferred transaction"));
     }
 
     @Test
@@ -84,7 +89,9 @@ public class AndroidTransactionModeTest {
 
         DatabaseConfigException e = assertThrows(DatabaseConfigException.class, () -> connect(config));
 
-        assertTrue(e.getMessage(), e.getMessage().contains("Android cannot begin a deferred transaction"));
+        String message = e.getMessage();
+        assertTrue(message, message.contains("Android cannot begin a deferred transaction"));
+        TestConfigs.assertNoValue(e, "DeFerred");
     }
 
     @Test

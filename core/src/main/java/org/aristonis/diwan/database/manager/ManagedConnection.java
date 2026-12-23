@@ -177,6 +177,9 @@ final class ManagedConnection {
         Connection connection = null;
         try {
             if (dataSourceSupplier != null) {
+                // Read first, so a bad setting does not open and close a pool on every call.
+                config.timeZone();
+                config.lockWaitMillis();
                 source = dataSourceSupplier.get();
                 if (source == null) {
                     throw ManagerErrors.dataSourceSupplierReturnedNull(

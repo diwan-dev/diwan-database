@@ -7,6 +7,7 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 
+import android.content.Context;
 import android.database.sqlite.SQLiteDatabase;
 import android.database.sqlite.SQLiteOpenHelper;
 import java.time.Duration;
@@ -105,6 +106,32 @@ public class AndroidLockWaitTest {
     public void lockWaitOptionSetsTheBusyTimeoutOnOpenInMilliseconds() {
         assertEquals(5000L, busyTimeout(connect("5000")));
         assertEquals(250L, busyTimeout(connect("250")));
+    }
+
+    @Test
+    public void noLockWaitSetsNoBusyTimeoutPragma() {
+        Context context = RuntimeEnvironment.getApplication();
+        SQLiteOpenHelper helper = new SQLiteOpenHelper(context, null, null, 1) {
+            @Override
+            public void onCreate(SQLiteDatabase db) {
+            }
+
+            @Override
+            public void onUpgrade(SQLiteDatabase db, int oldVersion, int newVersion) {
+            }
+
+            @Override
+            public void onOpen(SQLiteDatabase db) {
+                // A wait of the helper's own: it survives only if the connector runs no pragma.
+                AndroidSqliteSession.writeBusyTimeout(db, 4321L);
+            }
+        };
+        AndroidConnector connector =
+                AndroidConnector.of(() -> helper, SQLiteQuery::of, SQLiteSchema::of);
+
+        Connection db = connector.connect(config((String) null), null);
+
+        assertEquals(4321L, busyTimeout(db));
     }
 
     @Test

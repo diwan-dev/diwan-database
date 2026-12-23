@@ -1,7 +1,7 @@
 // --- about start ---
 // desc: Connects to SQLite databases and provides the SQLite connector under the driver name
 //   sqlite.
-// outline: DRIVER, connect, query, schema, close, lock, jdbcUrl, databaseFile
+// outline: DRIVER, connect, readSource, query, schema, close, lock, jdbcUrl, databaseFile
 // --- about end ---
 package org.aristonis.diwan.database.sqlite.jdbc;
 
@@ -10,7 +10,6 @@ import java.net.URI;
 import java.sql.SQLException;
 import java.util.Collections;
 import java.util.IdentityHashMap;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalLong;
@@ -22,11 +21,11 @@ import org.aristonis.diwan.database.Connection;
 import org.aristonis.diwan.database.ConnectionBuilder;
 import org.aristonis.diwan.database.exception.DatabaseConfigException;
 import org.aristonis.diwan.database.exception.DriverException;
+import org.aristonis.diwan.database.exception.internal.ConnectionErrors;
 import org.aristonis.diwan.database.jdbc.DriverManagerDataSource;
 import org.aristonis.diwan.database.jdbc.JdbcFailures;
 import org.aristonis.diwan.database.manager.ConnectionConfig;
 import org.aristonis.diwan.database.manager.Connector;
-import org.aristonis.diwan.database.manager.DatabaseConfig;
 import org.aristonis.diwan.database.manager.MigrationLock;
 import org.aristonis.diwan.database.query.QueryFactory;
 import org.aristonis.diwan.database.schema.Schema;
@@ -40,9 +39,15 @@ import org.aristonis.diwan.database.sqlite.SqliteTransactionMode;
  * The {@link Connector} for SQLite, driver name {@code sqlite}.
  *
  * <p>The {@code database} setting is a file path or {@code :memory:}. A {@code url} setting, when
- * present, replaces both and is used as given. The {@code foreign_keys} option turns foreign key
- * enforcement on or off for every connection; it is {@code true} or {@code false}, and on unless
- * set to {@code false}.
+ * present, replaces both; unless a data source is supplied it must start with {@code jdbc:sqlite:}
+ * in any letter case. Both are used as written, spaces included. The connector adds the configured
+ * options as URL parameters; a parameter the URL already names wins. A URL without parameters that
+ * ends in a space or a control character gets a bare {@code ?}, because the driver would otherwise
+ * trim the end of the file name.
+ *
+ * <p>The {@code foreign_keys} option, {@code true} or {@code false}, turns foreign key enforcement
+ * on or off for every connection. When it is not set the connector passes nothing, and SQLite then
+ * runs with foreign keys off.
  *
  * <p>An in-memory database ({@code :memory:}, or a {@code url} of {@code jdbc:sqlite::memory:},
  * {@code jdbc:sqlite:file::memory:} or any URL with {@code mode=memory}) is private to one JDBC
@@ -81,7 +86,9 @@ import org.aristonis.diwan.database.sqlite.SqliteTransactionMode;
  * the {@code database} or {@code url} setting names the file; without either there is no lock.
  *
  * <p>A read side opens its database read-only: a write through it fails, and a missing read file is
- * not created.
+ * not created. The URL of a read side may not set {@code open_mode}, whether the
+ * read side sets the URL itself or takes the write side's. The write side uses an
+ * {@code open_mode} in its URL as written.
  *
  * <p>Instances are safe to share across threads and across connection names.
  */
@@ -99,7 +106,6 @@ public final class SQLiteConnector implements Connector {
     private static final String OPEN_MODE = "open_mode";
     // SQLITE_OPEN_READONLY, read by the driver as the open flags.
     private static final String READ_ONLY_FLAG = "1";
-    private static final long DEFAULT_BUSY_TIMEOUT_MILLIS = 30_000L;
 
     // The single-connection sources are looked up by the identity of the connection they serve.
     private final Map<Connection, SingleConnectionDataSource> memorySources =
@@ -119,32 +125,36 @@ public final class SQLiteConnector implements Connector {
     /**
      * {@inheritDoc}
      *
+     * <p>Foreign keys are off when {@code foreign_keys} is not set and the URL does not name it.
+     *
      * @throws DatabaseConfigException if neither {@code url} nor {@code database} is set, if
-     *     {@code database} contains a {@code ?}, if {@code busy_timeout} is negative or above the largest 32-bit number of milliseconds, if
-     *     {@code lock_wait} is outside its range, if both are set and differ, if the read side is an
-     *     in-memory database, if a read {@code url} does not start with {@code jdbc:sqlite:}, or if
-     *     the database is in memory and a read side is set
+     *     {@code database} is blank or contains a {@code ?}, if no data source is supplied and
+     *     {@code url} does not start with {@code jdbc:sqlite:}, if {@code busy_timeout} is
+     *     negative or above the largest 32-bit number of milliseconds, if {@code lock_wait} is
+     *     outside its range, if both are set and differ, if the read side is an in-memory
+     *     database, if a read {@code url} does not start with {@code jdbc:sqlite:}, if the URL of
+     *     the read side sets {@code open_mode}, or if the database is in memory and a read side
+     *     is set
      * @throws org.aristonis.diwan.contracts.config.DiwanContractsConfigException if
      *     {@code foreign_keys} is not {@code true} or {@code false}, if {@code transaction_mode}
      *     is not deferred, immediate or exclusive, or if {@code busy_timeout} or {@code lock_wait}
-     *     is not a whole number
+     *     is not a whole number, if a setting it reads has the wrong form, or if one of these
+     *     is a list or group that is not empty
      * @throws DriverException if the in-memory database cannot be opened
      */
     @Override
     public Connection connect(ConnectionConfig config, DataSource dataSource) {
+        String url = dataSource == null ? ownUrl(config) : null;
+        // Reads the settings first, so a wrong one opens no in-memory database.
+        ConnectionBuilder builder = configured(config);
         DataSource readSource = readSource(config, dataSource);
-        String url = dataSource == null ? jdbcUrl(config) : null;
         SingleConnectionDataSource memory = url != null && isMemoryUrl(url) ? openMemory(config, url) : null;
         DataSource source = dataSource != null ? dataSource : memory != null ? memory : newDataSource(config, url);
         try {
-            ConnectionBuilder builder = Connection.builder().name(config.name()).dataSource(source)
-                    .dialect(XerialDialect.INSTANCE).tablePrefix(config.prefix())
-                    .strictTransactions(config.strictTransactions())
-                    .threadBoundTransactions(config.threadBoundTransactions());
+            builder.dataSource(source);
             if (readSource != null) {
                 builder.readDataSource(readSource);
             }
-            config.timeZone().ifPresent(builder::timeZone);
             Connection connection = builder.build();
             if (memory != null) {
                 memorySources.put(connection, memory);
@@ -156,6 +166,27 @@ public final class SQLiteConnector implements Connector {
         }
     }
 
+    // A setting that is not set is left to the builder.
+    private static ConnectionBuilder configured(ConnectionConfig config) {
+        ConnectionBuilder builder = Connection.builder().name(config.name())
+                .dialect(XerialDialect.INSTANCE);
+        config.prefix().ifPresent(builder::tablePrefix);
+        config.strictTransactions().ifPresent(builder::strictTransactions);
+        config.threadBoundTransactions().ifPresent(builder::threadBoundTransactions);
+        config.timeZone().ifPresent(builder::timeZone);
+        return builder;
+    }
+
+    // Refuses another driver's URL, which DriverManager would otherwise open with that driver.
+    private static String ownUrl(ConnectionConfig config) {
+        String url = config.url().orElse(null);
+        if (url != null && !isSqliteUrl(url)) {
+            throw ConnectionErrors.invalidConfig(config.name(), config.key("url"),
+                    "must start with " + URL_PREFIX);
+        }
+        return jdbcUrl(config);
+    }
+
     // Runs before the write side opens, so a refused read side leaves no database file behind.
     // Package-private so tests can open the read source without a connection.
     static DataSource readSource(ConnectionConfig config, DataSource dataSource) {
@@ -164,22 +195,23 @@ public final class SQLiteConnector implements Connector {
             return null;
         }
         if (dataSource == null && isMemoryUrl(jdbcUrl(config))) {
-            throw new DatabaseConfigException(
-                    "Connection [" + config.name() + "] cannot have a read side while its database is in memory",
-                    config.name(), "read");
+            throw ConnectionErrors.invalidConfig(config.name(), config.key("read"),
+                    "cannot be set while the database is in memory");
         }
         String readUrl = jdbcUrl(read);
-        if (!readUrl.regionMatches(true, 0, URL_PREFIX, 0, URL_PREFIX.length())) {
-            throw new DatabaseConfigException(
-                    "Connection [" + config.name() + "] read url must start with " + URL_PREFIX,
-                    config.name(), "read.url");
+        if (!isSqliteUrl(readUrl)) {
+            throw ConnectionErrors.invalidConfig(read.name(), read.key("url"),
+                    "must start with " + URL_PREFIX);
         }
         if (isMemoryUrl(readUrl)) {
-            throw new DatabaseConfigException(
-                    "Connection [" + config.name() + "] cannot use an in-memory database as its read side",
-                    config.name(), "read");
+            throw ConnectionErrors.invalidConfig(config.name(), config.key("read"),
+                    "cannot name an in-memory database as the read side");
         }
-        return newDataSource(read, appendOption(readUrl, OPEN_MODE, READ_ONLY_FLAG));
+        if (hasQueryParameter(readUrl, OPEN_MODE)) {
+            throw ConnectionErrors.invalidConfig(read.name(), read.key("url"),
+                    "must not set " + OPEN_MODE + ": the read side is always read-only");
+        }
+        return newDataSource(read, addParameter(readUrl, OPEN_MODE, READ_ONLY_FLAG));
     }
 
     @Override
@@ -209,9 +241,10 @@ public final class SQLiteConnector implements Connector {
      * <p>The lock is a {@link FileMigrationLock} on the database file; it is empty for an in-memory
      * database and when no setting names the file.
      *
-     * @throws DatabaseConfigException if {@code lock_wait} is outside its range
-     * @throws org.aristonis.diwan.contracts.config.DiwanContractsConfigException if
-     *     {@code lock_wait} is not a whole number
+     * @throws DatabaseConfigException if {@code url} is empty or {@code lock_wait} is outside its
+     *     range
+     * @throws org.aristonis.diwan.contracts.config.DiwanContractsConfigException if a setting it
+     *     reads has the wrong form or is a list or group that is not empty
      */
     @Override
     public Optional<MigrationLock> lock(ConnectionConfig config, DataSource dataSource) {
@@ -230,8 +263,8 @@ public final class SQLiteConnector implements Connector {
     // Package-private so tests can check which file is locked.
     static Optional<File> databaseFile(ConnectionConfig config) {
         // The url wins over database, as in jdbcUrl, so the lock sits beside the file actually opened.
-        String database = config.database().orElse("").trim();
-        String url = config.url().orElse(database.isEmpty() ? null : URL_PREFIX + database);
+        String database = config.database().orElse("");
+        String url = config.url().orElse(database.trim().isEmpty() ? null : URL_PREFIX + database);
         if (url == null || isMemoryUrl(url)) {
             return Optional.empty();
         }
@@ -259,51 +292,61 @@ public final class SQLiteConnector implements Connector {
         }
         String database = config.database().orElse("");
         if (database.trim().isEmpty()) {
-            throw new DatabaseConfigException(
-                    "Connection [" + config.name() + "] needs a database path or :memory: (key database)",
-                    config.name(), "database");
+            throw ConnectionErrors.invalidConfig(config.name(), config.key("database"),
+                    "must name a database path or :memory:");
         }
         if (database.indexOf('?') >= 0) {
             // A ? would turn the rest of the path into driver parameters such as open_mode.
-            throw new DatabaseConfigException(
-                    "Connection [" + config.name() + "] key database must not contain a ? character",
-                    config.name(), "database");
+            throw ConnectionErrors.invalidConfig(config.name(), config.key("database"),
+                    "must not contain a ? character");
         }
-        return withOptions(URL_PREFIX + database.trim(), config);
+        return withOptions(URL_PREFIX + database, config);
     }
 
     private static String withOptions(String url, ConnectionConfig config) {
-        return withBusyTimeout(withTransactionMode(withForeignKeys(url, config), config), config);
+        String full = withBusyTimeout(
+                withTransactionMode(withForeignKeys(url, config), config), config);
+        return keepTrailingSpace(full);
+    }
+
+    // The driver trims the whole URL, which would cut the end off a file name. With parameters the
+    // name ends before the ? and is safe, and a ? added there would become part of the last value.
+    private static String keepTrailingSpace(String url) {
+        boolean isTrimmed = url.indexOf('?') < 0 && !url.isEmpty()
+                && url.charAt(url.length() - 1) <= ' ';
+        return isTrimmed ? url + "?" : url;
     }
 
     private static String withTransactionMode(String url, ConnectionConfig config) {
-        Optional<SqliteTransactionMode> mode = SqliteTransactionMode.from(config);
+        Optional<SqliteTransactionMode> mode =
+                config.option(SqliteTransactionMode.KEY, SqliteTransactionMode.class);
         return mode.isPresent() ? appendOption(url, SqliteTransactionMode.KEY, mode.get().name()) : url;
     }
 
     private static String withBusyTimeout(String url, ConnectionConfig config) {
-        if (!busyTimeoutOption(config).isPresent() && !config.lockWaitMillis().isPresent()) {
-            return url;
-        }
-        return appendOption(url, BUSY_TIMEOUT, Long.toString(busyTimeoutMillis(config)));
+        OptionalLong wait = busyTimeoutMillis(config);
+        return wait.isPresent()
+                ? appendOption(url, BUSY_TIMEOUT, Long.toString(wait.getAsLong()))
+                : url;
     }
 
     private static String appendOption(String url, String name, String value) {
-        if (hasQueryParameter(url, name)) {
-            return url;
-        }
+        return hasQueryParameter(url, name) ? url : addParameter(url, name, value);
+    }
+
+    private static String addParameter(String url, String name, String value) {
         return url + (url.indexOf('?') >= 0 ? "&" : "?") + name + "=" + value;
     }
 
-    // Only the query part counts, so a path that happens to contain name= is not mistaken for the parameter.
+    // Only the query part counts, not a path holding the name. Like the driver, the match trims the
+    // name, ignores its case and needs no value.
     private static boolean hasQueryParameter(String url, String name) {
         int query = url.indexOf('?');
         if (query < 0) {
             return false;
         }
-        String wanted = name.toLowerCase(Locale.ROOT) + "=";
         for (String pair : url.substring(query + 1).split("&")) {
-            if (pair.toLowerCase(Locale.ROOT).startsWith(wanted)) {
+            if (name.equalsIgnoreCase(pair.split("=", 2)[0].trim())) {
                 return true;
             }
         }
@@ -314,12 +357,10 @@ public final class SQLiteConnector implements Connector {
         if (hasQueryParameter(url, FOREIGN_KEYS)) {
             return url;
         }
-        boolean isEnabled = config.source().getBoolean(optionKey(config, FOREIGN_KEYS)).orElse(true);
-        return url + (url.indexOf('?') >= 0 ? "&" : "?") + FOREIGN_KEYS + "=" + isEnabled;
-    }
-
-    private static String optionKey(ConnectionConfig config, String option) {
-        return DatabaseConfig.CONNECTIONS + "." + config.name() + "." + option;
+        Optional<Boolean> isEnabled = config.option(FOREIGN_KEYS, boolean.class);
+        return isEnabled.isPresent()
+                ? appendOption(url, FOREIGN_KEYS, isEnabled.get().toString())
+                : url;
     }
 
     // Package-private so tests can check which URLs get a single connection.
@@ -334,11 +375,15 @@ public final class SQLiteConnector implements Connector {
 
     // The part of a jdbc:sqlite: URL between the prefix and the query, in its original case; null for another URL.
     static String urlTarget(String url) {
-        if (!url.regionMatches(true, 0, URL_PREFIX, 0, URL_PREFIX.length())) {
+        if (!isSqliteUrl(url)) {
             return null;
         }
         int query = url.indexOf('?');
         return query < 0 ? url.substring(URL_PREFIX.length()) : url.substring(URL_PREFIX.length(), query);
+    }
+
+    private static boolean isSqliteUrl(String url) {
+        return url.regionMatches(true, 0, URL_PREFIX, 0, URL_PREFIX.length());
     }
 
     private static DataSource newDataSource(ConnectionConfig config, String url) {
@@ -346,7 +391,7 @@ public final class SQLiteConnector implements Connector {
     }
 
     private static SingleConnectionDataSource openMemory(ConnectionConfig config, String url) {
-        long timeout = busyTimeoutMillis(config);
+        OptionalLong wait = busyTimeoutMillis(config);
         java.sql.Connection real;
         try {
             real = newDataSource(config, url).getConnection();
@@ -355,30 +400,31 @@ public final class SQLiteConnector implements Connector {
                     "Cannot open the in-memory database of connection [" + config.name() + "]",
                     JdbcFailures.translate(e, XerialDialect.INSTANCE).kinds(), e);
         }
-        return new SingleConnectionDataSource(config.name(), real, timeout);
+        return wait.isPresent()
+                ? new SingleConnectionDataSource(config.name(), real, wait.getAsLong())
+                : new SingleConnectionDataSource(config.name(), real);
     }
 
     // busy_timeout and lock_wait name the same wait; one of them, or both when they agree, sets it.
-    private static long busyTimeoutMillis(ConnectionConfig config) {
+    private static OptionalLong busyTimeoutMillis(ConnectionConfig config) {
         Optional<Long> busy = busyTimeoutOption(config);
         OptionalLong lockWait = config.lockWaitMillis();
         if (!lockWait.isPresent()) {
-            return busy.orElse(DEFAULT_BUSY_TIMEOUT_MILLIS);
+            return busy.isPresent() ? OptionalLong.of(busy.get()) : OptionalLong.empty();
         }
         if (busy.isPresent() && busy.get() != lockWait.getAsLong()) {
-            throw new DatabaseConfigException("Connection [" + config.name() + "] options " + BUSY_TIMEOUT + " and "
-                    + LOCK_WAIT + " name the same wait and must agree", config.name(), LOCK_WAIT);
+            throw ConnectionErrors.invalidConfig(config.name(), config.key(LOCK_WAIT),
+                    "must agree with " + BUSY_TIMEOUT + ": both name the same wait");
         }
-        return lockWait.getAsLong();
+        return lockWait;
     }
 
     // The driver reads the wait as a 32-bit number, so a larger one is refused rather than wrapped.
     private static Optional<Long> busyTimeoutOption(ConnectionConfig config) {
-        Optional<Long> busy = config.source().getLong(optionKey(config, BUSY_TIMEOUT));
+        Optional<Long> busy = config.option(BUSY_TIMEOUT, long.class);
         if (busy.isPresent() && (busy.get() < 0 || busy.get() > Integer.MAX_VALUE)) {
-            throw new DatabaseConfigException("Connection [" + config.name() + "] option " + BUSY_TIMEOUT
-                    + " must be a number of milliseconds from 0 to " + Integer.MAX_VALUE,
-                    config.name(), BUSY_TIMEOUT);
+            throw ConnectionErrors.invalidConfig(config.name(), config.key(BUSY_TIMEOUT),
+                    "must be a number of milliseconds from 0 to " + Integer.MAX_VALUE);
         }
         return busy;
     }

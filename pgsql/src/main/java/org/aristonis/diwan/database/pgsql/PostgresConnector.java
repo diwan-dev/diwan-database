@@ -1,6 +1,6 @@
 // --- about start ---
 // desc: Connects to PostgreSQL: builds the JDBC URL, sessions, query, schema and migration lock.
-// outline: PostgresConnector, DRIVER, DEFAULT_PORT, driver, connect, query, schema, lock, jdbcUrl
+// outline: PostgresConnector, DRIVER, driver, connect, query, schema, lock, jdbcUrl
 // --- about end ---
 package org.aristonis.diwan.database.pgsql;
 
@@ -8,6 +8,7 @@ import java.io.UnsupportedEncodingException;
 import java.net.URLEncoder;
 import java.time.ZoneId;
 import java.util.Optional;
+import java.util.OptionalInt;
 import java.util.OptionalLong;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -15,11 +16,11 @@ import javax.sql.DataSource;
 import org.aristonis.diwan.database.Connection;
 import org.aristonis.diwan.database.ConnectionBuilder;
 import org.aristonis.diwan.database.exception.DatabaseConfigException;
+import org.aristonis.diwan.database.exception.internal.ConnectionErrors;
 import org.aristonis.diwan.database.exception.internal.QueryErrors;
 import org.aristonis.diwan.database.jdbc.DriverManagerDataSource;
 import org.aristonis.diwan.database.manager.ConnectionConfig;
 import org.aristonis.diwan.database.manager.Connector;
-import org.aristonis.diwan.database.manager.DatabaseConfig;
 import org.aristonis.diwan.database.manager.MigrationLock;
 import org.aristonis.diwan.database.query.QueryFactory;
 import org.aristonis.diwan.database.schema.Schema;
@@ -28,10 +29,11 @@ import org.aristonis.diwan.database.schema.Schema;
  * The {@link Connector} for PostgreSQL, driver name {@code pgsql}.
  *
  * <p>A connection is described either by a {@code url}, used as given, or by {@code host},
- * {@code port} (default 5432) and {@code database}. The {@code sslmode} option and the
+ * {@code port} and {@code database}. Without a {@code port} the URL holds none, so the
+ * PostgreSQL JDBC driver uses its own default. The {@code sslmode} option and the
  * {@code search_path} option (also spelled {@code schema}) are added to the URL as the
  * {@code sslmode} and {@code currentSchema} parameters of the PostgreSQL JDBC driver, unless the
- * URL already sets them. Each value is read from the connection's config source and used as it
+ * URL already sets them. Each value is read from the connection's config and used as it
  * is stored, with no trimming; an option stored as null or missing adds nothing, and an empty
  * value is added as an empty parameter. The user name and password are never put in the URL;
  * they go to the driver separately. The PostgreSQL JDBC driver must be on the application's class path.
@@ -50,9 +52,13 @@ import org.aristonis.diwan.database.schema.Schema;
  *
  * <p>The migration lock is a {@link PostgresMigrationLock} over the connection's data source. The
  * optional {@code migration_lock} option names that lock; connections that name the same lock wait
- * for each other. It defaults to {@link PostgresMigrationLock#DEFAULT_NAME}. The name is used as
- * it is stored, so a name with spaces or a line break around it keeps them, and a blank value, one
- * of only whitespace, is refused.
+ * for each other. Without the option the lock keeps its own name,
+ * {@link PostgresMigrationLock#DEFAULT_NAME}. The name is used as it is stored, so a name with
+ * spaces or a line break around it keeps them, and a blank value, one of only whitespace, is
+ * refused.
+ *
+ * <p>A table prefix, strict transactions and thread-bound transactions are passed on only when
+ * set; otherwise the {@link ConnectionBuilder} keeps its own defaults.
  *
  * <p>The connection is built with {@link PostgresDialect}, on the write and the read side, so the
  * database is not detected from its product name.
@@ -63,9 +69,6 @@ public final class PostgresConnector implements Connector {
 
     /** The driver name this connector answers to. */
     public static final String DRIVER = "pgsql";
-
-    /** The port used when a connection sets none. */
-    public static final int DEFAULT_PORT = 5432;
 
     private static final Pattern OPTIONS_PARAMETER = Pattern.compile("[?&]options=");
     private static final String MIGRATION_LOCK_OPTION = "migration_lock";
@@ -86,18 +89,21 @@ public final class PostgresConnector implements Connector {
      * {@inheritDoc}
      *
      * @throws DatabaseConfigException if neither {@code url} nor {@code host} and
-     *     {@code database} are set, the {@code timezone} option is not a valid zone, or
-     *     {@code lock_wait} is outside 1 to 2147483647 milliseconds
-     * @throws org.aristonis.diwan.contracts.config.DiwanContractsConfigException if a stored
-     *     option cannot be read as text, or {@code lock_wait} is not a whole number
+     *     {@code database} are set, the {@code host} is not a plain host name or address, the
+     *     {@code timezone} option is not a valid zone, or {@code lock_wait} is outside 1 to
+     *     2147483647 milliseconds; the message and the key name the full config key, under
+     *     {@code read} for a value that the read side sets itself
+     * @throws org.aristonis.diwan.contracts.config.DiwanContractsConfigException if a setting it
+     *     reads has the wrong form or is a list or group that is not empty
      */
     @Override
     public Connection connect(ConnectionConfig config, DataSource dataSource) {
         ConnectionBuilder builder = Connection.builder().name(config.name())
                 .dataSource(sourceOf(config, dataSource))
-                .tablePrefix(config.prefix()).strictTransactions(config.strictTransactions())
-                .threadBoundTransactions(config.threadBoundTransactions())
                 .dialect(PostgresDialect.INSTANCE);
+        config.prefix().ifPresent(builder::tablePrefix);
+        config.strictTransactions().ifPresent(builder::strictTransactions);
+        config.threadBoundTransactions().ifPresent(builder::threadBoundTransactions);
         config.timeZone().ifPresent(builder::timeZone);
         config.readConfig().ifPresent(read -> builder.readDataSource(sourceOf(read, null)));
         return builder.build();
@@ -117,47 +123,47 @@ public final class PostgresConnector implements Connector {
      * {@inheritDoc}
      *
      * @return a {@link PostgresMigrationLock} named by the {@code migration_lock} option as
-     *     stored, or by {@link PostgresMigrationLock#DEFAULT_NAME} when the option is missing or
-     *     stored as null, over the supplied data
-     *     source or over a new one built from the settings when none is supplied
+     *     stored, or with the lock's own default name when the option is missing or stored as
+     *     null, over the supplied data source or over a new one built from the settings when none
+     *     is supplied
      * @throws DatabaseConfigException if the {@code migration_lock} option is blank, or the
      *     settings are not valid for the data source built from them
-     * @throws org.aristonis.diwan.contracts.config.DiwanContractsConfigException if a stored
-     *     option cannot be read as text, or {@code lock_wait} is not a whole number
+     * @throws org.aristonis.diwan.contracts.config.DiwanContractsConfigException if a setting it
+     *     reads has the wrong form or is a list or group that is not empty
      */
     @Override
     public Optional<MigrationLock> lock(ConnectionConfig config, DataSource dataSource) {
-        return Optional.of(new PostgresMigrationLock(sourceOf(config, dataSource), lockNameOf(config)));
+        DataSource source = sourceOf(config, dataSource);
+        Optional<String> name = lockNameOf(config);
+        return Optional.of(name.isPresent()
+                ? new PostgresMigrationLock(source, name.get())
+                : new PostgresMigrationLock(source));
     }
 
-    private static String lockNameOf(ConnectionConfig config) {
-        String name = optionOf(config, MIGRATION_LOCK_OPTION).orElse(PostgresMigrationLock.DEFAULT_NAME);
+    private static Optional<String> lockNameOf(ConnectionConfig config) {
+        Optional<String> name = config.option(MIGRATION_LOCK_OPTION, String.class);
         // Blank is judged on a trimmed copy only; the name itself is kept as written.
-        if (name.trim().isEmpty()) {
-            throw new DatabaseConfigException("Connection [" + config.name() + "] option " + MIGRATION_LOCK_OPTION
-                    + " must not be blank", config.name(), MIGRATION_LOCK_OPTION);
+        if (name.isPresent() && name.get().trim().isEmpty()) {
+            throw ConnectionErrors.invalidConfig(config.name(), config.key(MIGRATION_LOCK_OPTION),
+                    "must not be blank");
         }
         return name;
-    }
-
-    // The stored text of a connection option; empty when it is missing or stored as null.
-    private static Optional<String> optionOf(ConnectionConfig config, String option) {
-        return config.source().getString(DatabaseConfig.CONNECTIONS + "." + config.name() + "." + option);
     }
 
     private static DataSource sourceOf(ConnectionConfig config, DataSource dataSource) {
         Optional<ZoneId> zone = config.timeZone();
         DataSource source = dataSource != null ? dataSource
-                : new DriverManagerDataSource(jdbcUrl(config), config.username().orElse(null),
-                        config.password().orElse(null));
+                : new DriverManagerDataSource(jdbcUrl(config),
+                        config.username().orElse(null), config.password().orElse(null));
         return zone.<DataSource>map(z -> new SessionTimeZoneDataSource(source, z)).orElse(source);
     }
 
     // Package-private so tests can check the URL without a server.
     static String jdbcUrl(ConnectionConfig config) {
         String base = config.url().orElseGet(() -> hostUrl(config));
-        base = withParameter(base, "sslmode", optionOf(config, "sslmode").orElse(null));
-        String schema = optionOf(config, "search_path").orElseGet(() -> optionOf(config, "schema").orElse(null));
+        base = withParameter(base, "sslmode", config.option("sslmode", String.class).orElse(null));
+        String schema = config.option("search_path", String.class)
+                .orElseGet(() -> config.option("schema", String.class).orElse(null));
         return withLockTimeout(withParameter(base, "currentSchema", schema), config);
     }
 
@@ -187,17 +193,18 @@ public final class PostgresConnector implements Connector {
     }
 
     private static String hostUrl(ConnectionConfig config) {
-        String host = config.host().orElseThrow(() -> new DatabaseConfigException(
-                "Connection [" + config.name() + "] needs a url or a host (key host)", config.name(), "host"));
+        String host = config.host().orElseThrow(() -> ConnectionErrors.invalidConfig(
+                config.name(), config.key("host"), "must be set when no url is set"));
         requireSafeHost(host, config);
         String database = config.database().orElse("");
         if (database.trim().isEmpty()) {
-            throw new DatabaseConfigException(
-                    "Connection [" + config.name() + "] needs a database (key database)", config.name(), "database");
+            throw ConnectionErrors.invalidConfig(config.name(), config.key("database"),
+                    "must be set and not blank when no url is set");
         }
         String hostText = host.indexOf(':') >= 0 && !host.startsWith("[") ? "[" + host + "]" : host;
-        int port = config.port().orElse(DEFAULT_PORT);
-        return URL_PREFIX + hostText + ":" + port + "/" + encode(database);
+        OptionalInt port = config.port();
+        String portText = port.isPresent() ? ":" + port.getAsInt() : "";
+        return URL_PREFIX + hostText + portText + "/" + encode(database);
     }
 
     // The host goes into the URL unencoded, so a value that could open a path, a query, a
@@ -209,9 +216,8 @@ public final class PostgresConnector implements Connector {
             isSafe = isSafe && isSafeHostEntry(entry);
         }
         if (!isSafe) {
-            throw new DatabaseConfigException("Connection [" + config.name()
-                    + "] has a host that is not a plain host name or address (key host)",
-                    config.name(), "host");
+            throw ConnectionErrors.invalidConfig(config.name(), config.key("host"),
+                    "is not a plain host name or address");
         }
     }
 

@@ -1,6 +1,6 @@
 ---
 name: diwan-usage
-description: Set up Diwan Database in a Java or Android project and run SQL and transactions. Use when adding the dependency, building a Connection, choosing SQLite or PostgreSQL, wrapping work in a transaction, or porting an existing JDBC or SQL layer to Diwan.
+description: Sets up Diwan Database in a Java or Android project, configures it and runs SQL and transactions. Use when adding the dependency, configuring with DatabaseConfig.from, DatabaseConfigFile and env names such as DB_CONNECTION, DB_URL or DB_FOREIGN_KEYS, writing a custom Connector, choosing SQLite or PostgreSQL, wrapping work in a transaction, or porting an existing JDBC or SQL layer to Diwan.
 ---
 
 # Diwan usage
@@ -18,21 +18,122 @@ description: Set up Diwan Database in a Java or Android project and run SQL and 
    SQL dialect from the JDBC product name; `dialect(...)` on the builder overrides it, and
    `DriverInfo.dialect()` names the one in use (`sqlite`, `postgresql` or `generic`). For PostgreSQL
    on a plain `DataSource`, `.dialect(PostgresDialect.INSTANCE)` is optional: it skips the lookup.
-   The config entry is `DatabaseConfig.from(ConfigSource)`, with `ConfigSource` from
-   `org.aristonis.diwan.contracts.config`. Values are read exactly as written (no trim). A bad value
-   or form throws the contracts `DiwanContractsConfigException`, not a `DiwanDatabaseException`. A driver or custom
-   connector reads its own options with `config.source()` and the full key, built from
-   `DatabaseConfig.CONNECTIONS` (`database.connections.<name>.<option>`).
+   The config entry is `DatabaseConfig.from(ConfigFile, ConfigSource)`, or `DatabaseConfig.from(ConfigSource)`
+   for an app with one config repository, see Configuration below.
 3. Get the factories from the manager: `manager.query()`, `manager.schema()`,
    `Migrator.of(manager, name)`. Never import `SQLiteQuery` or `PostgresQuery` in application code.
    Without a manager, use `SQLiteQuery.of(connection)` and the other grammar entry points.
 4. Wrap multi-statement work in `db.transaction(tx -> ...)` and use `tx` for everything inside.
 
+## Configuration
+
+`DatabaseConfigFile` (`org.aristonis.diwan.database.config`) is the one place for every key and
+default, under the top key `database`. The app only gives env names, through any
+`org.aristonis.diwan.contracts.config.ConfigSource` (its own class, or one from diwan-config):
+
+```java
+// MapSource is your own ConfigSource; Diwan Database ships none.
+ConfigSource env = new MapSource(Map.of(
+        "DB_CONNECTION", "sqlite",
+        "DB_DATABASE", "/var/lib/shop/shop.db"));
+DatabaseManager manager = DatabaseManager.builder()
+        .config(DatabaseConfig.from(new DatabaseConfigFile(), env))
+        .connector(new SQLiteConnector(), new PostgresConnector())
+        .build();
+```
+
+Kotlin: `DatabaseConfig.from(DatabaseConfigFile(), env)`.
+
+An app that uses diwan-config and keeps all its config in one repository passes the repository alone:
+
+```java
+MapConfigRepository config = MapConfigRepository.of(env,
+        new DatabaseConfigFile());   // and the config files of other packages
+DatabaseConfig database = DatabaseConfig.from(config);
+```
+
+`from(config)` reads the values under `database`, `config.set(...)` changes made before the call
+included, and keeps a fixed copy. Connection checks and errors are the same in both ways. Do not mix
+them: `from(new DatabaseConfigFile(), config)` ignores the repository's `database` values, and
+`from(env)` fails with `CONFIG_KEY_MISSING` for `database.default`. `DatabaseConfigFile` is the
+definition (every key and default); `DatabaseConfig` is the loaded result the manager works with.
+
+The file has three connections, `sqlite`, `pgsql` and `android`. The key in `connections` is the
+connection name and `driver` is a setting inside it. `DB_CONNECTION` names a connection
+(default `sqlite`).
+
+| Env name | Connections | Default |
+|---|---|---|
+| `DB_URL` | sqlite, pgsql | not set |
+| `DB_DATABASE` | sqlite, pgsql | not set |
+| `DB_HOST`, `DB_PORT` | pgsql | `127.0.0.1`, `5432` |
+| `DB_USERNAME`, `DB_PASSWORD`, `DB_SSLMODE` | pgsql | not set |
+| `DB_FOREIGN_KEYS` | sqlite | `true` |
+| `DB_LOCK_WAIT`, `DB_TIMEZONE` | all three | not set |
+
+Every other key (`prefix`, `busy_timeout`, `transaction_mode`, `search_path`, `schema`,
+`migration_lock`, `strict_transactions`, `thread_bound_transactions`, `read.*`) has a value or
+`null` written in the class.
+
+To change a key or a default, to name connections differently, or to use two connections of one
+driver: copy the class into the app's own config package (such as `com.example.app.config`), edit
+the copy and pass it to `from`. For example, in the copy,
+`sqlite.put("transaction_mode", "immediate");`.
+
+Rules:
+
+- Do not extend `DatabaseConfigFile` and do not merge maps over it. Copy it.
+- The `env` of `from(file, env)` holds env names (`DB_HOST`), never `database.connections.*` keys. Those are the
+  keys of the map the file builds.
+- Keep `foreign_keys` in a copy. Without it SQLite runs with foreign keys off.
+- A missing key and a `null` value both mean not set. The package adds no default of its own.
+- `from` reads the file once. A later change of the env is not seen.
+- Values are used exactly as written, nothing is trimmed. A SQLite path with a trailing space
+  names a file with that space, and `":memory: "` is a file, not memory.
+- An empty value is a value. `DB_PORT=`, `DB_LOCK_WAIT=`, `DB_FOREIGN_KEYS=` and `DB_TIMEZONE=`
+  are refused, `DB_PASSWORD=` is an empty password, and an empty `url` is refused: delete the
+  line instead.
+- `DB_FOREIGN_KEYS` is `true` or `false` in any letter case. `0`, `1`, `yes` and `on` are refused.
+- `DB_URL` needs the matching `DB_CONNECTION`. With the default `sqlite`, a PostgreSQL URL is
+  refused, because a SQLite URL must start with `jdbc:sqlite:`.
+- A value is checked when the connector reads it, as the connection opens, not at start-up. A
+  setting the connector does not read is not checked (a bad `port` on `sqlite`, a bad `host` on
+  `pgsql` when `url` is set). Do not expect a start-up error for a connection nobody opens.
+
+A custom `Connector` reads each option with `config.option(name, type)`, which refuses a list or
+group, and passes `prefix()`, `strictTransactions()` and `threadBoundTransactions()` on only when
+present:
+
+```java
+Optional<Integer> poolSize = config.option("pool_size", Integer.class);
+ConnectionBuilder builder = Connection.builder().name(config.name()).dataSource(dataSource);
+config.prefix().ifPresent(builder::tablePrefix);
+config.strictTransactions().ifPresent(builder::strictTransactions);
+config.threadBoundTransactions().ifPresent(builder::threadBoundTransactions);
+```
+
+`config.key(name)` gives the full key for a message. In the config of `readConfig()`, `option`
+and `key` use the `read` group for a setting it sets.
+
+A setting takes one value. A list or a map there is refused with `CONFIG_VALUE_INVALID`; an empty
+one means not set. `search_path` is text such as `tenant,public`. A SQLite read side is always
+read-only and refuses `open_mode`.
+
+Config errors name the full key, such as `database.connections.pgsql.port`, and never a value:
+
+| Problem | Error | Fix |
+|---|---|---|
+| `database.default` or `driver` missing, or a connection that is a plain value | contracts `CONFIG_KEY_MISSING` | add the key to your config file |
+| wrong form (port `abc`, `foreign_keys` `0`), or a map or list where one value belongs | contracts `CONFIG_VALUE_INVALID` | fix the value |
+| out of range, unknown default, no database path, no host, empty url, and other database rules | `DatabaseConfigException`, `INVALID_CONFIG`; `key()` is the full key | fix the value |
+
+The two contracts errors are `DiwanContractsConfigException`, not `DiwanDatabaseException`.
+
 ## Example
 
 ```java
 DatabaseManager manager = DatabaseManager.builder()
-        .config(DatabaseConfig.from(source))      // a contracts ConfigSource: driver, host, database per connection
+        .config(DatabaseConfig.from(new DatabaseConfigFile(), env))   // env: your ConfigSource
         .connector(new SQLiteConnector())
         .build();
 Connection db = manager.connection();
@@ -50,7 +151,7 @@ Kotlin:
 
 ```kotlin
 val manager = DatabaseManager.builder()
-    .config(DatabaseConfig.from(source))      // driver, host, database per connection
+    .config(DatabaseConfig.from(DatabaseConfigFile(), env))   // env: your ConfigSource
     .connector(SQLiteConnector())
     .build()
 val db = manager.connection()
@@ -88,8 +189,7 @@ The handler runs on the committing thread inside the write call: only signal the
   concurrency `QueryException`, so `attempts` retries it. On PostgreSQL `lock_wait` also bounds
   migration DDL, and PgBouncer transaction pooling may reject it: use `TransactionOptions` there.
 - A retried transaction runs the whole callback again, so keep outside effects in `afterCommit`.
-- `foreign_keys` is `true` or `false`.
-- On SQLite, set `transaction_mode` to `immediate` when transactions read then update the same rows. With the default `deferred`, the second one fails at once with a busy error.
+- On SQLite, set `transaction_mode` to `immediate` in your copy of the config file when transactions read then update the same rows. With the default `deferred`, the second one fails at once with a busy error.
 - A failed `COMMIT` is never retried. If the connection drops during `COMMIT`, check the database
   before you undo anything.
 - Raw `tx.insert(sql, bindings...)` and `tx.update(...)` are for a statement the builder cannot

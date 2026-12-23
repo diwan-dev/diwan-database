@@ -51,6 +51,7 @@ class SQLiteReadWriteTest {
         return TestConfigs.connection("main", TestConfigs.map(
                 "driver", "sqlite",
                 "database", writeFile.toString(),
+                "foreign_keys", "true",
                 "read.database", readDatabase));
     }
 

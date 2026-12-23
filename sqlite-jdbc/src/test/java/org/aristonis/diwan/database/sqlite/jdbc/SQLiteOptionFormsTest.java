@@ -1,12 +1,11 @@
 // --- about start ---
-// desc: Tests the accepted and refused spellings of the foreign_keys, busy_timeout and lock_wait
-//   options of the SQLite connector, and that no error repeats a stored value.
-// outline: SQLiteOptionFormsTest, config, connect, pragma
+// desc: Tests that the foreign_keys, busy_timeout, lock_wait and transaction_mode options and the
+//   URL settings of the SQLite connector reach the database or are refused.
+// outline: SQLiteOptionFormsTest
 // --- about end ---
 package org.aristonis.diwan.database.sqlite.jdbc;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -21,17 +20,12 @@ import org.aristonis.diwan.database.manager.ConnectionConfig;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.ValueSource;
+import org.junit.jupiter.params.provider.CsvSource;
 
-/** The typed options of the SQLite connector accept the plain forms and refuse every other spelling. */
+/** The options of the SQLite connector and the settings of its URL. */
 class SQLiteOptionFormsTest {
 
-    private static final String FOREIGN_KEYS_KEY = "database.connections.main.foreign_keys";
-    private static final String BUSY_TIMEOUT_KEY = "database.connections.main.busy_timeout";
-    private static final String LOCK_WAIT_KEY = "database.connections.main.lock_wait";
-    // With neither option set the connector adds no busy_timeout, so the driver's own default applies.
-    private static final long DRIVER_DEFAULT_BUSY_TIMEOUT = 3_000L;
-    private static final int MIN_CHECKED_LENGTH = 3;
+    private static final String PREFIX = "database.connections.main.";
 
     @TempDir
     Path folder;
@@ -42,9 +36,7 @@ class SQLiteOptionFormsTest {
         keys.put("driver", "sqlite");
         keys.put("database", folder.resolve("forms.db").toString());
         keys.putAll(TestConfigs.map(optionPairs));
-        ConnectionConfig built = TestConfigs.connection("main", keys);
-        assertNotNull(built);
-        return built;
+        return TestConfigs.connection("main", keys);
     }
 
     private static Connection connect(ConnectionConfig config) {
@@ -55,162 +47,54 @@ class SQLiteOptionFormsTest {
         return ((Number) db.scalar("pragma " + name).orElseThrow()).longValue();
     }
 
-    private static DiwanContractsConfigException refusedAsContractsError(
-            ConnectionConfig config, String key) {
+    // With neither option set the driver keeps its own wait of 3000 milliseconds.
+    @ParameterizedTest
+    @CsvSource(nullValues = "-", value = {"-,-,3000", "0,-,0", "1234,-,1234", "-,250,250",
+        "4000,4000,4000", "2147483647,-,2147483647"})
+    void theWaitOptionsSetTheBusyTimeout(String busyTimeout, String lockWait, long expected) {
+        ConnectionConfig config = config("busy_timeout", busyTimeout, "lock_wait", lockWait);
+
+        assertEquals(expected, pragma(connect(config), "busy_timeout"));
+    }
+
+    @ParameterizedTest
+    @CsvSource({"foreign_keys,0", "foreign_keys,SECRET-xyz", "busy_timeout,SECRET-xyz",
+        "lock_wait,SECRET-xyz", "transaction_mode,SECRET-xyz"})
+    void anOptionOfTheWrongFormIsRefusedNamingTheKeyButNotTheValue(String option, String value) {
+        ConnectionConfig config = config(option, value);
+
         DiwanContractsConfigException failure =
                 assertThrows(DiwanContractsConfigException.class, () -> connect(config));
-        assertEquals(key, failure.context().get("key"));
-        return failure;
-    }
 
-    @Test
-    void foreignKeysAreOnWhenTheOptionIsMissing() {
-        ConnectionConfig config = config();
-
-        assertEquals(1L, pragma(connect(config), "foreign_keys"));
-    }
-
-    @Test
-    void foreignKeysAreOnWhenTheStoredValueIsNull() {
-        ConnectionConfig config = config("foreign_keys", null);
-
-        assertEquals(1L, pragma(connect(config), "foreign_keys"));
-    }
-
-    @ParameterizedTest
-    @ValueSource(strings = {"false", "FALSE", "False"})
-    void foreignKeysTurnOffForFalseInAnyCase(String value) {
-        ConnectionConfig config = config("foreign_keys", value);
-
-        assertEquals(0L, pragma(connect(config), "foreign_keys"));
-    }
-
-    @ParameterizedTest
-    @ValueSource(strings = {"true", "TRUE"})
-    void foreignKeysStayOnForTrueInAnyCase(String value) {
-        ConnectionConfig config = config("foreign_keys", value);
-
-        assertEquals(1L, pragma(connect(config), "foreign_keys"));
-    }
-
-    @ParameterizedTest
-    @ValueSource(strings = {"on", "off", "1", "0", "yes", "", " true", "true ", "true\n", "\ttrue",
-        "falſe", "FALſE"})
-    void foreignKeysRefuseEveryOtherSpellingWithTheContractsError(String value) {
-        ConnectionConfig config = config("foreign_keys", value);
-
-        DiwanContractsConfigException failure = refusedAsContractsError(config, FOREIGN_KEYS_KEY);
-
-        // A short value such as "on" is also a piece of the fixed message text.
-        if (value.length() > MIN_CHECKED_LENGTH) {
+        assertEquals(PREFIX + option, failure.context().get("key"));
+        // A single digit is also a piece of the fixed message text.
+        if (value.length() > 1) {
             TestConfigs.assertNoValue(failure, value);
         }
     }
 
     @Test
-    void lockWaitInMillisecondsSetsTheBusyTimeout() {
-        ConnectionConfig config = config("lock_wait", "5000");
+    void aGroupUnderAnOptionIsRefused() {
+        ConnectionConfig config = config("foreign_keys.x", "1");
 
-        assertEquals(5000L, pragma(connect(config), "busy_timeout"));
-    }
+        DiwanContractsConfigException failure =
+                assertThrows(DiwanContractsConfigException.class, () -> connect(config));
 
-    @Test
-    void lockWaitOfTwoHundredFiftyMillisecondsSetsTheBusyTimeout() {
-        ConnectionConfig config = config("lock_wait", "250");
-
-        assertEquals(250L, pragma(connect(config), "busy_timeout"));
-    }
-
-    @Test
-    void busyTimeoutInMillisecondsReachesTheDatabase() {
-        ConnectionConfig config = config("busy_timeout", "1234");
-
-        assertEquals(1234L, pragma(connect(config), "busy_timeout"));
-    }
-
-    @Test
-    void busyTimeoutOfZeroTurnsTheWaitOff() {
-        ConnectionConfig config = config("busy_timeout", "0");
-
-        assertEquals(0L, pragma(connect(config), "busy_timeout"));
-    }
-
-    @Test
-    void busyTimeoutAndLockWaitAcceptTheSameNumber() {
-        ConnectionConfig config = config("busy_timeout", "4000", "lock_wait", "4000");
-
-        assertEquals(4000L, pragma(connect(config), "busy_timeout"));
-    }
-
-    @Test
-    void busyTimeoutIsTheDriverDefaultWhenNeitherOptionIsSet() {
-        ConnectionConfig config = config();
-
-        assertEquals(DRIVER_DEFAULT_BUSY_TIMEOUT, pragma(connect(config), "busy_timeout"));
-    }
-
-    @Test
-    void busyTimeoutKeepsItsDefaultForNullValues() {
-        ConnectionConfig config = config("busy_timeout", null, "lock_wait", null);
-
-        assertEquals(DRIVER_DEFAULT_BUSY_TIMEOUT, pragma(connect(config), "busy_timeout"));
-    }
-
-    @ParameterizedTest
-    @ValueSource(strings = {"+5", "٥", "5s", "5.0", "5\n", "5\r\n", "\t5", " 5", "5 ", "",
-        "99999999999999999999"})
-    void busyTimeoutRefusesTextThatIsNotAWholeNumberWithTheContractsError(String value) {
-        ConnectionConfig config = config("busy_timeout", value);
-
-        DiwanContractsConfigException failure = refusedAsContractsError(config, BUSY_TIMEOUT_KEY);
-
-        if (!value.isEmpty()) {
-            TestConfigs.assertNoValue(failure, value);
-        }
-    }
-
-    @ParameterizedTest
-    @ValueSource(strings = {"+5", "٥", "5s", "5\n", " 5", "99999999999999999999"})
-    void lockWaitRefusesTextThatIsNotAWholeNumberWithTheContractsError(String value) {
-        ConnectionConfig config = config("lock_wait", value);
-
-        DiwanContractsConfigException failure = refusedAsContractsError(config, LOCK_WAIT_KEY);
-
-        TestConfigs.assertNoValue(failure, value);
-    }
-
-    @ParameterizedTest
-    @ValueSource(strings = {"-1", "-100"})
-    void busyTimeoutRefusesANegativeNumberWithoutEchoingIt(String value) {
-        ConnectionConfig config = config("busy_timeout", value);
-
-        DatabaseConfigException failure =
-                assertThrows(DatabaseConfigException.class, () -> connect(config));
-
-        assertEquals("busy_timeout", failure.key().orElse(null));
-        assertEquals("main", failure.connection().orElse(null));
-        assertTrue(failure.getMessage().contains("busy_timeout"), failure.getMessage());
-        TestConfigs.assertNoValue(failure, value);
+        assertEquals(PREFIX + "foreign_keys", failure.context().get("key"));
     }
 
     // The driver reads the wait as a 32-bit number, so a larger one is refused, never wrapped.
     @ParameterizedTest
-    @ValueSource(strings = {"2147483648", "9223372036854775807"})
-    void busyTimeoutAboveTheThirtyTwoBitLimitIsRefusedNotWrapped(String value) {
+    @CsvSource({"-100", "2147483648", "9223372036854775807"})
+    void aBusyTimeoutOutOfRangeIsRefusedWithoutEchoingIt(String value) {
         ConnectionConfig config = config("busy_timeout", value);
 
         DatabaseConfigException failure =
                 assertThrows(DatabaseConfigException.class, () -> connect(config));
 
-        assertEquals("busy_timeout", failure.key().orElse(null));
+        assertEquals(PREFIX + "busy_timeout", failure.key().orElse(null));
+        assertEquals("main", failure.connection().orElse(null));
         TestConfigs.assertNoValue(failure, value);
-    }
-
-    @Test
-    void busyTimeoutOfTheLargestThirtyTwoBitNumberReachesTheDatabaseUnchanged() {
-        ConnectionConfig config = config("busy_timeout", "2147483647");
-
-        assertEquals(2_147_483_647L, pragma(connect(config), "busy_timeout"));
     }
 
     @Test
@@ -220,19 +104,55 @@ class SQLiteOptionFormsTest {
         DatabaseConfigException failure =
                 assertThrows(DatabaseConfigException.class, () -> connect(config));
 
-        assertEquals("lock_wait", failure.key().orElse(null));
+        assertEquals(PREFIX + "lock_wait", failure.key().orElse(null));
         assertTrue(failure.getMessage().contains("must agree"), failure.getMessage());
         TestConfigs.assertNoValue(failure, "5000");
         TestConfigs.assertNoValue(failure, "4000");
     }
 
     @Test
-    void lockWaitOutOfRangeIsRefusedWithTheKeyAndNoValue() {
-        ConnectionConfig config = config("lock_wait", "0");
+    void transactionModeIsAppendedInUpperCaseWhateverItsAsciiCase() {
+        ConnectionConfig file = config("database", "/tmp/z.db", "transaction_mode", "immediate");
+        ConnectionConfig memory =
+                config("database", ":memory:", "transaction_mode", "Exclusive");
 
-        DatabaseConfigException failure =
-                assertThrows(DatabaseConfigException.class, () -> connect(config));
+        assertEquals("jdbc:sqlite:/tmp/z.db?transaction_mode=IMMEDIATE",
+                SQLiteConnector.jdbcUrl(file));
+        assertEquals("jdbc:sqlite::memory:?transaction_mode=EXCLUSIVE",
+                SQLiteConnector.jdbcUrl(memory));
+    }
 
-        assertEquals("lock_wait", failure.key().orElse(null));
+    @Test
+    void aSettingTheUrlAlreadyNamesWinsOverTheOption() {
+        ConnectionConfig mode = config("url", "jdbc:sqlite:/tmp/z.db?TRANSACTION_MODE=deferred",
+                "transaction_mode", "IMMEDIATE");
+        ConnectionConfig wait =
+                config("url", "jdbc:sqlite:/tmp/z.db?busy_timeout=9", "busy_timeout", "250");
+
+        assertEquals("jdbc:sqlite:/tmp/z.db?TRANSACTION_MODE=deferred",
+                SQLiteConnector.jdbcUrl(mode));
+        assertEquals("jdbc:sqlite:/tmp/z.db?busy_timeout=9", SQLiteConnector.jdbcUrl(wait));
+        String spaced = "jdbc:sqlite:/tmp/z.db?synchronous=OFF& Busy_Timeout =9";
+        assertEquals(spaced,
+                SQLiteConnector.jdbcUrl(config("url", spaced, "busy_timeout", "250")));
+    }
+
+    @ParameterizedTest
+    @CsvSource({"busy_timeout=1234,busy_timeout,1234", "synchronous=OFF,synchronous,0"})
+    void aSettingInTheUrlReachesTheDatabase(String query, String name, long expected) {
+        ConnectionConfig config =
+                config("url", "jdbc:sqlite:" + folder.resolve("pragma.db") + "?" + query);
+
+        assertEquals(expected, pragma(connect(config), name));
+    }
+
+    @Test
+    void theForeignKeysOptionIsAddedNextToOtherUrlSettings() {
+        String url = "jdbc:sqlite:" + folder.resolve("pragma.db") + "?synchronous=NORMAL";
+
+        Connection db = connect(config("url", url, "foreign_keys", "TRUE"));
+
+        assertEquals(1L, pragma(db, "foreign_keys"));
+        assertEquals(1L, pragma(db, "synchronous"));
     }
 }

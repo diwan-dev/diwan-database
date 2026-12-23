@@ -24,6 +24,7 @@ class CoreModuleDescriptorTest {
     private static final String CONTRACTS_MODULE = "org.aristonis.diwan.contracts";
     private static final String COLLECTION_PACKAGE = "org.aristonis.diwan.collection";
     private static final String COLLECTION_PACKAGE_PATH = COLLECTION_PACKAGE.replace('.', '/');
+    private static final String CONFIG_PACKAGE = "org.aristonis.diwan.database.config";
     private static final String DESCRIPTOR_FILE = "module-info.class";
 
     @Test
@@ -91,6 +92,19 @@ class CoreModuleDescriptorTest {
 
         // Assert
         assertFalse(exportsCollection);
+    }
+
+    @Test
+    void coreExportsTheConfigPackage() throws Exception {
+        // Arrange
+        ModuleDescriptor descriptor = readOwnDescriptor();
+
+        // Act
+        boolean exportsConfig = descriptor.exports().stream()
+                .anyMatch(exports -> exports.source().equals(CONFIG_PACKAGE));
+
+        // Assert
+        assertTrue(exportsConfig);
     }
 
     private static ModuleDescriptor readOwnDescriptor() throws IOException, URISyntaxException {

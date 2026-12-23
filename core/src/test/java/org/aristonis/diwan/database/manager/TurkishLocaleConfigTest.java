@@ -32,21 +32,6 @@ class TurkishLocaleConfigTest {
     }
 
     @Test
-    void readsTheFlagsInAsciiCaseWhateverTheDefaultLocale() {
-        underTurkish(() -> {
-            Map<String, String> values = TestConfigs.map(
-                    "database.default", "main", P + "main.driver", "sqlite",
-                    P + "main.strict_transactions", "TRUE",
-                    P + "main.thread_bound_transactions", "False");
-
-            ConnectionConfig main = TestConfigs.config(values).connection("main").get();
-
-            assertTrue(main.strictTransactions());
-            assertFalse(main.threadBoundTransactions());
-        });
-    }
-
-    @Test
     void keepsTheDriverTextAndMatchesTheDefaultNameExactly() {
         underTurkish(() -> {
             Map<String, String> values = TestConfigs.map(

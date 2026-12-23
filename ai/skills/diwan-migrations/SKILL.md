@@ -37,7 +37,7 @@ final class CreateUsersTable extends Migration {
     @Override public void down(Schema schema) { schema.drop("users"); }
 }
 
-Migrator migrator = Migrator.of(manager, "main")
+Migrator migrator = Migrator.of(manager, manager.getDefaultConnection())
         .add(new CreateUsersTable())
         .build();
 migrator.run();
@@ -62,7 +62,7 @@ class CreateUsersTable : Migration() {
     override fun down(schema: Schema) { schema.drop("users") }
 }
 
-val migrator = Migrator.of(manager, "main")
+val migrator = Migrator.of(manager, manager.getDefaultConnection())
     .add(CreateUsersTable())
     .build()
 migrator.run()

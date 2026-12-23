@@ -66,17 +66,16 @@ implementation("org.aristonis:diwan-database-eloquent:0.7.0") // optional
 ## Quick start
 
 ```java
-// Configuration names the driver, so this code never imports a SQLite or PostgreSQL class.
+// DatabaseConfigFile holds every key and default; env gives the values it reads.
+ConfigSource env = new MapSource(Map.of("DB_CONNECTION", "sqlite", "DB_DATABASE", "app.db"));
 DatabaseManager manager = DatabaseManager.builder()
-        .config(DatabaseConfig.from(new MapSource(Map.of(
-                "database.default", "main",
-                "database.connections.main.driver", "sqlite",
-                "database.connections.main.database", "app.db"))))
+        .config(DatabaseConfig.from(new DatabaseConfigFile(), env))
         .connector(new SQLiteConnector())
         .build();
 
 // Migration: run what is pending, one transaction per migration.
-Migrator.of(manager, "main").add(new CreateUsersTable()).build().run();
+Migrator.of(manager, manager.getDefaultConnection())
+        .add(new CreateUsersTable()).build().run();
 
 // Query builder.
 QueryFactory db = manager.query();
@@ -98,8 +97,14 @@ public final class User extends Model {
 User ada = User.query.on(db).create(Map.of("name", "Ada", "email", "ada@example.com"));
 ```
 
-`DatabaseConfig.from` takes a `org.aristonis.diwan.contracts.config.ConfigSource`. The
-diwan-config package gives ready sources (map, env, properties file, layered, `${VAR}`); with only
+`DatabaseConfig.from` takes a config file and a
+`org.aristonis.diwan.contracts.config.ConfigSource`. The file,
+`org.aristonis.diwan.database.config.DatabaseConfigFile`, is the one place for every key and
+default. It names three connections, `sqlite`, `pgsql` and `android`, and `DB_CONNECTION` picks
+the default one (`sqlite` when unset). The source only answers the `DB_...` names the file reads. An app that keeps all its config in one
+diwan-config `MapConfigRepository`, built with `DatabaseConfigFile` among its files, passes it alone
+instead: `DatabaseConfig.from(config)`.
+The diwan-config package gives ready sources (map, env, properties file, layered, `${VAR}`); with only
 diwan-database you write this small class:
 
 ```java
@@ -147,8 +152,14 @@ Check it in a test (test scope `org.aristonis:diwan-contracts-testing`):
 new ConfigSourceContract(MapSource::new).verifyAll();
 ```
 
-Switching to PostgreSQL changes the `driver` and adds a host in the configuration, and registers
-`PostgresConnector`. Nothing else changes. Without a manager, build a `Connection` and take the
+Switching to PostgreSQL sets `DB_CONNECTION=pgsql` with `DB_DATABASE`, `DB_USERNAME` and
+`DB_PASSWORD` (and `DB_HOST` and `DB_PORT` when they are not `127.0.0.1` and `5432`), and
+registers `PostgresConnector`. A value is checked when the connection that reads it is opened, so a
+bad value of a connection you do not use stops nothing.
+
+To change a key or a default, to rename a connection, or to use two connections of one driver,
+copy `DatabaseConfigFile` into your app's own config package, edit the copy and pass it to `from`.
+Keep its `foreign_keys` key: without it SQLite runs with foreign keys off. Without a manager, build a `Connection` and take the
 factories from the grammar module: `SQLiteQuery.of(connection)`, `SQLiteSchema.of(connection)`,
 `PostgresQuery.of(connection)`, `PostgresSchema.of(connection)`.
 

@@ -21,6 +21,8 @@ import org.junit.jupiter.api.Test;
 
 class ConnectionConfigTimeZoneTest {
 
+    private static final String ZONE_KEY = "database.connections.main.timezone";
+
     private static ConnectionConfig withZone(String value) {
         return connection("main", map("driver", "sqlite", "timezone", value));
     }
@@ -28,13 +30,16 @@ class ConnectionConfigTimeZoneTest {
     private static void assertRejected(String value) {
         ConnectionConfig config = withZone(value);
 
-        DatabaseConfigException failure = assertThrows(DatabaseConfigException.class, config::timeZone);
+        DatabaseConfigException failure =
+                assertThrows(DatabaseConfigException.class, config::timeZone);
 
         String visible = value.trim();
         assertTrue(failure.getMessage().contains("main"), failure.getMessage());
         assertTrue(failure.getMessage().contains("timezone"), failure.getMessage());
         assertEquals(Optional.of("main"), failure.connection());
-        assertEquals(Optional.of("timezone"), failure.key());
+        assertEquals(Optional.of(ZONE_KEY), failure.key());
+        assertTrue(failure.getMessage().contains("Config key [" + ZONE_KEY + "]"),
+                failure.getMessage());
         assertNull(failure.getCause());
         if (!visible.isEmpty()) {
             assertFalse(failure.getMessage().contains(visible), failure.getMessage());
@@ -115,12 +120,14 @@ class ConnectionConfigTimeZoneTest {
 
     @Test
     void acceptsTheZuluLetter() {
-        assertEquals(Optional.of(ZoneOffset.UTC), withZone("Z").timeZone().map(ZoneId::normalized));
+        assertEquals(Optional.of(ZoneOffset.UTC),
+                withZone("Z").timeZone().map(ZoneId::normalized));
     }
 
     @Test
     void acceptsAnOffsetWithoutColonOrPadding() {
-        assertEquals(Optional.of(ZoneOffset.ofHours(5)), withZone("+5").timeZone().map(ZoneId::normalized));
+        assertEquals(Optional.of(ZoneOffset.ofHours(5)),
+                withZone("+5").timeZone().map(ZoneId::normalized));
     }
 
     @Test

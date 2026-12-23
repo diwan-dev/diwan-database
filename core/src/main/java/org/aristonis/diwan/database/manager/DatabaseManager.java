@@ -82,6 +82,10 @@ public final class DatabaseManager implements AutoCloseable {
      *
      * @return the connection, never {@code null}
      * @throws DiwanDatabaseException with code {@code MANAGER_CLOSED} if the manager is closed
+     * @throws DatabaseConfigException if the connection is configured but one of its values is
+     *     wrong
+     * @throws org.aristonis.diwan.contracts.config.DiwanContractsConfigException if the
+     *     connection is configured but its driver is not set or a value has the wrong form
      */
     public Connection connection() {
         return connection(getDefaultConnection());
@@ -96,6 +100,10 @@ public final class DatabaseManager implements AutoCloseable {
      * @throws DiwanDatabaseException with code {@code UNKNOWN_CONNECTION} if no connection has that name, or
      *     {@code NO_CONNECTOR_REGISTERED} if no connector matches its driver
      * @throws DiwanDatabaseException with code {@code MANAGER_CLOSED} if the manager is closed
+     * @throws DatabaseConfigException if the connection is configured but one of its values is
+     *     wrong
+     * @throws org.aristonis.diwan.contracts.config.DiwanContractsConfigException if the
+     *     connection is configured but its driver is not set or a value has the wrong form
      */
     public Connection connection(String name) {
         return parts(name).connection();
@@ -106,6 +114,10 @@ public final class DatabaseManager implements AutoCloseable {
      *
      * @return the factory, never {@code null}
      * @throws DiwanDatabaseException with code {@code MANAGER_CLOSED} if the manager is closed
+     * @throws DatabaseConfigException if the connection is configured but one of its values is
+     *     wrong
+     * @throws org.aristonis.diwan.contracts.config.DiwanContractsConfigException if the
+     *     connection is configured but its driver is not set or a value has the wrong form
      */
     public QueryFactory query() {
         return query(getDefaultConnection());
@@ -120,6 +132,10 @@ public final class DatabaseManager implements AutoCloseable {
      * @throws DiwanDatabaseException with code {@code UNKNOWN_CONNECTION} if no connection has that name,
      *     {@code NO_CONNECTOR_REGISTERED} if no connector matches its driver, or {@code MANAGER_CLOSED} if the
      *     manager is closed
+     * @throws DatabaseConfigException if the connection is configured but one of its values is
+     *     wrong
+     * @throws org.aristonis.diwan.contracts.config.DiwanContractsConfigException if the
+     *     connection is configured but its driver is not set or a value has the wrong form
      */
     public QueryFactory query(String name) {
         return parts(name).query();
@@ -130,6 +146,10 @@ public final class DatabaseManager implements AutoCloseable {
      *
      * @return the schema builder, never {@code null}
      * @throws DiwanDatabaseException with code {@code MANAGER_CLOSED} if the manager is closed
+     * @throws DatabaseConfigException if the connection is configured but one of its values is
+     *     wrong
+     * @throws org.aristonis.diwan.contracts.config.DiwanContractsConfigException if the
+     *     connection is configured but its driver is not set or a value has the wrong form
      */
     public Schema schema() {
         return schema(getDefaultConnection());
@@ -144,6 +164,10 @@ public final class DatabaseManager implements AutoCloseable {
      * @throws DiwanDatabaseException with code {@code UNKNOWN_CONNECTION} if no connection has that name,
      *     {@code NO_CONNECTOR_REGISTERED} if no connector matches its driver, or {@code MANAGER_CLOSED} if the
      *     manager is closed
+     * @throws DatabaseConfigException if the connection is configured but one of its values is
+     *     wrong
+     * @throws org.aristonis.diwan.contracts.config.DiwanContractsConfigException if the
+     *     connection is configured but its driver is not set or a value has the wrong form
      */
     public Schema schema(String name) {
         return parts(name).schema();
@@ -159,6 +183,10 @@ public final class DatabaseManager implements AutoCloseable {
      * @throws DiwanDatabaseException with code {@code UNKNOWN_CONNECTION} if no connection has that name,
      *     {@code NO_CONNECTOR_REGISTERED} if no connector matches its driver, or {@code MANAGER_CLOSED} if the
      *     manager is closed
+     * @throws DatabaseConfigException if the connection is configured but one of its values is
+     *     wrong
+     * @throws org.aristonis.diwan.contracts.config.DiwanContractsConfigException if the
+     *     connection is configured but its driver is not set or a value has the wrong form
      */
     @Internal
     public Optional<MigrationLock> migrationLock(String name) {
@@ -188,7 +216,7 @@ public final class DatabaseManager implements AutoCloseable {
      */
     public void setDefaultConnection(String name) {
         ensureOpen();
-        this.defaultName = configOf(name).name();
+        this.defaultName = requireKnown(name);
     }
 
     /**
@@ -207,7 +235,7 @@ public final class DatabaseManager implements AutoCloseable {
      */
     public <R> R usingConnection(String name, Supplier<R> work) {
         Objects.requireNonNull(work, "work");
-        String known = configOf(name).name();
+        String known = requireKnown(name);
         Deque<String> stack = overrides.get();
         if (stack == null) {
             stack = new ArrayDeque<>();
@@ -250,7 +278,7 @@ public final class DatabaseManager implements AutoCloseable {
      * @throws NullPointerException if {@code name} is {@code null}
      */
     public boolean hasConnection(String name) {
-        return config.connection(Objects.requireNonNull(name, "name")).isPresent();
+        return config.names().contains(Objects.requireNonNull(name, "name"));
     }
 
     /**
@@ -282,7 +310,7 @@ public final class DatabaseManager implements AutoCloseable {
      */
     public void purge(String name) {
         ensureOpen();
-        String known = configOf(name).name();
+        String known = requireKnown(name);
         // Remove first, then close: a thread that built nothing yet gets a fresh holder, not a closed one.
         ManagedConnection removed = holders.remove(known);
         if (removed != null) {
@@ -316,6 +344,10 @@ public final class DatabaseManager implements AutoCloseable {
      *     {@code NO_CONNECTOR_REGISTERED} if no connector matches its driver, {@code MANAGER_CLOSED} if the
      *     manager is closed, or {@code DATA_SOURCE_CLOSE_FAILED} if a registered data source failed to close
      * @throws RuntimeException the failure of the connector when it failed to close
+     * @throws DatabaseConfigException if the connection is configured but one of its values is
+     *     wrong
+     * @throws org.aristonis.diwan.contracts.config.DiwanContractsConfigException if the
+     *     connection is configured but its driver is not set or a value has the wrong form
      */
     public Connection reconnect(String name) {
         purge(name);
@@ -333,6 +365,10 @@ public final class DatabaseManager implements AutoCloseable {
      * @throws DiwanDatabaseException with code {@code UNKNOWN_CONNECTION} if no connection has that name,
      *     {@code NO_CONNECTOR_REGISTERED} if no connector matches its driver, or {@code MANAGER_CLOSED} if the
      *     manager is closed
+     * @throws DatabaseConfigException if the connection is configured but one of its values is
+     *     wrong
+     * @throws org.aristonis.diwan.contracts.config.DiwanContractsConfigException if the
+     *     connection is configured but its driver is not set or a value has the wrong form
      */
     @Internal
     public QueryFactory queryOn(String name, Connection other) {
@@ -351,6 +387,10 @@ public final class DatabaseManager implements AutoCloseable {
      * @throws DiwanDatabaseException with code {@code UNKNOWN_CONNECTION} if no connection has that name,
      *     {@code NO_CONNECTOR_REGISTERED} if no connector matches its driver, or {@code MANAGER_CLOSED} if the
      *     manager is closed
+     * @throws DatabaseConfigException if the connection is configured but one of its values is
+     *     wrong
+     * @throws org.aristonis.diwan.contracts.config.DiwanContractsConfigException if the
+     *     connection is configured but its driver is not set or a value has the wrong form
      */
     @Internal
     public Schema schemaOn(String name, Connection other) {
@@ -396,20 +436,18 @@ public final class DatabaseManager implements AutoCloseable {
     }
 
     private ManagedConnection.Parts parts(String name) {
-        ConnectionConfig connectionConfig = configOf(name);
-        Connector connector = connectorOf(connectionConfig);
+        String known = requireKnown(name);
         while (true) {
-            ManagedConnection holder = holders.computeIfAbsent(connectionConfig.name(),
-                    key -> new ManagedConnection(connectionConfig, connector, dataSources.get(key), listeners));
+            ManagedConnection holder = holders.computeIfAbsent(known, this::newHolder);
             ManagedConnection.Parts parts = holder.parts();
             if (parts == null) {
-                // Retired between the lookup and the build: drop it if it is still mapped, and retry.
-                holders.remove(connectionConfig.name(), holder);
+                // Retired between lookup and build: drop it if it is still mapped, and retry.
+                holders.remove(known, holder);
                 ensureOpen();
                 continue;
             }
             if (isClosed.get()) {
-                holders.remove(connectionConfig.name(), holder);
+                holders.remove(known, holder);
                 DiwanDatabaseException closed = closedFailure();
                 try {
                     holder.retire();
@@ -422,21 +460,27 @@ public final class DatabaseManager implements AutoCloseable {
         }
     }
 
-    private ConnectionConfig configOf(String name) {
+    // Asks by name only, so a wrong connection that nobody uses is never built and never throws.
+    private String requireKnown(String name) {
         Objects.requireNonNull(name, "name");
         ensureOpen();
-        return config.connection(name).orElseThrow(() -> ConnectionErrors.unknownConnection(
-                "Connection [" + name + "] is not configured. Known connections: " + config.names(), name));
+        if (!config.names().contains(name)) {
+            throw ConnectionErrors.unknownConnection("Connection [" + name
+                    + "] is not configured. Known connections: " + config.names(), name);
+        }
+        return name;
     }
 
-    private Connector connectorOf(ConnectionConfig connectionConfig) {
-        Connector connector = connectors.get(connectionConfig.driver());
+    // Takes a known name. A failure maps no holder, so the next call tries again.
+    private ManagedConnection newHolder(String name) {
+        ConnectionConfig found = config.connection(name).get();
+        Connector connector = connectors.get(found.driver());
         if (connector == null) {
             throw ManagerErrors.noConnectorRegistered("No connector is registered for driver ["
-                    + connectionConfig.driver() + "] of connection [" + connectionConfig.name()
-                    + "]. Known drivers: " + new TreeSet<>(connectors.keySet()), connectionConfig.name());
+                    + found.driver() + "] of connection [" + name
+                    + "]. Known drivers: " + new TreeSet<>(connectors.keySet()), name);
         }
-        return connector;
+        return new ManagedConnection(found, connector, dataSources.get(name), listeners);
     }
 
     private void ensureOpen() {
@@ -559,7 +603,7 @@ public final class DatabaseManager implements AutoCloseable {
                 throw new DatabaseConfigException("A database config is required", null, null);
             }
             for (String name : dataSources.keySet()) {
-                if (!config.connection(name).isPresent()) {
+                if (!config.names().contains(name)) {
                     throw ConnectionErrors.unknownConnection("A data source is registered for [" + name
                             + "], which is not configured. Known connections: " + config.names(), name);
                 }

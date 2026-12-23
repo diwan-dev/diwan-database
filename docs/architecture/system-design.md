@@ -42,7 +42,7 @@ that does not need JDBC.
 - The query and schema grammars in core keep standard SQL only. Each database module lists what it
   cannot run (`unsupportedOperators()`) and what it adds (`extraOperators()`), and the copy
   strategies it offers (`StandardCopyStrategy`, `PostgresCopyStrategy`).
-- Error codes are per module. `DiwanDatabaseErrorCode` (core, 137 codes) holds the codes any module can
+- Error codes are per module. `DiwanDatabaseErrorCode` (core, 135 codes) holds the codes any module can
   raise; `MigrationErrorCode` (core), `EloquentErrorCode`, `TestingErrorCode`, `AndroidErrorCode`,
   `SqliteErrorCode` and `PostgresErrorCode` hold the rest. Every code string is `diwan.database.<NAME>`,
   whichever enum holds the constant. Driver failures use `DiwanDatabaseDriverErrorCode` (`DWN-...` codes).

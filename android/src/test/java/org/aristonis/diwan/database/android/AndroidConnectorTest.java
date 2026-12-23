@@ -1,5 +1,6 @@
 // --- about start ---
-// desc: Tests that the Android connector builds named connections over the application's helper.
+// desc: Tests that the Android connector builds named connections over the application's helper
+//   and passes the set prefix and transaction flags on.
 // --- about end ---
 package org.aristonis.diwan.database.android;
 
@@ -10,8 +11,12 @@ import static org.junit.Assert.assertTrue;
 import android.database.sqlite.SQLiteDatabase;
 import android.database.sqlite.SQLiteOpenHelper;
 import java.util.Map;
+import java.util.Optional;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Supplier;
+import org.aristonis.diwan.contracts.config.DiwanContractsConfigException;
+import org.aristonis.diwan.database.Connection;
+import org.aristonis.diwan.database.TransactionScope;
 import org.aristonis.diwan.database.exception.DatabaseConfigException;
 import org.aristonis.diwan.database.fixtures.TestConfigs;
 import org.aristonis.diwan.database.manager.ConnectionConfig;
@@ -115,6 +120,28 @@ public class AndroidConnectorTest {
     }
 
     @Test
+    public void aSetPrefixAndBothFlagsReachTheConnection() {
+        SQLiteOpenHelper helper = memoryHelper();
+        AndroidConnector connector =
+                AndroidConnector.of(() -> helper, SQLiteQuery::of, SQLiteSchema::of);
+        ConnectionConfig config = TestConfigs.connection("app", TestConfigs.map(
+                "driver", "android", "prefix", "x_",
+                "strict_transactions", "false", "thread_bound_transactions", "false"));
+
+        Connection db = connector.connect(config, null);
+
+        assertEquals("x_", db.getTablePrefix());
+        // Accepted only with strict mode off, because this scope never binds its thread.
+        try (TransactionScope scope = db.beginTransaction()) {
+            assertTrue(db.scalar("select 1").isPresent());
+            scope.commit();
+        }
+        // A bound thread would see the depth of its own transaction here.
+        int level = db.transaction(tx -> db.transactionLevel());
+        assertEquals(0, level);
+    }
+
+    @Test
     public void theDriverNameIsAndroid() {
         assertEquals("android", AndroidConnector.of(AndroidConnectorTest::memoryHelper, SQLiteQuery::of, SQLiteSchema::of)
                 .driver());
@@ -134,13 +161,31 @@ public class AndroidConnectorTest {
         };
         AndroidConnector connector = AndroidConnector.of(supplier, SQLiteQuery::of, SQLiteSchema::of);
         ConnectionConfig config = TestConfigs.connection("app",
-                TestConfigs.map("driver", "android", "read.database", "x"));
+                TestConfigs.map("driver", "android", "read.database", "secret-db"));
 
         DatabaseConfigException thrown = assertThrows(DatabaseConfigException.class,
                 () -> connector.connect(config, null));
 
-        assertTrue(thrown.getMessage().contains("app"));
+        String key = "database.connections.app.read";
+        assertEquals(Optional.of(key), thrown.key());
+        String message = thrown.getMessage();
+        assertTrue(message, message.startsWith(
+                "diwan.database.INVALID_CONFIG: Config key [" + key + "] "));
+        TestConfigs.assertNoValue(thrown, "secret-db");
         assertEquals(0, asked.get());
+    }
+
+    @Test
+    public void aGroupUnderAnOptionIsRefused() {
+        AndroidConnector connector = AndroidConnector.of(
+                AndroidConnectorTest::memoryHelper, SQLiteQuery::of, SQLiteSchema::of);
+        ConnectionConfig config = TestConfigs.connection(
+                "app", TestConfigs.map("driver", "android", "lock_wait.x", "1"));
+
+        DiwanContractsConfigException thrown = assertThrows(
+                DiwanContractsConfigException.class, () -> connector.connect(config, null));
+
+        assertEquals("database.connections.app.lock_wait", thrown.context().get("key"));
     }
 
     @Test

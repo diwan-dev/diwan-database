@@ -1,5 +1,7 @@
 // --- about start ---
-// desc: Tests that passwords and secret-looking values are masked in string forms and masks.
+// desc: Tests that passwords and secret-looking values are masked in string forms and masks,
+//   and never appear in a config error.
+// outline: SecretMaskingTest
 // --- about end ---
 package org.aristonis.diwan.database.manager;
 
@@ -14,10 +16,11 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import java.util.Map;
 import java.time.Duration;
+import java.util.Map;
 import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
 import org.aristonis.diwan.database.exception.DiwanDatabaseException;
+import org.aristonis.diwan.database.fixtures.TestConfigs;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -25,63 +28,20 @@ import org.junit.jupiter.params.provider.ValueSource;
 
 class SecretMaskingTest {
 
+    private static final String PASSWORD = "zq-marker-pw";
+    private static final String URL_PASSWORD = "zq-marker-url";
+
     @Test
-    void toStringHidesThePassword() {
-        ConnectionConfig config = connection("main",
-                map("driver", "pgsql", "host", "h", "username", "u", "password", "hunter2"));
+    void toStringHidesThePasswordAndTheOneInTheUrl() {
+        ConnectionConfig config = connection("main", map("driver", "pgsql", "username", "u",
+                "password", "hunter2", "url", "postgresql://u:hunter3@h/db"));
 
         String text = config.toString();
 
-        assertFalse(text.contains("hunter2"));
-        assertTrue(text.contains("password=***"));
-        assertTrue(text.contains("username=u"));
-    }
-
-    @Test
-    void toStringMasksAPasswordInsideTheUrl() {
-        ConnectionConfig config = connection("main", map("driver", "pgsql",
-                "url", "jdbc:postgresql://h/db?user=u&password=hunter2&ssl=true"));
-
-        String text = config.toString();
-
-        assertFalse(text.contains("hunter2"));
-        assertTrue(text.contains("password=***&ssl=true"));
-    }
-
-    @Test
-    void toStringMasksTheUserInfoPasswordOfAUrl() {
-        ConnectionConfig config = connection("main",
-                map("driver", "pgsql", "url", "postgresql://u:hunter2@h/db"));
-
-        assertFalse(config.toString().contains("hunter2"));
-        assertTrue(config.toString().contains("postgresql://u:***@h/db"));
-    }
-
-    @Test
-    void maskHidesAPasswordThatContainsAnAtSignUpToTheLastAt() {
-        assertEquals("jdbc:postgresql://u:***@host:5432/db",
-                ConnectionConfig.mask("jdbc:postgresql://u:p@ss@host:5432/db"));
-    }
-
-    @Test
-    void maskKeepsHostAndQueryWhenThePasswordHasAnAtSign() {
-        assertEquals("jdbc:postgresql://u:***@host/db?email=a@b",
-                ConnectionConfig.mask("jdbc:postgresql://u:p@ss@host/db?email=a@b"));
-    }
-
-    @Test
-    void maskStillHidesAPlainUserInfoPassword() {
-        assertEquals("postgresql://u:***@h/db", ConnectionConfig.mask("postgresql://u:hunter2@h/db"));
-    }
-
-    @Test
-    void readSideToStringMasksAnAtSignPasswordInItsUrl() {
-        ReadSide side = connection("main", map("driver", "pgsql",
-                "read.url", "jdbc:postgresql://u:hun@ter2@replica/db")).read().orElseThrow();
-
-        assertFalse(side.toString().contains("hun@ter2"));
-        assertFalse(side.toString().contains("ter2"));
-        assertTrue(side.toString().contains("u:***@replica/db"));
+        assertFalse(text.contains("hunter"), text);
+        assertTrue(text.contains("password=***"), text);
+        assertTrue(text.contains("username=u"), text);
+        assertTrue(text.contains("postgresql://u:***@h/db"), text);
     }
 
     @Test
@@ -98,116 +58,6 @@ class SecretMaskingTest {
         assertTrue(text.contains("sslmode"), text);
         assertTrue(text.contains("ssl_password"), text);
         assertTrue(text.contains("apiToken"), text);
-    }
-
-    @Test
-    void aSecretPutInAnOptionNeverReachesToString() {
-        ConnectionConfig config = connection("main", map("driver", "x", "sslmode", "hunter2"));
-
-        assertFalse(config.toString().contains("hunter2"));
-        assertTrue(config.toString().contains("sslmode"));
-    }
-
-    @Test
-    void aTimeZoneErrorNeverHoldsTheValue() {
-        ConnectionConfig config = connection("main", map("driver", "x", "timezone", "hunter2/zone"));
-
-        DiwanDatabaseException failure = assertThrows(DiwanDatabaseException.class, config::timeZone);
-
-        assertNoValue(failure, "hunter2/zone");
-    }
-
-    @Test
-    void maskReturnsNullForNullAndKeepsPlainText() {
-        assertNull(ConnectionConfig.mask(null));
-        assertEquals("jdbc:sqlite:app.db", ConnectionConfig.mask("jdbc:sqlite:app.db"));
-    }
-
-    @Test
-    void maskHandlesEveryPasswordSpelling() {
-        assertEquals("a=1;pwd=***;b=2", ConnectionConfig.mask("a=1;pwd=hunter2;b=2"));
-        assertEquals("PASSWORD=***", ConnectionConfig.mask("PASSWORD=hunter2"));
-    }
-
-    @Test
-    void maskHidesEverySecretNamedParameter() {
-        for (String key : new String[] {"sslpassword", "ssl_key_password", "PGPASSWORD", "secret", "token"}) {
-            String masked = ConnectionConfig.mask("jdbc:x://h/db?" + key + "=abc&ssl=true");
-
-            assertFalse(masked.contains("abc"), masked);
-            assertEquals("jdbc:x://h/db?" + key + "=***&ssl=true", masked);
-        }
-    }
-
-    @Test
-    void maskKeepsAParameterThatIsNotASecretName() {
-        assertEquals("jdbc:x://h/db?user=bob", ConnectionConfig.mask("jdbc:x://h/db?user=bob"));
-    }
-
-    @Test
-    void maskHidesTheSecretPartOfAValueCutByAnAmpersand() {
-        String masked = ConnectionConfig.mask("jdbc:x://h/db?password=a&b");
-
-        assertFalse(masked.contains("=a"), masked);
-        assertEquals("jdbc:x://h/db?password=***&b", masked);
-    }
-
-    @Test
-    void maskHidesSemicolonSeparatedSecretNames() {
-        assertEquals("a=1;sslpassword=***;b=2", ConnectionConfig.mask("a=1;sslpassword=hunter2;b=2"));
-    }
-
-    @Test
-    void maskHidesAUserInfoPasswordThatHoldsSlashQuestionMarkAndHash() {
-        String masked = ConnectionConfig.mask("jdbc:postgresql://user:p/ss?w#rd@host/db");
-
-        assertFalse(masked.contains("p/ss"), masked);
-        assertFalse(masked.contains("w#rd"), masked);
-        assertEquals("jdbc:postgresql://user:***@host/db", masked);
-    }
-
-    @Test
-    void maskHandlesAVeryLongUserInfoPasswordWithoutFailing() {
-        String secret = "x".repeat(200_000);
-
-        String masked = ConnectionConfig.mask("jdbc:postgresql://user:" + secret + "@host/db");
-        String unclosed = ConnectionConfig.mask("jdbc:postgresql://user:" + secret);
-
-        assertEquals("jdbc:postgresql://user:***@host/db", masked);
-        assertTrue(unclosed.startsWith("jdbc:postgresql://user:"), "the text without @ stays as given");
-    }
-
-    @Test
-    void maskLeavesANormalUrlUnchanged() {
-        String url = "jdbc:postgresql://host:5432/db?ssl=true&applicationName=app";
-
-        assertEquals(url, ConnectionConfig.mask(url));
-    }
-
-    @Test
-    void databaseConfigToStringListsNamesOnly() {
-        DatabaseConfig config = connections("a",
-                Map.of("a", map("driver", "x", "password", "hunter2")));
-
-        assertFalse(config.toString().contains("hunter2"));
-        assertTrue(config.toString().contains("a"));
-    }
-
-    @Test
-    void managerErrorsNameConnectionsAndDriversButNeverTheirSettings() {
-        DatabaseConfig secret = connections("main", Map.of("main", map("driver", "ghost",
-                "password", "hunter2", "url", "jdbc:x://h?password=hunter2")));
-        DatabaseManager manager = DatabaseManager.builder()
-                .config(secret)
-                .connector(new FakeConnector("fake")).build();
-
-        DiwanDatabaseException driver = assertThrows(DiwanDatabaseException.class, manager::connection);
-        assertEquals(DiwanDatabaseErrorCode.NO_CONNECTOR_REGISTERED, driver.errorCode());
-        DiwanDatabaseException name = assertThrows(DiwanDatabaseException.class, () -> manager.connection("nope"));
-        assertEquals(DiwanDatabaseErrorCode.UNKNOWN_CONNECTION, name.errorCode());
-
-        assertFalse(driver.getMessage().contains("hunter2"));
-        assertFalse(name.getMessage().contains("hunter2"));
     }
 
     @ParameterizedTest
@@ -251,9 +101,107 @@ class SecretMaskingTest {
     }
 
     @Test
+    void maskReturnsNullForNull() {
+        assertNull(ConnectionConfig.mask(null));
+    }
+
+    @Test
+    void maskHandlesAVeryLongUserInfoPasswordWithoutFailing() {
+        String secret = "x".repeat(200_000);
+
+        String masked = ConnectionConfig.mask("jdbc:postgresql://user:" + secret + "@host/db");
+        String unclosed = ConnectionConfig.mask("jdbc:postgresql://user:" + secret);
+
+        assertEquals("jdbc:postgresql://user:***@host/db", masked);
+        assertTrue(unclosed.startsWith("jdbc:postgresql://user:"),
+                "the text without @ stays as given");
+    }
+
+    @Test
     void maskFinishesOnAUrlThatRepeatsItsSeparators() {
         String url = "jdbc:x://h/db?" + "@h/".repeat(50_000);
 
         assertTimeoutPreemptively(Duration.ofSeconds(10), () -> ConnectionConfig.mask(url));
+    }
+
+    @Test
+    void noConfigErrorHoldsAPasswordOrAUrlPassword() {
+        String key = DatabaseConfig.CONNECTIONS + ".main.";
+        String[][] breakages = {
+            {key + "port", "abc"}, {key + "port", "70000"}, {key + "read.port", "abc"},
+            {key + "strict_transactions", "maybe"}, {key + "read.foo", "1"},
+            {key + "read.url", ""}, {key + "driver", " "}, {key + "driver", null},
+            {key + "password.x", PASSWORD}, {key + "lock_wait", "abc"},
+            {key + "lock_wait", "0"}, {key + "timezone", "Mars/Olympus"},
+            {"database.default", "nope"}, {key + ".x", "1"}
+        };
+
+        for (String[] breakage : breakages) {
+            Map<String, String> values = secretValues();
+            if (breakage[0].endsWith("password.x")) {
+                values.remove(key + "password");
+            }
+            values.put(breakage[0], breakage[1]);
+
+            RuntimeException failure = assertThrows(
+                    RuntimeException.class, () -> readEverything(values), breakage[0]);
+
+            assertNoValue(failure, PASSWORD);
+            assertNoValue(failure, URL_PASSWORD);
+        }
+    }
+
+    private static void readEverything(Map<String, String> values) {
+        ConnectionConfig main = TestConfigs.config(values).connection("main").orElseThrow();
+        main.driver();
+        main.url();
+        main.password();
+        main.port();
+        main.strictTransactions();
+        main.lockWaitMillis();
+        main.timeZone();
+        main.readConfig().ifPresent(view -> {
+            view.url();
+            view.port();
+        });
+    }
+
+    @Test
+    void noStringFormHoldsAPasswordOrAUrlPassword() {
+        DatabaseConfig config = TestConfigs.config(secretValues());
+        ConnectionConfig main = config.connection("main").orElseThrow();
+        ConnectionConfig view = main.readConfig().orElseThrow();
+
+        String text = String.join(" ", config.toString(), main.toString(), view.toString());
+
+        assertFalse(text.contains(PASSWORD), "a string form holds the password");
+        assertFalse(text.contains(URL_PASSWORD), "a string form holds the URL password");
+    }
+
+    private static Map<String, String> secretValues() {
+        String key = DatabaseConfig.CONNECTIONS + ".main.";
+        String url = "jdbc:postgresql://u:" + URL_PASSWORD + "@h/db";
+        return map("database.default", "main", key + "driver", "pgsql",
+                key + "url", url, key + "password", PASSWORD,
+                key + "read.url", url, key + "read.password", PASSWORD);
+    }
+
+    @Test
+    void managerErrorsNameConnectionsAndDriversButNeverTheirSettings() {
+        DatabaseConfig secret = connections("main", Map.of("main", map("driver", "ghost",
+                "password", "hunter2", "url", "jdbc:x://h?password=hunter2")));
+        DatabaseManager manager = DatabaseManager.builder()
+                .config(secret)
+                .connector(new FakeConnector("fake")).build();
+
+        DiwanDatabaseException driver =
+                assertThrows(DiwanDatabaseException.class, manager::connection);
+        assertEquals(DiwanDatabaseErrorCode.NO_CONNECTOR_REGISTERED, driver.errorCode());
+        DiwanDatabaseException name = assertThrows(
+                DiwanDatabaseException.class, () -> manager.connection("nope"));
+        assertEquals(DiwanDatabaseErrorCode.UNKNOWN_CONNECTION, name.errorCode());
+
+        assertFalse(driver.getMessage().contains("hunter2"));
+        assertFalse(name.getMessage().contains("hunter2"));
     }
 }

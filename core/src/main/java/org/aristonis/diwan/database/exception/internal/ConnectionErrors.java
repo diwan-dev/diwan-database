@@ -2,7 +2,7 @@
 // desc: Builds the errors of the connection, transaction, cursor and session layers.
 // outline: unsupportedByDriver, transactionRequired, cursorClosed, cursorAlreadyOpen,
 //   cursorAlreadyIterated, dialectModuleMissing, dialectProviderFailed,
-//   dialectWithoutJdbcDriver
+//   dialectWithoutJdbcDriver, invalidConfig
 // --- about end ---
 package org.aristonis.diwan.database.exception.internal;
 
@@ -10,6 +10,7 @@ import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import org.aristonis.diwan.database.Internal;
+import org.aristonis.diwan.database.exception.DatabaseConfigException;
 import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
 import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 
@@ -657,5 +658,19 @@ public final class ConnectionErrors {
     public static DiwanDatabaseException dialectWithoutJdbcDriver(String message) {
         return DiwanDatabaseException.of(
                 DiwanDatabaseErrorCode.DIALECT_WITHOUT_JDBC_DRIVER, message, Collections.emptyMap());
+    }
+
+    /**
+     * Builds the error for a wrong setting of a connection, as {@code Config key [<key>] <reason>}.
+     *
+     * @param connection the connection name
+     * @param key the full config key
+     * @param reason what is wrong, never containing a config value
+     * @return the error, ready to throw
+     */
+    @Internal
+    public static DatabaseConfigException invalidConfig(
+            String connection, String key, String reason) {
+        return new DatabaseConfigException("Config key [" + key + "] " + reason, connection, key);
     }
 }

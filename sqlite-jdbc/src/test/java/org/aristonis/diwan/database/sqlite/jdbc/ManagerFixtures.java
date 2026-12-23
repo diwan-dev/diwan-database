@@ -4,9 +4,9 @@
 package org.aristonis.diwan.database.sqlite.jdbc;
 
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
-import org.aristonis.diwan.contracts.config.ConfigSource;
 import org.aristonis.diwan.database.fixtures.TestConfigs;
 import org.aristonis.diwan.database.manager.ConnectionConfig;
 import org.aristonis.diwan.database.manager.DatabaseConfig;
@@ -18,6 +18,12 @@ import org.aristonis.diwan.database.seeding.Seeder;
 
 /** Shared builders for the manager tests of this module. */
 final class ManagerFixtures {
+
+    private static final List<String> OPTIONS = List.of(
+            "driver", "url", "database", "username", "password", "prefix", "strict_transactions",
+            "thread_bound_transactions", "timezone", "foreign_keys", "busy_timeout", "lock_wait",
+            "transaction_mode");
+    private static final List<String> READ_OPTIONS = List.of("url", "database", "username", "password");
 
     private ManagerFixtures() {
     }
@@ -38,21 +44,20 @@ final class ManagerFixtures {
         return DatabaseManager.builder().config(config).connector(new SQLiteConnector()).build();
     }
 
-    /** Returns the option keys of a connection, relative to that connection, as its source holds them. */
+    /** Returns the options a SQLite connection sets, with the ones of its read side under read. */
     private static Map<String, String> optionsOf(ConnectionConfig connection) {
         Map<String, String> options = new LinkedHashMap<>();
-        copyUnder(connection.source(), DatabaseConfig.CONNECTIONS + "." + connection.name(), "", options);
-        return options;
-    }
-
-    /** Copies every value under a full key prefix, naming each key relative to the connection. */
-    private static void copyUnder(ConfigSource source, String prefix, String relative, Map<String, String> out) {
-        for (String child : source.keys(prefix)) {
-            String key = prefix + "." + child;
-            String name = relative.isEmpty() ? child : relative + "." + child;
-            source.get(key).ifPresent(value -> out.put(name, value));
-            copyUnder(source, key, name, out);
+        for (String option : OPTIONS) {
+            connection.option(option, String.class).ifPresent(value -> options.put(option, value));
         }
+        connection.readConfig().ifPresent(read -> {
+            for (String option : READ_OPTIONS) {
+                if (!read.key(option).equals(connection.key(option))) {
+                    options.put("read." + option, read.option(option, String.class).orElse(null));
+                }
+            }
+        });
+        return options;
     }
 
     /** Returns a migration that creates a {@code users} table with a name and an optional email. */

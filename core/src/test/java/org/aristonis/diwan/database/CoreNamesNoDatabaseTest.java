@@ -1,7 +1,7 @@
 // --- about start ---
 // desc: Tests that core main code imports no module package and names no database in a literal.
 // outline: noCoreFileImportsAModulePackage, noStringLiteralNamesADatabase,
-//   literalsSkipCommentsAndKeepSlashes, theHintFilesExist
+//   literalsSkipCommentsAndKeepSlashes, theExemptFilesExist
 // --- about end ---
 package org.aristonis.diwan.database;
 
@@ -38,6 +38,10 @@ class CoreNamesNoDatabaseTest {
     private static final List<String> HINT_FILES = List.of(
             "org/aristonis/diwan/database/jdbc/spi/JdbcDialects.java",
             "org/aristonis/diwan/database/jdbc/spi/SqlStates.java");
+    // The one config file of the package lists a connection per shipped database, with its keys and
+    // defaults. No core code reads those names, so a new database still needs no change in the logic.
+    private static final List<String> CONFIG_FILES = List.of(
+            "org/aristonis/diwan/database/config/DatabaseConfigFile.java");
 
     /** A string literal's text and the line it starts on. */
     private static final class Literal {
@@ -51,8 +55,8 @@ class CoreNamesNoDatabaseTest {
     }
 
     @Test
-    void theHintFilesExist() {
-        List<String> missing = HINT_FILES.stream().filter(h -> !Files.isRegularFile(MAIN.resolve(h)))
+    void theExemptFilesExist() {
+        List<String> missing = exemptFiles().filter(h -> !Files.isRegularFile(MAIN.resolve(h)))
                 .collect(Collectors.toList());
 
         assertEquals(List.of(), missing);
@@ -76,7 +80,7 @@ class CoreNamesNoDatabaseTest {
     void noStringLiteralNamesADatabase() throws IOException {
         List<String> offenders = new ArrayList<>();
         for (Path file : coreFiles()) {
-            if (HINT_FILES.stream().anyMatch(h -> file.toString().replace('\\', '/').endsWith(h))) {
+            if (exemptFiles().anyMatch(h -> file.toString().replace('\\', '/').endsWith(h))) {
                 continue;
             }
             String text = new String(Files.readAllBytes(file), StandardCharsets.UTF_8);
@@ -99,6 +103,10 @@ class CoreNamesNoDatabaseTest {
         List<String> found = literals(source).stream()
                 .map(l -> l.line + ":" + l.text).collect(Collectors.toList());
         assertEquals(List.of("4:jdbc:sqlite://x", "5:say \\\"pgsql\\\""), found);
+    }
+
+    private static Stream<String> exemptFiles() {
+        return Stream.concat(HINT_FILES.stream(), CONFIG_FILES.stream());
     }
 
     private static String label(Path file, int line) {

@@ -105,7 +105,6 @@ diwan.database.INVALID_TABLE_PREFIX USAGE -
 diwan.database.CONNECTION_NAME_REQUIRED USAGE -
 diwan.database.DRIVER_SOURCE_REQUIRED USAGE -
 diwan.database.INVALID_ATTEMPTS USAGE -
-diwan.database.MISSING_CONFIG_KEY CONFIG key
 diwan.database.INSTANT_NOT_REPRESENTABLE USAGE -
 diwan.database.INSTANT_DATA_UNREADABLE DATA -
 diwan.database.NON_FINITE_BINDING USAGE -
@@ -134,7 +133,6 @@ diwan.database.FOREIGN_KEY_NOT_FOUND USAGE table
 diwan.database.INDEX_NOT_FOUND USAGE table
 diwan.database.INVALID_TIMEOUT USAGE -
 diwan.database.ROW_VALUE_OUT_OF_RANGE DATA column,expectedType
-diwan.database.CONFIG_READ_FAILED ENVIRONMENT -
 diwan.database.DATABASE_FILE_FAILED ENVIRONMENT -
 diwan.database.DIALECT_MODULE_MISSING CONFIG database,artifact
 diwan.database.DIALECT_PROVIDER_FAILED CONFIG provider

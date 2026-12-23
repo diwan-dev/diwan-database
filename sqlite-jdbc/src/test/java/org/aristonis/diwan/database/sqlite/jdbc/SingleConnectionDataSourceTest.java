@@ -17,6 +17,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import org.junit.jupiter.api.Test;
 import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
 import org.aristonis.diwan.database.exception.DiwanDatabaseException;
@@ -118,6 +119,28 @@ class SingleConnectionDataSourceTest {
                 assertTrue(rows.next());
                 assertEquals(0, rows.getInt(1));
             }
+        }
+    }
+
+    @Test
+    void aSourceWithoutATimeoutMakesASecondSessionWaitForTheFirst() throws Exception {
+        ExecutorService pool = Executors.newSingleThreadExecutor();
+        try (SingleConnectionDataSource source =
+                new SingleConnectionDataSource("mem", DriverManager.getConnection(URL))) {
+            Connection held = source.getConnection();
+            Future<Boolean> second = pool.submit(() -> {
+                try (Connection next = source.getConnection()) {
+                    return !next.isClosed();
+                }
+            });
+
+            assertThrows(TimeoutException.class,
+                    () -> second.get(SHORT_TIMEOUT_MILLIS, TimeUnit.MILLISECONDS));
+            held.close();
+
+            assertTrue(second.get(WAIT_SECONDS, TimeUnit.SECONDS));
+        } finally {
+            pool.shutdownNow();
         }
     }
 

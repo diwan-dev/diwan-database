@@ -1,5 +1,6 @@
 // --- about start ---
 // desc: Test helper that counts what the manager asks of a connector and runs no SQL.
+// outline: beforeConnect, connectionFactory, withLock, connects, closed, sources, lastConfig
 // --- about end ---
 package org.aristonis.diwan.database.manager;
 
@@ -11,6 +12,7 @@ import java.util.function.Consumer;
 import java.util.function.Function;
 import javax.sql.DataSource;
 import org.aristonis.diwan.database.Connection;
+import org.aristonis.diwan.database.ConnectionBuilder;
 import org.aristonis.diwan.database.query.Processor;
 import org.aristonis.diwan.database.query.QueryFactory;
 import org.aristonis.diwan.database.query.QueryGrammar;
@@ -129,10 +131,12 @@ public final class FakeConnector implements Connector {
     }
 
     private static Connection plainConnection(ConnectionConfig config) {
-        return Connection.builder()
+        ConnectionBuilder builder = Connection.builder()
                 .name(config.name())
-                .tablePrefix(config.prefix())
-                .dataSource(new CountingDataSource())
-                .build();
+                .dataSource(new CountingDataSource());
+        config.prefix().ifPresent(builder::tablePrefix);
+        config.strictTransactions().ifPresent(builder::strictTransactions);
+        config.threadBoundTransactions().ifPresent(builder::threadBoundTransactions);
+        return builder.build();
     }
 }

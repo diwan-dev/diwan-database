@@ -1,10 +1,10 @@
 // --- about start ---
-// desc: Tests that the manager builds, reuses, purges and reports connections as configured.
+// desc: Tests that the manager builds, reuses, purges and reports connections as configured, and
+//   checks the settings before it asks for a data source.
 // --- about end ---
 package org.aristonis.diwan.database.manager;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertSame;
@@ -13,6 +13,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Optional;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.aristonis.diwan.database.Connection;
 import org.aristonis.diwan.database.exception.DatabaseConfigException;
@@ -54,7 +55,7 @@ class DatabaseManagerTest {
     }
 
     @Test
-    void connectorReceivesThreadBindingOnWhenTheKeyIsAbsent() {
+    void connectorReceivesNoThreadBindingWhenTheKeyIsAbsent() {
         FakeConnector connector = new FakeConnector("fake");
         DatabaseManager manager = DatabaseManager.builder()
                 .config(configFrom(Map.of("database.connections.main.driver", "fake")))
@@ -62,7 +63,7 @@ class DatabaseManagerTest {
 
         manager.connection();
 
-        assertTrue(connector.lastConfig().threadBoundTransactions());
+        assertEquals(Optional.empty(), connector.lastConfig().threadBoundTransactions());
     }
 
     @Test
@@ -75,7 +76,7 @@ class DatabaseManagerTest {
 
         manager.connection();
 
-        assertFalse(connector.lastConfig().threadBoundTransactions());
+        assertEquals(Optional.of(false), connector.lastConfig().threadBoundTransactions());
     }
 
     @Test
@@ -196,6 +197,29 @@ class DatabaseManagerTest {
         assertSame(source, connector.sources().get(0));
         manager.purge("main");
         assertEquals(1, source.closes());
+    }
+
+    @Test
+    void aBadTimeZoneOrLockWaitFailsBeforeTheDataSourceSupplierIsAsked() {
+        for (Map.Entry<String, String> bad
+                : Map.of("timezone", "Nowhere/Town", "lock_wait", "0").entrySet()) {
+            AtomicInteger supplied = new AtomicInteger();
+            String key = "database.connections.main." + bad.getKey();
+            DatabaseManager manager = DatabaseManager.builder()
+                    .config(configFrom(Map.of(
+                            "database.connections.main.driver", "fake", key, bad.getValue())))
+                    .connector(new FakeConnector("fake"))
+                    .dataSource("main", () -> {
+                        supplied.incrementAndGet();
+                        return new CountingDataSource();
+                    }).build();
+
+            DatabaseConfigException failure =
+                    assertThrows(DatabaseConfigException.class, manager::connection);
+
+            assertEquals(Optional.of(key), failure.key());
+            assertEquals(0, supplied.get());
+        }
     }
 
     @Test

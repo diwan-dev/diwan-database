@@ -45,13 +45,25 @@ import javax.sql.DataSource;
  */
 final class SingleConnectionDataSource implements DataSource, AutoCloseable {
 
+    private static final long DEFAULT_TIMEOUT_MILLIS = 30_000L;
+
     private final String name;
     private final Connection real;
     private final long timeoutMillis;
     private final Semaphore permit = new Semaphore(1, true);
 
     /**
-     * Wraps an open connection.
+     * Wraps an open connection whose sessions wait up to 30000 milliseconds for it.
+     *
+     * @param name the connection name, used in the busy message
+     * @param real the open connection, owned by this data source from now on
+     */
+    SingleConnectionDataSource(String name, Connection real) {
+        this(name, real, DEFAULT_TIMEOUT_MILLIS);
+    }
+
+    /**
+     * Wraps an open connection with a set wait.
      *
      * @param name the connection name, used in the busy message
      * @param real the open connection, owned by this data source from now on

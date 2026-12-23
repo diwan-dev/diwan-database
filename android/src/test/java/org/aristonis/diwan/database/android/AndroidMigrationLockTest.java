@@ -12,11 +12,14 @@ import static org.junit.Assert.assertTrue;
 import android.database.sqlite.SQLiteDatabase;
 import android.database.sqlite.SQLiteOpenHelper;
 import java.io.File;
+import java.util.Optional;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 import org.aristonis.diwan.contracts.config.DiwanContractsConfigException;
 import org.aristonis.diwan.database.Connection;
+import org.aristonis.diwan.database.exception.DatabaseConfigException;
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
 import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.aristonis.diwan.database.fixtures.TestConfigs;
 import org.aristonis.diwan.database.manager.ConnectionConfig;
@@ -120,6 +123,85 @@ public class AndroidMigrationLockTest {
         again.release();
 
         helper.close();
+    }
+
+    // Runs acquire() aside, so a wait that is far too long fails the test instead of stalling it.
+    private static Thread acquiring(
+            MigrationLock lock, AtomicReference<RuntimeException> failure) {
+        Thread thread = new Thread(() -> {
+            try {
+                lock.acquire();
+                lock.release();
+            } catch (RuntimeException e) {
+                failure.set(e);
+            }
+        });
+        thread.setDaemon(true);
+        thread.start();
+        return thread;
+    }
+
+    private static FileMigrationLock holder(SQLiteOpenHelper helper) {
+        File database = new File(helper.getReadableDatabase().getPath());
+        FileMigrationLock holder = new FileMigrationLock(() -> database);
+        holder.acquire();
+        return holder;
+    }
+
+    @Test
+    public void withoutLockWaitTheLockKeepsItsOwnWait() throws InterruptedException {
+        SQLiteOpenHelper helper = helper(DATABASE_NAME);
+        MigrationLock lock = connector(helper).lock(config(null), null).get();
+        FileMigrationLock holder = holder(helper);
+        AtomicReference<RuntimeException> failure = new AtomicReference<>();
+
+        Thread waiter = acquiring(lock, failure);
+        waiter.join(1_000);
+        boolean isStillWaiting = waiter.isAlive();
+        holder.release();
+        waiter.join(10_000);
+
+        assertTrue("still waiting while the file is held", isStillWaiting);
+        assertFalse("took the lock once it was free", waiter.isAlive());
+        assertEquals(null, failure.get());
+        helper.close();
+    }
+
+    @Test
+    public void lockWaitIsTheLockWaitInMilliseconds() throws InterruptedException {
+        SQLiteOpenHelper helper = helper(DATABASE_NAME);
+        MigrationLock lock = connector(helper).lock(config("100"), null).get();
+        FileMigrationLock holder = holder(helper);
+        AtomicReference<RuntimeException> failure = new AtomicReference<>();
+
+        Thread waiter = acquiring(lock, failure);
+        waiter.join(10_000);
+        boolean isStillWaiting = waiter.isAlive();
+        holder.release();
+
+        assertFalse("gave up after 100 milliseconds", isStillWaiting);
+        assertEquals(DiwanDatabaseErrorCode.MIGRATION_LOCK_TIMEOUT,
+                ((DiwanDatabaseException) failure.get()).errorCode());
+        helper.close();
+    }
+
+    @Test
+    public void lockWaitOutOfRangeNamesTheFullKeyButNotTheValue() {
+        AndroidConnector connector = connector(helper(DATABASE_NAME));
+        ConnectionConfig config = config("-7777");
+        String key = "database.connections.app.lock_wait";
+
+        DatabaseConfigException fromConnect =
+                assertThrows(DatabaseConfigException.class, () -> connector.connect(config, null));
+        DatabaseConfigException fromLock =
+                assertThrows(DatabaseConfigException.class, () -> connector.lock(config, null));
+
+        for (DatabaseConfigException e : new DatabaseConfigException[] {fromConnect, fromLock}) {
+            assertEquals(Optional.of(key), e.key());
+            assertTrue(e.getMessage(), e.getMessage().startsWith(
+                "diwan.database.INVALID_CONFIG: Config key [" + key + "] "));
+            TestConfigs.assertNoValue(e, "-7777");
+        }
     }
 
     @Test

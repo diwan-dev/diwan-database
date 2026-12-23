@@ -2,63 +2,50 @@
 
 `DatabaseManager` builds named connections from configuration the first time they are used. It
 hands out the `Connection`, the `QueryFactory`, the `Schema` and a `Migrator.Builder` for each
-name, and runs seeders (see [seeders](seeders.md)). Configuration is read through the contracts
-`ConfigSource`, so one code path serves a server, a desktop app, a test and Android.
+name, and runs seeders (see [seeders](seeders.md)). The keys and defaults come from one config file
+class, and values through the contracts `ConfigSource`, so one code path serves a server, a desktop
+app, a test and Android.
 
 ## Start here
 
-The package has one entry for configuration: `DatabaseConfig.from(ConfigSource)`, where
-`ConfigSource` is `org.aristonis.diwan.contracts.config.ConfigSource`. The package ships no source,
-reads no file and no environment variable, replaces no `${VAR}` and has no config builder. Ready
-sources belong to the diwan-config package; you can also write your own source, which only has to
-follow the `ConfigSource` rules.
+There are two ways to give the database its config. `ConfigFile` and `ConfigSource` are the types
+of `org.aristonis.diwan.contracts.config`.
 
-The keys a source holds:
+- With this library alone: `DatabaseConfig.from(ConfigFile, ConfigSource)`, described below.
+- With all the application's config in one repository:
+  [`DatabaseConfig.from(ConfigSource)`](#one-config-repository).
 
-```properties
-database.default=main
-database.connections.main.driver=pgsql
-database.connections.main.host=db.internal
-database.connections.main.database=shop
-database.connections.main.username=shop
-database.connections.main.password=...
-database.connections.main.sslmode=require
-database.connections.cache.driver=sqlite
-database.connections.cache.database=/var/lib/shop/cache.db
-```
+- The file is `org.aristonis.diwan.database.config.DatabaseConfigFile`. It is the one place for
+  every key and default, under the top key `database`.
+- The source gives the environment names the file reads, such as `DB_DATABASE`. The package ships
+  no source and reads no process environment by itself. Ready sources belong to the diwan-config
+  package; you can also write your own, which only has to follow the `ConfigSource` rules.
 
 ```java
-ConfigSource source = ...;   // from diwan-config, or your own
+ConfigSource env = ...;   // from diwan-config, or your own; holds DB_CONNECTION, DB_DATABASE, ...
 
 DatabaseManager db = DatabaseManager.builder()
-        .config(DatabaseConfig.from(source))
+        .config(DatabaseConfig.from(new DatabaseConfigFile(), env))
         .connector(new PostgresConnector(), new SQLiteConnector())
         .build();
 
-QueryFactory shop = db.query();              // the default connection, built now
-Schema cache = db.schema("cache");           // built on first use
+QueryFactory main = db.query();              // the default connection, built now
+Schema server = db.schema("pgsql");          // built on first use
 ```
 
-In a test, give the same keys from a map-backed source and an in-memory database:
+The key of a connection in the list is its name, and `driver` is a field inside it. The shipped
+file has `sqlite`, `pgsql` and `android`, and `DB_CONNECTION` picks the default one. With an empty
+source the default is `sqlite`, and its first use fails with
+`Config key [database.connections.sqlite.database] must name a database path or :memory:`.
 
-```java
-ConfigSource source = ...;   // holds database.default=test,
-                             // database.connections.test.driver=sqlite,
-                             // database.connections.test.database=:memory:
+In a test, give `DB_CONNECTION=sqlite` and `DB_DATABASE=:memory:` from a map-backed source.
 
-try (DatabaseManager db = DatabaseManager.builder()
-        .config(DatabaseConfig.from(source)).connector(new SQLiteConnector()).build()) {
-    // db.query(), db.schema(), Migrator.of(db, "test") ...
-}
-```
-
-On Android there is no file and no JDBC. The source holds `database.default=app` and
-`database.connections.app.driver=android`; register the Android connector, which takes the query
-and schema grammars explicitly:
+On Android there is no file and no JDBC. Give `DB_CONNECTION=android` and register the Android
+connector, which takes the query and schema grammars explicitly:
 
 ```java
 DatabaseManager db = DatabaseManager.builder()
-        .config(DatabaseConfig.from(source))
+        .config(DatabaseConfig.from(new DatabaseConfigFile(), env))
         .connector(AndroidConnector.of(() -> helper, SQLiteQuery::of, SQLiteSchema::of))
         .build();
 ```
@@ -66,80 +53,158 @@ DatabaseManager db = DatabaseManager.builder()
 `helper` is your `SQLiteOpenHelper`. It decides where the database lives, so `url`, `host` and
 `database` are ignored. The first connection should be built off the main thread.
 
-## Reading the source
+## One config repository
 
-`from(source)` reads `keys("database.connections")`, then the keys of each connection, then each
-value. Each key is read with one contracts getter exactly as written: nothing is trimmed, no
-case is changed and no extra form is accepted. A missing key and a key stored as null both mean
-"not set", so the default applies. An empty string is a value and goes to the getter as written.
-Connection and option names contain no dot, because a key is walked one segment at a time.
+An application that uses the diwan-config package can keep the config of every package in one
+`MapConfigRepository`:
 
-The source must not change while `from` runs, because `keys` and `get` are separate reads. Its
-`toString` should list key names only; the configuration keeps the same rule: `ConnectionConfig`
-shows option names only, never values.
+```java
+ConfigSource env = ...;   // answers DB_CONNECTION, DB_DATABASE, ...
+MapConfigRepository config = MapConfigRepository.of(env,
+        new DatabaseConfigFile());   // and the config files of other packages
+
+DatabaseConfig database = DatabaseConfig.from(config);
+```
+
+`from(config)` reads the values under `database`, changes made with `config.set(...)` before the
+call included. It takes a snapshot, so a later change of the repository does not reach a running
+database. A connection value is checked at the same moment and with the same errors as with the
+file. The names and value types were checked by the repository when it was built. A file whose key
+is not `database` is not found, and `from` fails with `CONFIG_KEY_MISSING` for `database.default`.
+
+Do not mix the two ways. `from(new DatabaseConfigFile(), config)` asks the repository for `DB_`
+names, so its `database` values are ignored. `from(env)` fails with `CONFIG_KEY_MISSING` for
+`database.default`.
+
+`DatabaseConfigFile` is the definition, every key with its default. `DatabaseConfig` is the loaded
+result that the manager works with.
+
+## Changing the file
+
+To change a key or a default, to name connections differently, or to use two connections of one
+driver, copy `DatabaseConfigFile` into the application's own config package, edit the copy and pass
+it to `from`. There is no extending and no merge. A key left out of a copy leaves the choice to the
+connection object or the database driver.
+
+A copy without `foreign_keys` runs SQLite with foreign keys off.
+
+## Shipped keys
+
+The file reads each environment name as text. `not set` means the key holds nothing.
+
+| Key | Environment name | Default | Connections |
+|---|---|---|---|
+| `default` | `DB_CONNECTION` | `sqlite` | |
+| `url` | `DB_URL` | not set | `sqlite`, `pgsql` |
+| `host` | `DB_HOST` | `127.0.0.1` | `pgsql` |
+| `port` | `DB_PORT` | `5432` | `pgsql` |
+| `database` | `DB_DATABASE` | not set | `sqlite`, `pgsql` |
+| `username`, `password` | `DB_USERNAME`, `DB_PASSWORD` | not set | `pgsql` |
+| `foreign_keys` | `DB_FOREIGN_KEYS` | `true` | `sqlite` |
+| `lock_wait` | `DB_LOCK_WAIT` | not set | all three |
+| `sslmode` | `DB_SSLMODE` | not set | `pgsql` |
+| `timezone` | `DB_TIMEZONE` | not set | all three |
+| `prefix` | none | empty | all three |
+| `strict_transactions`, `thread_bound_transactions` | none | `true` | all three |
+| `migration_lock` | none | `diwan-migrations` | `pgsql` |
+| `busy_timeout` | none | not set | `sqlite` |
+| `transaction_mode` | none | not set | `sqlite`, `android` |
+| `search_path`, `schema` | none | not set | `pgsql` |
+| `read.url`, `read.database` | none | not set | `sqlite` |
+| `read.url`, `read.host`, `read.port`, `read.database`, `read.username`, `read.password` | none | not set | `pgsql` |
+
+`DB_URL`, `DB_DATABASE`, `DB_LOCK_WAIT` and `DB_TIMEZONE` are shared by the shipped connections.
+`DB_URL` therefore needs the matching `DB_CONNECTION`.
+
+## When values are read and checked
+
+`from` calls the file once and copies its values, so a later change of the environment is not seen.
+It checks only that the file's key is `database`, that the map holds only allowed keys and value
+types, and that `default` is set and names a connection.
+
+A value inside a connection is checked when it is read, and the connector reads it when the
+connection is opened. `DatabaseConfig.connection(name)` reads nothing and does not throw for a
+wrong value. A setting the connector does not read is not checked: a bad `port` on `sqlite`, or a
+bad `host` on `pgsql` when `url` is set. So a bad `DB_PORT` never stops an application that uses
+only `sqlite`. With a supplied data source, `timezone` and `lock_wait` are always checked first.
+A failure is not kept: the next use checks again.
+
+A missing key, a `null` value and an empty list or group all mean not set. Values are used exactly as written: nothing is
+trimmed, no case is changed and no `${VAR}` is replaced. An empty text is a value:
+
+- `DB_PORT=`, `DB_LOCK_WAIT=`, `DB_FOREIGN_KEYS=` and `DB_TIMEZONE=` are refused when the
+  connection is used.
+- `DB_PASSWORD=` is an empty password, and `DB_PASSWORD=null` is the password `null`.
+- An empty `url` is refused, so remove the line instead.
+- A SQLite path with a trailing space names a file with that space. `:memory: ` with a trailing
+  space is a file, not memory.
 
 ## Keys
 
-All keys start with `database.`. `database.default` names the default connection; it is required
-and must be configured. A connection is `database.connections.<name>.<key>`.
+All keys start with `database.`. A connection is `database.connections.<name>.<key>`, and a name
+holds no dot.
 
-| Key | Getter | Accepted values | Unit | Default |
-|---|---|---|---|---|
-| `driver` | `getString` | a registered driver name (`sqlite`, `pgsql`, `android`), not blank | none | required |
-| `url` | `getString` | a complete JDBC URL, used instead of `host`, `port` and `database` | none | none |
-| `host`, `database`, `username`, `password`, `prefix` | `getString` | any text, kept as written (`database` is a file path or `:memory:` for `sqlite`) | none | none; `prefix` is empty |
-| `port` | `getInt` | a whole number, 1 to 65535, no plus sign, no space | none | the driver's own (`pgsql` uses 5432) |
-| `strict_transactions` | `getBoolean` | `true` or `false`, any ASCII case | none | `true` |
-| `thread_bound_transactions` | `getBoolean` | `true` or `false`, any ASCII case | none | `true` |
-| `foreign_keys` (`sqlite`) | `getBoolean` | `true` or `false`, any ASCII case | none | on; also added to a `url` unless it sets it |
-| `transaction_mode` (`sqlite`) | `getEnum` | `deferred`, `immediate`, `exclusive`, any ASCII case | none | the driver's own |
-| `lock_wait` | `getLong` | a whole number above 0 and at most 2147483647 | milliseconds (`5000` is five seconds) | none |
-| `busy_timeout` (`sqlite`) | `getLong` | a whole number, 0 or more | milliseconds | 30000 |
-| `timezone` | `getString`, then a zone check | a zone id, a short id or a whole-minute offset, as written | none | none |
-| `sslmode` (`pgsql`) | `getString` | any text; added to the URL as `sslmode` | none | none |
-| `search_path` or `schema` (`pgsql`) | `getString` | any text; added to the URL as `currentSchema` | none | none |
-| any other name | `getString` | any text, kept as a string option and given to the connector | none | none |
+| Key | Accepted values | Unit | When not set |
+|---|---|---|---|
+| `driver` | a registered driver name (`sqlite`, `pgsql`, `android`), not blank | none | required |
+| `url` | a complete JDBC URL, not empty, used instead of `host`, `port` and `database`; for `sqlite` it must start with `jdbc:sqlite:` in any letter case, unless a data source is supplied | none | none |
+| `host`, `database`, `username`, `password`, `prefix` | text (`database` is a file path or `:memory:` for `sqlite`) | none | none; the `prefix` is empty |
+| `port` | a whole number, 1 to 65535, no plus sign, no space | none | the URL holds no port, so the PostgreSQL driver uses 5432 |
+| `strict_transactions`, `thread_bound_transactions` | `true` or `false`, any ASCII case | none | on |
+| `foreign_keys` (`sqlite`) | `true` or `false`, any ASCII case; `0`, `1`, `yes` and `on` are refused | none | nothing is passed, and SQLite runs with foreign keys off |
+| `transaction_mode` (`sqlite`, `android`) | `deferred`, `immediate`, `exclusive`, any ASCII case; Android refuses `deferred` | none | the driver's own (`exclusive` on Android) |
+| `lock_wait` | a whole number from 1 to 2147483647 | milliseconds (`5000` is five seconds) | the driver's own wait |
+| `busy_timeout` (`sqlite`) | a whole number from 0 to 2147483647 | milliseconds | the driver's own wait; 30000 for an in-memory database |
+| `timezone` | a zone id, a short id or a whole-minute offset | none | none |
+| `sslmode` (`pgsql`) | text, added to the URL as `sslmode` | none | none |
+| `search_path` or `schema` (`pgsql`) | text, one schema or several such as `tenant,public`, never a list; added to the URL as `currentSchema` | none | none |
+| `migration_lock` (`pgsql`) | text, not blank | none | the lock's own name |
+
+A parameter that the `url` already holds wins over `foreign_keys`, `transaction_mode`,
+`busy_timeout`, `sslmode` and the schema keys.
 
 `strict_transactions` matters when `thread_bound_transactions` is `false`. With
 `thread_bound_transactions` `true`, a root transaction binds its thread, so root calls from that
 thread join it.
 
 Read-side keys sit under `database.connections.<name>.read.`: `host`, `port`, `database`,
-`username`, `password` and `url` only. Strings use `getString`, and `port` uses `getInt` with the
-same range.
+`username`, `password` and `url` only, with the same rules as the keys above.
 
 ### Errors
 
-A value of the wrong form is refused by the contracts getter with the contracts
-`DiwanContractsConfigException` (code `CONFIG_VALUE_INVALID`). It names the full key, never the
-value. It passes through `from` and the connect call as thrown: it is not caught, not wrapped, and
-it is not a `DiwanDatabaseException`. This covers a `port` that is not a whole number, a boolean
-that is not `true` or `false`, a `transaction_mode` outside the enum, a `lock_wait` or
-`busy_timeout` that is not a whole number, and a typed key stored as an empty string.
+Every message starts with its error code. Most config messages then read
+`Config key [<full key>] ...`; an unknown default connection and a wrong file key do not.
+`DatabaseConfigException.key()` is the full key for every refused config value.
+No error shows a value, except that a connection name or a driver name may be named.
 
-Rules that the contracts do not know stay `DatabaseConfigException` (a `DiwanDatabaseException`,
-code `INVALID_CONFIG`). It names the connection and the key, never the value, so a mistyped secret
-stays out of logs:
+| Problem | Error | When |
+|---|---|---|
+| `database.default` or `driver` is missing or null, or the connection is a plain value | contracts `CONFIG_KEY_MISSING` | `default` in `from`; `driver` at first use |
+| a value of the wrong form (`port` `abc`, `foreign_keys` `0`), or a list or group that is not empty where a setting takes one value | contracts `CONFIG_VALUE_INVALID` | when read |
+| the file's key is not `database`, or `default` names no connection | `DatabaseConfigException` (`INVALID_CONFIG`) | in `from` |
+| a blank `driver`, an empty `url`, an unknown read-side key, a port out of range, a `read` that is a value and not a group | `DatabaseConfigException` | when read |
+| `lock_wait` or `busy_timeout` out of range, both set and different, a `timezone` that names no zone, no database path, no host, a SQLite `url` of another driver | `DatabaseConfigException` | when the connection is built |
 
-- `database.default` is missing, or names a connection that is not configured.
-- a connection has no `driver`.
-- `port` is outside 1 to 65535 (also on the read side).
-- `lock_wait` is not above 0, or is above 2147483647.
-- `busy_timeout` is negative.
-- `lock_wait` and `busy_timeout` are both set and differ.
-- `timezone` fails the zone check; a value with a space around it fails.
-- the `read` group has its own value, or holds a key that is not one of the six.
-- `transaction_mode=deferred` on Android, which does not support it.
+The contracts errors are `DiwanContractsConfigException`, which is not a `DiwanDatabaseException`.
+They pass through as thrown. `DatabaseConfigException.key()` is the full key, for example
+`database.connections.pgsql.port`. A refused read-side value names `read.<option>`; a value the
+read side inherits names the connection's own option.
 
 ### Driver options
 
-A connector reads its options from the source, not from a copy: `ConnectionConfig.source()` holds
-the source, and the connector reads the full key, built from `DatabaseConfig.CONNECTIONS`, the
-connection name and the option name, for example
-`config.source().getString(DatabaseConfig.CONNECTIONS + "." + config.name() + ".sslmode")`.
-Options are therefore read and checked when the connection is built, not when `from` runs: a bad
-`foreign_keys` or `busy_timeout` fails at connect. The source must not change between `from` and
-the connect call. `ConnectionConfig.toString` lists option names only.
+A connector reads one option with `ConnectionConfig.option(name, type)`. It returns empty when the
+option is not set, and refuses a list or group, or a value it cannot convert, with
+`CONFIG_VALUE_INVALID` and the full key. The type is one `ConfigSource.get` converts to.
+`ConnectionConfig.key(name)` gives the full key for a message:
+
+```java
+config.option("pool_size", Integer.class)
+```
+
+In the config of `readConfig()`, `option` and `key` use the `read` group's value and key for a
+setting it sets. `prefix()` is an `Optional<String>`, and `strictTransactions()` and
+`threadBoundTransactions()` are `Optional<Boolean>`: pass them on only when present.
+`ConnectionConfig.toString` masks secrets and lists option names only.
 
 ## Using connections
 
@@ -155,8 +220,8 @@ the connect call. `ConnectionConfig.toString` lists option names only.
 | run a block against another connection | `usingConnection(name, work)` |
 | seed the database | `Seeding.run(manager, supplier)`, `Seeding.run(manager, supplier, options)` |
 
-An unknown connection name, or a driver with no registered connector, throws
-`IllegalArgumentException` that lists the known names.
+An unknown connection name throws `UNKNOWN_CONNECTION`, and a driver with no registered connector
+throws `NO_CONNECTOR_REGISTERED`; both list the known names.
 
 ### Connection lifecycle
 
@@ -166,7 +231,7 @@ An unknown connection name, or a driver with no registered connector, throws
   data source that is `AutoCloseable`. The configuration stays. The next call builds a new one.
 - `reconnect(name)` purges, then builds and returns a new `Connection`.
 - `close()` retires every connection. It is idempotent. Afterwards every call throws
-  `IllegalStateException`. Use the manager in try-with-resources in a test.
+  `MANAGER_CLOSED`. Use the manager in try-with-resources in a test.
 - A session that is running when its connection is purged, disconnected or closed can fail with the
   driver's own error. Do not purge a connection that is busy.
 - An in-memory SQLite database lives until the connection is purged or the manager is closed.
@@ -248,7 +313,7 @@ Both can be repeated and run in registration order. A null listener is refused w
   reaches the caller that asked for the connection, and the name stays usable: the next call builds
   again and fires the listeners again. A close that fails too is added as suppressed.
 - **Re-entry.** A listener that asks the manager for the connection being built, on the building
-  thread, gets `IllegalStateException` naming the connection. Use the connection in the event
+  thread, gets `CONNECTION_REQUESTED_WHILE_BUILDING` naming the connection. Use the connection in the event
   instead. Asking for another name works, but a listener should not call the manager at all: two
   connections whose listeners ask for each other on different threads can deadlock.
 - **Cost.** The listener runs while the connection is being built, so keep it short. Threads that
@@ -287,14 +352,15 @@ ConnectionResolver.setDefault(resolver);
 A model that names a connection with `connectionName()` resolves it through the manager, so the
 connection is built the first time a model uses it. A model that names none gets the manager's
 default, including a `usingConnection` override on the current thread. The resolver holds no state
-of its own: `register` and `setDefaultConnection` on it throw `UnsupportedOperationException`.
+of its own: `register` and `setDefaultConnection` on it throw a `DiwanDatabaseException`.
 Change the manager instead.
 
 ## Design choices
 
 | Area | Here | Reason |
 |---|---|---|
-| Configuration source | the contracts `ConfigSource`, read by typed getters; the package ships no source | one contract for every package; values are used as written |
+| Configuration | one config file class, `DatabaseConfigFile`, over the contracts `ConfigSource`; the package ships no source | one place for keys and defaults; values are used as written |
+| Config checking | each connection at its first use | a bad value does not stop an application that does not use that connection |
 | Driver lookup | connectors registered explicitly | R8 and no reflection |
 | Connection built | `connectionEstablished` on a `ManagerListener`, fired before the connection is published | no dispatcher; one place to attach listeners |
 | `usingConnection` | changes the default for the calling thread | concurrent servers |
@@ -309,6 +375,7 @@ Change the manager instead.
 - A `db:seed` console command.
 - YAML, JSON or XML config files.
 - Per-environment sections in a config file. Use a source that layers files and the environment.
+- Merging a copied config file with the shipped one.
 - `connectUsing` with a name made up at run time.
 - MySQL and SQL Server connectors.
 

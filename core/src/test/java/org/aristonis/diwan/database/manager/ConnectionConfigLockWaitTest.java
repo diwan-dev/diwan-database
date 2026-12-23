@@ -10,9 +10,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import java.util.Collections;
 import java.util.OptionalLong;
-import java.util.TreeSet;
 import org.aristonis.diwan.contracts.config.DiwanContractsConfigException;
 import org.aristonis.diwan.database.exception.DatabaseConfigException;
 import org.aristonis.diwan.database.fixtures.TestConfigs;
@@ -56,7 +54,7 @@ class ConnectionConfigLockWaitTest {
         DatabaseConfigException failure =
                 assertThrows(DatabaseConfigException.class, config::lockWaitMillis);
 
-        assertEquals("lock_wait", failure.key().orElse(null));
+        assertEquals(LOCK_WAIT_KEY, failure.key().orElse(null));
         assertEquals("main", failure.connection().orElse(null));
         assertTrue(failure.getMessage().contains("main"), failure.getMessage());
         assertTrue(failure.getMessage().contains("lock_wait"), failure.getMessage());
@@ -68,7 +66,7 @@ class ConnectionConfigLockWaitTest {
 
     @ParameterizedTest
     @ValueSource(strings = {"5s", "500ms", "PT5S", "250\n", "250\r\n", "\t250", " 250",
-        "12345678901234567890"})
+        "250 ", "", "12345678901234567890"})
     void refusesTextThatIsNotAWholeNumberWithContractsError(String value) {
         ConnectionConfig config = withLockWait(value);
 
@@ -76,7 +74,9 @@ class ConnectionConfigLockWaitTest {
                 assertThrows(DiwanContractsConfigException.class, config::lockWaitMillis);
 
         assertEquals(LOCK_WAIT_KEY, failure.context().get("key"));
-        TestConfigs.assertNoValue(failure, value);
+        if (!value.isEmpty()) {
+            TestConfigs.assertNoValue(failure, value);
+        }
     }
 
     @Test
@@ -96,24 +96,5 @@ class ConnectionConfigLockWaitTest {
         OptionalLong wait = config.lockWaitMillis();
 
         assertFalse(wait.isPresent());
-    }
-
-    @Test
-    void refusesBuildWithoutSource() {
-        ConnectionConfig.Builder builder = ConnectionConfig.builder("main").driver("sqlite")
-                .optionNames(new TreeSet<>(Collections.singleton("lock_wait")));
-
-        assertThrows(NullPointerException.class, builder::build);
-    }
-
-    @Test
-    void readConfigReadsOptionsOfTheSameConnectionNotUnderRead() {
-        ConnectionConfig config = TestConfigs.connection("main", TestConfigs.map(
-                "driver", "sqlite", "lock_wait", "250", "read.host", "replica"));
-
-        ConnectionConfig read = config.readConfig().orElseThrow(AssertionError::new);
-
-        assertEquals("main", read.name());
-        assertEquals(250L, read.lockWaitMillis().getAsLong());
     }
 }

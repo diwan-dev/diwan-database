@@ -8,18 +8,25 @@ calling the same connection.
 
 Under a connection, `database.connections.<name>.read.<key>` overrides the base value for the read
 side. Allowed keys: `host`, `port`, `database`, `username`, `password`, `url`. Any other key fails
-with `DatabaseConfigException` naming the connection and the key.
+with `DatabaseConfigException` naming the full key. A read side whose keys are all missing or null
+means no read side.
+
+`DatabaseConfigFile` lists these keys as not set: `read.url` and `read.database` for `sqlite`, and
+all six for `pgsql`. No environment name fills them, so copy the class and set them in the copy.
+An empty `read.url` is refused.
+
+The read side is checked when the connector reads it, as the connection is opened. A refused value
+that the read side set names `read.<key>`; an inherited one names the connection's own key.
 
 The read side is the base config with the read values laid over it. The base `url` is kept only
 when the read side sets none of `url`, `host`, `port` or `database`.
 
-In code, use `ConnectionConfig.Builder.read(side -> ...)`. An empty side means no read side; a
-later call replaces the earlier one. `readConfig()` returns the merged config and `read()` the
-overrides. `ReadSide.toString()` masks the password.
+`readConfig()` returns the merged config, empty when there is no read side. A connector's own
+options come from the connection, since the read group allows only the six keys above.
 
 When you build with `ConnectionBuilder`, give the read side a source with `readDriver(driver)` or
 `readDataSource(dataSource)`. Setting a second read source fails with
-`IllegalStateException("a read driver source is already set")`.
+`DRIVER_SOURCE_ALREADY_SET`.
 
 ## Which side runs a statement
 
@@ -55,7 +62,8 @@ connection itself.
 
 ## Limits
 
-- Android refuses a read side with `IllegalArgumentException` naming the connection.
+- Android refuses a read side with `DatabaseConfigException` naming the connection.
 - SQLite refuses an in-memory read side the same way, and an in-memory write side cannot have a read side.
-- The SQLite read side opens read-only, so a missing file fails instead of being created. A read `url` must be a `jdbc:sqlite:` url.
+- The SQLite read side is always read-only, so a missing file fails instead of being created. An `open_mode` in the read `url`, or in a base `url` the read side inherits, fails with
+  `DatabaseConfigException` naming the full key. On the write side `open_mode` in `url` is used as given. A read `url` must be a `jdbc:sqlite:` url.
 - Events carry no read or write type; the event source may be the write-side connection.

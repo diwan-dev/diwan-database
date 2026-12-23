@@ -9,6 +9,7 @@ import android.database.sqlite.SQLiteOpenHelper;
 import java.util.EnumSet;
 import java.util.Objects;
 import java.util.OptionalInt;
+import java.util.OptionalLong;
 import org.aristonis.diwan.database.driver.Driver;
 import org.aristonis.diwan.database.driver.DriverCapability;
 import org.aristonis.diwan.database.driver.DriverInfo;
@@ -27,15 +28,14 @@ public final class AndroidSqliteDriver implements Driver {
 
     private final SQLiteOpenHelper helper;
     private static final int SQLITE_EXACT_DIGITS = 15;
-    private static final long NO_BUSY_TIMEOUT = 0L;
 
     private final boolean isNonExclusive;
-    private final long busyTimeoutMillis;
+    private final OptionalLong busyTimeoutMillis;
     private SQLiteDatabase database;
     private volatile DriverInfo info;
 
     private AndroidSqliteDriver(SQLiteDatabase database, SQLiteOpenHelper helper, boolean isNonExclusive,
-            long busyTimeoutMillis) {
+            OptionalLong busyTimeoutMillis) {
         this.database = database;
         this.helper = helper;
         this.isNonExclusive = isNonExclusive;
@@ -50,7 +50,8 @@ public final class AndroidSqliteDriver implements Driver {
      * @throws NullPointerException if {@code database} is {@code null}
      */
     public static AndroidSqliteDriver of(SQLiteDatabase database) {
-        return new AndroidSqliteDriver(Objects.requireNonNull(database, "database"), null, false, NO_BUSY_TIMEOUT);
+        return new AndroidSqliteDriver(
+                Objects.requireNonNull(database, "database"), null, false, OptionalLong.empty());
     }
 
     /**
@@ -64,12 +65,14 @@ public final class AndroidSqliteDriver implements Driver {
      * @throws NullPointerException if {@code helper} is {@code null}
      */
     public static AndroidSqliteDriver of(SQLiteOpenHelper helper) {
-        return new AndroidSqliteDriver(null, Objects.requireNonNull(helper, "helper"), false, NO_BUSY_TIMEOUT);
+        return new AndroidSqliteDriver(
+                null, Objects.requireNonNull(helper, "helper"), false, OptionalLong.empty());
     }
 
     // Used by the connector: sessions begin with beginTransactionNonExclusive() when the flag is set.
-    // A positive busyTimeoutMillis is set as PRAGMA busy_timeout once the database opens.
-    static AndroidSqliteDriver of(SQLiteOpenHelper helper, boolean isNonExclusive, long busyTimeoutMillis) {
+    // A present busyTimeoutMillis is set as PRAGMA busy_timeout once the database opens.
+    static AndroidSqliteDriver of(SQLiteOpenHelper helper, boolean isNonExclusive,
+            OptionalLong busyTimeoutMillis) {
         return new AndroidSqliteDriver(null, Objects.requireNonNull(helper, "helper"), isNonExclusive,
                 busyTimeoutMillis);
     }
@@ -77,9 +80,8 @@ public final class AndroidSqliteDriver implements Driver {
     private synchronized SQLiteDatabase database() {
         if (database == null) {
             SQLiteDatabase opened = helper.getWritableDatabase();
-            if (busyTimeoutMillis > NO_BUSY_TIMEOUT) {
-                AndroidSqliteSession.writeBusyTimeout(opened, busyTimeoutMillis);
-            }
+            busyTimeoutMillis.ifPresent(
+                    millis -> AndroidSqliteSession.writeBusyTimeout(opened, millis));
             database = opened;
         }
         return database;

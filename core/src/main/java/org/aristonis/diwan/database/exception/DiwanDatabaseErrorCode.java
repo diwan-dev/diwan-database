@@ -273,11 +273,6 @@ public enum DiwanDatabaseErrorCode implements ErrorCode {
     DRIVER_SOURCE_REQUIRED(ErrorKind.USAGE),
     /** An attempt count is out of range; kind USAGE, no context keys. */
     INVALID_ATTEMPTS(ErrorKind.USAGE),
-    /**
-     * A required config key is absent; kind CONFIG, keys {@code key}. No longer thrown, because
-     * configuration comes through the contracts ConfigSource; may be removed in 1.0.
-     */
-    MISSING_CONFIG_KEY(ErrorKind.CONFIG, "key"),
     /** An instant cannot be stored at microsecond precision; kind USAGE, no context keys. */
     INSTANT_NOT_REPRESENTABLE(ErrorKind.USAGE),
     /** A stored value is not an instant; kind DATA, no context keys. */
@@ -346,11 +341,6 @@ public enum DiwanDatabaseErrorCode implements ErrorCode {
      * keys {@code column}, {@code expectedType}.
      */
     ROW_VALUE_OUT_OF_RANGE(ErrorKind.DATA, "column", "expectedType"),
-    /**
-     * A config file, stream or resource could not be read; kind ENVIRONMENT, no context keys. No longer
-     * thrown, because configuration comes through the contracts ConfigSource; may be removed in 1.0.
-     */
-    CONFIG_READ_FAILED(ErrorKind.ENVIRONMENT),
     /** A SQLite database file could not be created or deleted; kind ENVIRONMENT, no context keys. */
     DATABASE_FILE_FAILED(ErrorKind.ENVIRONMENT),
     /**

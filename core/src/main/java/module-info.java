@@ -17,6 +17,7 @@ module org.aristonis.diwan.database {
     requires transitive org.aristonis.diwan.contracts;
 
     exports org.aristonis.diwan.database;
+    exports org.aristonis.diwan.database.config;
     exports org.aristonis.diwan.database.driver;
     exports org.aristonis.diwan.database.event;
     exports org.aristonis.diwan.database.exception;
