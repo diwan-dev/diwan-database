@@ -8,7 +8,10 @@ package org.aristonis.diwan.database.manager;
 import java.time.DateTimeException;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
+import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Comparator;
+import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.OptionalInt;
@@ -16,6 +19,7 @@ import java.util.OptionalLong;
 import java.util.SortedSet;
 import java.util.TreeSet;
 import java.util.function.Consumer;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import org.aristonis.diwan.contracts.config.ConfigSource;
 import org.aristonis.diwan.database.exception.DatabaseConfigException;
@@ -49,6 +53,16 @@ public final class ConnectionConfig {
     // The password runs to the last @ before a query parameter starts, so it may hold / ? and #.
     private static final Pattern URL_USER_INFO = Pattern.compile(
             "(?<=://)([^/:@\\s]*):(?:(?!\\?[\\w.-]+=)\\S)*@");
+    private static final Pattern URL_ALONE = Pattern.compile(
+            "(?i)\\s*+(?:jdbc:|[a-z][a-z0-9+.-]*+://)");
+    // Unlike URL_SECRET, white space does not end the value: nothing but the URL can follow it.
+    private static final Pattern URL_ALONE_SECRET = Pattern.compile(
+            "(?i)(?<![A-Za-z0-9_.-])[A-Za-z0-9_.-]*(?:password|passwd|pwd|secret|token)=([^&;]*)");
+    // An earlier @ ends the password only when host/path?name= follows it, so that an @ in a query
+    // parameter stays readable. Otherwise the password runs to the very last @.
+    private static final Pattern URL_ALONE_USER_INFO = Pattern.compile(
+            "(?s)([^/:@]*+:)(?:.*(?=@[\\w.,:\\[\\]%-]+/[^?@\\s]*\\?[\\w.-]+=)|.*(?=@))");
+
 
     private final String name;
     private final String driver;
@@ -99,8 +113,15 @@ public final class ConnectionConfig {
      *
      * <p>Masks the value of every parameter whose name ends in {@code password}, {@code passwd},
      * {@code pwd}, {@code secret} or {@code token}, such as {@code sslpassword=}, and the password
-     * of a {@code scheme://user:password@host} URL, up to the last {@code @} before a query
-     * parameter. Use it before a URL goes into a message or a log.
+     * of a {@code scheme://user:password@host} URL. Use it before a URL goes into a message or a
+     * log.
+     *
+     * <p>A text that starts with {@code jdbc:} or {@code scheme://} is taken as a URL on its own,
+     * and more is hidden when in doubt: a parameter value runs to the next {@code &} or
+     * {@code ;}, white space included, and the user-info password may hold any character. It ends
+     * at the last {@code @}, or at an earlier one that {@code host/path?name=} follows. In any
+     * other text a parameter value also ends at white space, and a user-info password holds no
+     * white space and ends at the last {@code @} before a query parameter.
      *
      * @param text the text, or {@code null}
      * @return the masked text, or {@code null} when {@code text} is {@code null}
@@ -109,8 +130,52 @@ public final class ConnectionConfig {
         if (text == null) {
             return null;
         }
+        if (URL_ALONE.matcher(text).lookingAt()) {
+            return maskUrlAlone(text);
+        }
         String withoutKeyed = URL_SECRET.matcher(text).replaceAll("$1=" + MASK);
         return URL_USER_INFO.matcher(withoutKeyed).replaceAll("$1:" + MASK + "@");
+    }
+
+    // Every span is found in the original text before any is replaced: a replacement could remove
+    // the @ or the parameter name that another rule needs.
+    private static String maskUrlAlone(String url) {
+        List<int[]> secrets = new ArrayList<>();
+        Matcher keyed = URL_ALONE_SECRET.matcher(url);
+        while (keyed.find()) {
+            secrets.add(new int[] {keyed.start(1), keyed.end(1)});
+        }
+        // Tried at the first :// only, because a retry at every later one is quadratic.
+        int scheme = url.indexOf("://");
+        if (scheme >= 0) {
+            Matcher userInfo = URL_ALONE_USER_INFO.matcher(url).region(scheme + 3, url.length());
+            if (userInfo.lookingAt()) {
+                secrets.add(new int[] {userInfo.end(1), userInfo.end()});
+            }
+        }
+        // Covers a second URL held in a parameter, such as a proxy address.
+        Matcher nested = URL_USER_INFO.matcher(url);
+        while (nested.find()) {
+            secrets.add(new int[] {nested.end(1) + 1, nested.end() - 1});
+        }
+        return replaceSpans(url, secrets);
+    }
+
+    private static String replaceSpans(String text, List<int[]> spans) {
+        spans.sort(Comparator.comparingInt(span -> span[0]));
+        StringBuilder out = new StringBuilder();
+        int copied = 0;
+        int index = 0;
+        while (index < spans.size()) {
+            int start = spans.get(index)[0];
+            int end = spans.get(index)[1];
+            for (index++; index < spans.size() && spans.get(index)[0] <= end; index++) {
+                end = Math.max(end, spans.get(index)[1]);
+            }
+            out.append(text, copied, start).append(MASK);
+            copied = end;
+        }
+        return out.append(text, copied, text.length()).toString();
     }
 
     /**

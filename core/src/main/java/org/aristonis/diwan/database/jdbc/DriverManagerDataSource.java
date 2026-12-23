@@ -1,6 +1,6 @@
 // --- about start ---
 // desc: Opens a JDBC connection through DriverManager on every call and keeps the password out of
-//   its text form.
+//   its text form and its errors.
 // outline: getConnection, setLoginTimeout, unwrap, toString
 // --- about end ---
 package org.aristonis.diwan.database.jdbc;
@@ -10,8 +10,13 @@ import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.SQLException;
 import java.sql.SQLFeatureNotSupportedException;
+import java.util.ArrayDeque;
+import java.util.Collections;
+import java.util.Deque;
+import java.util.IdentityHashMap;
 import java.util.Objects;
 import java.util.Properties;
+import java.util.Set;
 import java.util.logging.Logger;
 import javax.sql.DataSource;
 import org.aristonis.diwan.database.exception.DatabaseConfigException;
@@ -65,8 +70,9 @@ public final class DriverManagerDataSource implements DataSource {
      * Opens a connection with the user and password given at construction.
      *
      * @return a new connection the caller must close, never {@code null}
-     * @throws SQLException if no driver accepts the URL or the connection fails; the message has its
-     *     secrets masked
+     * @throws SQLException if no driver accepts the URL or the connection fails; the message has
+     *     its secrets masked, and the driver's cause is left out when any part of it holds the URL
+     *     or a secret
      */
     @Override
     public Connection getConnection() throws SQLException {
@@ -79,7 +85,8 @@ public final class DriverManagerDataSource implements DataSource {
      * @param username the user name, or {@code null} for none
      * @param secret the password, or {@code null} for none
      * @return a new connection the caller must close, never {@code null}
-     * @throws SQLException if no driver accepts the URL or the connection fails
+     * @throws SQLException if no driver accepts the URL or the connection fails; masked as in
+     *     {@link #getConnection()}
      */
     @Override
     public Connection getConnection(String username, String secret) throws SQLException {
@@ -97,11 +104,51 @@ public final class DriverManagerDataSource implements DataSource {
         try {
             return DriverManager.getConnection(url, properties);
         } catch (SQLException e) {
-            SQLException masked = new SQLException(ConnectionConfig.mask(e.getMessage()), e.getSQLState(),
-                    e.getErrorCode(), e.getCause());
+            Throwable cause = isFreeOfSecrets(e.getCause()) ? e.getCause() : null;
+            SQLException masked = new SQLException(maskMessage(e.getMessage()), e.getSQLState(),
+                    e.getErrorCode(), cause);
             masked.setStackTrace(e.getStackTrace());
             throw masked;
         }
+    }
+
+    // The URL is masked as a whole first: inside a longer text its secrets cannot be told from the
+    // words after them.
+    private String maskMessage(String message) {
+        if (message == null) {
+            return null;
+        }
+        return ConnectionConfig.mask(message.replace(url, ConnectionConfig.mask(url)));
+    }
+
+    // A throwable cannot be rewritten, so one unsafe text anywhere drops the whole cause.
+    private boolean isFreeOfSecrets(Throwable cause) {
+        Set<Throwable> seen = Collections.newSetFromMap(new IdentityHashMap<>());
+        Deque<Throwable> pending = new ArrayDeque<>();
+        if (cause != null) {
+            pending.add(cause);
+        }
+        while (!pending.isEmpty()) {
+            Throwable current = pending.remove();
+            if (!seen.add(current)) {
+                continue;
+            }
+            if (!isSafeText(current.getMessage()) || !isSafeText(current.toString())) {
+                return false;
+            }
+            if (current.getCause() != null) {
+                pending.add(current.getCause());
+            }
+            Collections.addAll(pending, current.getSuppressed());
+            if (current instanceof SQLException sql && sql.getNextException() != null) {
+                pending.add(sql.getNextException());
+            }
+        }
+        return true;
+    }
+
+    private boolean isSafeText(String text) {
+        return text == null || !text.contains(url) && text.equals(ConnectionConfig.mask(text));
     }
 
     /**

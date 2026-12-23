@@ -11,12 +11,17 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.Map;
+import java.time.Duration;
 import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
 import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 class SecretMaskingTest {
 
@@ -203,5 +208,52 @@ class SecretMaskingTest {
 
         assertFalse(driver.getMessage().contains("hunter2"));
         assertFalse(name.getMessage().contains("hunter2"));
+    }
+
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', value = {
+        "a=1;pwd=hunter2;b=2 | a=1;pwd=***;b=2",
+        "PASSWORD=hunter2 | PASSWORD=***",
+        "a=1;sslpassword=hunter2;b=2 | a=1;sslpassword=***;b=2",
+        "jdbc:x://h/db?sslpassword=abc&ssl=true | jdbc:x://h/db?sslpassword=***&ssl=true",
+        "jdbc:x://h/db?ssl_key_password=abc | jdbc:x://h/db?ssl_key_password=***",
+        "jdbc:x://h/db?PGPASSWORD=abc | jdbc:x://h/db?PGPASSWORD=***",
+        "jdbc:x://h/db?secret=abc | jdbc:x://h/db?secret=***",
+        "jdbc:x://h/db?token=abc | jdbc:x://h/db?token=***",
+        "jdbc:x://h/db?password=a&b | jdbc:x://h/db?password=***&b",
+        "jdbc:x://h/db?user=u&password=my pass | jdbc:x://h/db?user=u&password=***",
+        "jdbc:x://h/db?password=my pass&ssl=true | jdbc:x://h/db?password=***&ssl=true",
+        "jdbc:x://h/db?password=a b&ssl=true&token=c d "
+                + "| jdbc:x://h/db?password=***&ssl=true&token=***",
+        "postgresql://u:hunter2@h/db | postgresql://u:***@h/db",
+        "jdbc:postgresql://u:@h/db | jdbc:postgresql://u:***@h/db",
+        "jdbc:postgresql://u:p@ss@host:5432/db | jdbc:postgresql://u:***@host:5432/db",
+        "jdbc:postgresql://u:p@ss@host/db?email=a@b | jdbc:postgresql://u:***@host/db?email=a@b",
+        "jdbc:postgresql://u:p/ss?w#rd@host/db | jdbc:postgresql://u:***@host/db",
+        "jdbc:postgresql://u:a/b#c%d:e@h/db | jdbc:postgresql://u:***@h/db",
+        "jdbc:postgresql://u:ab?c=d@h/d | jdbc:postgresql://u:***@h/d",
+        "jdbc:postgresql://u:a@b?c=d@h/d | jdbc:postgresql://u:***@h/d",
+        "jdbc:postgresql://u:a b@h/d | jdbc:postgresql://u:***@h/d",
+        "jdbc:x://h:5432/db?password=ab@cd | jdbc:x://h:***",
+        "jdbc:x://u:a b?password=z@h | jdbc:x://u:***",
+        "jdbc:x://h/db?proxy=http://u:hunter2@p | jdbc:x://h/db?proxy=http://u:***@p"
+    })
+    void maskHidesEverySecretInAText(String text, String expected) {
+        assertEquals(expected, ConnectionConfig.mask(text));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"jdbc:sqlite:app.db", "jdbc:x://h/db?user=bob",
+        "jdbc:postgresql://host:5432/db?ssl=true&applicationName=app",
+        "Connection to h:5432 refused"})
+    void maskLeavesATextWithoutASecretUnchanged(String text) {
+        assertEquals(text, ConnectionConfig.mask(text));
+    }
+
+    @Test
+    void maskFinishesOnAUrlThatRepeatsItsSeparators() {
+        String url = "jdbc:x://h/db?" + "@h/".repeat(50_000);
+
+        assertTimeoutPreemptively(Duration.ofSeconds(10), () -> ConnectionConfig.mask(url));
     }
 }

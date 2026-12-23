@@ -113,6 +113,7 @@ The entries use the [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) sec
 - A lone UTF-16 surrogate is refused on write; before, it was stored and could not be read back.
 - Four places in the core and PostgreSQL modules used `List.of`, `Map.of` or `Set.of`, which Android API 28 lacks; they now use the `Collections` forms.
 - `ConnectionConfig.mask` hides every URL parameter whose name ends in `password`, `passwd` or `pwd`, or is `secret` or `token` (`sslpassword`, `PGPASSWORD`), and a user-info password that holds `/`, `?` or `#`.
+- Passwords in a connection URL are masked also when they hold a space, or a `?` followed by text that looks like a parameter, and a driver error's cause that quotes the URL is not passed on.
 - The SQLite connector checks only the query part of a URL when it decides whether `foreign_keys`, `busy_timeout` or `transaction_mode` is already set, so a path that holds such a name no longer drops the default.
 - Schema names (columns and indexes) compare ignoring the case of ASCII letters only, so the Kelvin sign no longer matches `k`.
 - `where(column, "LIKE", null)` no longer becomes `is not null`; it throws `INVALID_WHERE_OPERATOR`.

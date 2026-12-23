@@ -261,11 +261,21 @@ The manager keeps no migration listeners. `Migrator.of(manager, name)` returns a
 ## Passwords
 
 The password is passed to the JDBC driver as a property, never as part of the URL.
-`ConnectionConfig` prints `***` for it, and for any option whose key names a secret. A `password=`
-value or a `user:pass@` part inside a URL is masked in `toString` and in error messages.
-`ConnectionConfig.mask` applies the same rule to any text you log. `DriverManagerDataSource` masks
-the password in its own `toString` too. An error from `DriverManager` is rethrown with the
-password masked, including `user:pass@` and `pwd` or `passwd` values.
+`ConnectionConfig` prints `***` for it and lists option names without their values.
+
+`ConnectionConfig.mask` masks any text before you log it. It hides the value of every parameter
+whose name ends in `password`, `passwd`, `pwd`, `secret` or `token`, and the password in
+`scheme://user:password@host`. `ConnectionConfig.toString` and `DriverManagerDataSource.toString`
+show URLs through it.
+
+- A URL on its own (a text that starts with `jdbc:` or `scheme://`) hides more when in doubt. A
+  parameter value runs to the next `&` or `;`, and a password may hold any character, so a port or
+  a host part can disappear.
+- In a text around a URL, a value also ends at white space and a password holds none, so the
+  words around the URL stay readable.
+
+An error from `DriverManager` is rethrown with its message masked. The driver's cause is not passed
+on when any part of it quotes the URL or holds a secret.
 
 ## Eloquent
 
