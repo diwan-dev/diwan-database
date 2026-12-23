@@ -1,6 +1,6 @@
 ---
 name: diwan-models-relations
-description: Define Diwan models, relations, casts, scopes and eager loading in diwan-database-eloquent. Use when adding a model class, a hasMany or belongsTo relation, fixing an N+1, or setting fillable and casts.
+description: Define Diwan models, relations, casts, scopes, eager loading and JSON output in diwan-database-eloquent. Use when adding a model class, a hasMany or belongsTo relation, fixing an N+1, setting fillable and casts, or writing a model or a model list to JSON with toJson, toPrettyJson or a custom JsonCodec.
 ---
 
 # Diwan models and relations
@@ -17,6 +17,8 @@ description: Define Diwan models, relations, casts, scopes and eager loading in 
 7. To avoid N+1 reads without `with`, turn on automatic eager loading once at startup with
    `ModelQuery.automaticallyEagerLoadRelationships(true)`, or for one result with
    `withRelationshipAutoloading()` on the `ModelCollection`. `with(...)` stays the explicit way.
+8. To write JSON with your own library, implement `JsonCodec` and return it from `jsonCodec()`: the JSON
+   casts and the model's own `toJson()` use it. For a list, pass its encoder: `users.toJson(codec.encoder())`.
 
 ## Example
 
@@ -97,8 +99,6 @@ fun find(id: Long): Optional<UnitInfo> {
   is the first of: the model hook `protected ZoneId timeZone()`, the connection option `timezone`,
   then UTC. Read it with `getTimeZone()`.
 - `toMap()` and `toJson()` stay UTC ISO text with `Z`. For display, `instant.atZone(model.getTimeZone())`.
-- `toJson()` on a model list (`ModelCollection`) leaves hidden attributes out but uses the built-in
-  writer, not the model's `JsonCodec`.
 - A moment in `where(...)`, `whereIn`, `whereBetween`, a date where, or a bulk write value on a model date
   column is converted to the stored form in the model's zone. A `String` is sent as written. A value finer
   than the stored form: a range is rewritten, equality throws `DATE_VALUE_NOT_STORABLE`. Nested closures
@@ -121,6 +121,48 @@ override fun timeZone(): ZoneId = ZoneId.of("Asia/Dubai")
 val cutoff = Instant.parse("2026-12-01T00:00:00Z")
 Visit.query.on(db).where("created_at", ">=", cutoff)  // compared as wall time in Asia/Dubai
 ```
+
+## JSON output
+
+- `toJson()` returns one compact JSON text. By default a model and a model list use the same strict
+  built-in writer, so the text of a model is the same alone and inside a list.
+- `toPrettyJson()` on a model is fully indented; on a list each model is one compact line.
+- `jsonCodec()` returns the codec of the model's JSON casts, `toJson()` and `toPrettyJson()`. It defaults
+  to `JsonCodec.standard()`. A list does not ask the model: `users.toJson()` uses the built-in writer.
+- `toJson(encoder)` writes the model or the list with the encoder you pass, for that call only.
+- A `JsonCodec` returns its `JsonEncoder` from `encoder()` and reads with `decode`. Both must be safe to
+  share across threads.
+- The text is not HTML-safe. Escape it before it goes into a page or a script element.
+
+```java
+public final class AppJsonEncoder implements JsonEncoder {
+    @Override public String encode(Object value) { return yourJson.compact(value); }
+    @Override public String encodePretty(Object value) { return yourJson.pretty(value); }
+}
+
+public final class AppJsonCodec implements JsonCodec {
+    private static final JsonEncoder ENCODER = new AppJsonEncoder();
+
+    @Override public JsonEncoder encoder() { return ENCODER; }
+    @Override public Object decode(String text) { return yourJson.read(text); }
+}
+
+public final class User extends Model {
+    public static final ModelQuery<User> query = ModelQuery.of(User.class, User::new);
+    private static final JsonCodec CODEC = new AppJsonCodec();
+
+    @Override protected JsonCodec jsonCodec() { return CODEC; }
+}
+
+ModelCollection<User> users = User.query.on(manager.query()).get();
+String plain = users.toJson();                        // built-in writer
+String pretty = users.toPrettyJson();                 // one compact line per model
+String withYours = users.toJson(new AppJsonEncoder()); // the encoder you pass
+String one = users.get(0).toJson();                   // the codec from jsonCodec()
+```
+
+`yourJson` stands for your JSON library. Check the encoder with `JsonEncoderContract` from
+`diwan-contracts-testing`. Do not wrap the built-in encoder: a nested model would get the inner one.
 
 ## Pitfalls
 
@@ -151,5 +193,11 @@ Visit.query.on(db).where("created_at", ">=", cutoff)  // compared as wall time i
   `Casts.decimalText(p, s)` (same strict rules, no 15-digit limit). PostgreSQL is unchanged.
 - Model `upsert` and `insertOrIgnore` skip events and casts. `upsert` needs SQLite 3.24.
 - `query().fillAndInsert(rows)` inserts many rows in one statement with casts and timestamps, but skips the fillable guard and events.
+- `toJson()`, `toPrettyJson()` and the codec forms throw a `DiwanContractsJsonEncodingException` case when a value cannot be written (`JSON_UNSUPPORTED_TYPE`, `JSON_NOT_FINITE`, `JSON_KEY_NOT_STRING`, `JSON_TOO_DEEP`, `JSON_INVALID_TEXT`). Catch the base class to handle all five.
+- `JsonException` is for reading JSON text only. A write never throws it.
+- A value a JSON cast cannot write throws `InvalidCastException` when it is set (`setAttribute`, `fill`, `create`), not on `save()`; the contracts error is its cause, and the message names the column, never a value.
+- A model stored through a JSON cast is a copy of its `toMap()`: hidden attributes are left out, `encrypted` ones
+  are written decrypted. Hide them, or use an `encrypted:json` cast.
+- The JSON casts (`json`, `json:unicode`, `array`, `collection`, `object`) store non-ASCII characters raw; `json:unicode` equals `json`. Rows written by earlier versions may hold escaped text; reads decode both forms.
 
 Docs: Models and Relations on https://aristonis.org/open-source/diwan-database/docs/main/home

@@ -151,7 +151,7 @@ final class CastSpecParser {
                 return new MomentCast();
             case "json":
             case "array":
-                return new JsonCasts(type, false);
+                return new JsonCasts(type);
             case "collection":
                 return Casts.collection();
             case "object":
@@ -184,7 +184,7 @@ final class CastSpecParser {
                 return datetime(argument);
             case "json":
                 if ("unicode".equalsIgnoreCase(argument)) {
-                    return new JsonCasts("json:unicode", true);
+                    return new JsonCasts("json:unicode");
                 }
                 throw CastErrors.invalidCastDefinition("Cast [" + spec + "] has an unknown JSON option");
             case "encrypted":
@@ -199,9 +199,9 @@ final class CastSpecParser {
     private static Cast<?> encrypted(String argument, String spec) {
         switch (argument.toLowerCase(Locale.ROOT)) {
             case "array":
-                return Casts.encrypted(new JsonCasts("array", false));
+                return Casts.encrypted(new JsonCasts("array"));
             case "json":
-                return Casts.encrypted(new JsonCasts("json", false));
+                return Casts.encrypted(new JsonCasts("json"));
             case "collection":
                 return Casts.encrypted(Casts.collection());
             case "object":

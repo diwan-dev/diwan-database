@@ -242,7 +242,7 @@ class PostgresFactoryRelationsTest {
     void hasAttachedWithAJsonbPivotValueReadsBackEqual() {
         Map<String, Object> meta = map("k", "v", "j", "w");
         // A pivot attached through a using class takes its columns raw, so the cast value is encoded here.
-        Post post = posts().hasAttached(tags(), map("meta", JsonCodec.standard().encode(meta)), "tags").create();
+        Post post = posts().hasAttached(tags(), map("meta", JsonCodec.standard().encoder().encode(meta)), "tags").create();
 
         Post reloaded = Post.QUERY.on(db).findOrFail(post.getKey());
 

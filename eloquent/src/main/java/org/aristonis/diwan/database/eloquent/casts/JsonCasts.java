@@ -19,11 +19,13 @@ import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.aristonis.diwan.database.eloquent.exception.EloquentErrorCode;
 
 /**
- * The {@code json}, {@code array} and {@code json:unicode} casts.
+ * The {@code json}, {@code array} and {@code json:unicode} casts; {@code json:unicode} writes the
+ * same text as {@code json}.
  *
  * <p>Reads decode stored text (or UTF-8 bytes) through the model's codec; an empty string reads
  * as null and broken JSON throws {@link InvalidCastException}. Writes encode the value, so
- * a {@code String} is stored as a JSON string, not as raw JSON text. Dirty checks compare
+ * a {@code String} is stored as a JSON string, not as raw JSON text. A {@code Jsonable} is stored
+ * as the text it returns, unchecked. Dirty checks compare
  * structurally: key order is ignored and numbers compare by value, so {@code 1} equals
  * {@code 1.0}. Stateless and safe to share.
  */
@@ -34,17 +36,13 @@ final class JsonCasts implements Cast<Object>, CastComparator, CastSerializer<Ob
 
     private final String castName;
 
-    private final boolean isUnicode;
-
     /**
      * Creates a JSON cast.
      *
      * @param castName the cast name used in error messages, such as {@code json}
-     * @param isUnicode whether writes keep non-ASCII characters unescaped ({@code json:unicode})
      */
-    JsonCasts(String castName, boolean isUnicode) {
+    JsonCasts(String castName) {
         this.castName = Objects.requireNonNull(castName, "castName");
-        this.isUnicode = isUnicode;
     }
 
     /**
@@ -86,8 +84,7 @@ final class JsonCasts implements Cast<Object>, CastComparator, CastSerializer<Ob
         if (value == null) {
             return null;
         }
-        JsonCodec codec = codecOf(model);
-        return isUnicode ? codec.encodeUnescaped(value) : codec.encode(value);
+        return codecOf(model).encoder().encode(value);
     }
 
     @Override

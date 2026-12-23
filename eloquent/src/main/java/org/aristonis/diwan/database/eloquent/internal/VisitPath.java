@@ -1,7 +1,7 @@
 // --- about start ---
 // desc: Tracks the models a recursive walk over loaded relations is inside of, so the walk ends
 //   on a cycle.
-// outline: enter, leave, contains, markDone, isDone, modelsOf
+// outline: enter, leave, contains, markDone, isDone, valueDepth, modelsOf
 // --- about end ---
 package org.aristonis.diwan.database.eloquent.internal;
 
@@ -51,6 +51,8 @@ public final class VisitPath {
 
     private final QueryFactory transaction;
     private final Connection outer;
+
+    private int valueDepth;
 
     /**
      * Creates an empty path with an empty done set, outside any transaction.
@@ -142,6 +144,26 @@ public final class VisitPath {
      */
     public boolean isDone(Model model) {
         return done.contains(Objects.requireNonNull(model, "model"));
+    }
+
+    /**
+     * Returns how deep inside attribute values the walk is now, counted in the maps, collections
+     * and models met there. Loaded relations add no level.
+     *
+     * @return the level, 0 outside any value
+     */
+    public int valueDepth() {
+        return valueDepth;
+    }
+
+    /**
+     * Sets how deep inside attribute values the walk is. A walk that goes into a model held by a
+     * value sets the model's level and puts the earlier one back afterwards.
+     *
+     * @param depth the level, at least 0
+     */
+    public void valueDepth(int depth) {
+        valueDepth = depth;
     }
 
     /**

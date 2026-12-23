@@ -1,14 +1,14 @@
 // --- about start ---
-// desc: Tests the strict JSON codec: accepted input, failure codes, depth limit and escapes.
+// desc: Tests the standard JSON codec: accepted input, failures, depth limit and escapes.
 // --- about end ---
 package org.aristonis.diwan.database.eloquent.json;
 
 import org.aristonis.diwan.database.eloquent.exception.JsonException;
-import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -21,12 +21,18 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import org.aristonis.diwan.contracts.support.JsonEncoder;
+import org.aristonis.diwan.contracts.support.exception.DiwanContractsJsonKeyNotStringException;
+import org.aristonis.diwan.contracts.support.exception.DiwanContractsJsonNotFiniteException;
+import org.aristonis.diwan.contracts.support.exception.DiwanContractsJsonTooDeepException;
+import org.aristonis.diwan.contracts.support.exception.DiwanContractsJsonUnsupportedTypeException;
 import org.junit.jupiter.api.Test;
 import org.aristonis.diwan.database.eloquent.exception.EloquentErrorCode;
 
 class JsonCodecTest {
 
     private final JsonCodec codec = JsonCodec.standard();
+    private final JsonEncoder encoder = codec.encoder();
 
     @Test
     void acceptsStrictInput() {
@@ -66,21 +72,6 @@ class JsonCodecTest {
         assertSame(EloquentErrorCode.JSON_DECODE_FAILED, badText.errorCode());
         assertTrue(badText.context().isEmpty());
         assertTrue(badText.getMessage().startsWith("diwan.database.JSON_DECODE_FAILED: "), badText.getMessage());
-    }
-
-    @Test
-    void encodeFailuresCarryTheEncodeCode() {
-        Map<Object, Object> badKey = new HashMap<>();
-        badKey.put(1, "v");
-
-        JsonException nan = assertThrows(JsonException.class, () -> codec.encode(Double.NaN));
-        JsonException key = assertThrows(JsonException.class, () -> codec.encode(badKey));
-        JsonException type = assertThrows(JsonException.class, () -> codec.encode(new Object()));
-
-        assertSame(EloquentErrorCode.JSON_ENCODE_FAILED, nan.errorCode());
-        assertSame(EloquentErrorCode.JSON_ENCODE_FAILED, key.errorCode());
-        assertSame(EloquentErrorCode.JSON_ENCODE_FAILED, type.errorCode());
-        assertTrue(type.context().isEmpty());
     }
 
     @Test
@@ -127,7 +118,7 @@ class JsonCodecTest {
                 "{\"id\":98765432109876543210123}");
 
         for (String text : texts) {
-            assertEquals(text, codec.encode(codec.decode(text)));
+            assertEquals(text, encoder.encode(codec.decode(text)));
         }
     }
 
@@ -143,19 +134,17 @@ class JsonCodecTest {
 
     @Test
     void writerEscapes() {
-        assertEquals("\"a/b\"", codec.encode("a/b"));
-        assertEquals("\"\\\"\\\\\"", codec.encode("\"\\"));
-        assertEquals("\"\\b\\f\\n\\r\\t\\u0000\\u001f\"", codec.encode("\b\f\n\r\t\u0000\u001f"));
-        assertEquals("\"\\u00e9\\u20ac\\ud83d\\ude00\"", codec.encode("\u00e9\u20ac\uD83D\uDE00"));
-        assertEquals("\"\\u2028\\u2029\"", codec.encode("\u2028\u2029"));
-        assertEquals("\"\u007f\"", codec.encode("\u007f"));
-        assertEquals("\"\\u0080\"", codec.encode("\u0080"));
+        assertEquals("\"a/b\"", encoder.encode("a/b"));
+        assertEquals("\"\\\"\\\\\"", encoder.encode("\"\\"));
+        assertEquals("\"\\b\\f\\n\\r\\t\\u0000\\u001f\"",
+                encoder.encode("\b\f\n\r\t\u0000\u001f"));
     }
 
     @Test
-    void encodeUnescapedKeepsUtf8() {
-        assertEquals("\"\u00e9\u20ac\uD83D\uDE00\"", codec.encodeUnescaped("\u00e9\u20ac\uD83D\uDE00"));
-        assertEquals("\"\\u2028\\u2029\\n\\\"\"", codec.encodeUnescaped("\u2028\u2029\n\""));
+    void writerKeepsNonAsciiAndLineSeparators() {
+        String text = "\u007f\u0080\u00e9\u20ac\uD83D\uDE00\u2028\u2029";
+
+        assertEquals("\"" + text + "\"", encoder.encode(text));
     }
 
     @Test
@@ -170,16 +159,19 @@ class JsonCodecTest {
         map.put("e", Collections.emptyMap());
 
         assertEquals("{\"s\":\"x\",\"t\":true,\"n\":null,\"i\":[1,2,3,4,10,1.50],\"d\":1.5,\"f\":0.5,\"e\":{}}",
-                codec.encode(map));
-        assertEquals("null", codec.encode(null));
+                encoder.encode(map));
+        assertEquals("null", encoder.encode(null));
     }
 
     @Test
     void nonFiniteRejected() {
-        assertThrows(JsonException.class, () -> codec.encode(Double.NaN));
-        assertThrows(JsonException.class, () -> codec.encode(Double.POSITIVE_INFINITY));
-        assertThrows(JsonException.class, () -> codec.encode(Float.NEGATIVE_INFINITY));
-        assertThrows(JsonException.class, () -> codec.encode(Collections.singletonList(Double.NaN)));
+        assertThrows(DiwanContractsJsonNotFiniteException.class, () -> encoder.encode(Double.NaN));
+        assertThrows(DiwanContractsJsonNotFiniteException.class,
+                () -> encoder.encode(Double.POSITIVE_INFINITY));
+        assertThrows(DiwanContractsJsonNotFiniteException.class,
+                () -> encoder.encode(Float.NEGATIVE_INFINITY));
+        assertThrows(DiwanContractsJsonNotFiniteException.class,
+                () -> encoder.encode(Collections.singletonList(Double.NaN)));
     }
 
     @Test
@@ -191,13 +183,15 @@ class JsonCodecTest {
             }
         };
 
-        JsonException e = assertThrows(JsonException.class, () -> codec.encode(Collections.singletonMap("k", secret)));
+        DiwanContractsJsonUnsupportedTypeException e = assertThrows(
+                DiwanContractsJsonUnsupportedTypeException.class,
+                () -> encoder.encode(Collections.singletonMap("k", secret)));
         assertFalse(e.getMessage().contains("SECRET-VALUE"), e.getMessage());
         assertTrue(e.getMessage().contains(secret.getClass().getName()), e.getMessage());
 
         Map<Object, Object> badKey = new HashMap<>();
         badKey.put(1, "v");
-        assertThrows(JsonException.class, () -> codec.encode(badKey));
+        assertThrows(DiwanContractsJsonKeyNotStringException.class, () -> encoder.encode(badKey));
     }
 
     @Test
@@ -215,8 +209,8 @@ class JsonCodecTest {
         Map<String, Object> map = new HashMap<>();
         map.put("self", map);
 
-        assertThrows(JsonException.class, () -> codec.encode(list));
-        assertThrows(JsonException.class, () -> codec.encode(map));
+        assertThrows(DiwanContractsJsonTooDeepException.class, () -> encoder.encode(list));
+        assertThrows(DiwanContractsJsonTooDeepException.class, () -> encoder.encode(map));
     }
 
     @Test
@@ -225,8 +219,8 @@ class JsonCodecTest {
 
         Object decoded = codec.decode(text);
 
-        assertEquals(text, codec.encode(decoded));
-        assertEquals(decoded, codec.decode(codec.encode(decoded)));
+        assertEquals(text.replace("\\u00e9", "\u00e9"), encoder.encode(decoded));
+        assertEquals(decoded, codec.decode(encoder.encode(decoded)));
         assertNull(codec.decode("null"));
     }
 

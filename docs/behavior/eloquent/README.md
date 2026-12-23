@@ -29,7 +29,7 @@ found.delete();
 | Configure a model | override `table`, `primaryKey`, `keyType`, `incrementing`, `connectionName`, `timestamps`, `createdAtColumn`, `updatedAtColumn`, `fillable`, `guarded`, `perPage`, `dateFormat`, `timestampFormat`, `uniqueIdKind`, `casts`, `accessors`, `hidden`, `visible`, `appends`, `jsonCodec`, `attributeEncrypter`, `attributeHasher` |
 | Cast attributes | `Casts.of("decimal:2")`, `Casts.decimal`, `Casts.date`, `Casts.datetime`, `Casts.timestamp`, `Casts.json`, `Casts.collection`, `Casts.object`, `Casts.encrypted`, `Casts.hashed`, `Casts.binaryUuid`, `Casts.binaryUlid`, `BinaryIds`, `Casts.enumOf`, `CastMap`, a user `Cast`; `getCasts`, `hasCast`, `getRawAttribute`, `getRawOriginal` |
 | Compute or normalise attributes | `Attribute.of`, `Attribute.get`, `Attribute.set`, `shouldCache`, `withoutObjectCaching` |
-| Serialize | `toMap`, `toJson`, `setHidden`, `makeHidden`, `setVisible`, `makeVisible`, `append`, `setAppends`, `withoutAppends` |
+| Serialize | `toMap`, `toJson`, `toPrettyJson`, `setHidden`, `makeHidden`, `setVisible`, `makeVisible`, `append`, `setAppends`, `withoutAppends` |
 | Pick a connection | `ModelQuery.on(QueryFactory)`, `on(Connection)` inside a transaction, `using(ConnectionResolver)`, `ConnectionResolver.setDefault` |
 | Read and change attributes | `getAttribute`, `setAttribute`, `getString`, `getLong`, `getInteger`, `getDouble`, `getBigDecimal`, `getBoolean`, `getInstant` |
 | See what changed | `isDirty`, `isClean`, `wasChanged`, `getDirty`, `getChanges`, `getOriginal`, `getPrevious`, `syncOriginal`, `discardChanges` |
@@ -371,6 +371,10 @@ SQLite 3.24 or later (Android API 30+). See the
 - Date formats in casts and `dateFormat` are Java patterns. A pattern such as `Y-m-d` compiles
   with another meaning (`Y` is the week-based year, `m` the minute).
 - Bad stored data under a cast throws `InvalidCastException`.
+- The JSON casts (`json`, `array`, `collection`, `object`) write non-ASCII text as it is. A row written by an older version has escapes
+  (`\u00e9`) and a new row has the letter, so a text comparison on the column sees them as
+  different, though both read the same. A value that cannot be written (for example a lone UTF-16
+  surrogate, or NaN) throws `InvalidCastException` with the JSON exception as its cause.
 - A `collection` cast reads only a JSON array and an `object` cast only a JSON object; a row of
   the other shape throws `InvalidCastException`, so `getAttribute`, `toMap` and `toJson` of that
   model throw too. Null, an empty string and the JSON text `null` read as `null`, and writing

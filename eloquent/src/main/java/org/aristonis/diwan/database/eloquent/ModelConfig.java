@@ -293,7 +293,8 @@ abstract class ModelConfig {
 
     /**
      * Returns the codec the JSON casts and the JSON form use; {@link JsonCodec#standard()} by
-     * default.
+     * default. The encoder of a custom codec follows the rules of
+     * {@link org.aristonis.diwan.contracts.support.JsonEncoder}.
      *
      * @return the codec, never {@code null}
      */

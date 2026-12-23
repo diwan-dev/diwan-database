@@ -55,7 +55,7 @@ final class JsonShapeCast<T> implements Cast<T>, CastComparator, CastSerializer<
      */
     JsonShapeCast(Shape shape) {
         this.shape = Objects.requireNonNull(shape, "shape");
-        this.delegate = new JsonCasts(shape.castName, false);
+        this.delegate = new JsonCasts(shape.castName);
     }
 
     /**

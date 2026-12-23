@@ -288,7 +288,7 @@ class FactoryHasAttachedTest {
     @Test
     void arrayCastPivotValuesReadBackEqual() {
         // A pivot attached through a using class takes its columns raw, so the cast value is encoded here.
-        String encoded = JsonCodec.standard().encode(Arrays.asList("a", "b"));
+        String encoded = JsonCodec.standard().encoder().encode(Arrays.asList("a", "b"));
         Post post = posts().hasAttached(tags(), map("meta", encoded), "arrayTags").create();
 
         Post reloaded = Post.QUERY.on(database.db).findOrFail(post.getKey());
@@ -301,7 +301,7 @@ class FactoryHasAttachedTest {
     void jsonCastPivotValuesReadBackEqual() {
         Map<String, Object> meta = map("k", "v", "j", "w");
         // A pivot attached through a using class takes its columns raw, so the cast value is encoded here.
-        Post post = posts().hasAttached(tags(), map("meta", JsonCodec.standard().encode(meta)), "jsonTags").create();
+        Post post = posts().hasAttached(tags(), map("meta", JsonCodec.standard().encoder().encode(meta)), "jsonTags").create();
 
         Post reloaded = Post.QUERY.on(database.db).findOrFail(post.getKey());
 

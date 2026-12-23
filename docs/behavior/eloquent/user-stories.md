@@ -75,7 +75,7 @@ As an API developer, I want `hidden`, `visible` and `appends` with `toMap` and `
 password never reaches a response.
 
 Done when: visible filters first, hidden then removes, appended accessors are added, and a model
-can plug in its own JSON library.
+can plug in its own JSON codec.
 
 ### Related models without reflection
 

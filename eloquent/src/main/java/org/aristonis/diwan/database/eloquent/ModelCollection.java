@@ -29,6 +29,10 @@ import org.aristonis.diwan.database.eloquent.relations.Relation;
  * share across threads while its models change. It is not an {@code Arrayable}, because a list is
  * already plain data; each model gives its own map form through {@code toMap()}.
  *
+ * <p>{@code toJson()} writes each model's map with the built-in writer, not with the model's JSON
+ * codec; {@code toJson(encoder)} uses the encoder for the whole list. In
+ * {@code toPrettyJson()} each model stays on one compact line.
+ *
  * @param <T> the model class
  */
 public final class ModelCollection<T extends Model> extends AbstractEnumerableList<T>

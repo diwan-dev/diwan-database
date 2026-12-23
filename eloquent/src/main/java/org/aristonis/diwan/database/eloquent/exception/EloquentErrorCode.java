@@ -41,8 +41,6 @@ public enum EloquentErrorCode implements ErrorCode {
     MASS_ASSIGNMENT(ErrorKind.USAGE, "model", "attributes"),
     /** A polymorphic relation names a model class that has no morph mapping; kind CONFIG, key {@code model}. */
     MORPH_NOT_MAPPED(ErrorKind.CONFIG, "model"),
-    /** A value could not be written as JSON; kind USAGE, no context keys. */
-    JSON_ENCODE_FAILED(ErrorKind.USAGE),
     /** A JSON text could not be read; kind DATA, no context keys. */
     JSON_DECODE_FAILED(ErrorKind.DATA),
     /** A cast could not be applied because of the caller's input; kind USAGE, keys {@code key} and {@code cast}. */

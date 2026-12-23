@@ -16,6 +16,8 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.atomic.AtomicReference;
+import org.aristonis.diwan.contracts.support.Arrayable;
+import org.aristonis.diwan.contracts.support.Jsonable;
 import org.aristonis.diwan.database.eloquent.casts.Cast;
 import org.aristonis.diwan.database.eloquent.casts.CastColumns;
 import org.aristonis.diwan.database.eloquent.casts.CastComparator;
@@ -36,7 +38,8 @@ import org.aristonis.diwan.database.eloquent.exception.EloquentErrorCode;
  * kept per instance, so changes made to it are written back to the stored value before the
  * attributes are read as a whole, checked for changes, synced or saved. A write-back happens only
  * when the value really changed, so reading alone never makes a model dirty. Setting a mutable
- * value keeps that very object, so later changes to the caller's map show up too.
+ * value keeps that very object, so later changes to the caller's map show up too, except where
+ * {@link #setAttribute(String, Object)} takes a snapshot.
  *
  * <p>A {@code null} stored value reads as {@code null} and a {@code null} value stores
  * {@code null}, unless the cast's {@link Cast#handlesNull()} says otherwise. A failure inside a
@@ -58,6 +61,10 @@ abstract class ModelCasts extends ModelAttributes {
     private static final String SPEC_PREFIX = "SpecCast[";
 
     private static final Map<String, String> ALIASES = aliases();
+
+    /** The type names of the built-in casts that write JSON, encrypted or not. */
+    private static final List<String> JSON_CAST_NAMES =
+            Arrays.asList("json", "collection", "object", "encrypted");
 
     private final Map<String, Object> objectCache = new HashMap<>();
 
@@ -102,7 +109,12 @@ abstract class ModelCasts extends ModelAttributes {
      * returns {@link CastColumns} writes every column it names.
      *
      * <p>A mutable value such as a map or list is kept by reference, so a
-     * later change the caller makes to it is saved with the model.
+     * later change the caller makes to it is saved with the model. The exception is a
+     * {@code json}, {@code array}, {@code json:unicode}, {@code collection}, {@code object} or
+     * encrypted cast given a value that is, or holds at any level of its maps and lists, a
+     * {@code Jsonable} or {@code Arrayable}, such as a model or a list of models. That value is
+     * stored as it is now: later changes to it are not saved, and the next read decodes the
+     * stored text.
      *
      * @param key the attribute, never {@code null}
      * @param value the value, may be {@code null}
@@ -126,10 +138,39 @@ abstract class ModelCasts extends ModelAttributes {
             return self();
         }
         store(key, castSet(cast, key, value));
-        if (isMutable(value)) {
+        // Writing a kept object back would re-encode it, with whatever it has turned into since.
+        if (isSnapshot(cast, value)) {
+            objectCache.remove(key);
+        } else if (isMutable(value)) {
             objectCache.put(key, value);
         }
         return self();
+    }
+
+    private static boolean isSnapshot(Cast<?> cast, Object value) {
+        return JSON_CAST_NAMES.contains(Casts.typeName(cast)) && holdsObject(value);
+    }
+
+    // The encode has already succeeded, which bounds the walk. An object is tested first because
+    // a list of models or a Diwan map is also a List or a Map.
+    private static boolean holdsObject(Object value) {
+        if (value instanceof Jsonable || value instanceof Arrayable) {
+            return true;
+        }
+        Iterable<?> parts;
+        if (value instanceof Map) {
+            parts = ((Map<?, ?>) value).values();
+        } else if (value instanceof List) {
+            parts = (List<?>) value;
+        } else {
+            return false;
+        }
+        for (Object part : parts) {
+            if (holdsObject(part)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     // A moment set on a timestamp column without a cast is stored as a save stores it.
@@ -335,6 +376,10 @@ abstract class ModelCasts extends ModelAttributes {
             return;
         }
         Object stored = castSet(cast, key, value);
+        if (isSnapshot(cast, value)) {
+            // An object was put into a kept map or list after the set; this write is its snapshot.
+            objectCache.remove(key);
+        }
         if (stored instanceof CastColumns) {
             store(key, stored);
             return;
@@ -389,14 +434,17 @@ abstract class ModelCasts extends ModelAttributes {
     /**
      * Decides what a failure inside a cast becomes for the model user.
      *
-     * <p>A Diwan exception keeps its own code, so a missing hook or a bad definition is not hidden
-     * behind {@code CAST_FAILED}. A JSON codec failure is the exception: it describes the value
-     * the user gave, so it is wrapped with the cast and key, as the cast documentation promises.
+     * <p>A database exception keeps its own code, so a missing hook or a bad definition is not
+     * hidden behind {@code CAST_FAILED}. {@link JsonException}, the decode failure of a codec, is
+     * the exception: it describes the value, so it is wrapped with the cast and key, as the cast
+     * documentation promises. A JSON write failure is a contracts exception, not a database one,
+     * so it is wrapped the same way.
      *
      * @param failure the failure the cast raised
      * @param key the attribute key
      * @param cast the cast that failed
-     * @return {@code failure} itself for a Diwan exception, otherwise the cast failure wrapping it
+     * @return {@code failure} itself for a database exception other than {@link JsonException},
+     *     otherwise the cast failure wrapping it
      */
     RuntimeException wrapCastFailure(RuntimeException failure, String key, Cast<?> cast) {
         if (failure instanceof DiwanDatabaseException && !(failure instanceof JsonException)) {

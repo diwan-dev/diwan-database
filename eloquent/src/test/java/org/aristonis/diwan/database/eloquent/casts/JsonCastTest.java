@@ -20,6 +20,9 @@ import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import org.aristonis.diwan.contracts.support.JsonEncoder;
+import org.aristonis.diwan.contracts.support.exception.DiwanContractsJsonNotFiniteException;
+import org.aristonis.diwan.contracts.support.exception.DiwanContractsJsonUnsupportedTypeException;
 import org.aristonis.diwan.database.eloquent.Model;
 import org.aristonis.diwan.database.eloquent.json.JsonCodec;
 import org.aristonis.diwan.database.eloquent.exception.JsonException;
@@ -30,9 +33,9 @@ class JsonCastTest {
 
     private static final Map<String, Object> NO_ATTRIBUTES = Collections.emptyMap();
 
-    private final JsonCasts json = new JsonCasts("json", false);
+    private final JsonCasts json = new JsonCasts("json");
 
-    private final JsonCasts unicode = new JsonCasts("json:unicode", true);
+    private final JsonCasts unicode = new JsonCasts("json:unicode");
 
     private final Cast<List<Object>> collection = Casts.collection();
 
@@ -92,7 +95,9 @@ class JsonCastTest {
         Map<String, Object> map = new LinkedHashMap<>();
         map.put("a", new Object());
 
-        JsonException e = assertThrows(JsonException.class, () -> json.set(null, "data", map, NO_ATTRIBUTES));
+        DiwanContractsJsonUnsupportedTypeException e = assertThrows(
+                DiwanContractsJsonUnsupportedTypeException.class,
+                () -> json.set(null, "data", map, NO_ATTRIBUTES));
 
         assertTrue(e.getMessage().contains("java.lang.Object"));
     }
@@ -102,7 +107,8 @@ class JsonCastTest {
         Map<String, Object> map = new LinkedHashMap<>();
         map.put("a", Double.NaN);
 
-        assertThrows(JsonException.class, () -> json.set(null, "data", map, NO_ATTRIBUTES));
+        assertThrows(DiwanContractsJsonNotFiniteException.class,
+                () -> json.set(null, "data", map, NO_ATTRIBUTES));
     }
 
     @Test
@@ -129,12 +135,12 @@ class JsonCastTest {
     }
 
     @Test
-    void unicodeCastKeepsNonAscii() {
+    void jsonAndUnicodeCastsKeepNonAscii() {
         List<Object> list = new ArrayList<>();
         list.add("café");
 
         assertEquals("[\"café\"]", unicode.set(null, "data", list, NO_ATTRIBUTES));
-        assertEquals("[\"caf\\u00e9\"]", json.set(null, "data", list, NO_ATTRIBUTES));
+        assertEquals("[\"café\"]", json.set(null, "data", list, NO_ATTRIBUTES));
     }
 
     @Test
@@ -363,14 +369,24 @@ class JsonCastTest {
     }
 
     /** Wraps the standard codec and counts its calls. */
-    static final class RecordingCodec implements JsonCodec {
+    static final class RecordingCodec implements JsonCodec, JsonEncoder {
         int encodes;
         int decodes;
 
         @Override
+        public JsonEncoder encoder() {
+            return this;
+        }
+
+        @Override
         public String encode(Object value) {
             encodes++;
-            return JsonCodec.standard().encode(value);
+            return JsonCodec.standard().encoder().encode(value);
+        }
+
+        @Override
+        public String encodePretty(Object value) {
+            return JsonCodec.standard().encoder().encodePretty(value);
         }
 
         @Override

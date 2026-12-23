@@ -1,5 +1,6 @@
 // --- about start ---
-// desc: Tests casts over Android's SQLiteDatabase: stored forms read back and save as expected.
+// desc: Tests casts over Android's SQLiteDatabase: stored forms, JSON text included, read back and
+//   save as expected.
 // --- about end ---
 package org.aristonis.diwan.database.android;
 
@@ -471,5 +472,108 @@ public class AndroidCastsTest {
         assertTrue(found.save());
         Order reloaded = orders.findOrFail(created.getKey());
         assertEquals(second, reloaded.getAttribute("uid"));
+    }
+
+    private static final String SEPARATOR = String.valueOf((char) 0x2028);
+    private static final String TEXT = "caf\u00e9 " + SEPARATOR + " \n\001/";
+    private static final String STORED_TEXT = "\"caf\u00e9 " + SEPARATOR + " \\n\\u0001/\"";
+    private static final String STORED_MAP = "{\"note\":" + STORED_TEXT + "}";
+    private static final String OLD_TEXT = "caf\u00e9 " + SEPARATOR;
+    private static final String OLD_STORED = "{\"note\":\"caf\\u00e9 \\u2028\"}";
+    private static final List<String> MAP_COLUMNS =
+            List.of("plain", "arr", "uni", "opts", "sealed");
+
+    /** A document with one column per JSON cast. */
+    static final class Doc extends Model {
+        static final ModelQuery<Doc> QUERY = ModelQuery.of(Doc.class, Doc::new);
+
+        @Override
+        protected boolean timestamps() {
+            return false;
+        }
+
+        @Override
+        protected List<String> guarded() {
+            return List.of();
+        }
+
+        @Override
+        protected AttributeEncrypter attributeEncrypter() {
+            return new Encrypter();
+        }
+
+        @Override
+        protected Map<String, Cast<?>> casts() {
+            Map<String, Cast<?>> casts = new LinkedHashMap<>();
+            casts.put("plain", Casts.json());
+            casts.put("arr", Casts.of("array"));
+            casts.put("uni", Casts.of("json:unicode"));
+            casts.put("tags", Casts.collection());
+            casts.put("opts", Casts.object());
+            casts.put("sealed", Casts.of("encrypted:json"));
+            return casts;
+        }
+    }
+
+    private ModelQuery<Doc> docs() {
+        database.execSQL("create table docs (id integer primary key autoincrement, title text, "
+                + "plain text, arr text, uni text, tags text, opts text, sealed text)");
+        return Doc.QUERY.on(db);
+    }
+
+    private Map<String, Object> storedDoc() {
+        return db.table("docs").first().get().toMap();
+    }
+
+    @Test
+    public void jsonCastsStoreNonAsciiTextUnescaped() {
+        ModelQuery<Doc> docs = docs();
+        Map<String, Object> value = Map.of("note", TEXT);
+
+        Doc created = docs.create(row("plain", value, "arr", value, "uni", value,
+                "tags", List.of(TEXT), "opts", value, "sealed", value));
+
+        Map<String, Object> raw = storedDoc();
+        assertEquals(STORED_MAP, raw.get("plain"));
+        assertEquals(STORED_MAP, raw.get("arr"));
+        assertEquals(STORED_MAP, raw.get("uni"));
+        assertEquals("[" + STORED_TEXT + "]", raw.get("tags"));
+        assertEquals(STORED_MAP, raw.get("opts"));
+        assertEquals(STORED_MAP, new Encrypter().decrypt((String) raw.get("sealed")));
+        Doc found = docs.findOrFail(created.getKey());
+        for (String column : MAP_COLUMNS) {
+            assertEquals(column, value, found.getAttribute(column));
+        }
+        assertEquals(List.of(TEXT), found.getAttribute("tags"));
+        assertTrue(found.isClean());
+    }
+
+    @Test
+    public void oldEscapedRowReadsEqualAndIsNotRewritten() {
+        ModelQuery<Doc> docs = docs();
+        String sql = "insert into docs (plain, arr, uni, tags, opts, sealed) "
+                + "values (?, ?, ?, ?, ?, ?)";
+        database.execSQL(sql, new Object[] {OLD_STORED, OLD_STORED, OLD_STORED,
+            "[" + OLD_STORED + "]", OLD_STORED, new Encrypter().encrypt(OLD_STORED)});
+        Map<String, Object> before = storedDoc();
+        Doc found = docs.findOrFail(1);
+        Map<String, Object> value = Map.of("note", OLD_TEXT);
+
+        for (String column : MAP_COLUMNS) {
+            assertEquals(column, value, found.getAttribute(column));
+            found.setAttribute(column, value);
+        }
+        assertEquals(List.of(value), found.getAttribute("tags"));
+        found.setAttribute("tags", List.of(value));
+
+        assertTrue(found.isClean());
+        found.setAttribute("title", "renamed");
+        assertTrue(found.save());
+        Map<String, Object> after = storedDoc();
+        assertEquals("renamed", after.get("title"));
+        for (String column : MAP_COLUMNS) {
+            assertEquals(column, before.get(column), after.get(column));
+        }
+        assertEquals(before.get("tags"), after.get("tags"));
     }
 }

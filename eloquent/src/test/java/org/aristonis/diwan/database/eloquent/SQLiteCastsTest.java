@@ -1,6 +1,6 @@
 // --- about start ---
-// desc: Tests casts on an in-memory SQLite database: storage round trips, dirty writes and JSON
-//   output.
+// desc: Tests casts on an in-memory SQLite database: storage round trips, dirty writes, stored
+//   JSON text and JSON output.
 // --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
@@ -8,6 +8,7 @@ import static org.aristonis.diwan.database.eloquent.FakeDb.row;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
@@ -25,6 +26,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import org.aristonis.diwan.contracts.support.exception.DiwanContractsJsonInvalidTextException;
 import org.aristonis.diwan.database.Connection;
 import org.aristonis.diwan.database.eloquent.SQLiteModelTest.SingleConnection;
 import org.aristonis.diwan.database.eloquent.casts.AttributeEncrypter;
@@ -40,7 +42,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
-/** Casts against a real in-memory SQLite database: storage round trips, dirty writes and JSON output. */
+/** Casts against a real in-memory SQLite database: storage round trips, dirty writes and JSON. */
 class SQLiteCastsTest {
 
     private static final Instant NOW = Instant.parse("2026-11-02T10:15:30.123456Z");
@@ -564,5 +566,154 @@ class SQLiteCastsTest {
         InvalidCastException e = assertThrows(InvalidCastException.class, () -> found.getAttribute("uid"));
         assertEquals("binary", e.getCastName());
         assertEquals("uid", e.getKey());
+    }
+
+    private static final String SEPARATOR = String.valueOf((char) 0x2028);
+    private static final String TEXT = "caf\u00e9 " + SEPARATOR + " \n\001/";
+    private static final String STORED_TEXT = "\"caf\u00e9 " + SEPARATOR + " \\n\\u0001/\"";
+    private static final String STORED_MAP = "{\"note\":" + STORED_TEXT + "}";
+    private static final String OLD_TEXT = "caf\u00e9 " + SEPARATOR;
+    private static final String OLD_STORED = "{\"note\":\"caf\\u00e9 \\u2028\"}";
+    private static final List<String> MAP_COLUMNS =
+            List.of("plain", "arr", "uni", "opts", "sealed");
+
+    /** A document with one column per JSON cast. */
+    static final class Doc extends Model {
+        static final ModelQuery<Doc> QUERY = ModelQuery.of(Doc.class, Doc::new);
+        static FakeEncrypter encrypter;
+
+        @Override
+        protected AttributeEncrypter attributeEncrypter() {
+            return encrypter;
+        }
+
+        @Override
+        protected boolean timestamps() {
+            return false;
+        }
+
+        @Override
+        protected List<String> guarded() {
+            return List.of();
+        }
+
+        @Override
+        protected Map<String, Cast<?>> casts() {
+            Map<String, Cast<?>> casts = new LinkedHashMap<>();
+            casts.put("plain", Casts.json());
+            casts.put("arr", Casts.of("array"));
+            casts.put("uni", Casts.of("json:unicode"));
+            casts.put("tags", Casts.collection());
+            casts.put("opts", Casts.object());
+            casts.put("sealed", Casts.of("encrypted:json"));
+            return casts;
+        }
+    }
+
+    private ModelQuery<Doc> docs() throws SQLException {
+        Doc.encrypter = new FakeEncrypter();
+        Connection connection = Connection.builder().name("sqlite")
+                .connectionProvider(new SingleConnection(jdbc)).build();
+        SQLiteSchema.of(connection).create("docs", t -> {
+            t.id();
+            t.string("title").nullable();
+            t.text("plain").nullable().unique();
+            t.text("arr").nullable();
+            t.text("uni").nullable();
+            t.text("tags").nullable();
+            t.text("opts").nullable();
+            t.text("sealed").nullable();
+        });
+        return Doc.QUERY.on(db);
+    }
+
+    private void insertOldDoc() throws SQLException {
+        String sql = "insert into docs (plain, arr, uni, tags, opts, sealed) "
+                + "values (?, ?, ?, ?, ?, ?)";
+        try (java.sql.PreparedStatement insert = jdbc.prepareStatement(sql)) {
+            insert.setString(1, OLD_STORED);
+            insert.setString(2, OLD_STORED);
+            insert.setString(3, OLD_STORED);
+            insert.setString(4, "[" + OLD_STORED + "]");
+            insert.setString(5, OLD_STORED);
+            insert.setString(6, Doc.encrypter.encrypt(OLD_STORED));
+            insert.executeUpdate();
+        }
+    }
+
+    private Map<String, Object> storedDoc() {
+        return db.table("docs").first().get().toMap();
+    }
+
+    @Test
+    void jsonCastsStoreNonAsciiTextUnescaped() throws SQLException {
+        ModelQuery<Doc> docs = docs();
+        Map<String, Object> value = Map.of("note", TEXT);
+
+        Doc created = docs.create(row("plain", value, "arr", value, "uni", value,
+                "tags", List.of(TEXT), "opts", value, "sealed", value));
+
+        Map<String, Object> raw = storedDoc();
+        assertEquals(STORED_MAP, raw.get("plain"));
+        assertEquals(STORED_MAP, raw.get("arr"));
+        assertEquals(STORED_MAP, raw.get("uni"));
+        assertEquals("[" + STORED_TEXT + "]", raw.get("tags"));
+        assertEquals(STORED_MAP, raw.get("opts"));
+        assertEquals(STORED_MAP, Doc.encrypter.decrypt((String) raw.get("sealed")));
+        Doc found = docs.findOrFail(created.getKey());
+        for (String column : MAP_COLUMNS) {
+            assertEquals(value, found.getAttribute(column), column);
+        }
+        assertEquals(List.of(TEXT), found.getAttribute("tags"));
+        assertTrue(found.isClean());
+    }
+
+    @Test
+    void oldEscapedRowReadsEqualAndIsNotRewritten() throws SQLException {
+        ModelQuery<Doc> docs = docs();
+        insertOldDoc();
+        Map<String, Object> before = storedDoc();
+        Doc found = docs.findOrFail(1);
+        Map<String, Object> value = Map.of("note", OLD_TEXT);
+
+        for (String column : MAP_COLUMNS) {
+            assertEquals(value, found.getAttribute(column), column);
+            found.setAttribute(column, value);
+        }
+        assertEquals(List.of(value), found.getAttribute("tags"));
+        found.setAttribute("tags", List.of(value));
+
+        assertTrue(found.isClean());
+        found.setAttribute("title", "renamed");
+        assertTrue(found.save());
+        Map<String, Object> after = storedDoc();
+        assertEquals("renamed", after.get("title"));
+        for (String column : MAP_COLUMNS) {
+            assertEquals(before.get(column), after.get(column), column);
+        }
+        assertEquals(before.get("tags"), after.get("tags"));
+    }
+
+    // SQLite compares text byte for byte, so a unique column takes two spellings of one value.
+    @Test
+    void uniqueTextColumnTakesBothSpellings() throws SQLException {
+        ModelQuery<Doc> docs = docs();
+        insertOldDoc();
+
+        docs.create(row("plain", Map.of("note", OLD_TEXT)));
+
+        assertEquals(2, docs.query().count());
+    }
+
+    @Test
+    void jsonCastRefusesALoneSurrogate() throws SQLException {
+        ModelQuery<Doc> docs = docs();
+
+        InvalidCastException e = assertThrows(InvalidCastException.class,
+                () -> docs.create(row("plain", Map.of("note", "\uD800"))));
+
+        assertInstanceOf(DiwanContractsJsonInvalidTextException.class, e.getCause());
+        assertEquals("plain", e.getKey());
+        assertEquals(0, docs.query().count());
     }
 }

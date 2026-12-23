@@ -245,19 +245,30 @@ public final class Casts {
     /**
      * Returns the {@code json} cast.
      *
-     * @return a cast reading JSON values, writing non-ASCII escaped
+     * <p>Writes go through the model's JSON codec, so non-ASCII text is stored as it is. A value
+     * JSON cannot hold fails the write with an {@link InvalidCastException} whose cause is a
+     * {@link org.aristonis.diwan.contracts.support.DiwanContractsJsonEncodingException}.
+     * Storing a model writes a snapshot of its {@code toMap()}: hidden attributes are left out,
+     * encrypted attributes are written decrypted, and appended values and loaded
+     * relations are included. It reads back as a {@code Map}, and a later change to the model is
+     * not saved until it is set again. The same holds for any {@code Jsonable} or
+     * {@code Arrayable} held in the maps and lists of the value.
+     * The text of any other {@code Jsonable} is stored unchecked, so text that is not valid JSON
+     * fails the next read.
+     *
+     * @return a cast reading and writing JSON values
      */
     public static Cast<Object> json() {
-        return new JsonCasts("json", false);
+        return new JsonCasts("json");
     }
 
     /**
-     * Returns the {@code json:unicode} cast.
+     * Returns the {@code json:unicode} cast, which reads and writes like {@link #json()}.
      *
-     * @return a cast reading JSON values, writing non-ASCII unescaped
+     * @return a cast reading and writing JSON values
      */
     public static Cast<Object> jsonUnicode() {
-        return new JsonCasts("json:unicode", true);
+        return new JsonCasts("json:unicode");
     }
 
     /**
@@ -268,9 +279,10 @@ public final class Casts {
      * literal {@code null} read as null. A stored value of another shape, such as an object or a
      * scalar, throws {@link InvalidCastException} naming the key and {@code JSON array}, never
      * the value. Writes encode the list like {@link #json()}, a null value stores SQL NULL, and a
-     * value that is not a {@code List} throws {@link InvalidCastException}. An element the codec
+     * value that is not a {@code List} throws {@link InvalidCastException}. A list of models is
+     * stored as the snapshot {@link #json()} describes. An element the codec
      * cannot encode fails the write with a cause of
-     * {@link org.aristonis.diwan.database.eloquent.exception.JsonException}.
+     * {@link org.aristonis.diwan.contracts.support.DiwanContractsJsonEncodingException}.
      *
      * @return a cast reading and writing {@code List} values
      */
@@ -287,7 +299,8 @@ public final class Casts {
      * shape, such as an array or a scalar, throws {@link InvalidCastException} naming the key and
      * {@code JSON object}, never the value. Writes encode the map like {@link #json()}, a null
      * value stores SQL NULL, and a value that is not a {@code Map} throws
-     * {@link InvalidCastException}.
+     * {@link InvalidCastException}. A model held in the map is stored as the snapshot
+     * {@link #json()} describes.
      *
      * @return a cast reading and writing {@code Map} values keyed by {@code String}
      */
@@ -319,7 +332,8 @@ public final class Casts {
      * compares them through {@code inner}. Rules for null, the missing encrypter and failures are
      * those of {@link #encrypted()}: an exception thrown by the encrypter, and a model without an
      * encrypter, reach the caller as an {@link InvalidCastException} whose cause is the original
-     * exception (same instance).
+     * exception (same instance). A stored model is the snapshot {@link #json()} describes, so its
+     * decrypted attributes are inside this cast's encrypted text.
      *
      * @param inner the {@link #json()}, {@link #jsonUnicode()}, {@link #collection()} or
      *     {@link #object()} cast, or a cast string for one of them

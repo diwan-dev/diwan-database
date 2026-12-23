@@ -17,6 +17,7 @@ import java.util.Optional;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Supplier;
 import org.aristonis.diwan.contracts.support.Arrayable;
+import org.aristonis.diwan.contracts.support.Jsonable;
 import org.aristonis.diwan.database.Connection;
 import org.aristonis.diwan.database.Row;
 import org.aristonis.diwan.database.eloquent.exception.UnregisteredModelException;
@@ -40,11 +41,11 @@ import org.aristonis.diwan.database.query.QueryFactory;
  * operation by returning {@code false}: no SQL runs and the method returns {@code false}. An
  * exception from a hook propagates; one thrown before the statement leaves the model unsaved.
  *
- * <p>A model is an {@link Arrayable}: {@code toMap()} returns a new map on each call.
- *
- * <p>Instances are not safe to share across threads.
+ * <p>{@code toMap()} returns a new map on each call; {@code toJson()} is that map as JSON text.
+ * Instances are not safe to share across threads.
  */
-public abstract class Model extends ModelSoftDeletes implements Arrayable<String, Object> {
+public abstract class Model extends ModelSoftDeletes
+        implements Arrayable<String, Object>, Jsonable {
 
     private static final ThreadLocal<int[]> TIMESTAMPS_OFF = ThreadLocal.withInitial(() -> new int[1]);
 

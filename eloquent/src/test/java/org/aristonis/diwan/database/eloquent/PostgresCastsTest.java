@@ -1,5 +1,5 @@
 // --- about start ---
-// desc: Tests model casts against a throwaway PostgreSQL server.
+// desc: Tests model casts and stored JSON text against a throwaway PostgreSQL server.
 // --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
@@ -26,6 +26,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import org.aristonis.diwan.contracts.support.exception.DiwanContractsJsonNotFiniteException;
 import org.aristonis.diwan.database.Connection;
 import org.aristonis.diwan.database.eloquent.casts.AttributeEncrypter;
 import org.aristonis.diwan.database.eloquent.casts.AttributeHasher;
@@ -33,7 +34,6 @@ import org.aristonis.diwan.database.eloquent.casts.BinaryIds;
 import org.aristonis.diwan.database.eloquent.casts.Cast;
 import org.aristonis.diwan.database.eloquent.casts.Casts;
 import org.aristonis.diwan.database.eloquent.exception.InvalidCastException;
-import org.aristonis.diwan.database.eloquent.exception.JsonException;
 import org.aristonis.diwan.database.pgsql.PostgresQuery;
 import org.aristonis.diwan.database.pgsql.fixtures.PostgresServer;
 import org.aristonis.diwan.database.query.QueryFactory;
@@ -145,7 +145,7 @@ class PostgresCastsTest {
 
         Probe probe = Probe.QUERY.on(db).findOrFail(1);
 
-        assertThrows(JsonException.class, probe::toJson);
+        assertThrows(DiwanContractsJsonNotFiniteException.class, probe::toJson);
     }
 
     @Test
@@ -503,5 +503,127 @@ class PostgresCastsTest {
         assertTrue(found.save());
         Probe reloaded = Probe.QUERY.on(db).findOrFail(created.getKey());
         assertEquals(second, reloaded.getAttribute("uid"));
+    }
+
+    private static final String SEPARATOR = String.valueOf((char) 0x2028);
+    private static final String TEXT = "caf\u00e9 " + SEPARATOR + " \n\001/";
+    private static final String STORED_TEXT = "\"caf\u00e9 " + SEPARATOR + " \\n\\u0001/\"";
+    private static final String STORED_MAP = "{\"note\":" + STORED_TEXT + "}";
+    private static final String OLD_TEXT = "caf\u00e9 " + SEPARATOR;
+    private static final String OLD_STORED = "{\"note\":\"caf\\u00e9 \\u2028\"}";
+    private static final List<String> MAP_COLUMNS =
+            List.of("plain", "docb", "arr", "uni", "opts", "sealed");
+
+    /** A document with one column per JSON cast, over both PostgreSQL JSON types. */
+    static final class Doc extends Model {
+        static final ModelQuery<Doc> QUERY = ModelQuery.of(Doc.class, Doc::new);
+        static FakeEncrypter encrypter;
+
+        @Override
+        protected AttributeEncrypter attributeEncrypter() {
+            return encrypter;
+        }
+
+        @Override
+        protected boolean timestamps() {
+            return false;
+        }
+
+        @Override
+        protected List<String> guarded() {
+            return Collections.emptyList();
+        }
+
+        @Override
+        protected Map<String, Cast<?>> casts() {
+            Map<String, Cast<?>> casts = new LinkedHashMap<>();
+            casts.put("plain", Casts.json());
+            casts.put("docb", Casts.json());
+            casts.put("arr", Casts.of("array"));
+            casts.put("uni", Casts.of("json:unicode"));
+            casts.put("tags", Casts.collection());
+            casts.put("opts", Casts.object());
+            casts.put("sealed", Casts.of("encrypted:json"));
+            return casts;
+        }
+    }
+
+    private ModelQuery<Doc> docs() {
+        Doc.encrypter = new FakeEncrypter();
+        connection.statement("create table docs (id bigserial primary key, title text, "
+                + "plain json, docb jsonb, arr jsonb, uni json, tags jsonb, opts json, "
+                + "sealed text)");
+        return Doc.QUERY.on(db);
+    }
+
+    private void insertOldDoc() {
+        String json = "'" + OLD_STORED + "'";
+        String values = String.join(", ", json, json, json, json, "'[" + OLD_STORED + "]'", json,
+                "'" + Doc.encrypter.encrypt(OLD_STORED) + "'");
+        connection.statement("insert into docs (plain, docb, arr, uni, tags, opts, sealed) "
+                + "values (" + values + ")");
+    }
+
+    private Object stored(String column, long id) {
+        String sql = "select cast(" + column + " as text) from docs where id = " + id;
+        return connection.scalar(sql).get();
+    }
+
+    @Test
+    void jsonCastsStoreNonAsciiTextUnescaped() {
+        ModelQuery<Doc> docs = docs();
+        Map<String, Object> value = Map.of("note", TEXT);
+
+        Doc created = docs.create(row("plain", value, "docb", value, "arr", value, "uni", value,
+                "tags", List.of(TEXT), "opts", value, "sealed", value));
+
+        // json keeps the text it was given; jsonb rewrites it, so only its value is compared.
+        assertEquals(STORED_MAP, stored("plain", 1));
+        assertEquals(STORED_MAP, stored("uni", 1));
+        assertEquals(STORED_MAP, stored("opts", 1));
+        assertEquals(STORED_MAP, Doc.encrypter.decrypt((String) stored("sealed", 1)));
+        Doc found = docs.findOrFail(created.getKey());
+        for (String column : MAP_COLUMNS) {
+            assertEquals(value, found.getAttribute(column), column);
+        }
+        assertEquals(List.of(TEXT), found.getAttribute("tags"));
+        assertTrue(found.isClean());
+    }
+
+    @Test
+    void jsonbTreatsBothSpellingsAsEqual() {
+        ModelQuery<Doc> docs = docs();
+        insertOldDoc();
+        Map<String, Object> value = Map.of("note", OLD_TEXT);
+
+        docs.create(row("docb", value, "arr", value, "tags", List.of(value)));
+
+        assertEquals(Boolean.TRUE, connection.scalar("select a.docb = b.docb and a.arr = b.arr "
+                + "and a.tags = b.tags from docs a, docs b where a.id = 1 and b.id = 2").get());
+    }
+
+    @Test
+    void oldEscapedRowReadsEqualAndIsNotRewritten() {
+        ModelQuery<Doc> docs = docs();
+        insertOldDoc();
+        Map<String, Object> before = db.table("docs").first().get().toMap();
+        Doc found = docs.findOrFail(1);
+        Map<String, Object> value = Map.of("note", OLD_TEXT);
+
+        for (String column : MAP_COLUMNS) {
+            assertEquals(value, found.getAttribute(column), column);
+            found.setAttribute(column, value);
+        }
+        assertEquals(List.of(value), found.getAttribute("tags"));
+        found.setAttribute("tags", List.of(value));
+
+        assertTrue(found.isClean());
+        found.setAttribute("title", "renamed");
+        assertTrue(found.save());
+        assertEquals("renamed", stored("title", 1));
+        assertEquals(OLD_STORED, stored("plain", 1));
+        assertEquals(OLD_STORED, stored("uni", 1));
+        assertEquals(OLD_STORED, stored("opts", 1));
+        assertEquals(before.get("sealed"), stored("sealed", 1));
     }
 }

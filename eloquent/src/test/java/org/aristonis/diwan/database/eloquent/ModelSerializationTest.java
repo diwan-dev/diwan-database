@@ -20,6 +20,8 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import org.aristonis.diwan.contracts.support.exception.DiwanContractsJsonNotFiniteException;
+import org.aristonis.diwan.contracts.support.exception.DiwanContractsJsonUnsupportedTypeException;
 import org.aristonis.diwan.database.eloquent.casts.Attribute;
 import org.aristonis.diwan.database.eloquent.casts.BackedValue;
 import org.aristonis.diwan.database.eloquent.casts.Cast;
@@ -328,7 +330,8 @@ class ModelSerializationTest {
 
     @Test
     void jsonFailureInsideASerializingCastIsWrappedLikeGetAndSet() {
-        JsonException failure = new JsonException(EloquentErrorCode.JSON_ENCODE_FAILED, "bad value");
+        JsonException failure =
+                new JsonException(EloquentErrorCode.JSON_DECODE_FAILED, "bad value");
         Failing model = new Failing(failure);
         model.setRawAttributes(row("payload", "x"));
 
@@ -356,7 +359,7 @@ class ModelSerializationTest {
         invoice.setRawAttributes(row("ratio", Double.NaN));
 
         assertTrue(Double.isNaN((Double) invoice.toMap().get("ratio")));
-        assertThrows(JsonException.class, invoice::toJson);
+        assertThrows(DiwanContractsJsonNotFiniteException.class, invoice::toJson);
     }
 
     @Test
@@ -364,7 +367,7 @@ class ModelSerializationTest {
         Invoice invoice = new Invoice();
         invoice.setRawAttributes(row("blob", new byte[] {1, 2}));
 
-        assertThrows(JsonException.class, invoice::toJson);
+        assertThrows(DiwanContractsJsonUnsupportedTypeException.class, invoice::toJson);
     }
 
     @Test

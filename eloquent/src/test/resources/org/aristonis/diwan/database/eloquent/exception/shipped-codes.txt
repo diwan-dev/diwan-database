@@ -10,7 +10,6 @@ diwan.database.MODEL_NOT_REGISTERED USAGE model
 diwan.database.LAZY_LOADING_VIOLATION USAGE model,relation
 diwan.database.MASS_ASSIGNMENT USAGE model,attributes
 diwan.database.MORPH_NOT_MAPPED CONFIG model
-diwan.database.JSON_ENCODE_FAILED USAGE -
 diwan.database.JSON_DECODE_FAILED DATA -
 diwan.database.CAST_FAILED USAGE key,cast
 diwan.database.CAST_DATA_UNREADABLE DATA key,cast

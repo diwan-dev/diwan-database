@@ -16,7 +16,7 @@ import org.junit.jupiter.api.Test;
 
 class EloquentErrorCodeTest {
 
-    private static final int CODE_COUNT = 87;
+    private static final int CODE_COUNT = 86;
 
     @Test
     void codeIsNamespaceDotName() {
