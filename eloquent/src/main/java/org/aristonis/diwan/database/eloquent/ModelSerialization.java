@@ -150,7 +150,6 @@ abstract class ModelSerialization extends ModelAccessors {
      * Returns the model as JSON text: {@code toMap()} written by the model's JSON codec.
      *
      * <p>The text is compact and is not HTML-safe; escape it before placing it in an HTML page.
-     * A {@code json} cast that stores a model writes this form, so the hidden attributes are lost.
      * Nested models and lists of models do not have their own {@code toMap()} or {@code toJson()}
      * overrides called; see {@link #toMap()}.
      *

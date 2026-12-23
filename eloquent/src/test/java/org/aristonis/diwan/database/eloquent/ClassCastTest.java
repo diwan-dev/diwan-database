@@ -390,7 +390,7 @@ class ClassCastTest {
         Map<String, Object> restored = metaOf(wallet);
         assertEquals(Map.of("a", 1L), restored);
         assertNotSame(other, restored);
-        // Review fix 3: the caller may still hold the snapshot's object, so it stays tracked.
+        // The caller may still hold the snapshot's object, so it stays tracked.
         assertSame(first, restored);
     }
 
