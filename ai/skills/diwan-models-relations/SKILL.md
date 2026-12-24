@@ -113,8 +113,10 @@ fun find(id: Long): Optional<UnitInfo> {
   default at the moment it is saved. `setConnection`, `on(...)` and `connectionName()` win.
 - A new child saved through a relation goes to the parent's connection, unless you bound the child or its
   class names one. A parent class with `connectionName()` passes nothing on: name it on the related class
-  too. A child saved through a parent bound to a transaction cannot be saved again after the
-  transaction ends; load it again.
+  too. A child saved through a parent you bound to a transaction (`on(tx)`) cannot be saved again after
+  the transaction ends; load it again.
+- A model made or read in a hook of `saveOrFail()` works afterwards, unless it rolled back: then
+  load it again, or `replicate()` it for a new row.
 - Name every connection differently: `is` treats two connections with one name as the same.
 - `load`, `loadMissing`, `loadMorph`, the aggregates and `fresh` on a list run once per connection, so a
   list may hold models of several databases. A callback given to them runs once per connection.

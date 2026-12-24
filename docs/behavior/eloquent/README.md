@@ -81,8 +81,13 @@ saved through a relation use it, also after a `usingConnection` block ends or th
 - `save` of a new child through a relation, such as `parent.posts().save(new Post())`, writes it to
   the parent's connection, also for a parent bound with `on(...)` or one with its own resolver
   (`using(resolver)`). A child you bound yourself, or whose class names a connection, stays where
-  it is. A child of a parent bound to a transaction cannot be saved after the transaction ends;
-  load it again.
+  it is. A child of a parent you bound to a transaction (`on(tx)`) cannot be saved after the
+  transaction ends; load it again.
+- In a hook that runs inside `parent.saveOrFail()`, a model made, created or read through a
+  relation of the parent, a pivot, and a `fresh()` or `replicate()` copy use the transaction while
+  it is open and the parent's own connection afterwards. After a rollback, a model made or read in
+  the hook refuses `save()`, `refresh()` and every other use of the database
+  (`CALLBACK_CONNECTION_ENDED`): load it again, or `replicate()` it for a new row.
 - A parent whose class has `connectionName()` passes nothing on: its relations and new children use
   the default, unless the related class names the same connection.
 - Automatic eager loading runs one query per connection. `create` and `fillAndInsert` on a query
@@ -419,6 +424,12 @@ The database rules are the query builder's: `upsert` needs a unique index on the
 SQLite 3.24 or later (Android API 30+). See the
 [query builder](../query/README.md#insert-or-ignore-upsert-and-update-or-insert).
 
+`save`, `saveMany`, `create` and `createMany` save the related model and link it in one
+transaction. When it rolls back, every model saved in it goes back to its state before the call:
+`exists()`, `wasRecentlyCreated()`, id, attributes, unsaved changes and connection. A model on
+another connection than the parent is saved outside that transaction and is left saved. Nothing is
+put back once the commit went through, such as when an after-commit listener throws.
+
 ## Limits
 
 - Models are not thread-safe. Share the `ModelQuery`; give each thread its own model instances.
@@ -475,7 +486,8 @@ SQLite 3.24 or later (Android API 30+). See the
   query.
 - An eager constraint runs once per chunk plus once, and an `or` in it is not grouped. It may not set `limit` or `offset`.
 - `with` given the same relation twice runs both constraints.
-- Writes through a relation run without a transaction.
+- `save` and `create` through a has-one, has-many or morph-one/many relation run without a
+  transaction.
 - Two-way relations loaded on both sides make `toMap()` output grow with the product of both
   sides.
 - The default foreign key comes from the class name, which R8 renames on Android; pass keys or

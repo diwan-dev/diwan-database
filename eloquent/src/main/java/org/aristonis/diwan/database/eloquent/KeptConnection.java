@@ -1,13 +1,15 @@
 // --- about start ---
 // desc: The connection one model is bound to or stays on, and the lookup that uses it.
-// outline: runOn, current, resolve, connectionNameOf, nameToKeep, name, keep, restore, passOn,
-//   adopt, isShared.
+// outline: runLent, liveLoan, current, resolve, connectionNameOf, nameToKeep, keep,
+//   nameForOthers, bindByUser, loan, borrow, restore, remember, passOn, lendOn, unlent, adopt,
+//   isShared.
 // --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import java.util.Objects;
 import java.util.function.Supplier;
 import org.aristonis.diwan.database.eloquent.exception.internal.ModelErrors;
+import org.aristonis.diwan.database.eloquent.internal.FactoryLoan;
 import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.aristonis.diwan.database.query.QueryFactory;
 
@@ -17,44 +19,64 @@ import org.aristonis.diwan.database.query.QueryFactory;
  * as the end of a {@code usingConnection} block, does not move it. A model whose class names a
  * connection keeps none.
  *
- * <p>A temporary factory, set for the length of one piece of work such as a transaction, wins over
- * the bound one and leaves it as it was.
+ * <p>A {@link FactoryLoan}, such as that of a transaction, wins over the bound factory while it is
+ * open and leaves it as it was. A model on a loan that was rolled back, itself or one outside it,
+ * answers with that loan's ended factory, whatever the model did inside: what it holds may no
+ * longer match the database.
  */
 final class KeptConnection {
 
     QueryFactory factory;
     ConnectionResolver resolver;
-    private QueryFactory temporary;
+    private FactoryLoan loan;
     private String name;
 
     /**
-     * Runs work with a temporary factory, then puts back the earlier one.
+     * Runs work with the model on a loan, then puts back the earlier one. A model that carried
+     * none stays on the loan outside this one, if there is one, as it belongs to that
+     * transaction. The loan is not settled.
      *
      * @param <R> the type of the result
-     * @param next the factory to run on, or {@code null} to run the work as things stand
+     * @param next the loan, or {@code null} to run the work as things stand
      * @param work the work, never {@code null}
      * @return the result of the work
      */
-    <R> R runOn(QueryFactory next, Supplier<R> work) {
+    <R> R runLent(FactoryLoan next, Supplier<R> work) {
         if (next == null) {
             return work.get();
         }
-        QueryFactory prior = temporary;
-        temporary = next;
+        FactoryLoan prior = loan;
+        loan = next;
         try {
             return work.get();
         } finally {
-            temporary = prior;
+            // A factory the work bound itself has dropped the loan and stays.
+            if (loan == next) {
+                loan = prior != null ? prior : next.outer();
+            }
         }
     }
 
-    /** Returns the temporary factory, else the bound one, or {@code null}. */
-    QueryFactory current() {
-        return temporary != null ? temporary : factory;
+    /** Returns the innermost open loan the model is on, or {@code null}. */
+    FactoryLoan liveLoan() {
+        return loan == null ? null : loan.live();
     }
 
     /**
-     * Returns the temporary or bound factory, else the factory of the class's connection name,
+     * Returns the ended factory of a rolled back loan, else the open loan's, else the bound one,
+     * or {@code null}.
+     */
+    QueryFactory current() {
+        FactoryLoan undone = loan == null ? null : loan.rolledBack();
+        if (undone != null) {
+            return undone.factory();
+        }
+        FactoryLoan open = liveLoan();
+        return open != null ? open.factory() : factory;
+    }
+
+    /**
+     * Returns the lent or bound factory, else the factory of the class's connection name,
      * else of the kept one, else of the default, looked up in the model's resolver or, without
      * one, the process-wide default resolver.
      *
@@ -81,7 +103,7 @@ final class KeptConnection {
     }
 
     /**
-     * Returns the name of the connection a model is on: that of the temporary or bound factory,
+     * Returns the name of the connection a model is on: that of the lent or bound factory,
      * else the one behind the class's, kept or default name. Builds no connection, runs no
      * statement and does not fail on a closed manager or an unknown name.
      *
@@ -125,9 +147,11 @@ final class KeptConnection {
         return resolver != null ? resolver : ConnectionResolver.getDefault().orElse(null);
     }
 
-    /** Returns the kept name, or {@code null}. */
-    String name() {
-        return name;
+    // The name a model made from this one stays on. Before the insert of a save in a
+    // transaction, only the loan knows it.
+    String nameForOthers() {
+        FactoryLoan open = liveLoan();
+        return name != null || open == null ? name : open.name();
     }
 
     /** Keeps a name, unless one is already kept; {@code null} keeps nothing. */
@@ -137,9 +161,43 @@ final class KeptConnection {
         }
     }
 
-    /** Puts back an earlier value of {@link #name()}. */
+    /** Binds a factory the caller chose, which stays and drops any loan. */
+    void bindByUser(QueryFactory next) {
+        factory = next;
+        loan = null;
+    }
+
+    /** Returns the loan the model carries, open or not, or {@code null}. */
+    FactoryLoan loan() {
+        return loan;
+    }
+
+    /** Puts the model on a loan; {@code null} takes it off. */
+    void borrow(FactoryLoan next) {
+        loan = next;
+    }
+
+    /** Replaces the kept name; {@code null} drops it. */
     void restore(String previous) {
         name = previous;
+    }
+
+    /**
+     * Remembers the bound factory, the resolver, the kept name and the loan.
+     *
+     * @return the step that puts them back, never {@code null}
+     */
+    Runnable remember() {
+        QueryFactory priorFactory = factory;
+        ConnectionResolver priorResolver = resolver;
+        String priorName = name;
+        FactoryLoan priorLoan = loan;
+        return () -> {
+            factory = priorFactory;
+            resolver = priorResolver;
+            name = priorName;
+            loan = priorLoan;
+        };
     }
 
     /**
@@ -151,37 +209,58 @@ final class KeptConnection {
      */
     static void passOn(Model from, Model to) {
         if (to.getConnectionName() == null) {
-            to.kept.keep(from.kept.name);
+            to.kept.keep(from.kept.nameForOthers());
         }
     }
 
     /**
+     * Gives a model made from another one that model's loan and kept name. The new model is
+     * already bound to the other one's own factory and resolver.
+     *
+     * @param from the model the new one is made from, never {@code null}
+     * @param to the new model, never {@code null}
+     */
+    static void lendOn(Model from, Model to) {
+        to.kept.loan = from.kept.loan;
+        passOn(from, to);
+    }
+
+    // A replica is a new model, so a rolled back loan does not follow it.
+    static <M extends Model> M unlent(M copy) {
+        KeptConnection to = copy.kept;
+        if (to.loan != null && to.loan.rolledBack() != null) {
+            to.loan = to.liveLoan();
+        }
+        return copy;
+    }
+
+    /**
      * Puts a child that is about to be saved through a relation on its parent's connection. A
-     * child bound to no factory and no resolver takes the parent's, and the name the parent stays
-     * on goes over any name the child was created with, unless the parent is bound to a factory.
-     * An existing child, one whose class names a connection, and one bound to another resolver are
-     * left alone.
+     * child bound to no factory and no resolver takes the parent's, with the parent's loan, and
+     * the name the parent stays on goes over any name the child was created with, unless the
+     * parent is bound to a factory. An existing child, one whose class names a connection, and one
+     * bound to another resolver are left alone.
      *
      * @param parent the model the relation belongs to, never {@code null}
      * @param child the related model, never {@code null}
-     * @return the parent's temporary factory when the child's save must run on it, else
-     *     {@code null}
      */
-    static QueryFactory adopt(Model parent, Model child) {
+    static void adopt(Model parent, Model child) {
         if (child.exists() || child.getConnectionName() != null) {
-            return null;
+            return;
         }
         KeptConnection from = parent.kept;
         KeptConnection to = child.kept;
-        boolean isUnbound = to.factory == null && to.resolver == null;
-        if (isUnbound) {
+        if (to.factory == null && to.resolver == null) {
             to.factory = from.factory;
             to.resolver = from.resolver;
+            if (from.loan != null) {
+                to.loan = from.loan;
+            }
         }
-        if (from.name != null && from.factory == null && to.resolver == from.resolver) {
-            to.name = from.name;
+        String passed = from.nameForOthers();
+        if (passed != null && from.factory == null && to.resolver == from.resolver) {
+            to.name = passed;
         }
-        return isUnbound ? from.temporary : null;
     }
 
     /**

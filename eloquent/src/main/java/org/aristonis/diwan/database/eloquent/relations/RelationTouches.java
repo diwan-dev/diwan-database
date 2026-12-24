@@ -11,7 +11,6 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicReference;
-import org.aristonis.diwan.database.Connection;
 import org.aristonis.diwan.database.eloquent.Model;
 import org.aristonis.diwan.database.eloquent.internal.Access;
 import org.aristonis.diwan.database.eloquent.internal.EloquentAccess;
@@ -277,7 +276,7 @@ final class RelationTouches {
     private static void walkOwner(Model owner, boolean isSingle, VisitPath path) {
         EloquentAccess access = Access.eloquent();
         boolean isRebound = sharesTransaction(owner, path);
-        access.runOn(owner, isRebound ? path.transaction() : null, () -> {
+        access.runLent(owner, isRebound ? path.loan() : null, () -> {
             if (isSingle) {
                 access.fireSaved(owner);
             }
@@ -288,11 +287,7 @@ final class RelationTouches {
 
     // An owner on another connection keeps its own binding: the transaction cannot cover it.
     private static boolean sharesTransaction(Model owner, VisitPath path) {
-        if (path.transaction() == null) {
-            return false;
-        }
-        Connection own = owner.getQueryFactory().connection();
-        return own == path.outer() || own == path.transaction().connection();
+        return path.loan() != null && path.loan().covers(owner.getQueryFactory().connection());
     }
 
     private static boolean isTouchedAlready(Relation<?, ?> relation, Model child, Object value, VisitPath path) {

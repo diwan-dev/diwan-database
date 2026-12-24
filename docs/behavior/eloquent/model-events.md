@@ -131,6 +131,12 @@ Through `getQueryFactory()` the audit row rolls back with the post. With
 `threadBoundTransactions(false)` a root write commits on its own and stays when the transaction
 rolls back, and a write through a different connection always does.
 
+A model that a listener makes, creates or reads through a relation of the saving model, a pivot,
+and a `fresh()` or `replicate()` copy also join the `saveOrFail` transaction. After it they use the
+saving model's own connection. If it rolled back, a model made or read by the listener refuses
+`save()`, `refresh()` and every other use of the database (`CALLBACK_CONNECTION_ENDED`): load it
+again, or `replicate()` it for a new row.
+
 A listener that saves the model it was called for runs the whole save again, so it calls the
 listener again. It recurses until the stack overflows unless it guards itself or saves with
 `saveQuietly()`:

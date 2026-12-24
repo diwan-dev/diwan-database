@@ -336,7 +336,7 @@ abstract class ModelRelations extends ModelSerialization {
         // A related model with no connection of its own runs on the
         // parent's. A registered entry is never bound, so its connection name decides.
         if (!instance.isBound() && instance.getConnectionName() == null && parent.isBound()) {
-            entry = entry.on(parent.getQueryFactory());
+            entry = entry.following(parent);
             instance = entry.newModel();
         } else if (!parent.isBound()) {
             KeptConnection.passOn(parent, instance);

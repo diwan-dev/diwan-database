@@ -1,7 +1,7 @@
 // --- about start ---
 // desc: Tracks the models a recursive walk over loaded relations is inside of, so the walk ends
 //   on a cycle.
-// outline: enter, leave, contains, markDone, isDone, valueDepth, modelsOf
+// outline: loan, enter, leave, contains, markDone, isDone, valueDepth, modelsOf
 // --- about end ---
 package org.aristonis.diwan.database.eloquent.internal;
 
@@ -13,11 +13,9 @@ import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
-import org.aristonis.diwan.database.Connection;
 import org.aristonis.diwan.database.eloquent.Model;
 import org.aristonis.diwan.database.eloquent.exception.internal.ModelErrors;
 import org.aristonis.diwan.database.exception.DiwanDatabaseException;
-import org.aristonis.diwan.database.query.QueryFactory;
 
 /**
  * Tracks the models one recursive walk over loaded relations is inside of, so the walk ends on a
@@ -38,8 +36,8 @@ import org.aristonis.diwan.database.query.QueryFactory;
  * threads or two independent calls never share one.
  *
  * <p>A path made for a touch walk inside a {@code saveOrFail()} transaction also carries that
- * transaction's factory and the connection it was opened on, so the walk can run each owner on
- * the transaction instead of the connection the transaction holds.
+ * transaction's loan, so the walk can run each owner on the transaction instead of the
+ * connection the transaction holds.
  */
 @Internal
 public final class VisitPath {
@@ -49,8 +47,7 @@ public final class VisitPath {
     private final Set<Model> done =
             Collections.newSetFromMap(new IdentityHashMap<Model, Boolean>());
 
-    private final QueryFactory transaction;
-    private final Connection outer;
+    private final FactoryLoan loan;
 
     private int valueDepth;
 
@@ -58,38 +55,27 @@ public final class VisitPath {
      * Creates an empty path with an empty done set, outside any transaction.
      */
     public VisitPath() {
-        this.transaction = null;
-        this.outer = null;
+        this.loan = null;
     }
 
     /**
      * Creates an empty path with an empty done set for a walk inside a transaction.
      *
-     * @param transaction the factory on the transaction's callback connection, never {@code null}
-     * @param outer the connection the transaction was opened on, never {@code null}
-     * @throws NullPointerException if an argument is {@code null}
+     * @param loan the loan of the factory on the transaction's callback connection, never
+     *     {@code null}
+     * @throws NullPointerException if {@code loan} is {@code null}
      */
-    public VisitPath(QueryFactory transaction, Connection outer) {
-        this.transaction = Objects.requireNonNull(transaction, "transaction");
-        this.outer = Objects.requireNonNull(outer, "outer");
+    public VisitPath(FactoryLoan loan) {
+        this.loan = Objects.requireNonNull(loan, "loan");
     }
 
     /**
-     * Returns the factory of the transaction this walk runs inside.
+     * Returns the loan of the transaction this walk runs inside.
      *
-     * @return the transaction's factory, or {@code null} when the walk is outside a transaction
+     * @return the loan, or {@code null} when the walk is outside a transaction
      */
-    public QueryFactory transaction() {
-        return transaction;
-    }
-
-    /**
-     * Returns the connection the transaction of this walk was opened on.
-     *
-     * @return the connection, or {@code null} when the walk is outside a transaction
-     */
-    public Connection outer() {
-        return outer;
+    public FactoryLoan loan() {
+        return loan;
     }
 
     /**

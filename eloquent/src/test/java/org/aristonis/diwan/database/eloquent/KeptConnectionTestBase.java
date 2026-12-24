@@ -17,6 +17,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Consumer;
 import java.util.function.Supplier;
 import org.aristonis.diwan.database.eloquent.relations.BelongsTo;
 import org.aristonis.diwan.database.eloquent.relations.BelongsToMany;
@@ -68,6 +69,14 @@ abstract class KeptConnectionTestBase {
 
     static class User extends Model {
         static final ModelQuery<User> QUERY = ModelQuery.of(User.class, User::new);
+
+        /** Run by this instance's own hook, which a touch of its row calls too. */
+        Consumer<User> onSaved = user -> { };
+
+        @Override
+        protected void saved() {
+            onSaved.accept(this);
+        }
 
         @Override
         protected List<String> guarded() {

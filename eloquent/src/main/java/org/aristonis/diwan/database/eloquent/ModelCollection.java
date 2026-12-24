@@ -229,7 +229,9 @@ public final class ModelCollection<T extends Model> extends AbstractEnumerableLi
 
     /**
      * Reloads the models with one query per connection of the stored models, keeping this list's
-     * order and leaving out unsaved models and models whose row is gone.
+     * order and leaving out unsaved models and models whose row is gone. When the first stored
+     * model of a connection was made or read in a {@code saveOrFail()} hook, the reloaded models
+     * follow its parent's transaction as it does.
      *
      * @return a new collection of new instances, never {@code null}
      * @throws org.aristonis.diwan.database.exception.DiwanDatabaseException with code {@code NO_CONNECTION_FOR_MODEL} if the models have no connection
@@ -281,6 +283,9 @@ public final class ModelCollection<T extends Model> extends AbstractEnumerableLi
             if (model.exists()) {
                 QueryFactory bound = model.kept.current();
                 ModelQuery<T> entry = bound == null ? source : source.on(bound);
+                if (model.kept.loan() != null) {
+                    entry = source.following(model);
+                }
                 T template = entry.newModel();
                 KeptConnection.passOn(model, template);
                 return new EloquentBuilder<>(entry, template);

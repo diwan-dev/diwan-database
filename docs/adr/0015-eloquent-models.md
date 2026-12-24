@@ -170,3 +170,21 @@ not saved yet follows the default at the moment of the save, and a replica keeps
 bound factory (`setConnection`, `on`) wins, and a class with `connectionName()` always uses that
 name. A resolver installed later that lacks the kept name fails with `UNKNOWN_CONNECTION` and
 writes nowhere else.
+
+### Models made during a transaction
+
+`saveOrFail()` and the link transaction of a many-to-many save lend the model the transaction's
+query factory; they do not bind it. A model made or read from one on a loan gets the parent's own
+connection and carries the loan beside it:
+
+- While the transaction is open, the model uses it.
+- After the commit, the model uses the parent's own connection, and the loan lets go of the
+  transaction.
+- After a rollback, also one of a transaction the caller opened around it, the model keeps the ended
+  factory and refuses every query. It may hold values that were never stored, and an update by the
+  id of a row that is gone would change nothing, or another row, without an error. `replicate()`
+  gives a new model that can be saved.
+
+Before, such a model was bound to the transaction for good and failed after a commit too. When a
+link transaction rolls back, the related models saved in it get back the state they had before the
+call, by the same rule as `saveOrFail()`.

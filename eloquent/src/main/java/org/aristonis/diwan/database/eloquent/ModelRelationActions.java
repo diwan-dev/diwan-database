@@ -14,6 +14,7 @@ import java.util.function.Consumer;
 import java.util.function.Supplier;
 import org.aristonis.diwan.database.eloquent.internal.Access;
 import org.aristonis.diwan.database.eloquent.internal.TouchScope;
+import org.aristonis.diwan.database.eloquent.internal.FactoryLoan;
 import org.aristonis.diwan.database.eloquent.internal.VisitPath;
 import org.aristonis.diwan.database.eloquent.relations.Relation;
 import org.aristonis.diwan.database.eloquent.exception.RelationNotFoundException;
@@ -361,7 +362,17 @@ abstract class ModelRelationActions extends ModelMorphRelations {
         }
         Model model = self();
         Relation.ensureInitialised();
-        Access.relations().touchOwners(model, new VisitPath(model.getQueryFactory(), outer.connection()));
+        FactoryLoan loan = model.kept.liveLoan();
+        if (loan != null) {
+            Access.relations().touchOwners(model, new VisitPath(loan));
+            return;
+        }
+        // A hook bound the model elsewhere; the walk follows that binding on a loan of its own.
+        FactoryLoan own = new FactoryLoan(model.getQueryFactory(), outer.connection(), null, null);
+        own.settleAfter(() -> {
+            Access.relations().touchOwners(model, new VisitPath(own));
+            return null;
+        });
     }
 
     // Called by delete() once exists and the deleting() veto have passed.

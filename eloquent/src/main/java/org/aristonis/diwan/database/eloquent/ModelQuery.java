@@ -22,6 +22,7 @@ import org.aristonis.diwan.database.Connection;
 import org.aristonis.diwan.database.Rows;
 import org.aristonis.diwan.database.eloquent.internal.Access;
 import org.aristonis.diwan.database.eloquent.internal.ClassCache;
+import org.aristonis.diwan.database.eloquent.internal.FactoryLoan;
 import org.aristonis.diwan.database.eloquent.exception.UnregisteredModelException;
 import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.aristonis.diwan.database.query.QueryFactory;
@@ -79,6 +80,9 @@ public final class ModelQuery<T extends Model> extends ModelQueryScopes<T> {
     private final QueryFactory factory;
     private final ConnectionResolver resolver;
     private final ModelClock clock;
+    // Set only on an entry that follows a model on a loan.
+    private final FactoryLoan loan;
+    private final String keptName;
 
     /**
      * The checked relation registry of the model class: {@code null} until the
@@ -106,7 +110,8 @@ public final class ModelQuery<T extends Model> extends ModelQueryScopes<T> {
     private final AtomicReference<EventListeners> events = new AtomicReference<>(EventListeners.EMPTY);
 
     private ModelQuery(Class<T> type, Supplier<T> constructor, QueryFactory factory, ConnectionResolver resolver,
-            ModelClock clock, AtomicReference<Object> relations, AtomicReference<Object> touches) {
+            ModelClock clock, AtomicReference<Object> relations, AtomicReference<Object> touches,
+            FactoryLoan loan, String keptName) {
         super(type);
         this.constructor = constructor;
         this.factory = factory;
@@ -114,6 +119,8 @@ public final class ModelQuery<T extends Model> extends ModelQueryScopes<T> {
         this.clock = clock;
         this.relations = relations;
         this.touches = touches;
+        this.loan = loan;
+        this.keptName = keptName;
     }
 
     /**
@@ -134,7 +141,7 @@ public final class ModelQuery<T extends Model> extends ModelQueryScopes<T> {
     public static <T extends Model> ModelQuery<T> of(Class<T> type, Supplier<T> constructor) {
         ModelQuery<T> query = new ModelQuery<>(Objects.requireNonNull(type, "type"),
                 Objects.requireNonNull(constructor, "constructor"), null, null, null, new AtomicReference<>(),
-                new AtomicReference<>());
+                new AtomicReference<>(), null, null);
         REGISTRY.get(type).compareAndSet(null, query);
         return query;
     }
@@ -277,7 +284,7 @@ public final class ModelQuery<T extends Model> extends ModelQueryScopes<T> {
      */
     public ModelQuery<T> on(QueryFactory queryFactory) {
         return new ModelQuery<>(type, constructor, Objects.requireNonNull(queryFactory, "queryFactory"), null, clock,
-                relations, touches);
+                relations, touches, null, null);
     }
 
     /**
@@ -297,7 +304,8 @@ public final class ModelQuery<T extends Model> extends ModelQueryScopes<T> {
      */
     public ModelQuery<T> on(Connection connection) {
         Objects.requireNonNull(connection, "connection");
-        QueryFactory current = factory != null ? factory : newModel().getQueryFactory();
+        QueryFactory current = factory != null && loan == null
+                ? factory : newModel().getQueryFactory();
         return on(QueryFactory.of(connection, current.grammar(), current.processor()));
     }
 
@@ -310,7 +318,7 @@ public final class ModelQuery<T extends Model> extends ModelQueryScopes<T> {
      */
     public ModelQuery<T> using(ConnectionResolver connections) {
         return new ModelQuery<>(type, constructor, null, Objects.requireNonNull(connections, "connections"), clock,
-                relations, touches);
+                relations, touches, null, null);
     }
 
     /**
@@ -322,7 +330,20 @@ public final class ModelQuery<T extends Model> extends ModelQueryScopes<T> {
      */
     public ModelQuery<T> withClock(ModelClock modelClock) {
         return new ModelQuery<>(type, constructor, factory, resolver, Objects.requireNonNull(modelClock, "modelClock"),
-                relations, touches);
+                relations, touches, loan, keptName);
+    }
+
+    // The entry for models that use the connection of another one. A model on a loan passes on
+    // its own connection, else this entry's, and the loan in any state, never the lent factory.
+    ModelQuery<T> following(Model from) {
+        KeptConnection source = from.kept;
+        if (source.loan() == null) {
+            return on(from.getQueryFactory());
+        }
+        boolean isUnbound = source.factory == null && source.resolver == null;
+        return new ModelQuery<>(type, constructor, isUnbound ? factory : source.factory,
+                isUnbound ? resolver : source.resolver, clock, relations, touches, source.loan(),
+                source.nameForOthers());
     }
 
     /**
@@ -353,6 +374,10 @@ public final class ModelQuery<T extends Model> extends ModelQueryScopes<T> {
     public T newModel() {
         T model = newBareModel();
         model.bind(factory, resolver, clock, this);
+        model.kept.borrow(loan);
+        if (keptName != null && model.getConnectionName() == null) {
+            model.kept.keep(keptName);
+        }
         return model;
     }
 

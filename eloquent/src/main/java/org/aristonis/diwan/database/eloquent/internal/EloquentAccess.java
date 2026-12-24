@@ -1,8 +1,8 @@
 // --- about start ---
 // desc: Declares the calls the relation package makes into the model package's package-private
 //   members.
-// outline: newCollection, copy, aliases, touches, fireSaved, runOn, compositeKeyOf,
-//   autoload, newRelated, saveThrough
+// outline: newCollection, copy, aliases, touches, fireSaved, compositeKeyOf,
+//   autoload, newRelated, rememberState, saveThrough, runLent, liveLoan, lend
 // --- about end ---
 package org.aristonis.diwan.database.eloquent.internal;
 
@@ -22,7 +22,6 @@ import org.aristonis.diwan.database.eloquent.ModelCollection;
 import org.aristonis.diwan.database.eloquent.casts.Cast;
 import org.aristonis.diwan.database.eloquent.relations.RelationMap;
 import org.aristonis.diwan.database.exception.DiwanDatabaseException;
-import org.aristonis.diwan.database.query.QueryFactory;
 
 /**
  * What the relation package needs from the model package's package-private members.
@@ -251,6 +250,17 @@ public interface EloquentAccess {
     void forgetName(Model model);
 
     /**
+     * Remembers what a save changes on a model: whether it exists and was recently created, its
+     * attributes with their unsaved changes, and the connection it is bound to or stays on. The
+     * state is read now, so call this before anything changes the model.
+     *
+     * @param model the model, never {@code null}
+     * @return the step that puts the model back, never {@code null}
+     * @throws NullPointerException if {@code model} is {@code null}
+     */
+    Runnable rememberState(Model model);
+
+    /**
      * Saves a child written through a relation. An unsaved child whose class names no connection
      * first takes the parent's kept name and, when bound to nothing, the parent's factory or
      * resolver; a child that is not inserted gets its earlier state back.
@@ -272,17 +282,34 @@ public interface EloquentAccess {
     void fireSaved(Model model);
 
     /**
-     * Runs work with a model on a temporary factory, which wins over its bound one until the work
-     * ends.
+     * Runs work with a model on a loan, then puts back its earlier one. The loan is not settled.
      *
      * @param <R> the type of the result
      * @param model the model, never {@code null}
-     * @param factory the factory to run on, or {@code null} to run the work as things stand
+     * @param loan the loan, or {@code null} to run the work as things stand
      * @param work the work, never {@code null}
      * @return the result of the work
      * @throws NullPointerException if {@code model} or {@code work} is {@code null}
      */
-    <R> R runOn(Model model, QueryFactory factory, Supplier<R> work);
+    <R> R runLent(Model model, FactoryLoan loan, Supplier<R> work);
+
+    /**
+     * Returns the innermost open loan a model is on.
+     *
+     * @param model the model, never {@code null}
+     * @return the loan, or {@code null} when none is open
+     * @throws NullPointerException if {@code model} is {@code null}
+     */
+    FactoryLoan liveLoan(Model model);
+
+    /**
+     * Puts a model on a loan for the rest of its life.
+     *
+     * @param model the model, never {@code null}
+     * @param loan the loan, never {@code null}
+     * @throws NullPointerException if {@code model} or {@code loan} is {@code null}
+     */
+    void lend(Model model, FactoryLoan loan);
 
     /**
      * Returns the casts a builder's {@code withCasts} registered.

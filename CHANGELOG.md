@@ -9,7 +9,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 Changes since the last release are in [CHANGELOG_UNRELEASED.md](CHANGELOG_UNRELEASED.md) until they ship.
 
-## [0.7.1] - 2026-12-23
+## [0.7.1] - not published
+
+Status: tests checked, not published.
 
 ### Fixed
 - A model could be written to the wrong database. A model that gets its connection from a

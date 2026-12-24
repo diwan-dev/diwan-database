@@ -1,7 +1,7 @@
 // --- about start ---
 // desc: Gives the relation package access to the model package members that are not public.
 // outline: newCollection, copy, touches, autoload, compositeKeyOf, markExisting, newQueryOn,
-//   relationMap, runOn, newRelated, saveThrough
+//   relationMap, runLent, liveLoan, lend, newRelated, rememberState, saveThrough
 // --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
@@ -17,8 +17,8 @@ import org.aristonis.diwan.database.eloquent.casts.Cast;
 import org.aristonis.diwan.database.eloquent.exception.UnregisteredModelException;
 import org.aristonis.diwan.database.eloquent.internal.AliasCounter;
 import org.aristonis.diwan.database.eloquent.internal.EloquentAccess;
+import org.aristonis.diwan.database.eloquent.internal.FactoryLoan;
 import org.aristonis.diwan.database.eloquent.relations.RelationMap;
-import org.aristonis.diwan.database.query.QueryFactory;
 
 /**
  * Gives the relation package the model package's package-private members, without reflection.
@@ -99,7 +99,7 @@ final class EloquentAccessImpl implements EloquentAccess {
         @SuppressWarnings("unchecked")
         ModelQuery<T> entry = (ModelQuery<T>) entryOf(model);
         if (model.isBound()) {
-            entry = entry.on(model.getQueryFactory());
+            entry = entry.following(model);
         }
         T template = entry.newModel();
         if (!model.isBound()) {
@@ -124,9 +124,19 @@ final class EloquentAccessImpl implements EloquentAccess {
     }
 
     @Override
-    public <R> R runOn(Model model, QueryFactory factory, Supplier<R> work) {
+    public <R> R runLent(Model model, FactoryLoan loan, Supplier<R> work) {
         Objects.requireNonNull(work, "work");
-        return Objects.requireNonNull(model, "model").kept.runOn(factory, work);
+        return Objects.requireNonNull(model, "model").kept.runLent(loan, work);
+    }
+
+    @Override
+    public FactoryLoan liveLoan(Model model) {
+        return Objects.requireNonNull(model, "model").kept.liveLoan();
+    }
+
+    @Override
+    public void lend(Model model, FactoryLoan loan) {
+        Objects.requireNonNull(model, "model").kept.borrow(Objects.requireNonNull(loan, "loan"));
     }
 
     @Override
@@ -147,21 +157,22 @@ final class EloquentAccessImpl implements EloquentAccess {
     }
 
     @Override
+    public Runnable rememberState(Model model) {
+        return RememberedState.of(Objects.requireNonNull(model, "model"));
+    }
+
+    @Override
     public boolean saveThrough(Model parent, Model child, BooleanSupplier save) {
         Objects.requireNonNull(parent, "parent");
         KeptConnection kept = Objects.requireNonNull(child, "child").kept;
-        QueryFactory factory = kept.factory;
-        ConnectionResolver resolver = kept.resolver;
-        String name = kept.name();
-        QueryFactory shared = KeptConnection.adopt(parent, child);
+        Runnable putBack = kept.remember();
+        KeptConnection.adopt(parent, child);
         try {
-            return kept.runOn(shared, save::getAsBoolean);
+            return save.getAsBoolean();
         } finally {
             // Only an inserted model stays on a connection.
             if (!child.exists()) {
-                kept.factory = factory;
-                kept.resolver = resolver;
-                kept.restore(name);
+                putBack.run();
             }
         }
     }
@@ -194,7 +205,7 @@ final class EloquentAccessImpl implements EloquentAccess {
         // A model with no connection of its own runs on the parent's.
         // A registered entry is never bound, so its connection name decides.
         if (!model.isBound() && model.getConnectionName() == null && connectionOf != null && connectionOf.isBound()) {
-            model = entry.on(connectionOf.getQueryFactory()).newModel();
+            model = entry.following(connectionOf).newModel();
         } else if (connectionOf != null && !connectionOf.isBound()) {
             KeptConnection.passOn(connectionOf, model);
         }

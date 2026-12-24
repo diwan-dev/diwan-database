@@ -12,6 +12,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.Function;
 import java.util.function.Supplier;
 import org.aristonis.diwan.database.Connection;
 import org.aristonis.diwan.database.eloquent.EloquentBuilder;
@@ -21,7 +23,6 @@ import org.aristonis.diwan.database.eloquent.internal.Access;
 import org.aristonis.diwan.database.eloquent.internal.EloquentAccess;
 import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.aristonis.diwan.database.exception.UniqueConstraintViolationException;
-import org.aristonis.diwan.database.query.QueryFactory;
 
 /**
  * The related-side writes of a many-to-many relation: they save or create a related model and link
@@ -38,6 +39,12 @@ import org.aristonis.diwan.database.query.QueryFactory;
  *
  * <p>A related model bound to another connection than the parent is saved outside the link
  * transaction, so its row is not rolled back with a failed link.
+ *
+ * <p>When the link transaction rolls back, every related model saved inside it is put back as it
+ * was before the call: {@link Model#exists()}, {@link Model#wasRecentlyCreated()}, its
+ * attributes, unsaved changes and connection, so a later save inserts a new model again. This
+ * holds inside a caller's transaction too. Nothing is put back once the commit went through, such
+ * as when an after-commit listener throws.
  *
  * <p>Every write needs a parent with a key. A pivot-attribute list is aligned with the models or
  * records by index.
@@ -95,6 +102,7 @@ abstract class PivotModelWrites<R extends Model> extends PivotSync<R> {
      * Saves the related model and links it to the parent. A save vetoed by a hook leaves the
      * model unsaved and unlinked; check {@link Model#exists()}. Touches run after the commit. A
      * model bound to another connection than the parent is saved outside the link transaction.
+     * A rollback puts the model back as it was before the call.
      *
      * @param model the related model, never {@code null}
      * @param pivotAttributes the join-table attributes of the link, never {@code null}
@@ -108,7 +116,7 @@ abstract class PivotModelWrites<R extends Model> extends PivotSync<R> {
         Objects.requireNonNull(model, "model");
         Objects.requireNonNull(pivotAttributes, "pivotAttributes");
         requireParentKey();
-        boolean isLinked = inTransaction(() -> saveLinked(model, pivotAttributes));
+        boolean isLinked = savingChildren(undo -> saveLinked(model, pivotAttributes, undo));
         if (isLinked) {
             touchOwners(touch, true);
         }
@@ -132,7 +140,8 @@ abstract class PivotModelWrites<R extends Model> extends PivotSync<R> {
     /**
      * Saves and links each model in order with its own pivot attributes, then touches the owners
      * once, or not at all when no model was linked. The size check runs before any write. A model
-     * bound to another connection than the parent is saved outside the link transaction.
+     * bound to another connection than the parent is saved outside the link transaction. A
+     * rollback puts every model saved inside it back as it was before the call.
      *
      * @param models the related models, never {@code null}, no {@code null} element
      * @param pivotAttributes the join-table attributes, one map per model by index, never
@@ -148,10 +157,11 @@ abstract class PivotModelWrites<R extends Model> extends PivotSync<R> {
         requireSameSize(models.size(), pivotAttributes);
         requireParentKey();
         List<R> saved = new ArrayList<>(models);
-        int linked = inTransaction(() -> {
+        int linked = savingChildren(undo -> {
             int count = 0;
             for (int i = 0; i < saved.size(); i++) {
-                if (saveLinked(Objects.requireNonNull(saved.get(i), "model"), pivotAttributes.get(i))) {
+                R model = Objects.requireNonNull(saved.get(i), "model");
+                if (saveLinked(model, pivotAttributes.get(i), undo)) {
                     count++;
                 }
             }
@@ -234,7 +244,9 @@ abstract class PivotModelWrites<R extends Model> extends PivotSync<R> {
 
     /**
      * Creates and links one related model per record with its own pivot attributes, in one
-     * transaction, then touches the owners once. The size check runs before any write.
+     * transaction, then touches the owners once. The size check runs before any write. A
+     * rollback also puts back the models created inside it, so one a listener kept does not
+     * report a row that is gone.
      *
      * @param records the attribute maps, never {@code null}, no {@code null} element
      * @param pivotAttributes the join-table attributes, one map per record by index, never
@@ -254,12 +266,12 @@ abstract class PivotModelWrites<R extends Model> extends PivotSync<R> {
         requireSameSize(records.size(), pivotAttributes);
         requireParentKey();
         int[] linked = new int[1];
-        List<R> created = inTransaction(() -> {
+        List<R> created = savingChildren(undo -> {
             linked[0] = 0;
             List<R> saved = new ArrayList<>(records.size());
             for (int i = 0; i < records.size(); i++) {
                 R model = make(records.get(i));
-                if (saveLinked(model, pivotAttributes.get(i))) {
+                if (saveLinked(model, pivotAttributes.get(i), undo)) {
                     linked[0]++;
                 }
                 saved.add(model);
@@ -508,17 +520,40 @@ abstract class PivotModelWrites<R extends Model> extends PivotSync<R> {
         }
     }
 
-    // Saves the model on the transaction's factory with its own touches off, then links it; a
-    // vetoed save returns false and links nothing. Runs inside inTransaction.
-    private boolean saveLinked(R model, Map<String, ?> pivotAttributes) {
-        // The parent's name goes on first, so the connections compared below are the right ones.
-        return access().saveThrough(getParent(), model, () -> saveRebound(model, pivotAttributes));
+    // Runs work in the link transaction. When that rolls back, puts back the models the work
+    // listed, last first, because one model may be listed twice.
+    private <T> T savingChildren(Function<List<Runnable>, T> work) {
+        List<Runnable> undo = new ArrayList<>();
+        AtomicBoolean isCommitted = new AtomicBoolean();
+        try {
+            return inTransaction(isCommitted, () -> work.apply(undo));
+        } catch (RuntimeException | Error e) {
+            if (!isCommitted.get()) {
+                for (int i = undo.size() - 1; i >= 0; i--) {
+                    undo.get(i).run();
+                }
+            }
+            throw e;
+        }
     }
 
-    private boolean saveRebound(R model, Map<String, ?> pivotAttributes) {
-        QueryFactory factory = activeFactory();
-        boolean isRebound = factory != null && model.getConnection() == getParent().getConnection();
-        return access().runOn(model, isRebound ? factory : null, () -> {
+    // Saves the model on the transaction's loan with its own touches off, then links it; a
+    // vetoed save returns false and links nothing. Runs inside savingChildren.
+    private boolean saveLinked(R model, Map<String, ?> pivotAttributes, List<Runnable> undo) {
+        // Read first: saveThrough changes the model's connection before the save.
+        Runnable putBack = access().rememberState(model);
+        // The parent's name goes on first, so the connections compared below are the right ones.
+        return access().saveThrough(getParent(), model,
+                () -> saveRebound(model, pivotAttributes, () -> undo.add(putBack)));
+    }
+
+    private boolean saveRebound(R model, Map<String, ?> pivotAttributes, Runnable onRebound) {
+        boolean isRebound = activeLoan().covers(model.getConnection());
+        // A row saved on another connection survives the rollback, so its model is left alone.
+        if (isRebound) {
+            onRebound.run();
+        }
+        return access().runLent(model, isRebound ? activeLoan() : null, () -> {
             Supplier<Boolean> save = model::save;
             if (!Model.withoutTouching(getRelated().getClass(), save)) {
                 return false;

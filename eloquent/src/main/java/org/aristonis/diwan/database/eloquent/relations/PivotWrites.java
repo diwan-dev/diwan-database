@@ -13,12 +13,15 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Supplier;
 import java.util.function.ToIntFunction;
 import org.aristonis.diwan.database.eloquent.EloquentBuilder;
 import org.aristonis.diwan.database.eloquent.Model;
 import org.aristonis.diwan.database.eloquent.exception.internal.RelationErrors;
 import org.aristonis.diwan.database.eloquent.internal.Access;
+import org.aristonis.diwan.database.eloquent.internal.FactoryLoan;
 import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.aristonis.diwan.database.query.Builder;
 import org.aristonis.diwan.database.query.QueryFactory;
@@ -50,8 +53,8 @@ abstract class PivotWrites<R extends Model> extends PivotReads<R> {
     /** Bindings the touch update adds to the id list: the new timestamp. */
     private static final int TOUCH_SET_BINDINGS = 1;
 
-    /** The factory of the open transaction, or {@code null} outside one or when the parent's own is in use. */
-    private QueryFactory active;
+    // The loan of the link transaction open now, or null outside one.
+    private FactoryLoan activeLoan;
 
     /**
      * Builds the relation over the given query and pivot configuration.
@@ -307,26 +310,56 @@ abstract class PivotWrites<R extends Model> extends PivotReads<R> {
     // ---- members for the layers above
 
     /**
-     * Runs work in a transaction on the parent's connection, or on the open transaction's when called
-     * inside one. Statements built by this class meanwhile use the transaction's own factory.
+     * Runs work in a transaction on the parent's connection, or on the open transaction's when
+     * called inside one. Statements and pivots of this relation meanwhile use a loan of the
+     * transaction's factory.
      *
      * @param <T> the result type
      * @param work the work, never {@code null}
      * @return the work's result
      */
     <T> T inTransaction(Supplier<T> work) {
+        return inTransaction(new AtomicBoolean(), work);
+    }
+
+    // As inTransaction(Supplier); isCommitted is set once the commit is known, ahead of every
+    // listener callback, so a later failure is told apart from a failed commit.
+    <T> T inTransaction(AtomicBoolean isCommitted, Supplier<T> work) {
         QueryFactory base = activeFactory();
-        return base.connection().transaction(connection -> {
-            QueryFactory prior = active;
-            if (connection != base.connection()) {
-                active = QueryFactory.of(connection, base.grammar(), base.processor());
+        FactoryLoan outer = activeLoan != null
+                ? activeLoan : Access.eloquent().liveLoan(getParent());
+        AtomicReference<FactoryLoan> lent = new AtomicReference<>();
+        try {
+            return base.connection().transaction(connection -> {
+                if (connection.canDeferUntilCommit()) {
+                    connection.afterCommit(() -> isCommitted.set(true));
+                }
+                QueryFactory inside = connection == base.connection()
+                        ? base : QueryFactory.of(connection, base.grammar(), base.processor());
+                lent.set(new FactoryLoan(inside, base.connection(), outer, null)
+                        .tiedTo(connection));
+                return runOnLoan(lent.get(), work);
+            });
+        } catch (RuntimeException | Error e) {
+            if (!isCommitted.get() && lent.get() != null) {
+                lent.get().rollBack();
             }
-            try {
-                return work.get();
-            } finally {
-                active = prior;
-            }
-        });
+            throw e;
+        }
+    }
+
+    private <T> T runOnLoan(FactoryLoan next, Supplier<T> work) {
+        FactoryLoan prior = activeLoan;
+        activeLoan = next;
+        try {
+            return next.settleAfter(work);
+        } finally {
+            activeLoan = prior;
+        }
+    }
+
+    FactoryLoan activeLoan() {
+        return activeLoan;
     }
 
     /**
@@ -335,7 +368,7 @@ abstract class PivotWrites<R extends Model> extends PivotReads<R> {
      * @return the factory, never {@code null}
      */
     QueryFactory activeFactory() {
-        return active != null ? active : getParent().getQueryFactory();
+        return activeLoan != null ? activeLoan.factory() : getParent().getQueryFactory();
     }
 
     /**
@@ -506,8 +539,8 @@ abstract class PivotWrites<R extends Model> extends PivotReads<R> {
      */
     Pivot pivotOn(Map<String, Object> attributes, boolean exists) {
         Pivot pivot = keyed(newPivot(attributes, exists));
-        if (active != null) {
-            pivot.setConnection(active);
+        if (activeLoan != null) {
+            Access.eloquent().lend(pivot, activeLoan);
         }
         return pivot;
     }

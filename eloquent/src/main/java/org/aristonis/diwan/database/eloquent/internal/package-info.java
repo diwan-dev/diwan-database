@@ -23,10 +23,12 @@
  * of a 128-bit value, shared by the id generator and the binary casts.
  * {@link org.aristonis.diwan.database.eloquent.internal.ModelClasses} is the one-class check that
  * eager loading, aggregate loading and reloading a list share.
+ * {@link org.aristonis.diwan.database.eloquent.internal.FactoryLoan} is a transaction's query
+ * factory lent to a model while one piece of work runs.
  *
  * <p>This package holds the bridges, the self-relation alias counter, the visit path, the touch
- * scope, the one-class check and the Crockford text holder only. It holds no model,
- * relation or query logic, and it is left out of the published Javadoc. Application code must not
- * call it.
+ * scope, the one-class check, the Crockford text holder and the factory loan only. It holds no
+ * model, relation or query logic, and it is left out of the published Javadoc. Application code
+ * must not call it.
  */
 package org.aristonis.diwan.database.eloquent.internal;

@@ -15,6 +15,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Supplier;
 import org.aristonis.diwan.contracts.support.Arrayable;
 import org.aristonis.diwan.contracts.support.Jsonable;
@@ -22,6 +23,7 @@ import org.aristonis.diwan.database.Connection;
 import org.aristonis.diwan.database.Row;
 import org.aristonis.diwan.database.eloquent.exception.UnregisteredModelException;
 import org.aristonis.diwan.database.eloquent.exception.internal.ModelErrors;
+import org.aristonis.diwan.database.eloquent.internal.FactoryLoan;
 import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.aristonis.diwan.database.query.Builder;
 import org.aristonis.diwan.database.query.QueryFactory;
@@ -49,8 +51,8 @@ public abstract class Model extends ModelSoftDeletes
 
     private static final ThreadLocal<int[]> TIMESTAMPS_OFF = ThreadLocal.withInitial(() -> new int[1]);
 
-    private boolean exists;
-    private boolean wasRecentlyCreated;
+    boolean exists;
+    boolean wasRecentlyCreated;
     private ModelClock clock;
     private ModelQuery<?> source;
     final KeptConnection kept = new KeptConnection();
@@ -71,7 +73,7 @@ public abstract class Model extends ModelSoftDeletes
      * @throws NullPointerException if {@code queryFactory} is {@code null}
      */
     public Model setConnection(QueryFactory queryFactory) {
-        kept.factory = Objects.requireNonNull(queryFactory, "queryFactory");
+        kept.bindByUser(Objects.requireNonNull(queryFactory, "queryFactory"));
         return this;
     }
 
@@ -250,12 +252,10 @@ public abstract class Model extends ModelSoftDeletes
      */
     public boolean saveOrFail() {
         QueryFactory outer = getQueryFactory();
-        boolean existed = exists;
-        boolean wasCreated = wasRecentlyCreated;
-        Snapshot before = snapshotAttributes();
-        String keptBefore = kept.name();
+        Runnable putBack = RememberedState.of(this);
         String connection = kept.nameToKeep(this);
         AtomicBoolean isCommitted = new AtomicBoolean();
+        AtomicReference<FactoryLoan> lent = new AtomicReference<>();
         try {
             return outer.connection().transaction(c -> {
                 // Registered before the save, so it runs ahead of every listener callback that
@@ -265,16 +265,17 @@ public abstract class Model extends ModelSoftDeletes
                 }
                 // Strict transactions refuse the root connection, so the save runs on the callback's.
                 QueryFactory inside = QueryFactory.of(c, outer.grammar(), outer.processor());
-                return kept.runOn(inside, () -> save(outer, connection));
+                lent.set(new FactoryLoan(inside, outer.connection(), kept.liveLoan(), connection)
+                        .tiedTo(c));
+                return lent.get().settleAfter(
+                        () -> kept.runLent(lent.get(), () -> save(outer, connection)));
             });
         } catch (RuntimeException | Error e) {
             // A committed row stays backed by the database, so only a rollback undoes the model:
             // it must not keep a key, timestamps or an exists flag the database no longer backs.
             if (!isCommitted.get()) {
-                exists = existed;
-                wasRecentlyCreated = wasCreated;
-                restoreAttributes(before);
-                kept.restore(keptBefore);
+                putBack.run();
+                Optional.ofNullable(lent.get()).ifPresent(FactoryLoan::rollBack);
             }
             throw e;
         }
@@ -629,7 +630,7 @@ public abstract class Model extends ModelSoftDeletes
         for (String key : except) {
             attributes.remove(key);
         }
-        Model copy = newInstanceLike();
+        Model copy = KeptConnection.unlent(newInstanceLike());
         copy.setRawAttributes(attributes);
         copy.fire(ModelEvent.REPLICATING);
         return (M) copy;
@@ -646,8 +647,8 @@ public abstract class Model extends ModelSoftDeletes
             throw new UnregisteredModelException(getClass());
         }
         Model copy = query.newBareModel();
-        copy.bind(kept.current(), kept.resolver, clock, query);
-        KeptConnection.passOn(this, copy);
+        copy.bind(kept.factory, kept.resolver, clock, query);
+        KeptConnection.lendOn(this, copy);
         return copy;
     }
 
