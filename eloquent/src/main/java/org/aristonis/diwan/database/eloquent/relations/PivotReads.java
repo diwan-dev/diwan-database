@@ -10,6 +10,8 @@ import java.util.Locale;
 import java.util.Optional;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import org.aristonis.diwan.collection.Enumerable;
 import org.aristonis.diwan.database.eloquent.EloquentBuilder;
 import org.aristonis.diwan.database.eloquent.Model;
@@ -445,21 +447,19 @@ abstract class PivotReads<R extends Model> extends PivotClauses<R> {
 
     private void refusePivotOrders(EloquentBuilder<R> query) {
         String prefix = getTable().toLowerCase(Locale.ROOT) + ".";
-        Builder base = query.toBase();
-        refuseOrders(base.getOrders(), prefix);
-        refuseOrders(base.getUnionOrders(), prefix);
-    }
-
-    private void refuseOrders(List<Order> orders, String prefix) {
-        for (Order order : orders) {
-            if (!(order instanceof Order.Column)) {
-                continue;
-            }
-            String column = ((Order.Column) order).column().replace("\"", "");
+        for (String column : orderedColumns(query.toBase())) {
             if (column.toLowerCase(Locale.ROOT).startsWith(prefix)) {
                 throw refusal(column, prefix.length());
             }
         }
+    }
+
+    // The column names of the column orders, then of the union orders, without quotes.
+    static List<String> orderedColumns(Builder base) {
+        return Stream.concat(base.getOrders().stream(), base.getUnionOrders().stream())
+                .filter(Order.Column.class::isInstance)
+                .map(order -> ((Order.Column) order).column().replace("\"", ""))
+                .collect(Collectors.toList());
     }
 
     private DiwanDatabaseException refusal(String column, int prefixLength) {

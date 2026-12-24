@@ -5,7 +5,6 @@
 package org.aristonis.diwan.database.eloquent.relations;
 
 import java.util.Collection;
-import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.function.Predicate;
@@ -22,9 +21,7 @@ import org.aristonis.diwan.database.eloquent.page.CursorModelPage;
 import org.aristonis.diwan.database.eloquent.page.ModelPage;
 import org.aristonis.diwan.database.eloquent.page.SimpleModelPage;
 import org.aristonis.diwan.database.exception.DiwanDatabaseException;
-import org.aristonis.diwan.database.query.Builder;
 import org.aristonis.diwan.database.query.Cursor;
-import org.aristonis.diwan.database.query.Order;
 import org.aristonis.diwan.database.query.QueryCursor;
 
 /**
@@ -472,17 +469,7 @@ abstract class ThroughReads<R extends Model, S extends ThroughReads<R, S>> exten
 
     private void refuseForeignOrders(EloquentBuilder<R> query) {
         String prefix = getRelated().getTable().toLowerCase(Locale.ROOT) + ".";
-        Builder base = query.toBase();
-        refuseOrders(base.getOrders(), prefix);
-        refuseOrders(base.getUnionOrders(), prefix);
-    }
-
-    private void refuseOrders(List<Order> orders, String prefix) {
-        for (Order order : orders) {
-            if (!(order instanceof Order.Column)) {
-                continue;
-            }
-            String column = ((Order.Column) order).column().replace("\"", "");
+        for (String column : PivotReads.orderedColumns(query.toBase())) {
             if (!column.toLowerCase(Locale.ROOT).startsWith(prefix)) {
                 throw refusal(column);
             }

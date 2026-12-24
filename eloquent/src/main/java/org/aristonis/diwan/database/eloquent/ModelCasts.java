@@ -577,7 +577,7 @@ abstract class ModelCasts extends ModelAttributes {
         return cast.getClass().getName();
     }
 
-    private static boolean isMutable(Object value) {
+    static boolean isMutable(Object value) {
         return value != null
                 && !(value instanceof String)
                 && !(value instanceof Number)

@@ -164,10 +164,7 @@ abstract class BlueprintHelpers extends BlueprintColumns {
      * @throws DiwanDatabaseException if the blueprint can no longer be changed
      */
     public List<ColumnDefinition> nullableTimestamps() {
-        List<ColumnDefinition> added = new ArrayList<>(2);
-        added.add(timestamp("created_at").nullable());
-        added.add(timestamp("updated_at").nullable());
-        return Collections.unmodifiableList(added);
+        return timestamps();
     }
 
     /**

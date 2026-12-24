@@ -12,6 +12,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.function.BiFunction;
 import java.util.function.Consumer;
 import org.aristonis.diwan.database.eloquent.MomentForms.Stored;
 import org.aristonis.diwan.database.eloquent.MomentForms.Target;
@@ -144,12 +145,7 @@ final class StoredMoments {
      *     {@code DATE_VALUE_NOT_STORABLE} as {@link #equality(Model, String, Object)}
      */
     static Map<String, Object> equalities(Model model, Map<String, ?> values) {
-        Objects.requireNonNull(values, "values");
-        Map<String, Object> converted = new LinkedHashMap<>();
-        for (Map.Entry<String, ?> entry : new ArrayList<Map.Entry<String, ?>>(values.entrySet())) {
-            converted.put(entry.getKey(), equality(model, entry.getKey(), entry.getValue()));
-        }
-        return converted;
+        return convertEach(values, (column, value) -> equality(model, column, value));
     }
 
     /**
@@ -325,12 +321,7 @@ final class StoredMoments {
      *     {@code DATE_VALUE_NOT_STORABLE} if a value is a number its column cannot store
      */
     static Map<String, Object> forWrite(Model model, Map<String, ?> values) {
-        Objects.requireNonNull(values, "values");
-        Map<String, Object> converted = new LinkedHashMap<>();
-        for (Map.Entry<String, ?> entry : new ArrayList<Map.Entry<String, ?>>(values.entrySet())) {
-            converted.put(entry.getKey(), forWrite(model, entry.getKey(), entry.getValue()));
-        }
-        return converted;
+        return convertEach(values, (column, value) -> forWrite(model, column, value));
     }
 
     /**
@@ -348,6 +339,17 @@ final class StoredMoments {
         List<Map<String, Object>> converted = new ArrayList<>();
         for (Map<String, ?> row : new ArrayList<Map<String, ?>>(rows)) {
             converted.add(forWrite(model, row));
+        }
+        return converted;
+    }
+
+    private static Map<String, Object> convertEach(Map<String, ?> values,
+            BiFunction<String, Object, Object> convert) {
+        Objects.requireNonNull(values, "values");
+        Map<String, Object> converted = new LinkedHashMap<>();
+        // Copied first: a synchronized map of the caller is only safe to read in one call.
+        for (Map.Entry<String, ?> entry : new ArrayList<Map.Entry<String, ?>>(values.entrySet())) {
+            converted.put(entry.getKey(), convert.apply(entry.getKey(), entry.getValue()));
         }
         return converted;
     }

@@ -134,15 +134,7 @@ final class SessionConnection extends AbstractConnection {
         } catch (Throwable attemptFailure) {
             failure = attemptFailure;
         }
-        Throwable deferredFailure = TransactionState.runAll(deferred);
-        if (failure != null) {
-            if (deferredFailure != null) {
-                Sessions.suppress(failure, deferredFailure);
-            }
-            Sessions.throwUnchanged(failure);
-        } else if (deferredFailure != null) {
-            Sessions.throwUnchanged(deferredFailure);
-        }
+        TransactionState.runDeferred(deferred, failure);
         return result;
     }
 
@@ -163,26 +155,16 @@ final class SessionConnection extends AbstractConnection {
             if (eventFailure != null) {
                 Sessions.suppress(failure, eventFailure);
             }
-            deferred.add(afterEnd(connection, false, false));
+            deferred.add(TransactionState.afterEnd(connection, false, false));
             throw failure;
         }
-        deferred.add(afterEnd(connection, true, true));
+        deferred.add(TransactionState.afterEnd(connection, true, true));
         // Committed already, so a wait that cannot be taken back is thrown, not rolled back.
         Throwable restoreFailure = state.restoreLockWait();
         if (restoreFailure != null) {
             Sessions.rethrow(restoreFailure);
         }
         return result;
-    }
-
-    private static Runnable afterEnd(TransactionalConnection connection, boolean isCommitted,
-            boolean isFiring) {
-        return () -> {
-            Throwable failure = TransactionState.finishOutermost(connection, isCommitted, isFiring);
-            if (failure != null) {
-                Sessions.throwUnchanged(failure);
-            }
-        };
     }
 
     private TransactionState begin(TransactionOptions options) {

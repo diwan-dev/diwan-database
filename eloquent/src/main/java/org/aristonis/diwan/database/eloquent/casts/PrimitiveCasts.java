@@ -6,8 +6,6 @@ package org.aristonis.diwan.database.eloquent.casts;
 import org.aristonis.diwan.database.eloquent.exception.InvalidCastException;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
-import java.util.Map;
-import java.util.Objects;
 import org.aristonis.diwan.database.eloquent.Model;
 import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.aristonis.diwan.database.eloquent.exception.EloquentErrorCode;
@@ -39,9 +37,6 @@ final class PrimitiveCasts {
 
     /** Text a negative zero reads as. */
     private static final String NEGATIVE_ZERO_TEXT = "-0";
-
-    /** The code of a stored value the cast cannot read. */
-    private static final EloquentErrorCode UNREADABLE = EloquentErrorCode.CAST_DATA_UNREADABLE;
 
     private PrimitiveCasts() {
     }
@@ -97,52 +92,20 @@ final class PrimitiveCasts {
     }
 
     /** Reads whole numbers as {@code Long}, truncating a fraction. */
-    static final class IntCast implements Cast<Object>, CastComparator, CastSerializer<Object> {
-
-        private final String name;
+    static final class IntCast extends ConvertingCast<Long> {
 
         IntCast(String name) {
-            this.name = Objects.requireNonNull(name, "name");
-        }
-
-        String name() {
-            return name;
+            super(name);
         }
 
         @Override
-        public Object get(Model model, String key, Object raw, Map<String, Object> attributes) {
-            return raw == null ? null : convert(UNREADABLE, model, key, raw);
-        }
-
-        @Override
-        public Object set(Model model, String key, Object value, Map<String, Object> attributes) {
-            return value == null ? null : convert(EloquentErrorCode.CAST_FAILED, model, key, value);
-        }
-
-        @Override
-        public Object serialize(Model model, String key, Object value, Map<String, Object> attributes) {
-            return value;
-        }
-
-        @Override
-        public boolean compare(Model model, String key, Object originalRaw, Object currentRaw) {
-            if (originalRaw == null || currentRaw == null) {
-                return originalRaw == currentRaw;
-            }
-            try {
-                return convert(UNREADABLE, model, key, originalRaw).equals(convert(UNREADABLE, model, key, currentRaw));
-            } catch (InvalidCastException e) {
-                return false;
-            }
-        }
-
-        private Long convert(EloquentErrorCode code, Model model, String key, Object raw) {
+        Long convert(EloquentErrorCode code, Model model, String key, Object raw) {
             try {
                 return truncate(code, model, key, raw);
             } catch (ArithmeticException e) {
-                throw invalid(code, model, key, name, e);
+                throw invalid(code, model, key, name(), e);
             } catch (DiwanDatabaseException e) {
-                throw rewrapNotConvertible(e, code, model, key, name);
+                throw rewrapNotConvertible(e, code, model, key, name());
             }
         }
 
@@ -151,7 +114,7 @@ final class PrimitiveCasts {
                 return ((Boolean) raw) ? 1L : 0L;
             }
             if (!(raw instanceof Number) && !(raw instanceof String)) {
-                throw invalid(code, model, key, name, "Not a number: a " + raw.getClass().getSimpleName());
+                throw invalid(code, model, key, name(), "Not a number: a " + raw.getClass().getSimpleName());
             }
             BigDecimal decimal = CastValues.toBigDecimal(raw);
             // Checked before setScale, so text such as "1e999999999" cannot expand into a huge number.
@@ -168,39 +131,15 @@ final class PrimitiveCasts {
     /**
      * Reads numbers as {@code Double}; compares within four units in the last place.
      */
-    static final class FloatCast implements Cast<Object>, CastComparator, CastSerializer<Object> {
-
-        private final String name;
+    static final class FloatCast extends ConvertingCast<Double> {
 
         FloatCast(String name) {
-            this.name = Objects.requireNonNull(name, "name");
+            super(name);
         }
 
         @Override
-        public Object get(Model model, String key, Object raw, Map<String, Object> attributes) {
-            return raw == null ? null : convert(UNREADABLE, model, key, raw);
-        }
-
-        @Override
-        public Object set(Model model, String key, Object value, Map<String, Object> attributes) {
-            return value == null ? null : convert(EloquentErrorCode.CAST_FAILED, model, key, value);
-        }
-
-        @Override
-        public Object serialize(Model model, String key, Object value, Map<String, Object> attributes) {
-            return value;
-        }
-
-        @Override
-        public boolean compare(Model model, String key, Object originalRaw, Object currentRaw) {
-            if (originalRaw == null || currentRaw == null) {
-                return originalRaw == currentRaw;
-            }
-            try {
-                return equivalent(convert(UNREADABLE, model, key, originalRaw), convert(UNREADABLE, model, key, currentRaw));
-            } catch (InvalidCastException e) {
-                return false;
-            }
+        boolean same(Double original, Double current) {
+            return equivalent(original, current);
         }
 
         /**
@@ -226,11 +165,12 @@ final class PrimitiveCasts {
             return Math.abs(a - b) <= FLOAT_ULP_TOLERANCE * Math.ulp(larger);
         }
 
-        private Double convert(EloquentErrorCode code, Model model, String key, Object raw) {
+        @Override
+        Double convert(EloquentErrorCode code, Model model, String key, Object raw) {
             try {
                 return toDouble(code, model, key, raw);
             } catch (DiwanDatabaseException e) {
-                throw rewrapNotConvertible(e, code, model, key, name);
+                throw rewrapNotConvertible(e, code, model, key, name());
             }
         }
 
@@ -243,7 +183,7 @@ final class PrimitiveCasts {
                 return ((Number) raw).doubleValue();
             }
             if (!(raw instanceof String)) {
-                throw invalid(code, model, key, name, "Not a number: a " + raw.getClass().getSimpleName());
+                throw invalid(code, model, key, name(), "Not a number: a " + raw.getClass().getSimpleName());
             }
             String text = ((String) raw).trim();
             switch (text) {
@@ -271,39 +211,10 @@ final class PrimitiveCasts {
      * exponent form ({@code "1.0E-4"}), and NaN and infinities read as {@code "NaN"} and
      * {@code "Infinity"}.
      */
-    static final class StringCast implements Cast<Object>, CastComparator, CastSerializer<Object> {
-
-        private final String name;
+    static final class StringCast extends ConvertingCast<String> {
 
         StringCast(String name) {
-            this.name = Objects.requireNonNull(name, "name");
-        }
-
-        @Override
-        public Object get(Model model, String key, Object raw, Map<String, Object> attributes) {
-            return raw == null ? null : convert(UNREADABLE, model, key, raw);
-        }
-
-        @Override
-        public Object set(Model model, String key, Object value, Map<String, Object> attributes) {
-            return value == null ? null : convert(EloquentErrorCode.CAST_FAILED, model, key, value);
-        }
-
-        @Override
-        public Object serialize(Model model, String key, Object value, Map<String, Object> attributes) {
-            return value;
-        }
-
-        @Override
-        public boolean compare(Model model, String key, Object originalRaw, Object currentRaw) {
-            if (originalRaw == null || currentRaw == null) {
-                return originalRaw == currentRaw;
-            }
-            try {
-                return convert(UNREADABLE, model, key, originalRaw).equals(convert(UNREADABLE, model, key, currentRaw));
-            } catch (InvalidCastException e) {
-                return false;
-            }
+            super(name);
         }
 
         /**
@@ -316,7 +227,8 @@ final class PrimitiveCasts {
          * @return the text form of the value
          * @throws InvalidCastException when the value is not a scalar
          */
-        private String convert(EloquentErrorCode code, Model model, String key, Object raw) {
+        @Override
+        String convert(EloquentErrorCode code, Model model, String key, Object raw) {
             if (raw instanceof String) {
                 return (String) raw;
             }
@@ -332,7 +244,7 @@ final class PrimitiveCasts {
             if (raw instanceof Number || raw instanceof Character) {
                 return raw.toString();
             }
-            throw invalid(code, model, key, name, "Not a scalar: a " + raw.getClass().getSimpleName());
+            throw invalid(code, model, key, name(), "Not a scalar: a " + raw.getClass().getSimpleName());
         }
 
         /**
@@ -362,46 +274,18 @@ final class PrimitiveCasts {
     }
 
     /** Reads database flags as {@code Boolean}; text other than 1, 0, true, false or empty throws. */
-    static final class BoolCast implements Cast<Object>, CastComparator, CastSerializer<Object> {
-
-        private final String name;
+    static final class BoolCast extends ConvertingCast<Boolean> {
 
         BoolCast(String name) {
-            this.name = Objects.requireNonNull(name, "name");
+            super(name);
         }
 
         @Override
-        public Object get(Model model, String key, Object raw, Map<String, Object> attributes) {
-            return raw == null ? null : convert(UNREADABLE, model, key, raw);
-        }
-
-        @Override
-        public Object set(Model model, String key, Object value, Map<String, Object> attributes) {
-            return value == null ? null : convert(EloquentErrorCode.CAST_FAILED, model, key, value);
-        }
-
-        @Override
-        public Object serialize(Model model, String key, Object value, Map<String, Object> attributes) {
-            return value;
-        }
-
-        @Override
-        public boolean compare(Model model, String key, Object originalRaw, Object currentRaw) {
-            if (originalRaw == null || currentRaw == null) {
-                return originalRaw == currentRaw;
-            }
-            try {
-                return convert(UNREADABLE, model, key, originalRaw).equals(convert(UNREADABLE, model, key, currentRaw));
-            } catch (InvalidCastException e) {
-                return false;
-            }
-        }
-
-        private Boolean convert(EloquentErrorCode code, Model model, String key, Object raw) {
+        Boolean convert(EloquentErrorCode code, Model model, String key, Object raw) {
             try {
                 return CastValues.toBoolean(raw);
             } catch (DiwanDatabaseException e) {
-                throw rewrapNotConvertible(e, code, model, key, name);
+                throw rewrapNotConvertible(e, code, model, key, name());
             }
         }
     }

@@ -16,6 +16,7 @@ import java.util.NoSuchElementException;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
 import java.util.function.Function;
+import java.util.function.Supplier;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 import org.aristonis.diwan.database.exception.DriverException;
@@ -67,21 +68,7 @@ final class TranslatingCursor implements RowCursor {
         if (isClosed) {
             return false;
         }
-        boolean hasRow;
-        try {
-            hasRow = delegate.hasNext();
-        } catch (DiwanDatabaseException failure) {
-            if (delegate.isRefusal(failure)) {
-                throw failure;
-            }
-            throw closeAfterFailure(failure);
-        } catch (DriverException failure) {
-            throw closeAfterFailure(translate.apply(failure));
-        } catch (RuntimeException failure) {
-            throw closeAfterFailure(failure);
-        } catch (Error failure) {
-            throw closeAfterFailure(failure);
-        }
+        boolean hasRow = drive(delegate::hasNext);
         if (!hasRow) {
             isConsumed = true;
             close();
@@ -97,9 +84,14 @@ final class TranslatingCursor implements RowCursor {
         if (!hasNext()) {
             throw new NoSuchElementException("The cursor has no more rows");
         }
+        // Copied because the driver contract lets drivers return mutable maps.
+        return drive(() -> Collections.unmodifiableMap(new LinkedHashMap<>(delegate.next())));
+    }
+
+    // A refusal leaves the cursor open; any other failure closes it before it is thrown.
+    private <T> T drive(Supplier<T> driverCall) {
         try {
-            // Copied because the driver contract lets drivers return mutable maps.
-            return Collections.unmodifiableMap(new LinkedHashMap<>(delegate.next()));
+            return driverCall.get();
         } catch (DiwanDatabaseException failure) {
             if (delegate.isRefusal(failure)) {
                 throw failure;

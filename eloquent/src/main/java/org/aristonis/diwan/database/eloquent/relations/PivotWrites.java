@@ -587,7 +587,7 @@ abstract class PivotWrites<R extends Model> extends PivotReads<R> {
 
     private Map<String, Object> checked(Map<String, ?> attributes) {
         Objects.requireNonNull(attributes, "attributes");
-        String label = label();
+        String label = describe();
         Map<String, Object> copy = new LinkedHashMap<>();
         for (Map.Entry<String, ?> entry : attributes.entrySet()) {
             PivotColumns.requireUndotted(entry.getKey(), label);
@@ -598,11 +598,6 @@ abstract class PivotWrites<R extends Model> extends PivotReads<R> {
 
     private ZoneId parentZone() {
         return getParent().getTimeZone();
-    }
-
-    private String label() {
-        String name = getRelationName() != null ? getRelationName() : getTable();
-        return "relation [" + name + "] on model [" + getParent().getClass().getName() + "]";
     }
 
     // The value of a new row's timestamps: the parent's clock, or the pivot class's own form with a

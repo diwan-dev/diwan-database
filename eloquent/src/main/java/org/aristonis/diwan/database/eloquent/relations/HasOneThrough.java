@@ -267,26 +267,13 @@ public final class HasOneThrough<R extends Model> extends HasOneOrManyThrough<R,
     }
 
     @Override
-    void initRelation(List<? extends Model> parents, String name) {
-        clearThroughKeys();
-        for (Model parent : parents) {
-            parent.setRelation(name, defaultFor(parent));
-        }
+    Object unmatchedValue(Model parent) {
+        return defaultFor(parent);
     }
 
     @Override
-    void match(List<? extends Model> parents, List<R> results, String name) {
-        try {
-            Map<Object, List<R>> dictionary = dictionary(results);
-            for (Model parent : parents) {
-                List<R> matches = matchesOf(dictionary, parent);
-                if (matches != null) {
-                    parent.setRelation(name, matches.get(0));
-                }
-            }
-        } finally {
-            clearThroughKeys();
-        }
+    Object matchedValue(List<R> matches) {
+        return matches.get(0);
     }
 
     private R defaultFor(Model parent) {

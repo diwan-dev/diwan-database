@@ -286,15 +286,7 @@ public final class RootConnection extends AbstractConnection {
                 leave(depth);
             }
         }
-        Throwable deferredFailure = TransactionState.runAll(deferred);
-        if (failure != null) {
-            if (deferredFailure != null) {
-                Sessions.suppress(failure, deferredFailure);
-            }
-            Sessions.throwUnchanged(failure);
-        } else if (deferredFailure != null) {
-            Sessions.throwUnchanged(deferredFailure);
-        }
+        TransactionState.runDeferred(deferred, failure);
         return result;
     }
 
@@ -343,13 +335,13 @@ public final class RootConnection extends AbstractConnection {
             if (eventFailure != null) {
                 Sessions.suppress(failure, eventFailure);
             }
-            deferred.add(afterEnd(connection, false, false));
+            deferred.add(TransactionState.afterEnd(connection, false, false));
             throw failure;
         } finally {
             unbind(connection);
             connection.end();
         }
-        deferred.add(afterEnd(connection, true, true));
+        deferred.add(TransactionState.afterEnd(connection, true, true));
         // The work is committed, so a wait that cannot be taken back is reported, and the session that
         // keeps it is dropped instead of handed back.
         Throwable restoreFailure = connection.state().restoreLockWait();
@@ -359,18 +351,6 @@ public final class RootConnection extends AbstractConnection {
         }
         Sessions.closeAfterSuccess(session, settings().cleanupFailureHandler());
         return result;
-    }
-
-    // The work that runs once the call is over: the attempt's callbacks, and its end event unless
-    // it already fired; the first failure is rethrown.
-    private static Runnable afterEnd(TransactionalConnection connection, boolean isCommitted,
-            boolean isFiring) {
-        return () -> {
-            Throwable failure = TransactionState.finishOutermost(connection, isCommitted, isFiring);
-            if (failure != null) {
-                Sessions.throwUnchanged(failure);
-            }
-        };
     }
 
     // An Error from the rollback is kept as context, and the session goes back to the driver whatever

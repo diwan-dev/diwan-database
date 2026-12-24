@@ -4,7 +4,6 @@
 // --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
-import java.time.temporal.Temporal;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -178,15 +177,5 @@ abstract class ModelAccessors extends ModelCasts {
                     Objects.requireNonNull(entry.getValue(), "accessor"));
         }
         return Collections.unmodifiableMap(resolved);
-    }
-
-    private static boolean isMutable(Object value) {
-        return value != null
-                && !(value instanceof String)
-                && !(value instanceof Number)
-                && !(value instanceof Boolean)
-                && !(value instanceof Character)
-                && !(value instanceof Enum)
-                && !(value instanceof Temporal);
     }
 }

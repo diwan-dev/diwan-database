@@ -237,10 +237,10 @@ final class JdbcSession implements DriverSession {
     }
 
     /**
-     * Throws the first of a cursor's release failures with the rest suppressed: an Error as it is,
-     * any other failure as a {@link DriverException}. Returns when there are none.
+     * Throws the first of the release failures with the rest suppressed: an Error as it is, any
+     * other failure as a {@link DriverException}. Returns when there are none.
      */
-    void throwFirst(List<Throwable> failures) {
+    void throwFirst(List<? extends Throwable> failures) {
         if (failures.isEmpty()) {
             return;
         }
@@ -511,14 +511,7 @@ final class JdbcSession implements DriverSession {
             }
             throw restoreError;
         }
-        if (failures.isEmpty()) {
-            return;
-        }
-        DriverException first = toDriverException(failures.get(0));
-        for (int i = 1; i < failures.size(); i++) {
-            first.addSuppressed(failures.get(i));
-        }
-        throw first;
+        throwFirst(failures);
     }
 
     /**
@@ -565,14 +558,7 @@ final class JdbcSession implements DriverSession {
         } catch (RuntimeException e) {
             failures.add(e);
         }
-        if (failures.isEmpty()) {
-            return;
-        }
-        DriverException first = toDriverException(failures.get(0));
-        for (int i = 1; i < failures.size(); i++) {
-            first.addSuppressed(failures.get(i));
-        }
-        throw first;
+        throwFirst(failures);
     }
 
     // Last resort when the abort failed: the connection goes back to the pool, so an open transaction

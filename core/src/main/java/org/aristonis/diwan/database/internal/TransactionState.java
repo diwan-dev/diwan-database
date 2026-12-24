@@ -264,6 +264,29 @@ public final class TransactionState {
     }
 
     /**
+     * Runs the work deferred to the end of a transaction call, then throws {@code failure} with a
+     * failure of that work attached, or else the failure of the work itself.
+     */
+    static void runDeferred(List<Runnable> deferred, Throwable failure) {
+        Throwable thrown = combine(failure, runAll(deferred));
+        if (thrown != null) {
+            Sessions.throwUnchanged(thrown);
+        }
+    }
+
+    // The work that runs once the call is over: the attempt's callbacks, and its end event unless
+    // it already fired; the first failure is rethrown.
+    static Runnable afterEnd(TransactionalConnection connection, boolean isCommitted,
+            boolean isFiring) {
+        return () -> {
+            Throwable failure = finishOutermost(connection, isCommitted, isFiring);
+            if (failure != null) {
+                Sessions.throwUnchanged(failure);
+            }
+        };
+    }
+
+    /**
      * Runs once the outermost level of {@code connection} ended and its session was given back: tells
      * the listeners (a rollback only when its command worked) and runs the after-commit or
      * after-rollback callbacks. Returns the first failure, or {@code null}.

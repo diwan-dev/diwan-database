@@ -295,12 +295,44 @@ public abstract class HasOneOrManyThrough<R extends Model, S extends HasOneOrMan
         Access.eloquent().takeAttributes(model, THROUGH_KEY);
     }
 
-    /**
-     * Forgets the through keys recorded by an eager load.
-     */
-    final void clearThroughKeys() {
+    @Override
+    final void initRelation(List<? extends Model> parents, String name) {
         throughKeys.clear();
+        for (Model parent : parents) {
+            parent.setRelation(name, unmatchedValue(parent));
+        }
     }
+
+    @Override
+    final void match(List<? extends Model> parents, List<R> results, String name) {
+        try {
+            Map<Object, List<R>> dictionary = dictionary(results);
+            for (Model parent : parents) {
+                List<R> matches = matchesOf(dictionary, parent);
+                if (matches != null) {
+                    parent.setRelation(name, matchedValue(matches));
+                }
+            }
+        } finally {
+            throughKeys.clear();
+        }
+    }
+
+    /**
+     * Returns what an eager load sets on a parent before matching.
+     *
+     * @param parent the parent, never {@code null}
+     * @return the relation value of a parent without rows, or {@code null}
+     */
+    abstract Object unmatchedValue(Model parent);
+
+    /**
+     * Returns what an eager load sets on a parent that has rows.
+     *
+     * @param matches the parent's related models in result order, never {@code null} or empty
+     * @return the relation value, never {@code null}
+     */
+    abstract Object matchedValue(List<R> matches);
 
     /**
      * Groups the eager results by their normalised through key, keeping result order in each
@@ -310,7 +342,7 @@ public abstract class HasOneOrManyThrough<R extends Model, S extends HasOneOrMan
      * @return the groups, never {@code null}
      * @throws DiwanDatabaseException if a result has no recorded through key
      */
-    final Map<Object, List<R>> dictionary(List<R> results) {
+    private Map<Object, List<R>> dictionary(List<R> results) {
         Map<Object, List<R>> dictionary = new HashMap<>();
         for (R result : results) {
             if (!throughKeys.containsKey(result)) {
@@ -332,7 +364,7 @@ public abstract class HasOneOrManyThrough<R extends Model, S extends HasOneOrMan
      * @param parent the parent, never {@code null}
      * @return the parent's related models, or {@code null} when none matched
      */
-    final List<R> matchesOf(Map<Object, List<R>> dictionary, Model parent) {
+    private List<R> matchesOf(Map<Object, List<R>> dictionary, Model parent) {
         Object key = EagerKeys.normalise(parent.getAttribute(localKey), parent.getTimeZone());
         return key == null ? null : dictionary.get(key);
     }

@@ -6,7 +6,6 @@
 package org.aristonis.diwan.database.eloquent.relations;
 
 import java.util.List;
-import java.util.Map;
 import org.aristonis.diwan.database.eloquent.EloquentBuilder;
 import org.aristonis.diwan.database.eloquent.Model;
 import org.aristonis.diwan.database.eloquent.ModelCollection;
@@ -82,25 +81,12 @@ public final class HasManyThrough<R extends Model> extends HasOneOrManyThrough<R
     }
 
     @Override
-    void initRelation(List<? extends Model> parents, String name) {
-        clearThroughKeys();
-        for (Model parent : parents) {
-            parent.setRelation(name, emptyCollection());
-        }
+    Object unmatchedValue(Model parent) {
+        return emptyCollection();
     }
 
     @Override
-    void match(List<? extends Model> parents, List<R> results, String name) {
-        try {
-            Map<Object, List<R>> dictionary = dictionary(results);
-            for (Model parent : parents) {
-                List<R> matches = matchesOf(dictionary, parent);
-                if (matches != null) {
-                    parent.setRelation(name, collectionOf(matches));
-                }
-            }
-        } finally {
-            clearThroughKeys();
-        }
+    Object matchedValue(List<R> matches) {
+        return collectionOf(matches);
     }
 }
