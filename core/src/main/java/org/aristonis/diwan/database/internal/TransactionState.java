@@ -291,23 +291,26 @@ public final class TransactionState {
     }
 
     /**
-     * Tells the listeners how the outermost level of {@code connection} ended. A listener of the
-     * ROLLED_BACK phase on the root path runs before the thread leaves the transaction, so SQL it
-     * sends on the root connection is refused in strict mode.
+     * Runs the restore steps when the outermost level did not commit, then tells the listeners how
+     * it ended. A listener of the ROLLED_BACK phase on the root path runs before the thread leaves
+     * the transaction, so SQL it sends on the root connection is refused in strict mode.
      *
-     * @return the failure a listener threw, or {@code null}
+     * @return the first failure of a step or a listener with the later ones attached, or
+     *     {@code null}
      */
     static Throwable fireOutermostEnd(TransactionalConnection connection, boolean isCommitted) {
+        // Not only after a rollback that worked: without a commit the rows must count as not written.
+        Throwable failure = isCommitted ? null : connection.state().callbacks().undoLevel(1);
         try {
             if (isCommitted) {
                 connection.fire(TransactionPhase.COMMITTED, 1);
             } else if (connection.state().isRolledBack()) {
                 connection.fire(TransactionPhase.ROLLED_BACK, 1);
             }
-            return null;
         } catch (Throwable listenerFailure) {
-            return listenerFailure;
+            failure = combine(failure, listenerFailure);
         }
+        return failure;
     }
 
     /**

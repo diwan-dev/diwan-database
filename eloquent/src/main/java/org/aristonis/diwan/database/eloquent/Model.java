@@ -214,6 +214,12 @@ public abstract class Model extends ModelSoftDeletes
      * Saves the model: inserts it when new, else updates its dirty attributes, then makes every
      * attribute original. A clean existing model runs no SQL.
      *
+     * <p>When the transaction or a savepoint around a write rolls back, the model gets back what
+     * it had before its first write at that level: {@link #exists()},
+     * {@link #wasRecentlyCreated()}, attributes, originals, changes and connection. Values set
+     * later are dropped. This covers every write of a model's own row, through a relation too.
+     * A rollback by an outside owner of the transaction is not seen.
+     *
      * <p><strong>Warning:</strong> a new non-incrementing model with no attributes
      * at all inserts nothing, stays non-existent, and still returns {@code true}. Use
      * {@link #saveOrFail()} to have that case fail.
@@ -234,10 +240,10 @@ public abstract class Model extends ModelSoftDeletes
      * <p>When anything throws, a hook after the SQL or the commit itself, the model is put back
      * as it was before the call: its attributes, originals, changes, {@link #exists()} and
      * {@link #wasRecentlyCreated()}, so a generated key or timestamp does not outlive the rolled
-     * back row. Only this model is restored: another model saved by a nested {@code saveOrFail}
-     * from a hook keeps its saved state when the outer transaction later rolls its row back. That
-     * nested model must be bound to {@link #getConnection()} as seen inside the hook; one bound to
-     * the root connection is refused while strict transactions are on.
+     * back row. A model saved by a nested {@code saveOrFail} from a hook goes back by the rule of
+     * {@link #save()} when the outer transaction rolls its row back. That nested model must be
+     * bound to {@link #getConnection()} as seen inside the hook; one bound to the root connection
+     * is refused while strict transactions are on.
      *
      * <p>A failure after the commit, such as an after-commit listener that throws, is rethrown
      * without that restore: the row is committed, so the model keeps its key, attributes and
@@ -270,7 +276,7 @@ public abstract class Model extends ModelSoftDeletes
                 return lent.get().settleAfter(
                         () -> kept.runLent(lent.get(), () -> save(outer, connection)));
             });
-        } catch (RuntimeException | Error e) {
+        } catch (Throwable e) {
             // A committed row stays backed by the database, so only a rollback undoes the model:
             // it must not keep a key, timestamps or an exists flag the database no longer backs.
             if (!isCommitted.get()) {
@@ -284,9 +290,10 @@ public abstract class Model extends ModelSoftDeletes
     // A non-null outer is the factory of the saveOrFail() transaction, connection its name.
     private boolean save(QueryFactory outer, String connection) {
         requireDeferrable();
-        if (!fireHalting(ModelEvent.SAVING)) {
-            return false;
-        }
+        return asWrite(() -> fireHalting(ModelEvent.SAVING) && saveRow(outer, connection));
+    }
+
+    private boolean saveRow(QueryFactory outer, String connection) {
         boolean saved;
         if (exists) {
             saved = !isDirty() || performUpdate();
@@ -321,7 +328,7 @@ public abstract class Model extends ModelSoftDeletes
         Map<String, Object> dirty = getDirty();
         if (!dirty.isEmpty()) {
             beforeWrite();
-            setKeysForSaveQuery(newBaseQuery()).update(dirty);
+            beforeSql(setKeysForSaveQuery(newBaseQuery())).update(dirty);
             syncChanges();
             fire(ModelEvent.UPDATED);
         }
@@ -346,7 +353,7 @@ public abstract class Model extends ModelSoftDeletes
             CompositeKeys.requireInsertValues(this, attributes);
         }
         if (getIncrementing()) {
-            Object id = newBaseQuery().insertGetId(attributes, getKeyName());
+            Object id = beforeSql(newBaseQuery()).insertGetId(attributes, getKeyName());
             setAttribute(getKeyName(), id);
         } else {
             if (attributes.isEmpty()) {
@@ -356,7 +363,7 @@ public abstract class Model extends ModelSoftDeletes
                 }
                 return true;
             }
-            newBaseQuery().insert(attributes);
+            beforeSql(newBaseQuery()).insert(attributes);
         }
         exists = true;
         wasRecentlyCreated = true;
@@ -438,12 +445,13 @@ public abstract class Model extends ModelSoftDeletes
             CompositeKeys.requireSaveValues(this);
         }
         requireDeferrable();
-        if (!fireHalting(ModelEvent.DELETING)) {
-            return false;
-        }
+        return asWrite(() -> fireHalting(ModelEvent.DELETING) && deleteRow());
+    }
+
+    private boolean deleteRow() {
         touchOwnersBeforeDelete();
         if (!runSoftDelete()) {
-            setKeysForSaveQuery(newBaseQuery()).delete();
+            beforeSql(setKeysForSaveQuery(newBaseQuery())).delete();
             exists = false;
         }
         fire(ModelEvent.DELETED);
@@ -490,7 +498,7 @@ public abstract class Model extends ModelSoftDeletes
      * @throws DiwanDatabaseException with code {@code MODEL_NOT_PERSISTED} if the model does not exist
      */
     public int increment(String column, Number amount, Map<String, ?> extra) {
-        return incrementOrDecrement(column, amount, extra, true);
+        return ModelIncrements.apply(this, column, amount, extra, true);
     }
 
     /**
@@ -528,42 +536,7 @@ public abstract class Model extends ModelSoftDeletes
      * @throws DiwanDatabaseException with code {@code MODEL_NOT_PERSISTED} if the model does not exist
      */
     public int decrement(String column, Number amount, Map<String, ?> extra) {
-        return incrementOrDecrement(column, amount, extra, false);
-    }
-
-    private int incrementOrDecrement(String column, Number amount, Map<String, ?> extra, boolean up) {
-        Objects.requireNonNull(column, "column");
-        Objects.requireNonNull(amount, "amount");
-        Objects.requireNonNull(extra, "extra");
-        if (!exists) {
-            throw ModelErrors.modelNotPersisted(
-                    "Cannot increment or decrement a model that is not in the database", getClass().getName());
-        }
-        requireDeferrable();
-        Map<String, Object> before = getAttributes();
-        Map<String, Object> written = new LinkedHashMap<>(extra);
-        if (usesTimestamps() && getUpdatedAtColumn() != null && !written.containsKey(getUpdatedAtColumn())) {
-            written.put(getUpdatedAtColumn(), freshTimestampValue());
-        }
-        putRawAttribute(column, ModelNumbers.add(getRawAttribute(column), amount, up));
-        forceFill(written);
-        Map<String, Object> stored = new LinkedHashMap<>(written);
-        for (String key : written.keySet()) {
-            stored.put(key, getRawAttribute(key));
-        }
-        if (!fireHalting(ModelEvent.UPDATING)) {
-            setRawAttributes(before);
-            return 0;
-        }
-        beforeWrite();
-        Builder query = setKeysForSaveQuery(newBaseQuery());
-        int affected = up ? query.increment(column, amount, stored) : query.decrement(column, amount, stored);
-        syncChanges();
-        fire(ModelEvent.UPDATED);
-        String[] synced = written.keySet().toArray(new String[written.size() + 1]);
-        synced[written.size()] = column;
-        syncOriginalAttributes(synced);
-        return affected;
+        return ModelIncrements.apply(this, column, amount, extra, false);
     }
 
     // ---- reloading and copying ----
@@ -749,8 +722,10 @@ public abstract class Model extends ModelSoftDeletes
         if (!usesTimestamps() || getUpdatedAtColumn() == null) {
             return false;
         }
-        updateTimestamps();
-        return save();
+        return asWrite(() -> {
+            updateTimestamps();
+            return save();
+        });
     }
 
     /**
@@ -760,8 +735,10 @@ public abstract class Model extends ModelSoftDeletes
      * @return {@code false} when a hook vetoed the save
      */
     public boolean touch(String column) {
-        setAttribute(column, freshTimestampValue());
-        return save();
+        return asWrite(() -> {
+            setAttribute(column, freshTimestampValue());
+            return save();
+        });
     }
 
     /**

@@ -527,7 +527,7 @@ abstract class PivotModelWrites<R extends Model> extends PivotSync<R> {
         AtomicBoolean isCommitted = new AtomicBoolean();
         try {
             return inTransaction(isCommitted, () -> work.apply(undo));
-        } catch (RuntimeException | Error e) {
+        } catch (Throwable e) {
             if (!isCommitted.get()) {
                 for (int i = undo.size() - 1; i >= 0; i--) {
                     undo.get(i).run();

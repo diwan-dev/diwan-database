@@ -13,6 +13,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
 import org.aristonis.diwan.database.eloquent.KeptConnectionHooksTest.Parent;
+import org.aristonis.diwan.database.eloquent.exception.EloquentErrorCode;
 import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
 import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.junit.jupiter.api.AfterEach;
@@ -366,8 +367,10 @@ class HookModelConnectionTest extends KeptConnectionTestBase {
         User.QUERY.events().forget();
 
         User child = children.get(0);
-        assertEnded(() -> child.posts().create(row("title", "orphan")));
-        assertEnded(() -> child.posts().save(filled(new Post(), "title", "orphan")));
+        // The rollback took the child's key back, so the relation refuses before any connection.
+        assertKeyMissing(() -> child.posts().create(row("title", "orphan")));
+        assertKeyMissing(() -> child.posts().save(filled(new Post(), "title", "orphan")));
+        assertEnded(child::save);
         User replica = child.replicate();
         assertTrue(replica.save());
         assertEquals(lines("child"), stored("tenantB", "select name from users"));
@@ -424,6 +427,11 @@ class HookModelConnectionTest extends KeptConnectionTestBase {
     private static void assertEnded(Executable work) {
         DiwanDatabaseException refused = assertThrows(DiwanDatabaseException.class, work);
         assertEquals(DiwanDatabaseErrorCode.CALLBACK_CONNECTION_ENDED, refused.errorCode());
+    }
+
+    private static void assertKeyMissing(Executable work) {
+        DiwanDatabaseException refused = assertThrows(DiwanDatabaseException.class, work);
+        assertEquals(EloquentErrorCode.MODEL_KEY_MISSING, refused.errorCode());
     }
 
     private ModelQuery<Post> postEntry(Parent parent) {

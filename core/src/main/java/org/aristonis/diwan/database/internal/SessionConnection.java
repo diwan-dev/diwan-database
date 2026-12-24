@@ -131,7 +131,7 @@ final class SessionConnection extends AbstractConnection {
         Throwable failure = null;
         try {
             result = attempts(callback, options, deferred);
-        } catch (RuntimeException | Error attemptFailure) {
+        } catch (Throwable attemptFailure) {
             failure = attemptFailure;
         }
         Throwable deferredFailure = TransactionState.runAll(deferred);
@@ -139,9 +139,9 @@ final class SessionConnection extends AbstractConnection {
             if (deferredFailure != null) {
                 Sessions.suppress(failure, deferredFailure);
             }
-            Sessions.rethrow(failure);
+            Sessions.throwUnchanged(failure);
         } else if (deferredFailure != null) {
-            Sessions.rethrow(deferredFailure);
+            Sessions.throwUnchanged(deferredFailure);
         }
         return result;
     }
@@ -157,7 +157,7 @@ final class SessionConnection extends AbstractConnection {
         T result;
         try {
             result = runAttempt(connection, callback);
-        } catch (RuntimeException | Error failure) {
+        } catch (Throwable failure) {
             // The event keeps its place in the order; the callbacks wait for the end of the call.
             Throwable eventFailure = TransactionState.fireOutermostEnd(connection, false);
             if (eventFailure != null) {
@@ -180,7 +180,7 @@ final class SessionConnection extends AbstractConnection {
         return () -> {
             Throwable failure = TransactionState.finishOutermost(connection, isCommitted, isFiring);
             if (failure != null) {
-                Sessions.rethrow(failure);
+                Sessions.throwUnchanged(failure);
             }
         };
     }
@@ -197,7 +197,7 @@ final class SessionConnection extends AbstractConnection {
                 isStateUnknown = true;
             }
             throw queryFailure("begin", Collections.<Object>emptyList(), failure);
-        } catch (RuntimeException | Error failure) {
+        } catch (Throwable failure) {
             if (begin.isListenerFailed() && begin.isUnclean()) {
                 isStateUnknown = true;
             }
@@ -211,7 +211,7 @@ final class SessionConnection extends AbstractConnection {
             connection.closeOpenChild();
             connection.commitOutermost();
             return result;
-        } catch (RuntimeException | Error failure) {
+        } catch (Throwable failure) {
             try {
                 connection.rollbackOutermost();
             } catch (Throwable rollbackFailure) {

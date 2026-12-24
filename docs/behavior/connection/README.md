@@ -28,6 +28,10 @@ sent. Rows come back as read-only maps with the columns in select order.
 - Inside a transaction, use the connection handed to your callback (or the scope). By default the
   outer connection refuses calls from inside its own transaction, because they would run outside
   it.
+- Any failure out of a transaction or session callback rolls back and reaches you unchanged, also a
+  checked exception, such as an `IOException` thrown from Kotlin.
+- A rollback also [puts back the models](../eloquent/README.md#when-a-transaction-rolls-back)
+  written in the transaction or the savepoint.
 - When the database reports a deadlock or serialization failure, `transaction(callback, attempts)`
   runs the whole callback again. A failed commit is never retried, because it may have landed.
 - Inside a transaction someone else owns (for example Spring's), Diwan Database works through a

@@ -59,7 +59,7 @@ final class TransactionBegin {
         state.setStickyMark(mark);
         try {
             TransactionState.fire(settings, TransactionPhase.BEGINNING, 1, isExternal);
-        } catch (RuntimeException | Error listenerFailure) {
+        } catch (Throwable listenerFailure) {
             isListenerFailed = true;
             boolean isUndoFailed = TransactionState.undoBegin(session, isExternal, listenerFailure);
             boolean isRestoreFailed = LockWaitBegin.restoreAfterFailure(lockWait, listenerFailure);

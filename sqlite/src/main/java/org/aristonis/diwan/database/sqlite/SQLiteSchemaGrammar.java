@@ -297,7 +297,7 @@ public class SQLiteSchemaGrammar extends SchemaGrammar {
             T result;
             try {
                 result = session.transaction(work);
-            } catch (RuntimeException | Error failure) {
+            } catch (Throwable failure) {
                 if (wasOn) {
                     try {
                         session.statement("pragma foreign_keys = on");

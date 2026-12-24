@@ -188,3 +188,33 @@ connection and carries the loan beside it:
 Before, such a model was bound to the transaction for good and failed after a commit too. When a
 link transaction rolls back, the related models saved in it get back the state they had before the
 call, by the same rule as `saveOrFail()`.
+
+## Amendment: a model goes back when a transaction rolls back (2026-12-24)
+
+A write changes the model in memory: the key, `exists()`, the originals. When the transaction around
+it rolls back, the row does not keep the write, so the model must not either. Else a later `save()`
+updates a row that is gone, or another row that took its id, and returns `true`.
+
+When a transaction level (the transaction or a savepoint) rolls back, each model written in it gets
+back what it had before its first write at that level: `exists()`, `wasRecentlyCreated()`,
+attributes and key, originals, changes and connection. It covers every write of a model's own row.
+
+1. **At once.** The model is put back before the rolled-back event, before the `afterRollback`
+   callbacks and before the next retry, so all of them see what the database holds, and a retried
+   callback inserts a model made outside it again.
+2. **Per level.** A rolled-back savepoint undoes only its own writes. A released savepoint hands its
+   states to the level above, where an older state of the same model wins.
+3. **Weakly held.** The connection holds the models weakly. A long transaction that writes many
+   models does not keep the ones the application dropped.
+
+Not chosen:
+
+- Refusing later writes on such a model: a retry and a plain second `save()` would fail, and the
+  application would have to load or rebuild every model it wrote.
+- Keeping values set after the write: the model would mix them with the state from before the write,
+  a state it never had. They are dropped instead.
+
+A model that was only read or refreshed, a copy made with `withoutRelations()` and a rollback by an
+outside owner of the transaction are not covered. A commit whose outcome is unknown counts as a
+rollback, as in `saveOrFail()`, although the row may exist. A model made or read on a loan in a hook
+of `saveOrFail()` still refuses the database after a rollback.

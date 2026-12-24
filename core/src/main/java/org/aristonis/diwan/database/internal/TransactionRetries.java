@@ -54,7 +54,7 @@ final class TransactionRetries {
             TransactionState state = begin.get();
             try {
                 return body.run(state);
-            } catch (RuntimeException | Error failure) {
+            } catch (Throwable failure) {
                 if (!shouldRetry(state, attempt, attempts, policy, failure)) {
                     throw failure;
                 }
@@ -62,13 +62,14 @@ final class TransactionRetries {
         }
     }
 
+    // An interrupted callback asked to stop, whatever failed before it did.
     // A retry runs the whole callback again, on a fresh session. Only a concurrency failure
     // raised on the attempt's own session before the commit was sent is retried: a failed commit
     // may have landed, and a concurrency failure from elsewhere says nothing about this transaction.
     private static boolean shouldRetry(TransactionState state, int attempt, int attempts, RetryPolicy policy,
             Throwable failure) {
-        if (state.isExternal() || state.isCommitAttempted() || !state.hasOwnConcurrencyFailure()
-                || attempt >= attempts) {
+        if (failure instanceof InterruptedException || state.isExternal() || state.isCommitAttempted()
+                || !state.hasOwnConcurrencyFailure() || attempt >= attempts) {
             return false;
         }
         Throwable recorded = state.concurrencyFailure();

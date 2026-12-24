@@ -127,8 +127,8 @@ abstract class ModelSoftDeletes extends ModelEventHooks {
         }
         int changed;
         try {
-            changed = setKeysForSaveQuery(newBaseQuery()).update(written);
-        } catch (RuntimeException failure) {
+            changed = beforeSql(setKeysForSaveQuery(newBaseQuery())).update(written);
+        } catch (Throwable failure) {
             setRawAttributes(before);
             throw failure;
         }
@@ -156,9 +156,10 @@ abstract class ModelSoftDeletes extends ModelEventHooks {
     public boolean forceDelete() {
         requireSoftDeletes("forceDelete");
         requireDeferrable();
-        if (!fireHalting(ModelEvent.FORCE_DELETING)) {
-            return false;
-        }
+        return asWrite(() -> fireHalting(ModelEvent.FORCE_DELETING) && deleteForGood());
+    }
+
+    private boolean deleteForGood() {
         forceDeleteRun = true;
         boolean deleted;
         try {
@@ -188,9 +189,10 @@ abstract class ModelSoftDeletes extends ModelEventHooks {
     public boolean restore() {
         requireSoftDeletes("restore");
         requireDeferrable();
-        if (!fireHalting(ModelEvent.RESTORING)) {
-            return false;
-        }
+        return asWrite(() -> fireHalting(ModelEvent.RESTORING) && clearDeletedAt());
+    }
+
+    private boolean clearDeletedAt() {
         putRawAttribute(getDeletedAtColumn(), null);
         markExisting();
         boolean saved = save();

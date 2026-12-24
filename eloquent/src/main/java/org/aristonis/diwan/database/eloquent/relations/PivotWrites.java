@@ -340,7 +340,7 @@ abstract class PivotWrites<R extends Model> extends PivotReads<R> {
                         .tiedTo(connection));
                 return runOnLoan(lent.get(), work);
             });
-        } catch (RuntimeException | Error e) {
+        } catch (Throwable e) {
             if (!isCommitted.get() && lent.get() != null) {
                 lent.get().rollBack();
             }

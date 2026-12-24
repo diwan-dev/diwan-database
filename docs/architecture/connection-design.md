@@ -129,8 +129,9 @@ connection.
 
 `TransactionCallback<T>`: `T run(Connection connection)`. One callback type for every transaction
 call, because a `Consumer` overload beside a `Function` one makes `tx -> tx.insert(...)`
-ambiguous to the compiler. A callback with no result returns `null`. Callbacks throw unchecked
-exceptions only.
+ambiguous to the compiler. A callback with no result returns `null`. `run` declares no checked
+exception; any failure, also a checked one thrown from a language that does not check exceptions,
+rolls back and reaches the caller unchanged.
 
 `PretendCallback`: `void run(Connection connection)`.
 

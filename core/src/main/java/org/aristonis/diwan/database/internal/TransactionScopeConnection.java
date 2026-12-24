@@ -71,7 +71,7 @@ final class TransactionScopeConnection extends TransactionalConnection implement
             // The transaction is over and the thread has left it, so callbacks may use the root.
             Throwable callbackFailure = TransactionState.finishOutermost(this, true);
             if (callbackFailure != null) {
-                Sessions.rethrow(callbackFailure);
+                Sessions.throwUnchanged(callbackFailure);
             }
             return;
         }
@@ -108,7 +108,7 @@ final class TransactionScopeConnection extends TransactionalConnection implement
             failure = TransactionState.combine(failure, TransactionState.finishOutermost(this, false));
         }
         if (failure != null) {
-            Sessions.rethrow(failure);
+            Sessions.throwUnchanged(failure);
         }
     }
 

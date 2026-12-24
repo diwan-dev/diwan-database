@@ -196,7 +196,8 @@ A transaction opened on a `session(cb)` connection does not bind the thread, so 
 it still run on their own sessions.
 
 A rollback of a level fires `transactionRolledBack` once for that level, after the rollback
-succeeded. A deadlock retry from `transaction(callback, attempts)` fires a rolled-back event for
+succeeded. The [models written in that level](../eloquent/README.md#when-a-transaction-rolls-back)
+are put back before the event and before any `afterRollback` callback. A deadlock retry from `transaction(callback, attempts)` fires a rolled-back event for
 the failed attempt and a new beginning event for the next one.
 
 ## afterCommit and afterRollback

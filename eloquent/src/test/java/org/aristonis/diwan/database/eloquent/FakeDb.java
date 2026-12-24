@@ -58,6 +58,7 @@ final class FakeDb {
                             // The fake cannot report a commit, so saveOrFail keeps its restore rule.
                             return false;
                         case "afterRollback":
+                        case "keepForRollback":
                             return null;
                         case "transaction":
                             return transaction((TransactionCallback<?>) args[0], (Connection) proxy);

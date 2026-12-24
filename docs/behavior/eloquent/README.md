@@ -94,6 +94,41 @@ saved through a relation use it, also after a `usingConnection` block ends or th
   convert dates in the time zone of the query's connection.
 - A resolver installed later that does not know the kept name fails with `UNKNOWN_CONNECTION`.
 
+## When a transaction rolls back
+
+A rolled-back transaction or savepoint puts each model written in it back, at once, to what it had
+before its first write at that level: `exists()`, `wasRecentlyCreated()`, id, attributes,
+originals, unsaved changes and connection.
+
+- It covers `save`, `saveOrFail`, a save through a relation, `touch`, `increment`, `decrement`,
+  `delete`, `forceDelete`, soft delete and `restore`.
+- A value set after that write and not saved is dropped. A model that ran no statement is left as
+  it is.
+- A later `save()` writes the right row. With `transaction(callback, attempts)`, a model made
+  outside the callback is inserted again on the next try.
+- A savepoint puts back only its own writes. When it is released and the outer transaction rolls
+  back, the model goes back to before both.
+- A model made or read in a `saveOrFail()` hook still refuses the database after a rollback. One
+  that the hook inserted also has no id any more, so a relation write on it fails with
+  `MODEL_KEY_MISSING`.
+
+Limits:
+
+- A rollback by an outside owner of the transaction (Spring, a raw JDBC connection) is not seen.
+- A model that was only read or refreshed, a copy made with `withoutRelations()` and a foreign key
+  set with `associate()` are not put back.
+- On a retry, a value set before the save inside the callback is still set, so adding 10 to a model
+  made outside the callback adds 20. Load the model inside the callback.
+- A write made directly on a `session(...)` connection while its own transaction is open is not
+  tracked. Save through the connection the callback gives you.
+- A commit whose outcome is unknown counts as a rollback, as in `saveOrFail()`; the row may exist.
+- A `beginTransaction()` scope that is never closed runs no rollback in Diwan, so its models are not
+  put back. Use try-with-resources.
+- A `Connection` wrapper of your own must forward every method. Kotlin's `by` does not forward Java
+  default methods, so models saved through such a wrapper are not put back.
+- A cast object that keeps a reference to its model keeps that model in memory until the
+  transaction ends.
+
 ## Which row a model is
 
 `a.is(b)` is `true` when both have the same key, table and connection name. Other attributes do not

@@ -1,8 +1,8 @@
 // --- about start ---
 // desc: Runs every statement on the session of one transaction and nests further transactions
 //   through savepoints.
-// outline: afterCommit, recordTableChanges, canDeferUntilCommit, afterRollback, transaction,
-//   beginTransaction, pretend
+// outline: afterCommit, recordTableChanges, canDeferUntilCommit, afterRollback,
+//   keepForRollback, transaction, beginTransaction, pretend
 // --- about end ---
 package org.aristonis.diwan.database.internal;
 
@@ -177,6 +177,20 @@ class TransactionalConnection extends AbstractConnection {
         state.callbacks().onRollback(cursorLevel(), callback);
     }
 
+    // The current level is the state's depth, not cursorLevel(): a scope answers a fixed level even
+    // while a child savepoint is open, and a write made then is undone with the child.
+    @Override
+    public final <K> void keepForRollback(int level, K owner, Consumer<? super K> restore) {
+        ensureOpen();
+        Objects.requireNonNull(owner, "owner");
+        Objects.requireNonNull(restore, "restore");
+        if (level >= state.depth()) {
+            state.callbacks().keepForRollback(state.depth(), owner, restore);
+        } else if (level >= 1) {
+            state.callbacks().keepForOuterRollback(level, owner, restore);
+        }
+    }
+
     /** Tells the listeners that {@code phase} happened at {@code level} of this transaction. */
     final void fire(TransactionPhase phase, int level) {
         TransactionState.fire(settings(), phase, level, level > 1 || state.isExternal());
@@ -272,21 +286,27 @@ class TransactionalConnection extends AbstractConnection {
     }
 
     /**
-     * Rolls back to the savepoint of {@code level} and queues the after-rollback callbacks of that level
-     * and deeper, whether or not the command worked. Returns the first failure, or {@code null}.
+     * Rolls back to the savepoint of {@code level}, runs the restore steps and queues the
+     * after-rollback callbacks of that level and deeper, whether or not the command worked. Returns
+     * the first failure with the later ones attached, or {@code null}.
      */
     final Throwable rollbackLevelTo(String name, int level) {
-        Throwable failure = sendRollbackTo(name);
-        if (failure == null) {
-            state.clearAbortedFrom(level);
-            try {
-                fire(TransactionPhase.ROLLED_BACK, level);
-            } catch (Throwable listenerFailure) {
-                failure = listenerFailure;
+        Throwable commandFailure = sendRollbackTo(name);
+        try {
+            Throwable failure = TransactionState.combine(commandFailure, state.callbacks().undoLevel(level));
+            if (commandFailure == null) {
+                state.clearAbortedFrom(level);
+                try {
+                    fire(TransactionPhase.ROLLED_BACK, level);
+                } catch (Throwable listenerFailure) {
+                    failure = TransactionState.combine(failure, listenerFailure);
+                }
             }
+            return failure;
+        } finally {
+            // Whatever failed above, the commit callbacks of the undone level must not run.
+            state.callbacks().rollbackLevel(level);
         }
-        state.callbacks().rollbackLevel(level);
-        return failure;
     }
 
     private Throwable sendRollbackTo(String name) {
@@ -304,13 +324,15 @@ class TransactionalConnection extends AbstractConnection {
         ensureUsable();
         int level = state.depth() + 1;
         String name = state.nextSavepointName(level);
+        state.callbacks().releaseRestores(level);
         control("savepoint " + name, session -> session.savepoint(name));
         state.setDepth(level);
         try {
             fire(TransactionPhase.BEGINNING, level);
-        } catch (RuntimeException | Error failure) {
+        } catch (Throwable failure) {
             state.setDepth(level - 1);
-            Throwable undoFailure = sendRollbackTo(name);
+            Throwable undoFailure = TransactionState.combine(sendRollbackTo(name),
+                    state.callbacks().undoLevel(level));
             if (undoFailure != null) {
                 Sessions.suppress(failure, undoFailure);
             }
@@ -366,7 +388,7 @@ class TransactionalConnection extends AbstractConnection {
                 commitLevel(savepoint, level);
                 isCommitted = true;
             }
-        } catch (RuntimeException | Error failure) {
+        } catch (Throwable failure) {
             closeChildAfterFailure(level, failure);
             Throwable cursorFailure = closeCursorsQuietlyFrom(level);
             if (cursorFailure != null) {

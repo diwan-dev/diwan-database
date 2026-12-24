@@ -226,7 +226,7 @@ class SaveOrFailRollbackTest {
     }
 
     @Test
-    void aNestedSaveOrFailOnTheTransactionsConnectionKeepsItsStateWhenTheOuterRollsBack() {
+    void aNestedSaveOrFailOnTheTransactionsConnectionIsPutBackWhenTheOuterRollsBack() {
         Account outer = accounts.make(row("name", "Outer"));
         Account[] inner = new Account[1];
         outer.onCreated = () -> {
@@ -240,9 +240,11 @@ class SaveOrFailRollbackTest {
         assertFalse(outer.exists());
         assertNull(outer.getKey());
         assertEquals(0, accounts.query().count());
-        // Only the model whose saveOrFail failed is restored; the inner save succeeded, so its
-        // model still reports the row the outer rollback discarded.
-        assertTrue(inner[0].exists());
+        // The inner save succeeded, but the outer rollback discarded its row too.
+        assertFalse(inner[0].exists());
+        assertFalse(inner[0].wasRecentlyCreated());
+        assertNull(inner[0].getKey());
+        assertTrue(inner[0].isDirty("name"));
     }
 
     // the snapshot merges cached cast objects first, so the rollback keeps the mutation.

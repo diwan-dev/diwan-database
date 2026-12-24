@@ -1,7 +1,7 @@
 // --- about start ---
 // desc: Gives the relation package access to the model package members that are not public.
 // outline: newCollection, copy, touches, autoload, compositeKeyOf, markExisting, newQueryOn,
-//   relationMap, runLent, liveLoan, lend, newRelated, rememberState, saveThrough
+//   relationMap, runLent, liveLoan, lend, newRelated, rememberState, saveThrough, writeThrough
 // --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
@@ -163,18 +163,31 @@ final class EloquentAccessImpl implements EloquentAccess {
 
     @Override
     public boolean saveThrough(Model parent, Model child, BooleanSupplier save) {
-        Objects.requireNonNull(parent, "parent");
-        KeptConnection kept = Objects.requireNonNull(child, "child").kept;
-        Runnable putBack = kept.remember();
-        KeptConnection.adopt(parent, child);
-        try {
-            return save.getAsBoolean();
-        } finally {
-            // Only an inserted model stays on a connection.
-            if (!child.exists()) {
-                putBack.run();
+        return writeThrough(parent, child, () -> {
+            Runnable putBack = child.kept.remember();
+            KeptConnection.adopt(parent, child);
+            try {
+                return save.getAsBoolean();
+            } finally {
+                // Only an inserted model stays on a connection.
+                if (!child.exists()) {
+                    putBack.run();
+                }
             }
-        }
+        });
+    }
+
+    @Override
+    public <T> T writeThrough(Model parent, Model child, Supplier<T> work) {
+        Objects.requireNonNull(parent, "parent");
+        Objects.requireNonNull(work, "work");
+        // The level is that of the connection the child takes from the parent, while the state is
+        // read before it takes it.
+        Runnable putBack = Objects.requireNonNull(child, "child").kept.remember();
+        KeptConnection.adopt(parent, child);
+        int level = ModelUndo.levelOf(child);
+        putBack.run();
+        return child.asWrite(level, work);
     }
 
     @Override

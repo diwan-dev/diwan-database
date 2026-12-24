@@ -1,8 +1,9 @@
 // --- about start ---
-// desc: Holds the afterCommit and afterRollback callbacks and the changed tables of one
-//   transaction attempt.
-// outline: onCommit, onRollback, onTableChange, releaseLevel, rollbackLevel, drainTables,
-//   drainCommitted, drainRolledBack
+// desc: Holds the afterCommit and afterRollback callbacks, the restore steps and the changed
+//   tables of one transaction attempt.
+// outline: onCommit, onRollback, onTableChange, keepForRollback, keepForOuterRollback,
+//   releaseRestores, undoLevel, releaseLevel, rollbackLevel, drainTables, drainCommitted,
+//   drainRolledBack
 // --- about end ---
 package org.aristonis.diwan.database.internal;
 
@@ -13,6 +14,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.function.Consumer;
 import org.aristonis.diwan.database.event.TableChangeKind;
 import org.aristonis.diwan.database.event.TablesChanged;
 
@@ -23,6 +25,9 @@ import org.aristonis.diwan.database.event.TablesChanged;
  * transaction. The class only keeps and sorts callbacks: it never runs one itself. The connection
  * drains the callbacks once the transaction is fully finished and runs the returned
  * {@link Runnable}, so a callback that throws cannot disturb the transaction bookkeeping.
+ *
+ * <p>Restore steps are the exception: {@link #undoLevel(int)} runs them at once, because memory
+ * must match the database again before anything else reacts to the rollback.
  *
  * <p>Instances are not thread-safe and not synchronized: one thread owns the transaction and
  * therefore its callbacks, from registration to the run of the drained runners.
@@ -36,6 +41,7 @@ final class TransactionCallbacks {
     };
 
     private final TableChangeLog tables = new TableChangeLog();
+    private final RestoreLog restores = new RestoreLog();
     private final List<Entry> commit = new ArrayList<Entry>();
     private final List<Entry> rollback = new ArrayList<Entry>();
     /** Rollback callbacks whose level was rolled back and that wait for {@link #drainRolledBack()}. */
@@ -54,6 +60,33 @@ final class TransactionCallbacks {
     /** Records that {@code kinds} of change hit {@code table} at {@code level}. */
     void onTableChange(int level, String table, Set<TableChangeKind> kinds) {
         tables.add(level, table, kinds);
+    }
+
+    /** Keeps a step for {@code owner} that runs if {@code level} or an outer level rolls back. */
+    <K> void keepForRollback(int level, K owner, Consumer<? super K> restore) {
+        restores.keep(level, owner, restore);
+    }
+
+    /** Keeps a step for {@code owner} at a level outside the current one, leaving deeper ones open. */
+    <K> void keepForOuterRollback(int level, K owner, Consumer<? super K> restore) {
+        restores.keepOuter(level, owner, restore);
+    }
+
+    /**
+     * Moves the restore steps of {@code level} and deeper to the level above. A new savepoint calls
+     * it first, so it does not inherit steps a level left behind.
+     */
+    void releaseRestores(int level) {
+        restores.releaseLevel(level);
+    }
+
+    /**
+     * Runs the restore steps of {@code level} and deeper now, the deepest level first.
+     *
+     * @return the first failure with the later ones attached, or {@code null}
+     */
+    Throwable undoLevel(int level) {
+        return restores.undoLevel(level);
     }
 
     /**
@@ -78,9 +111,13 @@ final class TransactionCallbacks {
         };
     }
 
-    /** Moves the callbacks of {@code level} and deeper to the level above, after a savepoint was released. */
+    /**
+     * Moves the callbacks and restore steps of {@code level} and deeper to the level above, after a
+     * savepoint was released.
+     */
     void releaseLevel(int level) {
         tables.releaseLevel(level);
+        restores.releaseLevel(level);
         int parent = Math.max(1, level - 1);
         moveDown(commit, level, parent);
         moveDown(rollback, level, parent);
@@ -112,8 +149,8 @@ final class TransactionCallbacks {
     }
 
     /**
-     * Takes every commit callback, in registration order, and discards the rollback callbacks that
-     * were not queued: the transaction committed, so they can no longer run.
+     * Takes every commit callback, in registration order, and discards the restore steps and the
+     * rollback callbacks that were not queued: the transaction committed, so they can no longer run.
      *
      * @return a runner that runs all of them and throws the first failure with the rest suppressed
      */
@@ -122,6 +159,7 @@ final class TransactionCallbacks {
         commit.clear();
         rollback.clear();
         tables.clear();
+        restores.clear();
         return runner;
     }
 
@@ -160,7 +198,7 @@ final class TransactionCallbacks {
             public void run() {
                 Throwable failure = TransactionState.runAll(snapshot);
                 if (failure != null) {
-                    Sessions.rethrow(failure);
+                    Sessions.throwUnchanged(failure);
                 }
             }
         };

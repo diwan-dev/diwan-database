@@ -121,6 +121,21 @@ fun find(id: Long): Optional<UnitInfo> {
 - `load`, `loadMissing`, `loadMorph`, the aggregates and `fresh` on a list run once per connection, so a
   list may hold models of several databases. A callback given to them runs once per connection.
 
+## Transactions and rollback
+
+- When a transaction or savepoint rolls back, a model written in it goes back at once to its state
+  before its first write at that level: `exists()`, id, attributes, unsaved changes and connection.
+  Values set later and not saved are dropped.
+- So `transaction(callback, attempts)` works with a model made outside the callback. A value computed
+  from the model inside the callback, such as `m.setAttribute("total", m.getLong("total") + 10)`, is applied
+  again on each try: load the model inside the callback.
+- Any exception out of the callback rolls back, also a checked one from Kotlin, and reaches the caller
+  unchanged.
+- Not put back: a model only read or refreshed, and any model when an outside owner of the transaction
+  (Spring, raw JDBC) rolls back.
+- A model made or read in a `saveOrFail()` hook still refuses the database after a rollback (see
+  Connections).
+
 ## Time zone
 
 - Models hand date-times as `Instant`.

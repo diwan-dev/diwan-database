@@ -106,7 +106,7 @@ public final class MappingCursor<T> implements QueryCursor<T> {
             }
             try {
                 return mapper.apply(rows.next());
-            } catch (RuntimeException | Error failure) {
+            } catch (Throwable failure) {
                 // A failed row ends the read, so the session is given back now rather than left to
                 // a caller that may not reach close().
                 try {

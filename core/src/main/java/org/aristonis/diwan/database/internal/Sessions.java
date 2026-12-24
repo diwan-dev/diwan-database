@@ -1,6 +1,7 @@
 // --- about start ---
 // desc: Gives sessions back to the driver without letting a close failure hide the outcome of
-//   the work.
+//   the work, and throws a failure on.
+// outline: closeAfterFailure, endAfterFailure, suppress, rethrow, throwUnchanged
 // --- about end ---
 package org.aristonis.diwan.database.internal;
 
@@ -145,5 +146,16 @@ final class Sessions {
             throw (Error) failure;
         }
         throw ConnectionErrors.unexpectedCheckedFailure("Ending the transaction failed", failure);
+    }
+
+    // For a failure of the caller's own code, which may be checked when its language does not
+    // check exceptions: the caller must get that object back, not a wrapper.
+    static void throwUnchanged(Throwable failure) {
+        Sessions.<RuntimeException>throwAs(failure);
+    }
+
+    @SuppressWarnings("unchecked")
+    private static <E extends Throwable> void throwAs(Throwable failure) throws E {
+        throw (E) failure;
     }
 }

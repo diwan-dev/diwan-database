@@ -24,6 +24,7 @@ import java.util.Objects;
 import java.util.OptionalInt;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Supplier;
 import org.aristonis.diwan.database.driver.Driver;
@@ -181,7 +182,7 @@ public final class RootConnection extends AbstractConnection {
     private static <T> T retryOnce(QueryException first, Supplier<T> retry) {
         try {
             return retry.get();
-        } catch (RuntimeException | Error second) {
+        } catch (Throwable second) {
             Sessions.suppress(second, first);
             throw second;
         }
@@ -278,7 +279,7 @@ public final class RootConnection extends AbstractConnection {
         Throwable failure = null;
         try {
             result = withRetries(callback, options, deferred);
-        } catch (RuntimeException | Error attemptFailure) {
+        } catch (Throwable attemptFailure) {
             failure = attemptFailure;
         } finally {
             if (depth != null) {
@@ -290,9 +291,9 @@ public final class RootConnection extends AbstractConnection {
             if (deferredFailure != null) {
                 Sessions.suppress(failure, deferredFailure);
             }
-            Sessions.rethrow(failure);
+            Sessions.throwUnchanged(failure);
         } else if (deferredFailure != null) {
-            Sessions.rethrow(deferredFailure);
+            Sessions.throwUnchanged(deferredFailure);
         }
         return result;
     }
@@ -335,7 +336,7 @@ public final class RootConnection extends AbstractConnection {
             result = callback.run(connection);
             connection.closeOpenChild();
             connection.commitOutermost();
-        } catch (RuntimeException | Error failure) {
+        } catch (Throwable failure) {
             unbind(connection);
             rollBackAfterFailure(connection, session, failure);
             Throwable eventFailure = TransactionState.fireOutermostEnd(connection, false);
@@ -367,7 +368,7 @@ public final class RootConnection extends AbstractConnection {
         return () -> {
             Throwable failure = TransactionState.finishOutermost(connection, isCommitted, isFiring);
             if (failure != null) {
-                Sessions.rethrow(failure);
+                Sessions.throwUnchanged(failure);
             }
         };
     }
@@ -420,7 +421,7 @@ public final class RootConnection extends AbstractConnection {
                 return retryOnce(error, () -> openTransaction(options, false));
             }
             throw error;
-        } catch (RuntimeException | Error failure) {
+        } catch (Throwable failure) {
             if (begin.isListenerFailed()) {
                 // A session that could not be undone or restored is dropped, not handed back as clean.
                 Sessions.endAfterFailure(session, failure, begin.isUnclean());
@@ -533,6 +534,17 @@ public final class RootConnection extends AbstractConnection {
     }
 
     @Override
+    public <K> void keepForRollback(int level, K owner, Consumer<? super K> restore) {
+        joinedOr(scope -> {
+            scope.keepForRollback(level, owner, restore);
+            return null;
+        }, () -> {
+            super.keepForRollback(level, owner, restore);
+            return null;
+        });
+    }
+
+    @Override
     public void afterRollback(Runnable callback) {
         joinedOr(scope -> {
             scope.afterRollback(callback);
@@ -587,7 +599,7 @@ public final class RootConnection extends AbstractConnection {
             isExternalAtOpen = session.inExternalTransaction();
             result = callback.run(held);
             held.end();
-        } catch (RuntimeException | Error failure) {
+        } catch (Throwable failure) {
             held.endAfterFailure(failure);
             try {
                 session.discard();

@@ -181,14 +181,20 @@ The handler runs on the committing thread inside the write call: only signal the
 
 ## Pitfalls
 
-- Strict transactions are on. Calling `db` instead of `tx` inside the callback throws
-  a coded `DiwanDatabaseException`. Inside a transaction, pass `tx` down; never call the root connection there. For the query factory or schema, call `db.on(tx)` so the work runs on the transaction.
+- Inside a transaction, pass `tx` down; never call the root connection there. With thread binding on
+  (the default) a `db` call on the same thread joins the transaction, and another thread runs outside it.
+  With `threadBoundTransactions(false)`, or inside a `beginTransaction()` scope, strict transactions
+  throw a coded `DiwanDatabaseException` for it. For the query factory or schema, call `db.on(tx)` so the work runs on the transaction.
 - Bound a lock wait with `db.transaction(cb, TransactionOptions.lockWait(Duration.ofSeconds(2)).withAttempts(3))`
   (outermost transaction only; a nested one throws a coded `DiwanDatabaseException`), or with the connection key
   `lock_wait` (whole milliseconds, such as `5000`; the same as `busy_timeout` on SQLite). A timeout is a
   concurrency `QueryException`, so `attempts` retries it. On PostgreSQL `lock_wait` also bounds
   migration DDL, and PgBouncer transaction pooling may reject it: use `TransactionOptions` there.
 - A retried transaction runs the whole callback again, so keep outside effects in `afterCommit`.
+  Load a model inside it when you compute a new value from the model; rolled back models are put back
+  (see `diwan-models-relations`).
+- Any exception out of the callback rolls back, also a checked one from Kotlin, and reaches the caller
+  unchanged.
 - On SQLite, set `transaction_mode` to `immediate` in your copy of the config file when transactions read then update the same rows. With the default `deferred`, the second one fails at once with a busy error.
 - A failed `COMMIT` is never retried. If the connection drops during `COMMIT`, check the database
   before you undo anything.

@@ -1,12 +1,13 @@
 // --- about start ---
 // desc: The connection one model is bound to or stays on, and the lookup that uses it.
 // outline: runLent, liveLoan, current, resolve, connectionNameOf, nameToKeep, keep,
-//   nameForOthers, bindByUser, loan, borrow, restore, remember, passOn, lendOn, unlent, adopt,
-//   isShared.
+//   nameForOthers, bindByUser, loan, borrow, restore, rememberBinding, remember, passOn,
+//   lendOn, unlent, adopt, isShared.
 // --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import java.util.Objects;
+import java.util.function.Consumer;
 import java.util.function.Supplier;
 import org.aristonis.diwan.database.eloquent.exception.internal.ModelErrors;
 import org.aristonis.diwan.database.eloquent.internal.FactoryLoan;
@@ -183,19 +184,32 @@ final class KeptConnection {
     }
 
     /**
+     * Remembers the bound factory, the resolver and the kept name, not the loan.
+     *
+     * @return the step that puts them on a model's connection, holding no reference to this one,
+     *     never {@code null}
+     */
+    Consumer<KeptConnection> rememberBinding() {
+        QueryFactory priorFactory = factory;
+        ConnectionResolver priorResolver = resolver;
+        String priorName = name;
+        return to -> {
+            to.factory = priorFactory;
+            to.resolver = priorResolver;
+            to.name = priorName;
+        };
+    }
+
+    /**
      * Remembers the bound factory, the resolver, the kept name and the loan.
      *
      * @return the step that puts them back, never {@code null}
      */
     Runnable remember() {
-        QueryFactory priorFactory = factory;
-        ConnectionResolver priorResolver = resolver;
-        String priorName = name;
+        Consumer<KeptConnection> binding = rememberBinding();
         FactoryLoan priorLoan = loan;
         return () -> {
-            factory = priorFactory;
-            resolver = priorResolver;
-            name = priorName;
+            binding.accept(this);
             loan = priorLoan;
         };
     }

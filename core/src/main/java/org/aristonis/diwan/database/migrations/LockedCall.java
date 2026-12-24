@@ -28,7 +28,7 @@ final class LockedCall {
         T results;
         try {
             results = work.get();
-        } catch (RuntimeException | Error failure) {
+        } catch (Throwable failure) {
             explainQuietly(lock, failure);
             try {
                 lock.release();

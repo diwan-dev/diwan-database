@@ -65,7 +65,7 @@ final class SQLiteTruncation {
                     refuseNewViolations(tx, before);
                     return null;
                 });
-            } catch (RuntimeException | Error failure) {
+            } catch (Throwable failure) {
                 try {
                     session.statement(KEYS_ON);
                 } catch (RuntimeException restoreFailure) {

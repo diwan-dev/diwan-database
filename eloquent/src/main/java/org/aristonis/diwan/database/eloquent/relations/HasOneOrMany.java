@@ -208,10 +208,12 @@ public abstract class HasOneOrMany<R extends Model, S extends HasOneOrMany<R, S>
     public final R save(R model) {
         Objects.requireNonNull(model, "model");
         requireParentKey();
-        setForeignAttributes(model);
-        // Linked before the save, so hooks see the parent.
-        linkInverse(model, getParent());
-        Access.eloquent().saveThrough(getParent(), model, model::save);
+        Access.eloquent().writeThrough(getParent(), model, () -> {
+            setForeignAttributes(model);
+            // Linked before the save, so hooks see the parent.
+            linkInverse(model, getParent());
+            return Access.eloquent().saveThrough(getParent(), model, model::save);
+        });
         return model;
     }
 

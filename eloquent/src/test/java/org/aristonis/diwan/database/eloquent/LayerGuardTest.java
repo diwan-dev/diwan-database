@@ -75,10 +75,14 @@ class LayerGuardTest {
     @Test
     void modelReadsRawAtTheThreeSites() throws IOException {
         String model = new String(Files.readAllBytes(sourceDir().resolve("Model.java")), StandardCharsets.UTF_8);
+        Path file = sourceDir().resolve("ModelIncrements.java");
+        String increments = new String(Files.readAllBytes(file), StandardCharsets.UTF_8);
 
         assertTrue(model.contains("hasOriginal(key) ? getRawOriginal(key) : getKey()"));
         assertTrue(model.contains("return hasRawOriginal(key);"));
-        assertTrue(model.contains("putRawAttribute(column, ModelNumbers.add(getRawAttribute(column), amount, up));"));
+        assertTrue(increments.contains(
+                "model.putRawAttribute(column, ModelNumbers.add(model.getRawAttribute(column),"
+                        + " amount, up));"));
     }
 
     @Test

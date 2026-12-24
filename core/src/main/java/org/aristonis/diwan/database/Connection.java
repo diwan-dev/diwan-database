@@ -15,6 +15,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.OptionalInt;
+import java.util.function.Consumer;
 import java.util.function.Supplier;
 import org.aristonis.diwan.database.driver.DriverInfo;
 import org.aristonis.diwan.database.query.QueryCursor;
@@ -737,6 +738,29 @@ public interface Connection {
      *     transaction or scope already ended
      */
     void afterRollback(Runnable callback);
+
+    /**
+     * Keeps a step that puts an owner's memory back if a transaction level rolls back.
+     *
+     * <p>The step runs at once when that level, or one around it, rolls back, before anything else
+     * reacts to the rollback. It may only change memory and sends no SQL. The first step kept for
+     * an owner in a level wins. The owner is held weakly and compared by {@code equals}, so it
+     * must not override it, and the step must not hold the owner.
+     *
+     * @implSpec The default does nothing, as outside a transaction and in pretend mode.
+     * @param <K> the type of the owner
+     * @param level a {@link #transactionLevel()}; deeper counts as the current one, below 1 as none
+     * @param owner the object the step puts back, never {@code null}
+     * @param restore the step, given the owner, never {@code null}
+     * @throws NullPointerException if {@code owner} or {@code restore} is {@code null}
+     * @throws DiwanDatabaseException with code {@code CALLBACK_CONNECTION_ENDED} if this connection's
+     *     transaction or scope already ended
+     */
+    @Internal
+    default <K> void keepForRollback(int level, K owner, Consumer<? super K> restore) {
+        Objects.requireNonNull(owner, "owner");
+        Objects.requireNonNull(restore, "restore");
+    }
 
     /**
      * Returns the name the connection was built with.

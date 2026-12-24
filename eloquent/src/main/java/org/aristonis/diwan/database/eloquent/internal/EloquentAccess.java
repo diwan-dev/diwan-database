@@ -2,7 +2,7 @@
 // desc: Declares the calls the relation package makes into the model package's package-private
 //   members.
 // outline: newCollection, copy, aliases, touches, fireSaved, compositeKeyOf,
-//   autoload, newRelated, rememberState, saveThrough, runLent, liveLoan, lend
+//   autoload, newRelated, rememberState, saveThrough, writeThrough, runLent, liveLoan, lend
 // --- about end ---
 package org.aristonis.diwan.database.eloquent.internal;
 
@@ -272,6 +272,20 @@ public interface EloquentAccess {
      * @throws NullPointerException if {@code parent} or {@code child} is {@code null}
      */
     boolean saveThrough(Model parent, Model child, BooleanSupplier save);
+
+    /**
+     * Runs work that writes a child through a relation as one write of the child, so a rolled
+     * back transaction puts the child back as it was before the work changed anything. Work that
+     * changes the child before {@link #saveThrough} runs it here.
+     *
+     * @param <T> the type of the result
+     * @param parent the model the relation belongs to, never {@code null}
+     * @param child the related model, never {@code null}
+     * @param work the work, never {@code null}
+     * @return the result of the work
+     * @throws NullPointerException if an argument is {@code null}
+     */
+    <T> T writeThrough(Model parent, Model child, Supplier<T> work);
 
     /**
      * Runs a model's protected {@code saved()} hook.

@@ -202,7 +202,7 @@ final class ManagedConnection {
                 listener.connectionEstablished(event);
             }
             return built;
-        } catch (RuntimeException | Error failure) {
+        } catch (Throwable failure) {
             userDataSource = null;
             RuntimeException closing = release(connection, source);
             if (closing != null) {

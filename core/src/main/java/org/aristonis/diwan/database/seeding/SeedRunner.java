@@ -105,7 +105,7 @@ final class SeedRunner {
                 listener.started(type);
             }
             seeder.run(context);
-        } catch (RuntimeException | Error failure) {
+        } catch (Throwable failure) {
             if (!isSilent) {
                 listener.failed(type, failure);
             }

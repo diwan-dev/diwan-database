@@ -19,11 +19,13 @@ public interface TransactionCallback<T> {
     /**
      * Runs the work on the connection of the transaction.
      *
-     * @apiNote Pass {@code connection} on to every layer the work calls; using the root connection
-     *     instead would run outside the transaction. Only unchecked exceptions may be thrown.
+     * @apiNote Pass {@code connection} on to every layer the work calls. The root connection
+     *     joins the transaction only on a thread bound to it; otherwise it is refused or runs
+     *     outside the transaction. Any failure rolls the transaction back and reaches the caller
+     *     unchanged, also a checked exception thrown from a language that does not check
+     *     exceptions, such as Kotlin.
      * @param connection the connection that belongs to the transaction, never {@code null}
      * @return the result of the work, may be {@code null}
-     * @throws RuntimeException any failure of the work, which rolls the transaction back
      */
     T run(Connection connection);
 }
