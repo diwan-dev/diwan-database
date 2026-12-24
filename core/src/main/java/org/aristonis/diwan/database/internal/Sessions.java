@@ -55,13 +55,7 @@ final class Sessions {
     }
 
     // A statement may run again only when the connection is gone and nothing says the work may
-    // have landed.
-    static boolean isRetryableLoss(Throwable failure) {
-        return retryableLoss(failure) != null;
-    }
-
-    // The lost-connection driver failure a retry would answer, or null when there is none or the
-    // work may have landed.
+    // have landed. Gives the lost-connection failure a retry would answer, or null.
     static DriverException retryableLoss(Throwable failure) {
         DriverException lost = lostFailure(failure);
         return lost == null || findDriverFailure(failure, Sessions::isUnknownOutcome) != null ? null : lost;

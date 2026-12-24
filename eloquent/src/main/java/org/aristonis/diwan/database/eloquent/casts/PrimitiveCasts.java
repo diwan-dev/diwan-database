@@ -176,10 +176,6 @@ final class PrimitiveCasts {
             this.name = Objects.requireNonNull(name, "name");
         }
 
-        String name() {
-            return name;
-        }
-
         @Override
         public Object get(Model model, String key, Object raw, Map<String, Object> attributes) {
             return raw == null ? null : convert(UNREADABLE, model, key, raw);
@@ -283,10 +279,6 @@ final class PrimitiveCasts {
             this.name = Objects.requireNonNull(name, "name");
         }
 
-        String name() {
-            return name;
-        }
-
         @Override
         public Object get(Model model, String key, Object raw, Map<String, Object> attributes) {
             return raw == null ? null : convert(UNREADABLE, model, key, raw);
@@ -376,10 +368,6 @@ final class PrimitiveCasts {
 
         BoolCast(String name) {
             this.name = Objects.requireNonNull(name, "name");
-        }
-
-        String name() {
-            return name;
         }
 
         @Override

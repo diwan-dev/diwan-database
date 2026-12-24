@@ -407,12 +407,12 @@ public final class SQLiteConnector implements Connector {
 
     // busy_timeout and lock_wait name the same wait; one of them, or both when they agree, sets it.
     private static OptionalLong busyTimeoutMillis(ConnectionConfig config) {
-        Optional<Long> busy = busyTimeoutOption(config);
+        OptionalLong busy = busyTimeoutOption(config);
         OptionalLong lockWait = config.lockWaitMillis();
         if (!lockWait.isPresent()) {
-            return busy.isPresent() ? OptionalLong.of(busy.get()) : OptionalLong.empty();
+            return busy;
         }
-        if (busy.isPresent() && busy.get() != lockWait.getAsLong()) {
+        if (busy.isPresent() && busy.getAsLong() != lockWait.getAsLong()) {
             throw ConnectionErrors.invalidConfig(config.name(), config.key(LOCK_WAIT),
                     "must agree with " + BUSY_TIMEOUT + ": both name the same wait");
         }
@@ -420,13 +420,13 @@ public final class SQLiteConnector implements Connector {
     }
 
     // The driver reads the wait as a 32-bit number, so a larger one is refused rather than wrapped.
-    private static Optional<Long> busyTimeoutOption(ConnectionConfig config) {
+    private static OptionalLong busyTimeoutOption(ConnectionConfig config) {
         Optional<Long> busy = config.option(BUSY_TIMEOUT, long.class);
         if (busy.isPresent() && (busy.get() < 0 || busy.get() > Integer.MAX_VALUE)) {
             throw ConnectionErrors.invalidConfig(config.name(), config.key(BUSY_TIMEOUT),
                     "must be a number of milliseconds from 0 to " + Integer.MAX_VALUE);
         }
-        return busy;
+        return busy.isPresent() ? OptionalLong.of(busy.get()) : OptionalLong.empty();
     }
 
     private static void closeQuietly(SingleConnectionDataSource memory) {

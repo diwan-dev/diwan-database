@@ -27,7 +27,6 @@ class ScopeSideEffectTest {
     private static final String LOADER = "eagerLoader";
     private static final String CASTS = "castScope";
     private static final String EXISTS = "existsScope";
-    private static final String COUNTER = "countScope";
 
     private ScopeFixtures fixtures;
 

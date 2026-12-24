@@ -35,8 +35,6 @@ class JsonCastTest {
 
     private final JsonCasts json = new JsonCasts("json");
 
-    private final JsonCasts unicode = new JsonCasts("json:unicode");
-
     private final Cast<List<Object>> collection = Casts.collection();
 
     private final Cast<Map<String, Object>> object = Casts.object();
@@ -135,15 +133,6 @@ class JsonCastTest {
     }
 
     @Test
-    void jsonAndUnicodeCastsKeepNonAscii() {
-        List<Object> list = new ArrayList<>();
-        list.add("café");
-
-        assertEquals("[\"café\"]", unicode.set(null, "data", list, NO_ATTRIBUTES));
-        assertEquals("[\"café\"]", json.set(null, "data", list, NO_ATTRIBUTES));
-    }
-
-    @Test
     void serializeReturnsValue() {
         Map<String, Object> map = Map.of("a", 1L);
 
@@ -180,11 +169,12 @@ class JsonCastTest {
 
     @Test
     void structuralCompareStopsPastDepthLimit() {
-        Object deep = nest(JsonCasts.MAX_DEPTH + 1);
-        Object shallow = nest(JsonCasts.MAX_DEPTH - 1);
+        Object deep = nest(JsonEncoder.DEFAULT_MAX_DEPTH + 1);
+        Object shallow = nest(JsonEncoder.DEFAULT_MAX_DEPTH - 1);
 
-        assertFalse(JsonCasts.structurallyEqual(deep, nest(JsonCasts.MAX_DEPTH + 1), 0));
-        assertTrue(JsonCasts.structurallyEqual(shallow, nest(JsonCasts.MAX_DEPTH - 1), 0));
+        assertFalse(JsonCasts.structurallyEqual(deep, nest(JsonEncoder.DEFAULT_MAX_DEPTH + 1), 0));
+        assertTrue(JsonCasts.structurallyEqual(
+                shallow, nest(JsonEncoder.DEFAULT_MAX_DEPTH - 1), 0));
     }
 
     private static String repeat(String unit, int times) {

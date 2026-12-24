@@ -671,10 +671,6 @@ abstract class ModelRelations extends ModelSerialization {
         return autoloadGroup != null;
     }
 
-    final boolean isLazyLoadingPrevented() {
-        return isLazyLoadingPrevented;
-    }
-
     final Model reloadLoadedRelations() {
         List<String> names = new ArrayList<>();
         for (Map.Entry<String, Object> loaded : loadedRelations.entrySet()) {

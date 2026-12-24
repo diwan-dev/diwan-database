@@ -45,15 +45,6 @@ final class TestDatabase {
     }
 
     /**
-     * Returns the copy's name.
-     *
-     * @return the name {@code perDatabase} was given, never {@code null}
-     */
-    String name() {
-        return name;
-    }
-
-    /**
      * Returns the query factory of the copy.
      *
      * @return the factory, never {@code null}

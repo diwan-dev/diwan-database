@@ -3,6 +3,7 @@
 // --- about end ---
 package org.aristonis.diwan.database.eloquent.json;
 
+import org.aristonis.diwan.contracts.support.JsonEncoder;
 import org.aristonis.diwan.database.eloquent.exception.JsonException;
 import java.math.BigDecimal;
 import java.math.BigInteger;
@@ -22,9 +23,6 @@ import org.aristonis.diwan.database.eloquent.exception.EloquentErrorCode;
  * {@code Double} ever comes out of here. Error messages carry a position and reason, never input.
  */
 final class JsonParser {
-
-    /** Deepest array/object nesting accepted. */
-    static final int MAX_DEPTH = 512;
 
     private static final int HEX_DIGITS = 4;
     private static final int HEX_RADIX = 16;
@@ -124,8 +122,8 @@ final class JsonParser {
     }
 
     private void checkDepth(int depth) {
-        if (depth > MAX_DEPTH) {
-            throw error("nesting deeper than " + MAX_DEPTH + " levels");
+        if (depth > JsonEncoder.DEFAULT_MAX_DEPTH) {
+            throw error("nesting deeper than " + JsonEncoder.DEFAULT_MAX_DEPTH + " levels");
         }
     }
 

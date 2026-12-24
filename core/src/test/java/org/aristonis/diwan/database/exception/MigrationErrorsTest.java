@@ -110,7 +110,8 @@ class MigrationErrorsTest {
 
     @Test
     void migrationAlreadyRecordedCarriesItsCodeAndContext() {
-        DiwanDatabaseException error = MigrationErrors.migrationAlreadyRecorded(MESSAGE, "create_users");
+        DiwanDatabaseException error =
+                MigrationErrors.migrationAlreadyRecorded(MESSAGE, "create_users", null);
 
         assertError(MigrationErrorCode.MIGRATION_ALREADY_RECORDED, context("migration", "create_users"), error);
         assertNull(error.getCause());
@@ -128,7 +129,8 @@ class MigrationErrorsTest {
 
     @Test
     void migrationsTableOutdatedCarriesItsCodeAndContext() {
-        DiwanDatabaseException error = MigrationErrors.migrationsTableOutdated(MESSAGE, "migrations", "checksum");
+        DiwanDatabaseException error =
+                MigrationErrors.migrationsTableOutdated(MESSAGE, "migrations", "checksum", null);
 
         assertError(MigrationErrorCode.MIGRATIONS_TABLE_OUTDATED, context("table", "migrations", "column", "checksum"), error);
         assertNull(error.getCause());

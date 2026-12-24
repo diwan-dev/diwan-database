@@ -1,7 +1,7 @@
 // --- about start ---
 // desc: The connection one model is bound to or stays on, and the lookup that uses it.
 // outline: runLent, liveLoan, current, resolve, connectionNameOf, nameToKeep, keep,
-//   nameForOthers, bindByUser, loan, borrow, restore, rememberBinding, remember, passOn,
+//   nameForOthers, bindByUser, loan, borrow, dropName, rememberBinding, remember, passOn,
 //   lendOn, unlent, adopt, isShared.
 // --- about end ---
 package org.aristonis.diwan.database.eloquent;
@@ -178,9 +178,9 @@ final class KeptConnection {
         loan = next;
     }
 
-    /** Replaces the kept name; {@code null} drops it. */
-    void restore(String previous) {
-        name = previous;
+    /** Drops the kept name, so a later {@link #keep(String)} takes effect. */
+    void dropName() {
+        name = null;
     }
 
     /**

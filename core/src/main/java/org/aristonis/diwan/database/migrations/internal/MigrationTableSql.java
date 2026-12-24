@@ -31,16 +31,6 @@ public final class MigrationTableSql {
     private final boolean hasGroupColumn;
 
     /**
-     * Creates the SQL for a table without groups, as it was before groups existed.
-     *
-     * @param table the full table name, already passed through {@link MigrationNames#checkTable}
-     */
-    @Internal
-    public MigrationTableSql(String table) {
-        this(table, null, false);
-    }
-
-    /**
      * Creates the SQL for a table seen from one group.
      *
      * @param table the full table name, already passed through {@link MigrationNames#checkTable}
@@ -254,10 +244,5 @@ public final class MigrationTableSql {
     @Internal
     public String namesWithGroups() {
         return "select migration, " + GROUP_COLUMN + " from " + table;
-    }
-
-    @Internal
-    public String table() {
-        return table;
     }
 }

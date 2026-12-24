@@ -131,16 +131,6 @@ public final class CoreErrors {
      * Builds the error for a lock file that could not be taken.
      *
      * @param message the description of the problem
-     * @return the error, ready to throw
-     */
-    public static DiwanDatabaseException migrationLockFailed(String message) {
-        return build(DiwanDatabaseErrorCode.MIGRATION_LOCK_FAILED, message, none(), null);
-    }
-
-    /**
-     * Builds the error for a lock file that could not be taken.
-     *
-     * @param message the description of the problem
      * @param cause the failure that led to this one
      * @return the error, ready to throw
      */
@@ -152,31 +142,11 @@ public final class CoreErrors {
      * Builds the error for a wait for the lock that was interrupted.
      *
      * @param message the description of the problem
-     * @return the error, ready to throw
-     */
-    public static DiwanDatabaseException migrationLockInterrupted(String message) {
-        return build(DiwanDatabaseErrorCode.MIGRATION_LOCK_INTERRUPTED, message, none(), null);
-    }
-
-    /**
-     * Builds the error for a wait for the lock that was interrupted.
-     *
-     * @param message the description of the problem
      * @param cause the failure that led to this one
      * @return the error, ready to throw
      */
     public static DiwanDatabaseException migrationLockInterrupted(String message, Throwable cause) {
         return build(DiwanDatabaseErrorCode.MIGRATION_LOCK_INTERRUPTED, message, none(), cause);
-    }
-
-    /**
-     * Builds the error for a lock file that could not be released.
-     *
-     * @param message the description of the problem
-     * @return the error, ready to throw
-     */
-    public static DiwanDatabaseException migrationLockReleaseFailed(String message) {
-        return build(DiwanDatabaseErrorCode.MIGRATION_LOCK_RELEASE_FAILED, message, none(), null);
     }
 
     /**

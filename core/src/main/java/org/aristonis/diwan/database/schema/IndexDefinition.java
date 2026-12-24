@@ -48,10 +48,6 @@ public final class IndexDefinition {
         return new IndexDefinition(Collections.singletonList(expression), true);
     }
 
-    boolean isRaw() {
-        return isRaw;
-    }
-
     /**
      * Limits the index to rows where a column equals a value; {@code null} means
      * {@link #whereNull(String)}.

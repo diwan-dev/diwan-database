@@ -5,6 +5,7 @@
 package org.aristonis.diwan.database;
 
 import static org.aristonis.diwan.database.FakeDriver.failure;
+import static org.aristonis.diwan.database.fixtures.CheckedThrows.sneakyThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
@@ -569,10 +570,5 @@ class RollbackRestoreTest {
             }
         }
         return false;
-    }
-
-    @SuppressWarnings("unchecked")
-    private static <T extends Throwable, R> R sneakyThrow(Throwable failure) throws T {
-        throw (T) failure;
     }
 }

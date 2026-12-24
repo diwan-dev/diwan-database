@@ -106,20 +106,6 @@ final class JdbcSession implements DriverSession {
      * @param provider the provider the connection came from
      * @param connection the acquired connection
      * @param info the driver's cached description; read from this connection and seeded if empty
-     * @return the session, whose dialect is picked from the product name
-     * @throws DriverException if the connection cannot be inspected or prepared
-     */
-    static JdbcSession open(JdbcConnectionProvider provider, Connection connection,
-            AtomicReference<DriverInfo> info) {
-        return open(provider, connection, info, new AtomicReference<>(), CoreDialects::registry);
-    }
-
-    /**
-     * Opens a session on an acquired connection, releasing it if the session cannot be set up.
-     *
-     * @param provider the provider the connection came from
-     * @param connection the acquired connection
-     * @param info the driver's cached description; read from this connection and seeded if empty
      * @param dialectHolder the driver's dialect; filled from the product name when empty
      * @param registry the registry that picks the dialect
      * @return the session

@@ -93,7 +93,7 @@ class CoreErrorsTest {
 
     @Test
     void migrationLockFailedCarriesItsCodeAndContext() {
-        DiwanDatabaseException error = CoreErrors.migrationLockFailed(MESSAGE);
+        DiwanDatabaseException error = CoreErrors.migrationLockFailed(MESSAGE, null);
 
         assertError(DiwanDatabaseErrorCode.MIGRATION_LOCK_FAILED, Collections.<String, Object>emptyMap(), error);
         assertNull(error.getCause());
@@ -111,7 +111,7 @@ class CoreErrorsTest {
 
     @Test
     void migrationLockInterruptedCarriesItsCodeAndContext() {
-        DiwanDatabaseException error = CoreErrors.migrationLockInterrupted(MESSAGE);
+        DiwanDatabaseException error = CoreErrors.migrationLockInterrupted(MESSAGE, null);
 
         assertError(DiwanDatabaseErrorCode.MIGRATION_LOCK_INTERRUPTED, Collections.<String, Object>emptyMap(), error);
         assertNull(error.getCause());
@@ -129,7 +129,7 @@ class CoreErrorsTest {
 
     @Test
     void migrationLockReleaseFailedCarriesItsCodeAndContext() {
-        DiwanDatabaseException error = CoreErrors.migrationLockReleaseFailed(MESSAGE);
+        DiwanDatabaseException error = CoreErrors.migrationLockReleaseFailed(MESSAGE, null);
 
         assertError(DiwanDatabaseErrorCode.MIGRATION_LOCK_RELEASE_FAILED, Collections.<String, Object>emptyMap(), error);
         assertNull(error.getCause());

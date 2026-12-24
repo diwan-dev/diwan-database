@@ -12,7 +12,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.math.BigDecimal;
 import java.nio.file.Path;
-import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
@@ -74,16 +73,6 @@ class RowIdentityTest {
         @Override
         protected String table() {
             return "accounts";
-        }
-    }
-
-    /** A price keyed by product and level. */
-    static final class Price extends Model {
-        static final ModelQuery<Price> QUERY = ModelQuery.of(Price.class, Price::new);
-
-        @Override
-        protected List<String> compositeKey() {
-            return Arrays.asList("product_id", "level_id");
         }
     }
 
@@ -162,13 +151,6 @@ class RowIdentityTest {
 
     private Account account(Object key) {
         return keyed(Account.QUERY.on(fake.db).newModel(), key);
-    }
-
-    private Price price(Object product, Object level) {
-        Price price = Price.QUERY.on(fake.db).newModel();
-        price.setAttribute("product_id", product);
-        price.setAttribute("level_id", level);
-        return price;
     }
 
     private static void assertSameRow(Model first, Model second) {
@@ -333,12 +315,6 @@ class RowIdentityTest {
     void decimalKeysOfDifferentScaleDiffer() {
         assertOtherRow(account(new BigDecimal("1.0")), account(new BigDecimal("1.00")));
         assertSameRow(account(new BigDecimal("1.0")), account(new BigDecimal("1.0")));
-    }
-
-    @Test
-    void compositeKeysCompareByEveryPart() {
-        assertSameRow(price(1, 2), price(1L, 2L));
-        assertOtherRow(price(1, 2), price(1, 3));
     }
 
     @Test

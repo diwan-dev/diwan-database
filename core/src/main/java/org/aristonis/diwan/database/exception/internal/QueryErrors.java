@@ -83,16 +83,6 @@ public final class QueryErrors {
      * Builds the error for a day or month value that is not a whole number.
      *
      * @param message the description of the problem
-     * @return the error, ready to throw
-     */
-    public static DiwanDatabaseException invalidDatePart(String message) {
-        return build(DiwanDatabaseErrorCode.INVALID_DATE_PART, message, none(), null);
-    }
-
-    /**
-     * Builds the error for a day or month value that is not a whole number.
-     *
-     * @param message the description of the problem
      * @param cause the failure that led to this one
      * @return the error, ready to throw
      */

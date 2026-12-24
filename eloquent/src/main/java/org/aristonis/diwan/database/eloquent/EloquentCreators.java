@@ -141,7 +141,7 @@ abstract class EloquentCreators<T extends Model> extends EloquentClauses<T> {
         } finally {
             // Only an inserted model stays on a connection.
             if (!created.exists()) {
-                created.kept.restore(null);
+                created.kept.dropName();
             }
         }
         return created;

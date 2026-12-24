@@ -17,7 +17,6 @@ import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
-import org.aristonis.diwan.database.jdbc.spi.GenericJdbcDialect;
 import org.aristonis.diwan.database.jdbc.spi.JdbcDialect;
 
 /**
@@ -30,17 +29,6 @@ import org.aristonis.diwan.database.jdbc.spi.JdbcDialect;
 final class JdbcValues {
 
     private JdbcValues() {
-    }
-
-    /**
-     * Converts one value read from a result set by the standard rules only.
-     *
-     * @param value the value from {@code ResultSet.getObject}, may be {@code null}
-     * @return the converted value, as {@link #read(Object, JdbcDialect)} gives it for the generic dialect
-     * @throws SQLException if the value cannot be read
-     */
-    static Object read(Object value) throws SQLException {
-        return read(value, GenericJdbcDialect.INSTANCE);
     }
 
     /**

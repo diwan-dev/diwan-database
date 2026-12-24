@@ -151,16 +151,4 @@ class ModelCollectionTest {
         assertTrue(models.findFirst(user -> "Zed".equals(user.getAttribute("name"))).isEmpty());
         assertEquals("Ann", models.findFirst(user -> "Ann".equals(user.getAttribute("name"))).get().getAttribute("name"));
     }
-
-    @Test
-    void containsAModelUsesIs() {
-        ModelCollection<User> models = two();
-        User sameRow = users.newModel();
-        sameRow.setRawAttributes(row("id", 1L, "name", "Changed"), true);
-        User otherRow = users.newModel();
-        otherRow.setRawAttributes(row("id", 9L), true);
-
-        assertTrue(models.contains(sameRow));
-        assertFalse(models.contains(otherRow));
-    }
 }

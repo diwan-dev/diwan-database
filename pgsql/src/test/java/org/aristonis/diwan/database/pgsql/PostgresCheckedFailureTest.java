@@ -3,6 +3,7 @@
 // --- about end ---
 package org.aristonis.diwan.database.pgsql;
 
+import static org.aristonis.diwan.database.fixtures.CheckedThrows.sneakyThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -35,14 +36,5 @@ class PostgresCheckedFailureTest {
 
     private static int count(Connection db, String sql) {
         return ((Number) db.scalar(sql).orElseThrow()).intValue();
-    }
-
-    private static <T> T sneakyThrow(Throwable failure) {
-        return PostgresCheckedFailureTest.<RuntimeException, T>throwAs(failure);
-    }
-
-    @SuppressWarnings("unchecked")
-    private static <E extends Throwable, T> T throwAs(Throwable failure) throws E {
-        throw (E) failure;
     }
 }

@@ -137,8 +137,7 @@ public final class DatabaseConfig {
     private static Set<String> configuredNames(ConfigSource source) {
         Set<String> found = new TreeSet<>();
         for (String name : source.keys(CONNECTIONS)) {
-            String key = CONNECTIONS + "." + name;
-            if (source.get(key).isPresent() || !source.keys(key).isEmpty()) {
+            if (ConnectionConfig.isSet(source, CONNECTIONS + "." + name)) {
                 found.add(name);
             }
         }

@@ -270,18 +270,6 @@ public final class ConnectionErrors {
      * Builds the error for a statement run after a failed statement aborted the transaction.
      *
      * @param message the message, without row values or user data
-     * @return the error, ready to throw
-     */
-    @Internal
-    public static DiwanDatabaseException transactionAborted(String message) {
-        return DiwanDatabaseException.of(
-                DiwanDatabaseErrorCode.TRANSACTION_ABORTED, message, Collections.emptyMap());
-    }
-
-    /**
-     * Builds the error for a statement run after a failed statement aborted the transaction.
-     *
-     * @param message the message, without row values or user data
      * @param cause the failed statement's error, or {@code null} for none
      * @return the error, ready to throw
      */
@@ -289,18 +277,6 @@ public final class ConnectionErrors {
     public static DiwanDatabaseException transactionAborted(String message, Throwable cause) {
         return DiwanDatabaseException.of(
                 DiwanDatabaseErrorCode.TRANSACTION_ABORTED, message, Collections.emptyMap(), cause);
-    }
-
-    /**
-     * Builds the error for a transaction that can only roll back.
-     *
-     * @param message the message, without row values or user data
-     * @return the error, ready to throw
-     */
-    @Internal
-    public static DiwanDatabaseException transactionRollbackOnly(String message) {
-        return DiwanDatabaseException.of(
-                DiwanDatabaseErrorCode.TRANSACTION_ROLLBACK_ONLY, message, Collections.emptyMap());
     }
 
     /**

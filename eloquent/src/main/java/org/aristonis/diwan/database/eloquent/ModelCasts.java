@@ -489,6 +489,10 @@ abstract class ModelCasts extends ModelAttributes {
             throw CastErrors.invalidCastDefinition("Cast for [" + key + "] must be a Cast or a String, got "
                     + type);
         }
+        return resolveDeclared(key, cast);
+    }
+
+    private Cast<?> resolveDeclared(String key, Cast<?> cast) {
         try {
             return Casts.resolve(cast);
         } catch (DiwanDatabaseException e) {
@@ -523,15 +527,7 @@ abstract class ModelCasts extends ModelAttributes {
         for (Map.Entry<String, Cast<?>> entry : declared.entrySet()) {
             String key = Objects.requireNonNull(entry.getKey(), "cast key");
             Cast<?> cast = Objects.requireNonNull(entry.getValue(), "cast");
-            try {
-                resolved.put(key, Casts.resolve(cast));
-            } catch (DiwanDatabaseException e) {
-                if (e.errorCode() != EloquentErrorCode.INVALID_CAST_DEFINITION) {
-                    throw e;
-                }
-                throw new InvalidCastException(EloquentErrorCode.CAST_FAILED, getClass(), key,
-                    specOf(cast), e);
-            }
+            resolved.put(key, resolveDeclared(key, cast));
         }
         if (softDeletes()) {
             // A declared cast for the column wins; the class's settings must not depend on instance state.

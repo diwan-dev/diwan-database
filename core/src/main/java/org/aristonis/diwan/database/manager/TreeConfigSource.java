@@ -1,6 +1,6 @@
 // --- about start ---
 // desc: A read-only ConfigSource over an already copied map of config values.
-// outline: TreeConfigSource, get, keys, prefix, snapshot, toString
+// outline: TreeConfigSource, get, keys, prefix, snapshot
 // --- about end ---
 package org.aristonis.diwan.database.manager;
 
@@ -77,10 +77,5 @@ final class TreeConfigSource implements ConfigSource {
         String fullPrefix = ConfigKeys.joinPrefix(prefix, childPrefix);
         ConfigKeys.requirePrefix(fullPrefix, maxKeyDepth());
         return new TreeConfigSource(root, fullPrefix);
-    }
-
-    @Override
-    public String toString() {
-        return "TreeConfigSource(prefix=" + prefix + ")";
     }
 }

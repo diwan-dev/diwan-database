@@ -87,28 +87,12 @@ class DatabaseConfigFromTest {
 
     @Test
     void readsTheApplicationsConfigAsItIsOnTheCall() {
-        ConfigSource[] held = {env(
+        SwitchableSource live = new SwitchableSource(env(
                 "database.default", "main", P + "main.driver", "pgsql", P + "main.port", "5433",
-                P + "broken.port", "abc", P + "gone", null, "mail.host", "h")};
-        ConfigSource live = new ConfigSource() {
-            @Override
-            public Optional<String> get(String key) {
-                return held[0].get(key);
-            }
-
-            @Override
-            public Set<String> keys(String prefix) {
-                return held[0].keys(prefix);
-            }
-
-            @Override
-            public ConfigSource snapshot(String prefix) {
-                return held[0].snapshot(prefix);
-            }
-        };
+                P + "broken.port", "abc", P + "gone", null, "mail.host", "h"));
 
         DatabaseConfig config = DatabaseConfig.from(live);
-        held[0] = env();
+        live.current = env();
 
         assertEquals("main", config.defaultConnection());
         assertEquals("[broken, main]", config.names().toString());

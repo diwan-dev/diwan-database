@@ -96,15 +96,6 @@ public interface EloquentAccess {
     void useTableAlias(Model model, String alias);
 
     /**
-     * Tells whether a model was marked to refuse lazy loading when it was hydrated.
-     *
-     * @param model the model, never {@code null}
-     * @return {@code true} if the model refuses lazy loading
-     * @throws NullPointerException if {@code model} is {@code null}
-     */
-    boolean isLazyLoadingPrevented(Model model);
-
-    /**
      * Parses eager load paths such as {@code "comments.author"} and {@code "author:id,name"}.
      *
      * @param relations the paths, none {@code null}

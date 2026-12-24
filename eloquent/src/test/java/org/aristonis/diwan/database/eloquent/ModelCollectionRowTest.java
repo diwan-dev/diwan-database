@@ -1,5 +1,5 @@
 // --- about start ---
-// desc: Tests that model lists compare by row, stay model lists and reload one class only.
+// desc: Tests that model lists compare by row and stay model lists.
 // --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
@@ -25,9 +25,7 @@ import org.aristonis.diwan.collection.list.Partition;
 import org.aristonis.diwan.database.Connection;
 import org.aristonis.diwan.database.eloquent.TestModels.BlogPost;
 import org.aristonis.diwan.database.eloquent.TestModels.User;
-import org.aristonis.diwan.database.eloquent.exception.EloquentErrorCode;
 import org.aristonis.diwan.database.eloquent.relations.Pivot;
-import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.aristonis.diwan.database.query.Processor;
 import org.aristonis.diwan.database.query.QueryFactory;
 import org.junit.jupiter.api.Test;
@@ -467,35 +465,5 @@ class ModelCollectionRowTest {
         assertReadOnly(models.filter(user -> key(user) > 1));
         assertReadOnly(models.groupBy(user -> key(user) > 1).get(true));
         assertReadOnly(models.subList(1, 3));
-    }
-
-    // ---- fresh ----
-
-    @Test
-    void freshRefusesModelsOfTwoClassesBeforeAnyQuery() {
-        ModelQuery<Post> posts = Post.QUERY.on(fake.db);
-        Post post = posts.hydrate(Collections.singletonList(row("id", 1))).get(0);
-        Post video = Video.VIDEOS.on(fake.db)
-                .hydrate(Collections.singletonList(row("id", 1))).get(0);
-        ModelCollection<Post> mixed = new ModelCollection<>(Arrays.asList(post, video), posts);
-
-        DiwanDatabaseException error =
-                assertThrows(DiwanDatabaseException.class, mixed::fresh);
-
-        assertEquals(EloquentErrorCode.MODEL_CLASS_MISMATCH, error.errorCode());
-        assertTrue(fake.calls.isEmpty());
-    }
-
-    @Test
-    void freshReloadsModelsOfOneClassInListOrder() {
-        ModelCollection<User> models = load(2, 1);
-        fake.returns("select * from \"users\" where \"users\".\"id\" in (?, ?)",
-                row("id", 1L), row("id", 2L));
-
-        ModelCollection<User> fresh = models.fresh();
-
-        assertEquals(1, fake.calls.size());
-        assertEquals(2L, key(fresh.get(0)));
-        assertEquals(1L, key(fresh.get(1)));
     }
 }

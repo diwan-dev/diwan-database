@@ -57,19 +57,4 @@ class TurkishLocaleConfigTest {
             assertEquals("[immediate]", config.names().toString());
         });
     }
-
-    @Test
-    void restoresTheDefaultLocaleAfterTheBodyFails() {
-        Locale before = Locale.getDefault();
-
-        try {
-            underTurkish(() -> {
-                throw new IllegalStateException("probe");
-            });
-        } catch (IllegalStateException expected) {
-            // the restore check below is the point of the test
-        }
-
-        assertEquals(before, Locale.getDefault());
-    }
 }

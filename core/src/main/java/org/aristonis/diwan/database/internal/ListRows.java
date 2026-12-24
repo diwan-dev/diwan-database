@@ -38,11 +38,7 @@ final class ListRows extends AbstractEnumerableList<Row> implements Rows, Random
 
     @Override
     public EnumerableList<Object> values(String column) {
-        List<Object> values = new ArrayList<>(rows.size());
-        for (Row row : rows) {
-            values.add(row.get(column));
-        }
-        return EnumerableList.adopt(values);
+        return pluck(row -> row.get(column));
     }
 
     @Override

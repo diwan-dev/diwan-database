@@ -388,17 +388,7 @@ final class EagerKeys {
     /**
      * Turns a composite key into the value that matches a model to its row: each part in the
      * single-key normal form, so a cast value on the model meets the raw value in the row.
-     *
-     * @param key the composite key, or {@code null}
-     * @return the parts in normal form, or {@code null} when {@code key} is {@code null}
-     */
-    static List<Object> normaliseTuple(CompositeKey key) {
-        return normaliseTuple(key, ZoneOffset.UTC);
-    }
-
-    /**
-     * Turns a composite key into the value that matches a model to its row, reading zone-less
-     * date-time parts in {@code zone}.
+     * Zone-less date-time parts are read in {@code zone}.
      *
      * @param key the composite key, or {@code null}
      * @param zone the zone that zone-less date-times are read in, never {@code null}

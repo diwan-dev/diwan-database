@@ -55,13 +55,6 @@ class QueryErrorsTest {
     }
 
     @Test
-    void invalidDatePartBuildsInvalidDatePart() {
-        DiwanDatabaseException error = QueryErrors.invalidDatePart("the message");
-
-        assertError(DiwanDatabaseErrorCode.INVALID_DATE_PART, ErrorKind.USAGE, Collections.emptyMap(), error);
-    }
-
-    @Test
     void invalidDatePartWithCauseBuildsInvalidDatePart() {
         Throwable cause = new RuntimeException("the cause");
         DiwanDatabaseException error = QueryErrors.invalidDatePart("the message", cause);
@@ -72,7 +65,7 @@ class QueryErrorsTest {
 
     @Test
     void invalidDatePartWithoutCauseHasNoCause() {
-        DiwanDatabaseException error = QueryErrors.invalidDatePart("the message");
+        DiwanDatabaseException error = QueryErrors.invalidDatePart("the message", null);
 
         assertError(DiwanDatabaseErrorCode.INVALID_DATE_PART, ErrorKind.USAGE, Collections.emptyMap(), error);
         assertNull(error.getCause());

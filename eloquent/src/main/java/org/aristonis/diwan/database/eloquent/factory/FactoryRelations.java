@@ -105,15 +105,6 @@ final class FactoryRelations {
     }
 
     /**
-     * Returns whether every nested factory value of the model is replaced by {@code null}.
-     *
-     * @return {@code true} when no parent is created from an attribute value
-     */
-    boolean excludesAll() {
-        return excludesAll;
-    }
-
-    /**
      * Returns whether a nested factory value is replaced by {@code null} instead of creating a
      * model.
      *

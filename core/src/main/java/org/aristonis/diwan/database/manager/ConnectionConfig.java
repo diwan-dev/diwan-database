@@ -139,12 +139,13 @@ public final class ConnectionConfig {
         return writeKey(READ_KEY) + "." + option;
     }
 
-    private boolean isSet(String key) {
+    // A group or list reads as no value, so its children count too.
+    static boolean isSet(ConfigSource source, String key) {
         return source.get(key).isPresent() || !source.keys(key).isEmpty();
     }
 
     private boolean isSetInRead(String option) {
-        return isSet(readKey(option));
+        return isSet(source, readKey(option));
     }
 
     // A read side that names its own server or database must not be sent to the write side's URL.
@@ -483,7 +484,7 @@ public final class ConnectionConfig {
         Set<String> options = new TreeSet<>(source.keys(DatabaseConfig.CONNECTIONS + "." + name));
         options.removeAll(CORE_KEYS);
         options.remove(READ_KEY);
-        options.removeIf(option -> !isSet(writeKey(option)));
+        options.removeIf(option -> !isSet(source, writeKey(option)));
         return out.append(", options=").append(options).append('}').toString();
     }
 

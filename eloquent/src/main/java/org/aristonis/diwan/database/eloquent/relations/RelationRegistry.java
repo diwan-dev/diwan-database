@@ -37,17 +37,14 @@ import org.aristonis.diwan.database.eloquent.exception.UnregisteredModelExceptio
  */
 final class RelationRegistry {
 
-    private final Class<?> modelClass;
-
     private final RelationMap<?> map;
 
     private final Map<String, List<String>> belongsToNames;
 
     private final InvalidRelationException failure;
 
-    private RelationRegistry(Class<?> modelClass, RelationMap<?> map, Map<String, List<String>> belongsToNames,
+    private RelationRegistry(RelationMap<?> map, Map<String, List<String>> belongsToNames,
             InvalidRelationException failure) {
-        this.modelClass = modelClass;
         this.map = map;
         this.belongsToNames = belongsToNames;
         this.failure = failure;
@@ -89,19 +86,18 @@ final class RelationRegistry {
             // A related class not registered yet is not a map error: the next use checks again.
             throw e.failure;
         } catch (InvalidRelationException e) {
-            return failed(model.getClass(), e);
+            return failed(e);
         }
     }
 
     /**
      * Returns a registry that rethrows a check failure on every use.
      *
-     * @param modelClass the model class, never {@code null}
      * @param failure the first failure, never {@code null}
      * @return the failed registry, never {@code null}
      */
-    static RelationRegistry failed(Class<?> modelClass, InvalidRelationException failure) {
-        return new RelationRegistry(Objects.requireNonNull(modelClass, "modelClass"), RelationMap.empty(),
+    static RelationRegistry failed(InvalidRelationException failure) {
+        return new RelationRegistry(RelationMap.empty(),
                 Collections.<String, List<String>>emptyMap(), Objects.requireNonNull(failure, "failure"));
     }
 
@@ -129,7 +125,7 @@ final class RelationRegistry {
         for (Map.Entry<String, List<String>> entry : index.entrySet()) {
             frozen.put(entry.getKey(), Collections.unmodifiableList(new ArrayList<>(entry.getValue())));
         }
-        return new RelationRegistry(modelClass, map, Collections.unmodifiableMap(frozen), null);
+        return new RelationRegistry(map, Collections.unmodifiableMap(frozen), null);
     }
 
     private static void checkName(Class<?> modelClass, String name) {
@@ -179,15 +175,6 @@ final class RelationRegistry {
             throw new InvalidRelationException(failure);
         }
         return this;
-    }
-
-    /**
-     * Returns the model class this registry was checked for.
-     *
-     * @return the model class, never {@code null}
-     */
-    Class<?> modelClass() {
-        return modelClass;
     }
 
     /**

@@ -3,6 +3,7 @@
 // --- about end ---
 package org.aristonis.diwan.database.sqlite;
 
+import static org.aristonis.diwan.database.fixtures.CheckedThrows.sneakyThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -87,14 +88,5 @@ class SQLiteCheckedFailureRollbackTest {
 
     private Object bodies() {
         return connection.scalar("select group_concat(body) from notes").orElseThrow();
-    }
-
-    private static <T> T sneakyThrow(Throwable failure) {
-        return SQLiteCheckedFailureRollbackTest.<RuntimeException, T>throwAs(failure);
-    }
-
-    @SuppressWarnings("unchecked")
-    private static <E extends Throwable, T> T throwAs(Throwable failure) throws E {
-        throw (E) failure;
     }
 }

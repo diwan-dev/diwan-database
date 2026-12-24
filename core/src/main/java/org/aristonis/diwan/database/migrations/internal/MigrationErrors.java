@@ -146,34 +146,11 @@ public final class MigrationErrors {
      *
      * @param message the description of the problem
      * @param migration the migration name
-     * @return the error, ready to throw
-     */
-    public static DiwanDatabaseException migrationAlreadyRecorded(String message, String migration) {
-        return build(MigrationErrorCode.MIGRATION_ALREADY_RECORDED, message, of("migration", migration), null);
-    }
-
-    /**
-     * Builds the error for a migration name already recorded in another group.
-     *
-     * @param message the description of the problem
-     * @param migration the migration name
      * @param cause the failure that led to this one
      * @return the error, ready to throw
      */
     public static DiwanDatabaseException migrationAlreadyRecorded(String message, String migration, Throwable cause) {
         return build(MigrationErrorCode.MIGRATION_ALREADY_RECORDED, message, of("migration", migration), cause);
-    }
-
-    /**
-     * Builds the error for a migrations table that lacks a needed column.
-     *
-     * @param message the description of the problem
-     * @param table the migrations table name
-     * @param column the missing column
-     * @return the error, ready to throw
-     */
-    public static DiwanDatabaseException migrationsTableOutdated(String message, String table, String column) {
-        return build(MigrationErrorCode.MIGRATIONS_TABLE_OUTDATED, message, of("table", table, "column", column), null);
     }
 
     /**

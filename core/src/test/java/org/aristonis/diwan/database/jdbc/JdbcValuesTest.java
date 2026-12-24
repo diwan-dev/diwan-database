@@ -14,20 +14,27 @@ import java.time.LocalDateTime;
 import java.time.LocalTime;
 import javax.sql.rowset.serial.SerialBlob;
 import javax.sql.rowset.serial.SerialClob;
+import org.aristonis.diwan.database.jdbc.spi.GenericJdbcDialect;
+import org.aristonis.diwan.database.jdbc.spi.JdbcDialect;
 import org.junit.jupiter.api.Test;
 
 class JdbcValuesTest {
 
+    private static final JdbcDialect GENERIC = GenericJdbcDialect.INSTANCE;
+
     @Test
     void readsLargeObjectsAndOldDateTypesAsPlainJavaValues() throws Exception {
-        assertEquals("long text", JdbcValues.read(new SerialClob("long text".toCharArray())));
-        assertArrayEquals(new byte[] {4, 5}, (byte[]) JdbcValues.read(new SerialBlob(new byte[] {4, 5})));
-        assertEquals(LocalDate.of(2026, 10, 30), JdbcValues.read(Date.valueOf("2026-10-30")));
-        assertEquals(LocalTime.of(12, 30), JdbcValues.read(Time.valueOf("12:30:00")));
+        assertEquals("long text",
+                JdbcValues.read(new SerialClob("long text".toCharArray()), GENERIC));
+        assertArrayEquals(new byte[] {4, 5},
+                (byte[]) JdbcValues.read(new SerialBlob(new byte[] {4, 5}), GENERIC));
+        assertEquals(LocalDate.of(2026, 10, 30),
+                JdbcValues.read(Date.valueOf("2026-10-30"), GENERIC));
+        assertEquals(LocalTime.of(12, 30), JdbcValues.read(Time.valueOf("12:30:00"), GENERIC));
         assertEquals(LocalDateTime.of(2026, 10, 30, 12, 0),
-                JdbcValues.read(Timestamp.valueOf("2026-10-30 12:00:00")));
-        assertEquals("plain", JdbcValues.read("plain"));
-        assertEquals(null, JdbcValues.read(null));
+                JdbcValues.read(Timestamp.valueOf("2026-10-30 12:00:00"), GENERIC));
+        assertEquals("plain", JdbcValues.read("plain", GENERIC));
+        assertEquals(null, JdbcValues.read(null, GENERIC));
     }
 
     @Test
@@ -53,8 +60,8 @@ class JdbcValuesTest {
                     return null;
                 });
 
-        assertEquals("<a/>", JdbcValues.read(xml));
-        java.util.List<?> list = (java.util.List<?>) JdbcValues.read(array);
+        assertEquals("<a/>", JdbcValues.read(xml, GENERIC));
+        java.util.List<?> list = (java.util.List<?>) JdbcValues.read(array, GENERIC);
 
         assertEquals(java.util.Arrays.asList(1, null, "x"), list);
         org.junit.jupiter.api.Assertions.assertThrows(UnsupportedOperationException.class, () -> list.clear());

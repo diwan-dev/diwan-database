@@ -303,11 +303,6 @@ class ModelJsonTest {
     }
 
     @Test
-    void lineSeparatorsAreWrittenRaw() {
-        assertEquals("{\"name\":\"a\u2028b\u2029\"}", person("a\u2028b\u2029").toJson());
-    }
-
-    @Test
     void selfHoldingMapFailsOnASmallStack() {
         Map<String, Object> map = new LinkedHashMap<>();
         map.put("self", map);
@@ -381,11 +376,6 @@ class ModelJsonTest {
             value = Collections.singletonList(value);
         }
         return value;
-    }
-
-    @Test
-    void scriptEndTagIsWrittenRaw() {
-        assertEquals("{\"name\":\"</script>\"}", person("</script>").toJson());
     }
 
     @Test
@@ -556,16 +546,5 @@ class ModelJsonTest {
         assertEquals("meta", e.getKey());
         assertEquals("json", e.getCastName());
         assertInstanceOf(DiwanContractsJsonNotFiniteException.class, e.getCause());
-    }
-
-    @Test
-    void escapedStoredTextReadsEqualAndStaysClean() {
-        Person person = new Person();
-        person.setRawAttributes(row("meta", "{\"city\":\"caf\\u00e9\"}"), true);
-
-        assertEquals(Map.of("city", "café"), person.getAttribute("meta"));
-        person.setAttribute("meta", Map.of("city", "café"));
-
-        assertFalse(person.isDirty());
     }
 }

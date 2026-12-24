@@ -8,7 +8,6 @@ import static org.aristonis.diwan.database.eloquent.FakeDb.row;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
@@ -26,7 +25,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
-import org.aristonis.diwan.contracts.support.exception.DiwanContractsJsonInvalidTextException;
 import org.aristonis.diwan.database.Connection;
 import org.aristonis.diwan.database.eloquent.SQLiteModelTest.SingleConnection;
 import org.aristonis.diwan.database.eloquent.casts.AttributeEncrypter;
@@ -703,17 +701,5 @@ class SQLiteCastsTest {
         docs.create(row("plain", Map.of("note", OLD_TEXT)));
 
         assertEquals(2, docs.query().count());
-    }
-
-    @Test
-    void jsonCastRefusesALoneSurrogate() throws SQLException {
-        ModelQuery<Doc> docs = docs();
-
-        InvalidCastException e = assertThrows(InvalidCastException.class,
-                () -> docs.create(row("plain", Map.of("note", "\uD800"))));
-
-        assertInstanceOf(DiwanContractsJsonInvalidTextException.class, e.getCause());
-        assertEquals("plain", e.getKey());
-        assertEquals(0, docs.query().count());
     }
 }

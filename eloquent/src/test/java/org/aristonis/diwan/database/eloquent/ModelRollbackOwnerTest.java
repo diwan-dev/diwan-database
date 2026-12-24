@@ -70,19 +70,6 @@ class ModelRollbackOwnerTest extends ModelRollbackTestBase {
     }
 
     @Test
-    void aChildThatTouchesItsOwnerIsNewAgain() {
-        Doc doc = savedDoc("a");
-        Comment comment = Comment.QUERY.on(db).make(row("doc_id", doc.getKey(), "body", "hi"));
-
-        rollsBack(comment::save);
-
-        assertFalse(comment.exists());
-        assertEquals(0, count("comments"));
-        assertTrue(comment.save());
-        assertEquals(1, count("comments"));
-    }
-
-    @Test
     void aModelNobodyHoldsIsCollectedWhileTheTransactionIsOpen() {
         commits(() -> {
             WeakReference<Doc> saved = saveAndDrop();

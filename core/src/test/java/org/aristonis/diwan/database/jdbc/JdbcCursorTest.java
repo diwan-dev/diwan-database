@@ -90,7 +90,8 @@ class JdbcCursorTest {
                 return isExternal;
             }
         };
-        return JdbcSession.open(provider, provider.acquire(), info);
+        return JdbcSession.open(provider, provider.acquire(), info, new AtomicReference<>(),
+                CoreDialects::registry);
     }
 
     private java.sql.Connection spy(java.sql.Connection target) {

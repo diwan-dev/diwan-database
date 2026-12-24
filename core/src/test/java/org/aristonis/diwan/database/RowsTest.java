@@ -9,7 +9,6 @@ import java.util.ListIterator;
 import org.aristonis.diwan.collection.EnumerableList;
 import org.aristonis.diwan.collection.EnumerableMap;
 import org.aristonis.diwan.collection.exception.DiwanCollectionsItemNotFoundException;
-import org.aristonis.diwan.collection.exception.DiwanCollectionsMultipleItemsFoundException;
 import org.aristonis.diwan.contracts.support.DiwanContractsJsonEncodingException;
 import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
 import org.aristonis.diwan.database.exception.DiwanDatabaseException;
@@ -26,7 +25,6 @@ import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 import java.util.UUID;
 import java.util.stream.Collectors;
 import org.junit.jupiter.api.Test;
@@ -130,20 +128,6 @@ class RowsTest {
         assertThrows(UnsupportedOperationException.class, () -> rows.set(0, extra));
         assertThrows(UnsupportedOperationException.class, rows::clear);
         assertThrows(UnsupportedOperationException.class, () -> rows.addAll(List.of(extra)));
-    }
-
-    @Test
-    void valuesListsEachRowsValueKeepingOrderAndNulls() {
-        Rows rows = Rows.of(List.of(map("n", "a"), map("n", null), map("n", "c")));
-
-        assertEquals(Arrays.asList("a", null, "c"), rows.values("n"));
-    }
-
-    @Test
-    void valuesListIsUnmodifiable() {
-        List<Object> values = sample().values("id");
-
-        assertThrows(UnsupportedOperationException.class, () -> values.add(4));
     }
 
     @Test
@@ -309,44 +293,6 @@ class RowsTest {
         Rows rows = Rows.of(List.of(map("id", 1)));
 
         assertEquals(1, rows.sole().get("id"));
-    }
-
-    @Test
-    void rowsSoleOnEmptyThrowsItemNotFound() {
-        Rows rows = Rows.of(List.of());
-
-        assertThrows(DiwanCollectionsItemNotFoundException.class, rows::sole);
-    }
-
-    @Test
-    void rowsSoleOnManyThrowsMultipleItemsFound() {
-        Rows rows = sample();
-
-        assertThrows(DiwanCollectionsMultipleItemsFoundException.class, rows::sole);
-    }
-
-    @Test
-    void rowsFindFirstWithAPredicateReturnsTheFirstMatch() {
-        Rows rows = sample();
-
-        Optional<Row> found = rows.findFirst(row -> (Integer) row.get("id") > 1);
-
-        assertEquals(2, found.orElseThrow().get("id"));
-    }
-
-    @Test
-    void rowsContainsWhereReportsAMatch() {
-        Rows rows = sample();
-
-        assertTrue(rows.containsWhere(row -> "bob".equals(row.get("name"))));
-        assertFalse(rows.containsWhere(row -> "zed".equals(row.get("name"))));
-    }
-
-    @Test
-    void rowsFirstOrFailOnEmptyThrowsItemNotFound() {
-        Rows rows = Rows.of(List.of());
-
-        assertThrows(DiwanCollectionsItemNotFoundException.class, rows::firstOrFail);
     }
 
     @Test

@@ -88,6 +88,26 @@ class SaveOrFailRollbackTest {
         }
     }
 
+    /** A UUID-keyed, timestamped voucher whose hook fails right before its first statement. */
+    static final class Voucher extends Model {
+        static final ModelQuery<Voucher> QUERY = ModelQuery.of(Voucher.class, Voucher::new);
+
+        @Override
+        protected UniqueIdKind uniqueIdKind() {
+            return UniqueIdKind.UUID;
+        }
+
+        @Override
+        protected List<String> guarded() {
+            return Collections.emptyList();
+        }
+
+        @Override
+        protected void beforeWrite() {
+            throw new IllegalStateException("beforeWrite failed");
+        }
+    }
+
     /** A profile with a json column whose saved hook can be told to fail. */
     static final class Profile extends Model {
         static final ModelQuery<Profile> QUERY = ModelQuery.of(Profile.class, Profile::new);
@@ -134,6 +154,11 @@ class SaveOrFailRollbackTest {
         SQLiteSchema.of(connection).create("tickets", t -> {
             t.uuid("id").primary();
             t.string("title");
+        });
+        SQLiteSchema.of(connection).create("vouchers", t -> {
+            t.uuid("id").primary();
+            t.string("title");
+            t.timestamps();
         });
         SQLiteSchema.of(connection).create("profiles", t -> {
             t.id();
@@ -193,6 +218,22 @@ class SaveOrFailRollbackTest {
         assertNull(ticket.getKey());
         assertFalse(ticket.exists());
         assertEquals(0, Ticket.QUERY.on(db).query().count());
+    }
+
+    @Test
+    void aHookFailureBeforeTheFirstStatementLeavesTheModelUntouched() {
+        ModelQuery<Voucher> vouchers = Voucher.QUERY.on(db).withClock(ModelClock.fixed(NOW));
+        Voucher voucher = vouchers.make(row("title", "Ann"));
+
+        IllegalStateException e = assertThrows(IllegalStateException.class, voucher::saveOrFail);
+
+        assertEquals("beforeWrite failed", e.getMessage());
+        assertFalse(voucher.exists());
+        assertNull(voucher.getKey());
+        assertFalse(voucher.hasAttribute("created_at"));
+        assertFalse(voucher.hasAttribute("updated_at"));
+        assertEquals(row("title", "Ann"), voucher.getAttributes());
+        assertEquals(0, vouchers.query().count());
     }
 
     @Test

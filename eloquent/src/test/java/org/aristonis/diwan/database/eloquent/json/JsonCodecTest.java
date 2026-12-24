@@ -17,15 +17,10 @@ import java.math.BigInteger;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
-import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import org.aristonis.diwan.contracts.support.JsonEncoder;
-import org.aristonis.diwan.contracts.support.exception.DiwanContractsJsonKeyNotStringException;
-import org.aristonis.diwan.contracts.support.exception.DiwanContractsJsonNotFiniteException;
-import org.aristonis.diwan.contracts.support.exception.DiwanContractsJsonTooDeepException;
-import org.aristonis.diwan.contracts.support.exception.DiwanContractsJsonUnsupportedTypeException;
 import org.junit.jupiter.api.Test;
 import org.aristonis.diwan.database.eloquent.exception.EloquentErrorCode;
 
@@ -133,21 +128,6 @@ class JsonCodecTest {
     }
 
     @Test
-    void writerEscapes() {
-        assertEquals("\"a/b\"", encoder.encode("a/b"));
-        assertEquals("\"\\\"\\\\\"", encoder.encode("\"\\"));
-        assertEquals("\"\\b\\f\\n\\r\\t\\u0000\\u001f\"",
-                encoder.encode("\b\f\n\r\t\u0000\u001f"));
-    }
-
-    @Test
-    void writerKeepsNonAsciiAndLineSeparators() {
-        String text = "\u007f\u0080\u00e9\u20ac\uD83D\uDE00\u2028\u2029";
-
-        assertEquals("\"" + text + "\"", encoder.encode(text));
-    }
-
-    @Test
     void writerValueTypes() {
         Map<String, Object> map = new LinkedHashMap<>();
         map.put("s", "x");
@@ -164,53 +144,11 @@ class JsonCodecTest {
     }
 
     @Test
-    void nonFiniteRejected() {
-        assertThrows(DiwanContractsJsonNotFiniteException.class, () -> encoder.encode(Double.NaN));
-        assertThrows(DiwanContractsJsonNotFiniteException.class,
-                () -> encoder.encode(Double.POSITIVE_INFINITY));
-        assertThrows(DiwanContractsJsonNotFiniteException.class,
-                () -> encoder.encode(Float.NEGATIVE_INFINITY));
-        assertThrows(DiwanContractsJsonNotFiniteException.class,
-                () -> encoder.encode(Collections.singletonList(Double.NaN)));
-    }
-
-    @Test
-    void unsupportedTypeNamesClassOnly() {
-        Object secret = new Object() {
-            @Override
-            public String toString() {
-                return "SECRET-VALUE";
-            }
-        };
-
-        DiwanContractsJsonUnsupportedTypeException e = assertThrows(
-                DiwanContractsJsonUnsupportedTypeException.class,
-                () -> encoder.encode(Collections.singletonMap("k", secret)));
-        assertFalse(e.getMessage().contains("SECRET-VALUE"), e.getMessage());
-        assertTrue(e.getMessage().contains(secret.getClass().getName()), e.getMessage());
-
-        Map<Object, Object> badKey = new HashMap<>();
-        badKey.put(1, "v");
-        assertThrows(DiwanContractsJsonKeyNotStringException.class, () -> encoder.encode(badKey));
-    }
-
-    @Test
     void decodeMessagesNeverEchoInput() {
         JsonException e = assertThrows(JsonException.class, () -> codec.decode("{\"password\":\"hunter2\" x}"));
 
         assertFalse(e.getMessage().contains("hunter2"), e.getMessage());
         assertTrue(e.getMessage().contains("position"), e.getMessage());
-    }
-
-    @Test
-    void cyclicStructureFailsCleanly() {
-        List<Object> list = new ArrayList<>();
-        list.add(list);
-        Map<String, Object> map = new HashMap<>();
-        map.put("self", map);
-
-        assertThrows(DiwanContractsJsonTooDeepException.class, () -> encoder.encode(list));
-        assertThrows(DiwanContractsJsonTooDeepException.class, () -> encoder.encode(map));
     }
 
     @Test

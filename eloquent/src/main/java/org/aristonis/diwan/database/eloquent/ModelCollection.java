@@ -220,11 +220,7 @@ public final class ModelCollection<T extends Model> extends AbstractEnumerableLi
      * @return the keys, unmodifiable, never {@code null}
      */
     public EnumerableList<Object> modelKeys() {
-        List<Object> keys = new ArrayList<>(models.size());
-        for (T model : models) {
-            keys.add(model.getKey());
-        }
-        return EnumerableList.adopt(keys);
+        return pluck(Model::getKey);
     }
 
     /**
@@ -247,9 +243,9 @@ public final class ModelCollection<T extends Model> extends AbstractEnumerableLi
         Map<String, Map<Object, T>> byConnection = new HashMap<>();
         Map<Object, T> shared = null;
         // Only a stored model has a row to read, so no other model may start a query of its own.
-        if (spansConnections(Model::exists)) {
-            connectionGroups(Model::exists).forEach(
-                    (name, group) -> byConnection.put(name, rowsByKey(group)));
+        Map<String, List<T>> groups = connectionGroups(Model::exists);
+        if (groups.size() > 1) {
+            groups.forEach((name, group) -> byConnection.put(name, rowsByKey(group)));
         } else {
             shared = rowsByKey(models);
         }
@@ -310,13 +306,13 @@ public final class ModelCollection<T extends Model> extends AbstractEnumerableLi
     // Relation loads read through one model, so models of another connection need their own run.
     private void perConnection(Consumer<List<T>> work, String mismatch, String nullName) {
         Predicate<T> isPlaced = model -> model.exists() || model.isBound();
-        if (!spansConnections(isPlaced)) {
+        Map<String, List<T>> groups = connectionGroups(isPlaced);
+        if (groups.size() <= 1) {
             work.accept(models);
             return;
         }
         // Checked on the whole list, or each group could pass alone and run its queries.
         ModelClasses.requireOne(models, mismatch, nullName);
-        Map<String, List<T>> groups = connectionGroups(isPlaced);
         List<T> first = groups.values().iterator().next();
         for (T model : models) {
             // A new, unbound model may have no connection at all, so it starts no run of its own.
@@ -325,25 +321,6 @@ public final class ModelCollection<T extends Model> extends AbstractEnumerableLi
             }
         }
         groups.values().forEach(work);
-    }
-
-    // Asked before grouping, so a list of one connection is neither copied nor regrouped.
-    private boolean spansConnections(Predicate<? super T> isCounted) {
-        String first = null;
-        boolean isFound = false;
-        for (T model : models) {
-            if (!isCounted.test(model)) {
-                continue;
-            }
-            String name = model.kept.connectionNameOf(model);
-            if (!isFound) {
-                first = name;
-                isFound = true;
-            } else if (!Objects.equals(first, name)) {
-                return true;
-            }
-        }
-        return false;
     }
 
     private Map<String, List<T>> connectionGroups(Predicate<? super T> isCounted) {

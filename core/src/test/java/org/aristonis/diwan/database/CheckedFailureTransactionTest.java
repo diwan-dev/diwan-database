@@ -4,6 +4,7 @@
 // --- about end ---
 package org.aristonis.diwan.database;
 
+import static org.aristonis.diwan.database.fixtures.CheckedThrows.sneakyThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertSame;
@@ -195,14 +196,5 @@ class CheckedFailureTransactionTest {
                 }
             }
         };
-    }
-
-    private static <T> T sneakyThrow(Throwable failure) {
-        return CheckedFailureTransactionTest.<RuntimeException, T>throwAs(failure);
-    }
-
-    @SuppressWarnings("unchecked")
-    private static <E extends Throwable, T> T throwAs(Throwable failure) throws E {
-        throw (E) failure;
     }
 }

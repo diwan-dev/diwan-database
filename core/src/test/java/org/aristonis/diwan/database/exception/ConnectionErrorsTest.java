@@ -178,7 +178,7 @@ class ConnectionErrorsTest {
     @Test
     void transactionAbortedBuildsTheMatchingError() {
         Map<String, Object> context = new LinkedHashMap<>();
-        DiwanDatabaseException error = ConnectionErrors.transactionAborted("boom");
+        DiwanDatabaseException error = ConnectionErrors.transactionAborted("boom", null);
 
         assertError(error, DiwanDatabaseErrorCode.TRANSACTION_ABORTED, ErrorKind.USAGE, context);
     }
@@ -196,7 +196,7 @@ class ConnectionErrorsTest {
     @Test
     void transactionRollbackOnlyBuildsTheMatchingError() {
         Map<String, Object> context = new LinkedHashMap<>();
-        DiwanDatabaseException error = ConnectionErrors.transactionRollbackOnly("boom");
+        DiwanDatabaseException error = ConnectionErrors.transactionRollbackOnly("boom", null);
 
         assertError(error, DiwanDatabaseErrorCode.TRANSACTION_ROLLBACK_ONLY, ErrorKind.USAGE, context);
     }

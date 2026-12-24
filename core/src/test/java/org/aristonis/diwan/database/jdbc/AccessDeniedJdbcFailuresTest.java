@@ -14,8 +14,6 @@ import org.junit.jupiter.api.Test;
 /** An access denied failure is recognised by a result code, never by message text. */
 class AccessDeniedJdbcFailuresTest {
 
-    private static final String ACCESS_DENIED_CODE = "DWN-ACC-0002";
-
     private static DriverException translate(String state, int code, String product) {
         return JdbcFailures.translate(new SQLException("raw text", state, code), product);
     }

@@ -4,7 +4,6 @@
 // --- about end ---
 package org.aristonis.diwan.database.query;
 
-import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -101,11 +100,7 @@ abstract class ReadQueries extends SubqueryClauses {
     public final EnumerableList<Object> pluck(String column) {
         Objects.requireNonNull(column, "column");
         String name = Results.resultName(column);
-        List<Object> values = new ArrayList<>();
-        for (Row row : selectFor(column, null)) {
-            values.add(row.has(name) ? row.get(name) : null);
-        }
-        return EnumerableList.adopt(values);
+        return selectFor(column, null).pluck(row -> row.has(name) ? row.get(name) : null);
     }
 
     /**

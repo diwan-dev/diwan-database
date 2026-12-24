@@ -10,6 +10,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import org.aristonis.diwan.contracts.support.JsonEncoder;
 import org.aristonis.diwan.database.eloquent.Model;
 import org.aristonis.diwan.database.eloquent.exception.InvalidCastException;
 import org.aristonis.diwan.database.eloquent.exception.JsonException;
@@ -30,9 +31,6 @@ import org.aristonis.diwan.database.eloquent.exception.EloquentErrorCode;
  * {@code 1.0}. Stateless and safe to share.
  */
 final class JsonCasts implements Cast<Object>, CastComparator, CastSerializer<Object> {
-
-    /** Deepest nesting the structural compare follows, matching the codec's own limit. */
-    static final int MAX_DEPTH = 512;
 
     private final String castName;
 
@@ -120,7 +118,7 @@ final class JsonCasts implements Cast<Object>, CastComparator, CastSerializer<Ob
 
     /**
      * Compares two decoded JSON values: maps by key set and values, lists by position, numbers by
-     * numeric value. Nesting past {@link #MAX_DEPTH} counts as different.
+     * numeric value. Nesting past {@link JsonEncoder#DEFAULT_MAX_DEPTH} counts as different.
      *
      * @param left one decoded value
      * @param right the other decoded value
@@ -128,7 +126,7 @@ final class JsonCasts implements Cast<Object>, CastComparator, CastSerializer<Ob
      * @return true when the values are structurally equal
      */
     static boolean structurallyEqual(Object left, Object right, int depth) {
-        if (depth > MAX_DEPTH) {
+        if (depth > JsonEncoder.DEFAULT_MAX_DEPTH) {
             return false;
         }
         if (left instanceof Map && right instanceof Map) {

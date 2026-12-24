@@ -3,6 +3,7 @@
 // --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
+import static org.aristonis.diwan.database.fixtures.CheckedThrows.sneakyThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -55,11 +56,6 @@ class CheckedFailureSaveTest extends KeptConnectionTestBase {
 
     private void failWhenSaved() {
         Role.QUERY.events().saved(
-                model -> CheckedFailureSaveTest.<RuntimeException>throwAs(checked));
-    }
-
-    @SuppressWarnings("unchecked")
-    private static <E extends Throwable> void throwAs(Throwable failure) throws E {
-        throw (E) failure;
+                model -> sneakyThrow(checked));
     }
 }

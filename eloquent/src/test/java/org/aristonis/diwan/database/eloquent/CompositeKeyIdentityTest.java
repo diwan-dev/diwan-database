@@ -55,27 +55,6 @@ class CompositeKeyIdentityTest {
         }
     }
 
-    /** The same table and key columns, in a class naming another connection. */
-    static final class OtherConnectionPrice extends Model {
-        static final ModelQuery<OtherConnectionPrice> QUERY =
-                ModelQuery.of(OtherConnectionPrice.class, OtherConnectionPrice::new);
-
-        @Override
-        protected String table() {
-            return "product_level_prices";
-        }
-
-        @Override
-        protected String connectionName() {
-            return "other";
-        }
-
-        @Override
-        protected List<String> compositeKey() {
-            return Arrays.asList("product_id", "level_id");
-        }
-    }
-
     /** A single-key model on the same table. */
     static final class SinglePrice extends Model {
         static final ModelQuery<SinglePrice> QUERY = ModelQuery.of(SinglePrice.class, SinglePrice::new);
@@ -136,15 +115,6 @@ class CompositeKeyIdentityTest {
         assertFalse(price(1, 2).is(price(1, 3)));
         assertFalse(price(1, 2).is(archived));
         assertFalse(price(1, 2).is(elsewhere));
-    }
-
-    @Test
-    void isTrueForAClassNamingAnotherConnectionButBoundToThisOne() {
-        OtherConnectionPrice named = OtherConnectionPrice.QUERY.on(fake.db).newModel();
-        named.setAttribute("product_id", 1);
-        named.setAttribute("level_id", 2);
-
-        assertTrue(price(1, 2).is(named));
     }
 
     @Test

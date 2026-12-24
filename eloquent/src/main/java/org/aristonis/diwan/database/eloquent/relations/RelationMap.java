@@ -149,14 +149,4 @@ public final class RelationMap<M extends Model> {
         relation.useRelationName(name);
         return relation;
     }
-
-    /**
-     * Returns the factory of a relation, for the registry check.
-     *
-     * @param name the relation name
-     * @return the factory, or {@code null} if the map has no relation of that name
-     */
-    RelationFactory<? super M> factory(String name) {
-        return factories.get(name);
-    }
 }

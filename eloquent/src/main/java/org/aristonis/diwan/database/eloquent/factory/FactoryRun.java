@@ -80,15 +80,6 @@ final class FactoryRun {
     }
 
     /**
-     * Returns the level of this frame.
-     *
-     * @return the depth, zero for the top frame
-     */
-    int depth() {
-        return depth;
-    }
-
-    /**
      * Returns whether the call must not touch the database.
      *
      * @return {@code true} for {@code raw} and {@code rawMany}

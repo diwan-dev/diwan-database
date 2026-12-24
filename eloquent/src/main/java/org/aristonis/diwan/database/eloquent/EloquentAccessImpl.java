@@ -69,11 +69,6 @@ final class EloquentAccessImpl implements EloquentAccess {
     }
 
     @Override
-    public boolean isLazyLoadingPrevented(Model model) {
-        return Objects.requireNonNull(model, "model").isLazyLoadingPrevented();
-    }
-
-    @Override
     public Map<String, Consumer<EloquentBuilder<?>>> parseWith(String... relations) {
         return WithParser.parse(relations);
     }
@@ -144,7 +139,7 @@ final class EloquentAccessImpl implements EloquentAccess {
         M instance = Objects.requireNonNull(template, "template").newInstance();
         Model related = instance;
         // The template's name is the default of when the relation was built.
-        related.kept.restore(null);
+        related.kept.dropName();
         KeptConnection.passOn(Objects.requireNonNull(parent, "parent"), related);
         return instance;
     }
@@ -152,7 +147,7 @@ final class EloquentAccessImpl implements EloquentAccess {
     @Override
     public void forgetName(Model model) {
         if (!Objects.requireNonNull(model, "model").exists()) {
-            model.kept.restore(null);
+            model.kept.dropName();
         }
     }
 
