@@ -249,6 +249,10 @@ Both are on `Connection`. They take a `Runnable`, reject `null`, and keep regist
 12. Registering on a connection whose transaction or scope has already ended throws
     `IllegalStateException`.
 
+Rules 2 to 4 also hold for a nested `transaction(...)` opened from a `beginTransaction()` scope or a
+joined one: its callback gets a connection of the nested level, so an undone part keeps no
+`afterCommit` callback and no table change, and a cursor opened in it closes when it ends.
+
 Callbacks of one transaction are only used by the thread that owns it, so they need no locking.
 
 ## Listeners that run SQL

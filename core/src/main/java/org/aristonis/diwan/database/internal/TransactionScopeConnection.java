@@ -47,9 +47,12 @@ final class TransactionScopeConnection extends TransactionalConnection implement
         }
     }
 
+    // A nested transaction(callback) hands this scope to its callback, so work made while it runs
+    // belongs to that savepoint.
     @Override
     int cursorLevel() {
-        return level;
+        int running = callbackLevel();
+        return running > 0 ? running : level;
     }
 
     private boolean isOutermost() {

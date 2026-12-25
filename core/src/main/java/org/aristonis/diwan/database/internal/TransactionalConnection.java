@@ -2,7 +2,7 @@
 // desc: Runs every statement on the session of one transaction and nests further transactions
 //   through savepoints.
 // outline: afterCommit, recordTableChanges, canDeferUntilCommit, afterRollback,
-//   keepForRollback, transaction, beginTransaction, pretend
+//   keepForRollback, callbackLevel, transaction, beginTransaction, pretend
 // --- about end ---
 package org.aristonis.diwan.database.internal;
 
@@ -44,6 +44,8 @@ class TransactionalConnection extends AbstractConnection {
 
     private final TransactionState state;
     private TransactionScopeConnection openChild;
+    // Level of the innermost transaction(callback) running on this connection; 0 when none runs.
+    private int callbackLevel;
     private volatile boolean ended;
 
     TransactionalConnection(ConnectionSettings settings, TransactionState state) {
@@ -130,6 +132,11 @@ class TransactionalConnection extends AbstractConnection {
     /** Returns the transaction level whose end closes a cursor opened here now. */
     int cursorLevel() {
         return state.depth();
+    }
+
+    /** Returns the level of the innermost running {@code transaction(callback)}, or 0. */
+    final int callbackLevel() {
+        return callbackLevel;
     }
 
     /** Closes the open cursor of the session when it was opened at {@code level} or deeper. */
@@ -378,6 +385,8 @@ class TransactionalConnection extends AbstractConnection {
         LockWaitBegin.refuseNested(options);
         String savepoint = enterSavepoint();
         int level = state.depth();
+        int enclosingCallbackLevel = callbackLevel;
+        callbackLevel = level;
         boolean isCommitted = false;
         T result;
         try {
@@ -400,6 +409,7 @@ class TransactionalConnection extends AbstractConnection {
             }
             throw failure;
         } finally {
+            callbackLevel = enclosingCallbackLevel;
             state.setDepth(level - 1);
         }
         // Outside the try, so a listener failure here cannot roll back a savepoint already released.
