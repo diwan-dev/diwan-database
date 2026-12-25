@@ -339,7 +339,16 @@ class PostgresQueryGrammarTest {
         String sql = db().grammar().compileInsertOrIgnoreUsing(db().table("table1"), List.of("foo"), select.toSql());
 
         assertEquals("insert into \"table1\" (\"foo\") select \"bar\" from \"table2\" where \"foreign_id\" = ?"
-                + " on conflict do nothing", sql);
+                + "\non conflict do nothing", sql);
+    }
+
+    @Test
+    void insertOrIgnoreUsingKeepsItsClauseOutOfACommentEndingTheSubquery() {
+        Builder select = db().table("table2").select("bar").whereRaw("\"bar\" > 0 -- kept");
+
+        String sql = db().grammar().compileInsertOrIgnoreUsing(db().table("table1"), List.of("foo"), select.toSql());
+
+        assertTrue(sql.endsWith("-- kept\non conflict do nothing"), sql);
     }
 
     @Test

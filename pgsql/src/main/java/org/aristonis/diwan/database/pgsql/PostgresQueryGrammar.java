@@ -248,7 +248,8 @@ public class PostgresQueryGrammar extends QueryGrammar {
      */
     @Override
     public String compileInsertOrIgnoreUsing(Builder query, List<String> columns, String sql) {
-        return compileInsertUsing(query, columns, sql) + " on conflict do nothing";
+        // A new line, because a raw condition at the end of the subquery may end in a comment.
+        return compileInsertUsing(query, columns, sql) + "\non conflict do nothing";
     }
 
     /**
