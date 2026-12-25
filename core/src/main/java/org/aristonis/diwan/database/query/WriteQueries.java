@@ -1,5 +1,6 @@
 // --- about start ---
-// desc: Runs the write methods: insert, update, increment, decrement, delete and truncate.
+// desc: Runs the write methods: insert, update, increment, decrement, delete and truncate, each
+//   through the row capture when its table is watched.
 // outline: insert, insertGetId, upsert, update, increment, decrement, delete, truncate
 // --- about end ---
 package org.aristonis.diwan.database.query;
@@ -15,9 +16,11 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.function.Consumer;
 import org.aristonis.diwan.database.Connection;
+import org.aristonis.diwan.database.event.RowChangeKind;
 import org.aristonis.diwan.database.event.TableChangeKind;
 import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.aristonis.diwan.database.exception.internal.QueryErrors;
+import org.aristonis.diwan.database.internal.RowChanges;
 import org.aristonis.diwan.database.internal.TableChanges;
 
 /**
@@ -59,23 +62,14 @@ abstract class WriteQueries extends AggregateQueries {
         if (!sql.isPresent()) {
             return true;
         }
-        boolean inserted = connection.insert(sql.get(), grammar.prepareBindings(rowValues(rows)));
+        List<Object> bindings = grammar.prepareBindings(RowWrites.rowValues(grammar, rows));
+        if (isWatched()) {
+            RowCapture.insert(self(), true, (writes, query, key) -> writes.insert(query, rows, key));
+            return true;
+        }
+        boolean inserted = connection.insert(sql.get(), bindings);
         TableChanges.report(connection, from, TableChangeKind.INSERTED);
         return inserted;
-    }
-
-    // The values of the rows in the column order the grammar wrote them, Expressions left out.
-    private List<Object> rowValues(List<? extends Map<String, ?>> rows) {
-        List<Object> values = new ArrayList<>();
-        if (!rows.get(0).isEmpty()) {
-            List<String> keys = grammar.insertColumns(rows);
-            for (Map<String, ?> row : rows) {
-                for (String key : keys) {
-                    Clauses.addInsertValue(values, row.get(key));
-                }
-            }
-        }
-        return values;
     }
 
     /**
@@ -112,8 +106,12 @@ abstract class WriteQueries extends AggregateQueries {
         for (Object value : row.values()) {
             Clauses.addInsertValue(values, value);
         }
-        Object id = processor.processInsertGetId(self(), sql, grammar.prepareBindings(values),
-                sequence);
+        List<Object> bindings = grammar.prepareBindings(values);
+        if (isWatched()) {
+            return RowCapture.insert(self(), true,
+                    (writes, query, key) -> writes.insertGetId(query, row, sequence, key)).id();
+        }
+        Object id = processor.processInsertGetId(self(), sql, bindings, sequence);
         TableChanges.report(connection, from, TableChangeKind.INSERTED);
         return id;
     }
@@ -133,9 +131,13 @@ abstract class WriteQueries extends AggregateQueries {
         Objects.requireNonNull(columns, "columns");
         requireTable();
         SubQuery sub = SubQuery.of(query);
-        int count = connection.affectingStatement(
-                grammar.compileInsertUsing(self(), columns, sub.sql),
-                grammar.prepareBindings(sub.bindings));
+        String sql = grammar.compileInsertUsing(self(), columns, sub.sql);
+        List<Object> bindings = grammar.prepareBindings(sub.bindings);
+        if (isWatched()) {
+            return RowCapture.insert(self(), false, (writes, target, key) ->
+                    writes.insertUsing(target, columns, sub.sql, bindings, false, key)).count();
+        }
+        int count = connection.affectingStatement(sql, bindings);
         reportChanged(count, TableChangeKind.INSERTED);
         return count;
     }
@@ -172,9 +174,13 @@ abstract class WriteQueries extends AggregateQueries {
         Objects.requireNonNull(columns, "columns");
         requireTable();
         SubQuery sub = SubQuery.of(query);
-        int count = connection.affectingStatement(
-                grammar.compileInsertOrIgnoreUsing(self(), columns, sub.sql),
-                grammar.prepareBindings(sub.bindings));
+        String sql = grammar.compileInsertOrIgnoreUsing(self(), columns, sub.sql);
+        List<Object> bindings = grammar.prepareBindings(sub.bindings);
+        if (isWatched()) {
+            return RowCapture.insert(self(), false, (writes, target, key) ->
+                    writes.insertUsing(target, columns, sub.sql, bindings, true, key)).count();
+        }
+        int count = connection.affectingStatement(sql, bindings);
         reportChanged(count, TableChangeKind.INSERTED);
         return count;
     }
@@ -240,7 +246,12 @@ abstract class WriteQueries extends AggregateQueries {
         // Compiling first applies the insert rules, so rows with different columns are refused.
         grammar.compileInsert(self(), rows);
         String sql = grammar.compileInsertOrIgnore(self(), rows);
-        int count = connection.affectingStatement(sql, grammar.prepareBindings(rowValues(rows)));
+        List<Object> bindings = grammar.prepareBindings(RowWrites.rowValues(grammar, rows));
+        if (isWatched()) {
+            return RowCapture.insert(self(), false,
+                    (writes, query, key) -> writes.insertOrIgnore(query, rows, key)).count();
+        }
+        int count = connection.affectingStatement(sql, bindings);
         reportChanged(count, TableChangeKind.INSERTED);
         return count;
     }
@@ -346,11 +357,15 @@ abstract class WriteQueries extends AggregateQueries {
         // Compiling first applies the insert rules, so rows with different columns are refused.
         grammar.compileInsert(self(), rows);
         String sql = grammar.compileUpsert(self(), rows, uniqueBy, excluded, values);
-        List<Object> bindings = rowValues(rows);
-        for (Object value : values.values()) {
-            Clauses.addInsertValue(bindings, value);
+        List<Object> bindings = grammar.prepareBindings(RowWrites.upsertValues(grammar, rows, values));
+        if (isWatched()) {
+            List<String> set = new ArrayList<>(excluded);
+            set.addAll(values.keySet());
+            return RowCapture.write(self(), RowChangeKind.AFFECTED, false, set,
+                    RowCapture.upsertGuard(uniqueBy, excluded, values.keySet()),
+                    (writes, query, key) -> writes.upsert(query, rows, uniqueBy, excluded, values, key)).count();
         }
-        int count = connection.affectingStatement(sql, grammar.prepareBindings(bindings));
+        int count = connection.affectingStatement(sql, bindings);
         reportChanged(count, TableChangeKind.INSERTED, TableChangeKind.UPDATED);
         return count;
     }
@@ -437,8 +452,13 @@ abstract class WriteQueries extends AggregateQueries {
             checked.put(entry.getKey(), value instanceof Builder ? frozen((Builder) value) : Clauses.checkValue(value));
         }
         String sql = grammar.compileUpdate(self(), checked);
-        int count = connection.update(sql,
-                grammar.prepareBindings(grammar.prepareBindingsForUpdate(self(), checked)));
+        List<Object> bindings = grammar.prepareBindings(grammar.prepareBindingsForUpdate(self(), checked));
+        if (isWatched()) {
+            List<String> set = new ArrayList<>(checked.keySet());
+            return RowCapture.write(self(), RowChangeKind.UPDATED, false, set, set,
+                    (writes, query, key) -> writes.update(query, checked, key)).count();
+        }
+        int count = connection.update(sql, bindings);
         reportChanged(count, TableChangeKind.UPDATED);
         return count;
     }
@@ -602,8 +622,13 @@ abstract class WriteQueries extends AggregateQueries {
      */
     public final int delete() {
         requireTable();
-        int count = connection.delete(grammar.compileDelete(self()),
-                grammar.prepareBindings(grammar.prepareBindingsForDelete(self())));
+        String sql = grammar.compileDelete(self());
+        List<Object> bindings = grammar.prepareBindings(grammar.prepareBindingsForDelete(self()));
+        if (isWatched()) {
+            return RowCapture.write(self(), RowChangeKind.DELETED, false, Collections.<String>emptyList(),
+                    Collections.<String>emptyList(), (writes, query, key) -> writes.delete(query, key)).count();
+        }
+        int count = connection.delete(sql, bindings);
         reportChanged(count, TableChangeKind.DELETED);
         return count;
     }
@@ -627,7 +652,9 @@ abstract class WriteQueries extends AggregateQueries {
 
     /**
      * Empties the table. When the grammar needs several statements, they run in one transaction,
-     * unless the connection is already inside one.
+     * unless the connection is already inside one. When a row hook watches the table, the
+     * statements and the hooks always run in one transaction or savepoint, and the hooks are told
+     * that rows were deleted but not which.
      *
      * @throws DiwanDatabaseException if the query reads no table, as after {@link Builder#fromSub}
      * @throws org.aristonis.diwan.database.exception.QueryException if the database refuses a statement;
@@ -635,11 +662,20 @@ abstract class WriteQueries extends AggregateQueries {
      */
     public final void truncate() {
         requireTable();
+        if (isWatched()) {
+            List<String> tables = Collections.singletonList(from);
+            RowCapture.truncate(connection, grammar, tables, tables,
+                    target -> grammar.compileTruncate(self(), target));
+            return;
+        }
         Map<String, List<Object>> statements = grammar.compileTruncate(self(), connection.writeSide());
         grammar.runTruncate(connection.writeSide(), Collections.singletonList(from), statements);
         TableChanges.report(connection, from, TableChangeKind.DELETED);
     }
 
+    private boolean isWatched() {
+        return RowChanges.isWatched(connection, from);
+    }
 
     private void reportChanged(int count, TableChangeKind... kinds) {
         if (count > 0) {

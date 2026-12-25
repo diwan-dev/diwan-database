@@ -12,7 +12,7 @@ Skills:
 
 | Skill | Use it when |
 |---|---|
-| `diwan-usage` | Setting up a connection, running SQL, using transactions. |
+| `diwan-usage` | Setting up a connection, running SQL, using transactions, reacting to data changes. |
 | `diwan-query-builder` | Reading or writing rows with `table(...)`. |
 | `diwan-migrations` | Writing or running a migration, changing the schema. |
 | `diwan-models-relations` | Defining models, relations, eager loading, comparing models or writing models to JSON. |

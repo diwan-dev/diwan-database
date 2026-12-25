@@ -19,7 +19,8 @@ import org.aristonis.diwan.database.query.Processor;
  * insert and then {@code select last_insert_rowid()} on the same physical connection, which
  * returns the row's {@code rowid}: the key only when the key column is an {@code integer primary
  * key}, such as Diwan's {@code id()}. On that path a table keyed by text or a {@code without
- * rowid} table gets a wrong or stale number back, so such a table needs SQLite 3.35.
+ * rowid} table gets a wrong or stale number back, so such a table needs SQLite 3.35. The query
+ * events of the two statements are sent after the second, so no listener inserts in between.
  *
  * <p>Instances are immutable and safe to share between threads.
  */
@@ -71,10 +72,11 @@ public class SQLiteProcessor extends Processor {
         }
         // last_insert_rowid() belongs to the physical connection, so the insert and the read must
         // share one: a pooled connection could otherwise read another session's rowid.
-        return connection.session(session -> {
+        // A listener that inserts between the two would change the rowid read.
+        return connection.session(session -> connection.events().holdQueryEvents(() -> {
             session.insert(sql, values);
             return session.scalar("select last_insert_rowid()").map(this::toId).orElse(null);
-        });
+        }));
     }
 
     /**

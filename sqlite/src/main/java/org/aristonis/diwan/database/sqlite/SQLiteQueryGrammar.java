@@ -2,7 +2,7 @@
 // desc: Compiles query builder statements into SQLite SQL, including upserts, locks and
 //   truncation.
 // outline: eagerKeyChunkSize, inlineKeyChunkSize, unsupportedOperators, compileUpsert, onConflict,
-//   compileUpdate, compileDelete, compileTruncate, prepareBindings
+//   compileUpdate, compileDelete, compileTruncate, prepareBindings, rowWrites
 // --- about end ---
 package org.aristonis.diwan.database.sqlite;
 
@@ -26,6 +26,7 @@ import org.aristonis.diwan.database.query.Builder;
 import org.aristonis.diwan.database.query.LockWait;
 import org.aristonis.diwan.database.query.QueryGrammar;
 import org.aristonis.diwan.database.query.RowLock;
+import org.aristonis.diwan.database.query.RowWrites;
 import org.aristonis.diwan.database.query.SearchOptions;
 import org.aristonis.diwan.database.query.SearchWhere;
 import org.aristonis.diwan.database.query.Where;
@@ -754,5 +755,15 @@ public class SQLiteQueryGrammar extends QueryGrammar {
             prepared.add(binding instanceof Instant ? (Object) Instants.toMicros((Instant) binding) : binding);
         }
         return Collections.unmodifiableList(prepared);
+    }
+
+    /**
+     * {@inheritDoc}
+     *
+     * @implNote The writes read each key with a select, so they need no {@code returning}.
+     */
+    @Override
+    protected RowWrites rowWrites() {
+        return new SQLiteRowWrites(this::compileWheres, this::compileUpdateColumns, this::writesFullSelect);
     }
 }

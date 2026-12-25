@@ -237,6 +237,8 @@ String one = users.get(0).toJson();                   // the codec from jsonCode
   (`InvalidCastException` names the column). For longer exact values use a text column with
   `Casts.decimalText(p, s)` (same strict rules, no 15-digit limit). PostgreSQL is unchanged.
 - Model `upsert` and `insertOrIgnore` skip events and casts. `upsert` needs SQLite 3.24.
+- With a row hook (`onRowsChanged`), a watched pivot table needs a primary key or a not-null unique
+  index too, and `saveQuietly` still calls the hook (see `diwan-usage`).
 - `query().fillAndInsert(rows)` inserts many rows in one statement with casts and timestamps, but skips the fillable guard and events.
 - `toJson()`, `toPrettyJson()` and the codec forms throw a `DiwanContractsJsonEncodingException` case when a value cannot be written (`JSON_UNSUPPORTED_TYPE`, `JSON_NOT_FINITE`, `JSON_KEY_NOT_STRING`, `JSON_TOO_DEEP`, `JSON_INVALID_TEXT`). Catch the base class to handle all five.
 - `JsonException` is for reading JSON text only. A write never throws it.

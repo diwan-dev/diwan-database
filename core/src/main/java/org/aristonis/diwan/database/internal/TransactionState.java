@@ -310,7 +310,9 @@ public final class TransactionState {
             runners.add(callbacks.drainCommitted());
         }
         runners.add(callbacks.drainRolledBack());
-        return combine(failure, runAll(runners));
+        // Callbacks run after the transaction, so a switch around the commit does not cover them.
+        ConnectionEvents events = connection.settings().events();
+        return combine(failure, events.withRowChangesOn(() -> runAll(runners)));
     }
 
     /**
@@ -326,7 +328,10 @@ public final class TransactionState {
         Throwable failure = isCommitted ? null : connection.state().callbacks().undoLevel(1);
         try {
             if (isCommitted) {
-                connection.fire(TransactionPhase.COMMITTED, 1);
+                connection.settings().events().withRowChangesOn(() -> {
+                    connection.fire(TransactionPhase.COMMITTED, 1);
+                    return null;
+                });
             } else if (connection.state().isRolledBack()) {
                 connection.fire(TransactionPhase.ROLLED_BACK, 1);
             }

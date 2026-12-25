@@ -208,7 +208,8 @@ class TransactionSettingsRefusalTest {
                 "beginJoinedTransaction", "beginTransaction", "builder", "canDeferUntilCommit", "cursor",
                 "delete", "events", "exactDecimalDigits", "getDriverInfo", "getName", "getTablePrefix",
                 "getTimeZone", "insert", "keepForRollback", "pretend", "scalar", "select", "selectOne", "session",
-                "statement", "stickyWrites", "transaction", "transactionLevel", "unprepared", "update", "withStatementLockWait", "writeSide");
+                "statement", "stickyWrites", "tablesChanged", "transaction", "transactionLevel", "unprepared", "update",
+                "withStatementLockWait", "writeSide");
 
         List<String> actual = new ArrayList<>(new TreeSet<>(Arrays.stream(Connection.class.getMethods())
                 .map(Method::getName).toList()));

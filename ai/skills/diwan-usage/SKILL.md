@@ -1,6 +1,6 @@
 ---
 name: diwan-usage
-description: Sets up Diwan Database in a Java or Android project, configures it and runs SQL and transactions. Use when adding the dependency, configuring with DatabaseConfig.from, DatabaseConfigFile and env names such as DB_CONNECTION, DB_URL or DB_FOREIGN_KEYS, writing a custom Connector, choosing SQLite or PostgreSQL, wrapping work in a transaction, or porting an existing JDBC or SQL layer to Diwan.
+description: Sets up Diwan Database in a Java or Android project, configures it and runs SQL and transactions. Use when adding the dependency, configuring with DatabaseConfig.from, DatabaseConfigFile and env names such as DB_CONNECTION, DB_URL or DB_FOREIGN_KEYS, writing a custom Connector, choosing SQLite or PostgreSQL, wrapping work in a transaction, keeping a change log or outbox with onRowsChanged, refreshing a screen with onTablesChanged, reporting raw SQL with tx.tablesChanged, or porting an existing JDBC or SQL layer to Diwan.
 ---
 
 # Diwan usage
@@ -179,6 +179,88 @@ val live = db.events().onTablesChanged(listOf("orders")) { reload() }
 
 The handler runs on the committing thread inside the write call: only signal there, and re-run the query elsewhere. For a Kotlin `Flow`, see the Kotlin coroutines and Flow page.
 
+## Row changes
+
+Pick the listener by the job:
+
+- Change log or outbox that must be saved with the data: `onRowsChanged`. The hook runs inside the
+  transaction of the write.
+- Refresh a screen or cache: `onTablesChanged`, which fires after the commit.
+
+Steps for a change log:
+
+1. Give every watched table a not-null primary key or, without one, a not-null unique index.
+2. Register the hook with `onRowsChangedExcept`, naming the log table so it is not watched.
+3. Write with the `tx` the hook gets, never the root connection. Do database work only: a retried
+   transaction runs the hook again.
+4. Handle `isEveryRowKnown()` false (truncate, raw SQL): `keys()` is then empty.
+
+`DatabaseManager.builder()` has the same two methods, for every connection the manager builds.
+
+```java
+static String keyText(Map<String, Object> key) {
+    StringJoiner text = new StringJoiner("|");
+    for (Object value : key.values()) {
+        if (value instanceof byte[] bytes) {
+            StringBuilder hex = new StringBuilder();
+            for (byte b : bytes) {
+                hex.append(String.format("%02x", b));
+            }
+            text.add(hex);
+        } else {
+            text.add(String.valueOf(value));
+        }
+    }
+    return text.toString();
+}
+
+db.events().onRowsChangedExcept(List.of("change_log"), (tx, change) -> {
+    List<String> keys = change.isEveryRowKnown()
+            ? change.keys().stream().map(key -> keyText(key)).collect(Collectors.toList())
+            : List.of("*");
+    for (String key : keys) {
+        query.on(tx).table("change_log").insert(
+                Map.of("table_name", change.table(), "kind", change.kind().name(), "row_key", key));
+    }
+});
+```
+
+Kotlin:
+
+```kotlin
+fun keyText(key: Map<String, Any?>): String = key.values.joinToString("|") { value ->
+    if (value is ByteArray) value.joinToString("") { "%02x".format(it) } else value.toString()
+}
+
+db.events().onRowsChangedExcept(listOf("change_log")) { tx, change ->
+    val keys = if (change.isEveryRowKnown) change.keys().map { keyText(it) } else listOf("*")
+    for (key in keys) {
+        query.on(tx).table("change_log").insert(
+            mapOf("table_name" to change.table(), "kind" to change.kind().name, "row_key" to key))
+    }
+}
+```
+
+- Bulk import that needs no log: `db.events().withoutRowChanges(() -> importAll())`. It covers the
+  current thread only, not `afterCommit` callbacks or `onTablesChanged` handlers. In Kotlin name the
+  type when the block returns a value: `withoutRowChanges<Int> { ... }`.
+- Raw SQL is not seen. Report it in the same transaction:
+
+  ```java
+  db.transaction(tx -> {
+      tx.update("update orders set total = 0 where id = ?", 7);
+      tx.tablesChanged("orders", TableChangeKind.UPDATED);
+      return null;
+  });
+  ```
+
+- Do not set a key column in a write to a watched table. Name the `upsert` update columns without
+  the key: `upsert(rows, List.of("email"), List.of("name"))`.
+- `saveQuietly` does not switch the hook off.
+
+The limits, such as cascades and triggers, and the errors are in the docs: Connections and
+transactions, section "Row changes".
+
 ## Pitfalls
 
 - Inside a transaction, pass `tx` down; never call the root connection there. With thread binding on
@@ -217,7 +299,7 @@ The handler runs on the committing thread inside the write call: only signal the
   val table = e.error().table().orElse("unknown")
   ```
 - A table-change event fires after the commit and never on rollback. Inside `transaction()` it is one event with every changed table.
-- Raw SQL (`statement`, raw `insert`, `update`, `delete`) and database-side cascades (`on delete cascade`, triggers) are not reported. Only the table the builder names is.
+- Raw SQL (`statement`, raw `insert`, `update`, `delete`) is reported only through `tx.tablesChanged(...)`. Database-side cascades (`on delete cascade`, triggers) are not reported.
 - A handler that throws raises `ListenerFailedException` after every handler ran. Outside a transaction the write call throws it, and the data stays written.
 
 ## Testing

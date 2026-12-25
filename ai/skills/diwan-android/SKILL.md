@@ -77,5 +77,6 @@ val db = manager.query()
 - Foreign keys are off on Android until you enable them.
 - For a live screen, register `onTablesChanged` and re-run the query off the main thread. A transaction your code opened on the driver (`beginTransaction()`) fires the event right after the write, not at its commit.
 - In Kotlin, copy the helpers from the Kotlin coroutines and Flow page: `observe(tables) { query }` gives a `Flow` that re-runs the query, and `transactionIO { }` keeps a transaction on one IO thread. The table listener only signals; never query inside it.
+- For a change log or outbox saved with the data, use `onRowsChanged`, not `onTablesChanged` (see `diwan-usage`).
 
 Docs: Android and Kotlin coroutines and Flow on https://aristonis.org/open-source/diwan-database/docs/main/home

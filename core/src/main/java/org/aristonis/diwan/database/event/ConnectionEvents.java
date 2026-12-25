@@ -1,7 +1,8 @@
 // --- about start ---
-// desc: Keeps the listeners, query log and slow-query handlers of one connection family.
+// desc: Keeps the listeners, row hooks, query log and slow-query handlers of a connection family.
 // outline: addListener, listen, enableQueryLog, getQueryLog, whenQueryTakesLongerThan, executed,
-//   failed, transaction, onTablesChanged, tablesChanged
+//   failed, transaction, onTablesChanged, tablesChanged, onRowsChanged, onRowsChangedExcept,
+//   withoutRowChanges, fireRowsChanged, withRowChangesOn, carryingRowHookMark, holdQueryEvents
 // --- about end ---
 package org.aristonis.diwan.database.event;
 
@@ -27,9 +28,11 @@ import java.util.concurrent.atomic.AtomicReference;
 import java.util.concurrent.atomic.LongAdder;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
+import java.util.function.Supplier;
 
 /**
- * Registers listeners, keeps the query log and runs the slow-query handlers of one connection family.
+ * Registers listeners and row hooks, keeps the query log and runs the slow-query handlers of one
+ * connection family.
  *
  * <p>A root connection and every session, transaction and scope derived from it share one
  * instance, returned by {@link Connection#events()}. Registration is safe from any thread, even
@@ -52,7 +55,7 @@ public final class ConnectionEvents {
     private static final String LISTENER_FAILED =
             "A connection listener failed after the statement had already succeeded";
 
-    /** Serializes registration and log switches, so {@link #active} is always recomputed from a stable view. */
+    /** Serializes registration and log switches, so {@code isActive} is always recomputed from a stable view. */
     private final Object stateLock = new Object();
     private final AtomicReference<List<ConnectionListener>> listeners =
             new AtomicReference<List<ConnectionListener>>(Collections.<ConnectionListener>emptyList());
@@ -63,6 +66,8 @@ public final class ConnectionEvents {
     private final QueryLog queryLog;
     private final LongAdder totalNanos = new LongAdder();
     private final ThreadLocal<int[]> dispatchDepth = new ThreadLocal<int[]>();
+    private final RowHooks rowHooks = new RowHooks();
+    private final HeldQueryEvents heldEvents = new HeldQueryEvents();
     private volatile boolean isLogging;
     private volatile boolean isActive;
 
@@ -175,6 +180,168 @@ public final class ConnectionEvents {
                 consumer.accept(event);
             }
         });
+    }
+
+    /**
+     * Adds a row hook for every table.
+     *
+     * @param listener the hook, never {@code null}
+     * @return a handle that removes it, never {@code null}
+     * @throws NullPointerException if {@code listener} is {@code null}
+     */
+    public Registration onRowsChanged(RowChangeListener listener) {
+        return register(rowHooks.registered, new RowHooks.Hook(Collections.<String>emptyList(), listener));
+    }
+
+    /**
+     * Adds a row hook for every table but the listed ones.
+     *
+     * <p>The list is the opposite of the one in {@link #onTablesChanged(Collection, Consumer)}: it
+     * names the tables to skip. A name is compared, ignoring case, with the whole table text of
+     * the write without its alias, so {@code public.orders} is skipped by {@code public.orders}
+     * only, not by {@code orders}.
+     *
+     * @param skippedTables the tables to skip, copied, never {@code null}; may be empty
+     * @param listener the hook, never {@code null}
+     * @return a handle that removes it, never {@code null}
+     * @throws NullPointerException if an argument or a name is {@code null}
+     * @throws DiwanDatabaseException with code {@code INVALID_TABLE_NAME} if a name is blank
+     */
+    public Registration onRowsChangedExcept(Collection<String> skippedTables, RowChangeListener listener) {
+        return register(rowHooks.registered, new RowHooks.Hook(skippedTables, listener));
+    }
+
+    /**
+     * Returns the registration of a row hook for a builder to apply to each family it builds. The
+     * arguments are checked and copied now.
+     *
+     * @param skippedTables the tables to skip, never {@code null}
+     * @param listener the hook, never {@code null}
+     * @return the registration, never {@code null}
+     * @throws NullPointerException if an argument or a name is {@code null}
+     * @throws DiwanDatabaseException with code {@code INVALID_TABLE_NAME} if a name is blank
+     */
+    @Internal
+    public static Consumer<ConnectionEvents> rowHookRegistration(
+            Collection<String> skippedTables, RowChangeListener listener) {
+        RowHooks.Hook hook = new RowHooks.Hook(skippedTables, listener);
+        return events -> events.register(events.rowHooks.registered, hook);
+    }
+
+    /**
+     * Runs work whose writes call no row hook of this family. Table-change listeners still hear of
+     * them. It applies to the current thread only, and calls nest.
+     *
+     * <p>It does not cover after-commit and after-rollback callbacks, listeners of a committed
+     * transaction or table-change listeners: their writes reach the hooks, also when they run
+     * inside the work.
+     *
+     * @param <T> the type of the result
+     * @param work the work to run, never {@code null}
+     * @return the result of the work, may be {@code null}
+     * @throws NullPointerException if {@code work} is {@code null}
+     * @throws RuntimeException any failure of the work
+     */
+    public <T> T withoutRowChanges(Supplier<T> work) {
+        Objects.requireNonNull(work, "work");
+        return rowHooks.switchedOff(work);
+    }
+
+    /**
+     * Runs work as {@link #withoutRowChanges(Supplier)} does, without a result.
+     *
+     * @param work the work to run, never {@code null}
+     * @throws NullPointerException if {@code work} is {@code null}
+     * @throws RuntimeException any failure of the work
+     */
+    public void withoutRowChanges(Runnable work) {
+        Objects.requireNonNull(work, "work");
+        withoutRowChanges(() -> {
+            work.run();
+            return null;
+        });
+    }
+
+    /**
+     * Tells whether any row hook is registered.
+     *
+     * @return {@code true} if a row hook is registered
+     */
+    @Internal
+    public boolean hasRowHooks() {
+        return !rowHooks.registered.get().isEmpty();
+    }
+
+    /**
+     * Tells whether a write to a table by the calling thread has a row hook to call.
+     *
+     * @param table the table without alias, never {@code null}
+     * @return {@code true} if a hook does not skip the table, hooks are not switched off and no
+     *     row hook is running on the thread
+     */
+    @Internal
+    public boolean watchesRows(String table) {
+        return rowHooks.watches(table);
+    }
+
+    /**
+     * Runs, in registration order, the row hooks that watch the changed table. The first failure is
+     * thrown as it is and the later hooks do not run. Does nothing while hooks are switched off or
+     * a row hook is running on the thread.
+     *
+     * @param tx the connection of the transaction of the write, never {@code null}
+     * @param change the changed rows, never {@code null}
+     * @throws RuntimeException the failure of a hook
+     */
+    @Internal
+    public void fireRowsChanged(Connection tx, RowsChanged change) {
+        rowHooks.fire(tx, change);
+    }
+
+    /**
+     * Runs work with the switch of {@link #withoutRowChanges(Supplier)} lifted on this thread, and
+     * puts it back afterwards, also when the work fails. A running row hook stays in force.
+     *
+     * @param <T> the type of the result
+     * @param work the work to run, never {@code null}
+     * @return the result of the work, may be {@code null}
+     * @throws RuntimeException any failure of the work
+     */
+    @Internal
+    public <T> T withRowChangesOn(Supplier<T> work) {
+        return rowHooks.switchedOn(work);
+    }
+
+    /**
+     * Returns a callback to keep for later. One registered while a row hook runs on this thread
+     * counts as part of the hook when it runs, so its writes call no row hook.
+     *
+     * @param callback the callback, never {@code null}
+     * @return the callback to run, never {@code null}
+     */
+    @Internal
+    public Runnable carryingRowHookMark(Runnable callback) {
+        return rowHooks.carrying(callback);
+    }
+
+    /**
+     * Runs work and keeps back the events of the statements that succeed inside it, on this thread.
+     * The log, the listeners and the slow-query handlers get them after the work, in order, also
+     * when the work fails. Failed-statement events are not kept back, so one can arrive before
+     * the events of earlier statements. Calls nest, and the outermost one sends.
+     *
+     * @param <T> the type of the result
+     * @param work the work to run, never {@code null}
+     * @return the result of the work, may be {@code null}
+     * @throws NullPointerException if {@code work} is {@code null}
+     * @throws ListenerFailedException if a listener fails and the work did not; when the work
+     *     fails too, this failure is suppressed on it
+     * @throws RuntimeException any failure of the work
+     */
+    @Internal
+    public <T> T holdQueryEvents(Supplier<T> work) {
+        Objects.requireNonNull(work, "work");
+        return heldEvents.hold(work, this::deliver);
     }
 
     /** Starts recording statements in the query log; entries already recorded are kept. */
@@ -313,17 +480,23 @@ public final class ConnectionEvents {
      * <p>Every listener and handler runs. If any failed, the first failure is thrown after all ran,
      * wrapped in a {@link ListenerFailedException}, with the others suppressed onto it. An
      * {@link Error} from a listener does not skip the others; the first failure being an
-     * {@code Error}, it is thrown as it is, with the others suppressed onto it.
+     * {@code Error}, it is thrown as it is, with the others suppressed onto it. Inside
+     * {@link #holdQueryEvents(Supplier)} the event is kept and sent after the work.
      *
      * @param source the connection the statement ran on, never {@code null}
      * @param event the finished statement, never {@code null}
      */
     @Internal
     public void executed(Connection source, QueryExecuted event) {
-        if (!isActive || isDispatching()) {
+        if (!isActive || isDispatching() || heldEvents.keep(source, event)) {
             return;
         }
-        Throwable failure = null;
+        throwIfFailed(deliver(source, event, null));
+    }
+
+    // Logs one statement and tells the listeners and handlers; returns the failures so far.
+    private Throwable deliver(Connection source, QueryExecuted event, Throwable earlier) {
+        Throwable failure = earlier;
         enterDispatch();
         try {
             if (isLogging) {
@@ -337,10 +510,14 @@ public final class ConnectionEvents {
                     failure = TransactionState.combine(failure, e);
                 }
             }
-            failure = runSlowHandlers(source, event, failure);
+            return runSlowHandlers(source, event, failure);
         } finally {
             exitDispatch();
         }
+    }
+
+    // Throws what deliver collected, as the caller of the statement sees it.
+    static void throwIfFailed(Throwable failure) {
         if (failure instanceof Error) {
             throw (Error) failure;
         }
@@ -416,8 +593,9 @@ public final class ConnectionEvents {
     /**
      * Tells the listeners which tables a committed unit of work changed.
      *
-     * <p>Every listener runs. If any failed, the first failure is thrown after all ran, wrapped in
-     * a {@link ListenerFailedException}, with the others suppressed onto it.
+     * <p>Every listener runs, with the switch of {@link #withoutRowChanges(Supplier)} lifted. If any
+     * failed, the first failure is thrown after all ran, wrapped in a
+     * {@link ListenerFailedException}, with the others suppressed onto it.
      *
      * @param event the changed tables, never {@code null}
      */
@@ -427,6 +605,14 @@ public final class ConnectionEvents {
         if (snapshot.isEmpty() || isDispatching()) {
             return;
         }
+        // A listener hears of a finished write, so no switch around that write covers its own.
+        RuntimeException failure = withRowChangesOn(() -> notifyTables(snapshot, event));
+        if (failure != null) {
+            throw new ListenerFailedException(LISTENER_FAILED, failure);
+        }
+    }
+
+    private RuntimeException notifyTables(List<ConnectionListener> snapshot, TablesChanged event) {
         RuntimeException failure = null;
         enterDispatch();
         try {
@@ -440,9 +626,7 @@ public final class ConnectionEvents {
         } finally {
             exitDispatch();
         }
-        if (failure != null) {
-            throw new ListenerFailedException(LISTENER_FAILED, failure);
-        }
+        return failure;
     }
 
     private Throwable runSlowHandlers(Connection source, QueryExecuted event, Throwable failure) {
@@ -500,19 +684,11 @@ public final class ConnectionEvents {
     }
 
     private void enterDispatch() {
-        int[] depth = dispatchDepth.get();
-        if (depth == null) {
-            depth = new int[1];
-            dispatchDepth.set(depth);
-        }
-        depth[0]++;
+        RowHooks.enter(dispatchDepth);
     }
 
     private void exitDispatch() {
-        int[] depth = dispatchDepth.get();
-        if (depth != null && --depth[0] <= 0) {
-            dispatchDepth.remove();
-        }
+        RowHooks.exit(dispatchDepth);
     }
 
     private <T> Registration register(AtomicReference<List<T>> reference, T item) {

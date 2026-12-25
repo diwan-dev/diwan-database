@@ -1,13 +1,14 @@
 // --- about start ---
 // desc: Sends SQL to one database and manages transactions on it.
 // outline: builder, statement, affectingStatement, insert, select, transaction, beginTransaction,
-//   pretend
+//   pretend, tablesChanged
 // --- about end ---
 package org.aristonis.diwan.database;
 
 import org.aristonis.diwan.database.exception.internal.ConnectionErrors;
 import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.aristonis.diwan.database.event.ConnectionEvents;
+import org.aristonis.diwan.database.event.TableChangeKind;
 import org.aristonis.diwan.database.exception.MultipleColumnsSelectedException;
 import org.aristonis.diwan.database.exception.QueryException;
 import java.time.ZoneId;
@@ -29,6 +30,8 @@ import org.aristonis.diwan.database.query.QueryCursor;
  * {@link Float}, {@link Double}, {@link java.math.BigDecimal}, {@link java.math.BigInteger},
  * {@link String}, {@code byte[]}, {@link java.time.LocalDate}, {@link java.time.LocalTime},
  * {@link java.time.LocalDateTime}, {@link java.time.OffsetDateTime}, {@link java.time.OffsetTime} and {@link java.time.Instant}.
+ * In the varargs form a lone {@code String[]} or {@code Integer[]} spreads into separate bindings,
+ * one per element, because Java treats it as the varargs array itself.
  *
  * <p>A connection obtained from {@link #builder()} holds no session between calls and is safe to
  * share between threads, except that a thread inside a root {@code transaction(...)} is bound to
@@ -54,9 +57,7 @@ public interface Connection {
      * Runs any statement.
      *
      * @param sql the statement to run, never {@code null}
-     * @param bindings the positional binding values, elements may be {@code null}; a lone
-     *     {@code String[]} or {@code Integer[]} spreads into separate bindings, one per element,
-     *     because Java treats it as the varargs array itself
+     * @param bindings the positional binding values, elements may be {@code null}
      * @return {@code true} if the statement produced a result set
      * @throws NullPointerException if {@code sql} is {@code null}
      * @throws DiwanDatabaseException with code {@code NULL_BINDINGS} if {@code bindings} is a {@code null}
@@ -69,8 +70,7 @@ public interface Connection {
      * Runs any statement.
      *
      * @param sql the statement to run, never {@code null}
-     * @param bindings the positional binding values, never {@code null}, elements may be {@code
-     *     null}; the list is copied
+     * @param bindings the binding values, never {@code null}, elements may be {@code null}; copied
      * @return {@code true} if the statement produced a result set
      * @throws NullPointerException if {@code sql} is {@code null}
      * @throws DiwanDatabaseException with code {@code NULL_BINDINGS} if {@code bindings} is {@code null}, or
@@ -83,9 +83,7 @@ public interface Connection {
      * Runs a statement and returns the number of rows it affected.
      *
      * @param sql the statement to run, never {@code null}
-     * @param bindings the positional binding values, elements may be {@code null}; a lone
-     *     {@code String[]} or {@code Integer[]} spreads into separate bindings, one per element,
-     *     because Java treats it as the varargs array itself
+     * @param bindings the positional binding values, elements may be {@code null}
      * @return the number of affected rows
      * @throws NullPointerException if {@code sql} is {@code null}
      * @throws DiwanDatabaseException with code {@code NULL_BINDINGS} if {@code bindings} is a {@code null}
@@ -98,8 +96,7 @@ public interface Connection {
      * Runs a statement and returns the number of rows it affected.
      *
      * @param sql the statement to run, never {@code null}
-     * @param bindings the positional binding values, never {@code null}, elements may be {@code
-     *     null}; the list is copied
+     * @param bindings the binding values, never {@code null}, elements may be {@code null}; copied
      * @return the number of affected rows
      * @throws NullPointerException if {@code sql} is {@code null}
      * @throws DiwanDatabaseException with code {@code NULL_BINDINGS} if {@code bindings} is {@code null}, or
@@ -112,9 +109,7 @@ public interface Connection {
      * Runs an insert statement.
      *
      * @param sql the statement to run, never {@code null}
-     * @param bindings the positional binding values, elements may be {@code null}; a lone
-     *     {@code String[]} or {@code Integer[]} spreads into separate bindings, one per element,
-     *     because Java treats it as the varargs array itself
+     * @param bindings the positional binding values, elements may be {@code null}
      * @return {@code true} once the statement ran
      * @throws NullPointerException if {@code sql} is {@code null}
      * @throws DiwanDatabaseException with code {@code NULL_BINDINGS} if {@code bindings} is a {@code null}
@@ -127,8 +122,7 @@ public interface Connection {
      * Runs an insert statement.
      *
      * @param sql the statement to run, never {@code null}
-     * @param bindings the positional binding values, never {@code null}, elements may be {@code
-     *     null}; the list is copied
+     * @param bindings the binding values, never {@code null}, elements may be {@code null}; copied
      * @return {@code true} once the statement ran
      * @throws NullPointerException if {@code sql} is {@code null}
      * @throws DiwanDatabaseException with code {@code NULL_BINDINGS} if {@code bindings} is {@code null}, or
@@ -141,9 +135,7 @@ public interface Connection {
      * Runs an update statement and returns the number of rows it changed.
      *
      * @param sql the statement to run, never {@code null}
-     * @param bindings the positional binding values, elements may be {@code null}; a lone
-     *     {@code String[]} or {@code Integer[]} spreads into separate bindings, one per element,
-     *     because Java treats it as the varargs array itself
+     * @param bindings the positional binding values, elements may be {@code null}
      * @return the number of affected rows
      * @throws NullPointerException if {@code sql} is {@code null}
      * @throws DiwanDatabaseException with code {@code NULL_BINDINGS} if {@code bindings} is a {@code null}
@@ -156,8 +148,7 @@ public interface Connection {
      * Runs an update statement and returns the number of rows it changed.
      *
      * @param sql the statement to run, never {@code null}
-     * @param bindings the positional binding values, never {@code null}, elements may be {@code
-     *     null}; the list is copied
+     * @param bindings the binding values, never {@code null}, elements may be {@code null}; copied
      * @return the number of affected rows
      * @throws NullPointerException if {@code sql} is {@code null}
      * @throws DiwanDatabaseException with code {@code NULL_BINDINGS} if {@code bindings} is {@code null}, or
@@ -170,9 +161,7 @@ public interface Connection {
      * Runs a delete statement and returns the number of rows it removed.
      *
      * @param sql the statement to run, never {@code null}
-     * @param bindings the positional binding values, elements may be {@code null}; a lone
-     *     {@code String[]} or {@code Integer[]} spreads into separate bindings, one per element,
-     *     because Java treats it as the varargs array itself
+     * @param bindings the positional binding values, elements may be {@code null}
      * @return the number of affected rows
      * @throws NullPointerException if {@code sql} is {@code null}
      * @throws DiwanDatabaseException with code {@code NULL_BINDINGS} if {@code bindings} is a {@code null}
@@ -185,8 +174,7 @@ public interface Connection {
      * Runs a delete statement and returns the number of rows it removed.
      *
      * @param sql the statement to run, never {@code null}
-     * @param bindings the positional binding values, never {@code null}, elements may be {@code
-     *     null}; the list is copied
+     * @param bindings the binding values, never {@code null}, elements may be {@code null}; copied
      * @return the number of affected rows
      * @throws NullPointerException if {@code sql} is {@code null}
      * @throws DiwanDatabaseException with code {@code NULL_BINDINGS} if {@code bindings} is {@code null}, or
@@ -199,9 +187,7 @@ public interface Connection {
      * Runs a read and returns its rows.
      *
      * @param sql the statement to run, never {@code null}
-     * @param bindings the positional binding values, elements may be {@code null}; a lone
-     *     {@code String[]} or {@code Integer[]} spreads into separate bindings, one per element,
-     *     because Java treats it as the varargs array itself
+     * @param bindings the positional binding values, elements may be {@code null}
      * @return the rows in result order, read-only, each a {@link Row} whose columns are the column
      *     labels in select order, exactly as the database reports them; never {@code null}, possibly
      *     empty
@@ -216,8 +202,7 @@ public interface Connection {
      * Runs a read and returns its rows.
      *
      * @param sql the statement to run, never {@code null}
-     * @param bindings the positional binding values, never {@code null}, elements may be {@code
-     *     null}; the list is copied
+     * @param bindings the binding values, never {@code null}, elements may be {@code null}; copied
      * @return the rows in result order, read-only, each a {@link Row} whose columns are the column
      *     labels in select order, exactly as the database reports them; never {@code null}, possibly
      *     empty
@@ -232,9 +217,7 @@ public interface Connection {
      * Runs a read and returns its first row.
      *
      * @param sql the statement to run, never {@code null}
-     * @param bindings the positional binding values, elements may be {@code null}; a lone
-     *     {@code String[]} or {@code Integer[]} spreads into separate bindings, one per element,
-     *     because Java treats it as the varargs array itself
+     * @param bindings the positional binding values, elements may be {@code null}
      * @return the first row, read-only, with its columns in select order, or an empty optional when
      *     there is no row
      * @throws NullPointerException if {@code sql} is {@code null}
@@ -248,8 +231,7 @@ public interface Connection {
      * Runs a read and returns its first row.
      *
      * @param sql the statement to run, never {@code null}
-     * @param bindings the positional binding values, never {@code null}, elements may be {@code
-     *     null}; the list is copied
+     * @param bindings the binding values, never {@code null}, elements may be {@code null}; copied
      * @return the first row, read-only, with its columns in select order, or an empty optional when
      *     there is no row
      * @throws NullPointerException if {@code sql} is {@code null}
@@ -263,9 +245,7 @@ public interface Connection {
      * Runs a read and returns the single value of its first row.
      *
      * @param sql the statement to run, never {@code null}
-     * @param bindings the positional binding values, elements may be {@code null}; a lone
-     *     {@code String[]} or {@code Integer[]} spreads into separate bindings, one per element,
-     *     because Java treats it as the varargs array itself
+     * @param bindings the positional binding values, elements may be {@code null}
      * @return the value of the only column of the first row, or an empty optional when there is no
      *     row or the value is SQL {@code NULL}
      * @throws NullPointerException if {@code sql} is {@code null}
@@ -280,8 +260,7 @@ public interface Connection {
      * Runs a read and returns the single value of its first row.
      *
      * @param sql the statement to run, never {@code null}
-     * @param bindings the positional binding values, never {@code null}, elements may be {@code
-     *     null}; the list is copied
+     * @param bindings the binding values, never {@code null}, elements may be {@code null}; copied
      * @return the value of the only column of the first row, or an empty optional when there is no
      *     row or the value is SQL {@code NULL}
      * @throws NullPointerException if {@code sql} is {@code null}
@@ -368,8 +347,7 @@ public interface Connection {
      * @implSpec The default throws {@link DiwanDatabaseException}; every connection of this
      *     library overrides it.
      * @param sql the read to run, never {@code null}
-     * @param bindings the positional binding values, never {@code null}, elements may be
-     *     {@code null}; the list is copied
+     * @param bindings the binding values, never {@code null}, elements may be {@code null}; copied
      * @return the open cursor, never {@code null}
      * @throws NullPointerException if {@code sql} is {@code null}
      * @throws DiwanDatabaseException with code {@code NULL_BINDINGS} if {@code bindings} is {@code null}, or
@@ -760,6 +738,27 @@ public interface Connection {
     default <K> void keepForRollback(int level, K owner, Consumer<? super K> restore) {
         Objects.requireNonNull(owner, "owner");
         Objects.requireNonNull(restore, "restore");
+    }
+
+    /**
+     * Reports that raw SQL changed a table, so row hooks and table-change listeners hear of it.
+     *
+     * <p>Call it in the same transaction as the raw SQL, else the app can stop between the two. Row
+     * hooks get no keys and {@code isEveryRowKnown()} false; one distinct kind is passed on, none or
+     * several become {@code AFFECTED}, and with none the table event gets all three. Hooks that
+     * watch the table run in a new transaction or savepoint. In pretend mode nothing happens.
+     *
+     * @implSpec The default always throws; only this library's connections can take the report.
+     * @param table the changed table, never {@code null} or blank; an alias is removed
+     * @param kinds how the rows changed, never {@code null}; none when not known
+     * @throws NullPointerException if {@code table}, {@code kinds} or a kind is {@code null}
+     * @throws DiwanDatabaseException with code {@code INVALID_TABLE_NAME} if {@code table} is blank,
+     *     or {@code UNSUPPORTED_BY_DRIVER} if this connection is not one of the library's own
+     * @throws QueryException if the database refuses the transaction of the hooks
+     * @throws RuntimeException the failure of a row hook, which undoes what the hooks wrote
+     */
+    default void tablesChanged(String table, TableChangeKind... kinds) {
+        throw ConnectionErrors.unsupportedByDriver("tablesChanged needs one of Diwan Database's own connections");
     }
 
     /**

@@ -16,14 +16,17 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import org.aristonis.diwan.contracts.error.ErrorKind;
+import org.aristonis.diwan.database.exception.internal.QueryErrors;
 import org.junit.jupiter.api.Test;
 
 class DiwanDatabaseErrorCodeTest {
 
-    private static final int CODE_COUNT = 135;
+    private static final int CODE_COUNT = 138;
 
     @Test
     void codeIsNamespaceDotName() {
@@ -79,6 +82,42 @@ class DiwanDatabaseErrorCodeTest {
                 Collections.singletonList("table"),
                 new ArrayList<>(DiwanDatabaseErrorCode.FOREIGN_KEYS_OFF_REQUIRED.contextKeys()));
         assertTrue(DiwanDatabaseErrorCode.ROW_VALUE_OUT_OF_RANGE.contextKeys().contains("expectedType"));
+    }
+
+    @Test
+    void rowKeyMissingNamesTheTableAndTheWayOut() {
+        DiwanDatabaseException error = QueryErrors.rowKeyMissing("orders");
+
+        assertEquals(DiwanDatabaseErrorCode.ROW_KEY_MISSING, error.errorCode());
+        assertEquals(ErrorKind.USAGE, error.errorCode().kind());
+        assertEquals(Collections.singletonMap("table", "orders"), error.context());
+        assertTrue(error.getMessage().startsWith("diwan.database.ROW_KEY_MISSING: "), error.getMessage());
+        assertTrue(error.getMessage().contains("[orders]"), error.getMessage());
+        assertTrue(error.getMessage().contains("onRowsChangedExcept"), error.getMessage());
+    }
+
+    @Test
+    void rowKeyChangedNamesTheTableAndTheColumn() {
+        DiwanDatabaseException error = QueryErrors.rowKeyChanged("orders", "id");
+
+        Map<String, Object> context = new LinkedHashMap<>();
+        context.put("table", "orders");
+        context.put("column", "id");
+        assertEquals(DiwanDatabaseErrorCode.ROW_KEY_CHANGED, error.errorCode());
+        assertEquals(context, error.context());
+        assertTrue(error.getMessage().startsWith("diwan.database.ROW_KEY_CHANGED: "), error.getMessage());
+        assertTrue(error.getMessage().contains("[orders]"), error.getMessage());
+        assertTrue(error.getMessage().contains("[id]"), error.getMessage());
+    }
+
+    @Test
+    void rowChangeUnsupportedCarriesTheReason() {
+        DiwanDatabaseException error = QueryErrors.rowChangeUnsupported("no reason");
+
+        assertEquals(DiwanDatabaseErrorCode.ROW_CHANGE_UNSUPPORTED, error.errorCode());
+        assertTrue(error.context().isEmpty());
+        assertTrue(error.getMessage().startsWith("diwan.database.ROW_CHANGE_UNSUPPORTED: "), error.getMessage());
+        assertTrue(error.getMessage().endsWith("no reason"), error.getMessage());
     }
 
     @Test

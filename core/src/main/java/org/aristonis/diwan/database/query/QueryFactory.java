@@ -118,6 +118,9 @@ public final class QueryFactory {
      * refers to an emptied one makes the commit fail and undoes everything, unless {@code cascade}
      * is set: SQLite then empties the referring tables too, as PostgreSQL does.
      *
+     * <p>When a row hook watches one of the tables, everything runs in one transaction or
+     * savepoint, and each watched table's hooks are told that rows were deleted but not which.
+     *
      * @param tables the table names, never {@code null}, none {@code null} or blank, optionally
      *     {@code schema.table}; empty runs nothing
      * @param cascade whether tables that refer to these are emptied too, where the database can
@@ -130,6 +133,12 @@ public final class QueryFactory {
     public void truncate(List<String> tables, boolean cascade) {
         List<String> names = checkedNames(tables, "truncate");
         if (names.isEmpty()) {
+            return;
+        }
+        List<String> watched = RowCapture.watched(connection, names);
+        if (!watched.isEmpty()) {
+            RowCapture.truncate(connection, grammar, names, watched,
+                    target -> grammar.compileTruncateMany(names, cascade, target));
             return;
         }
         Map<String, List<Object>> statements = grammar.compileTruncateMany(names, cascade, connection.writeSide());

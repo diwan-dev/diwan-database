@@ -2,11 +2,12 @@
 // desc: Compiles joins, unions, locks and insert-from-select, and holds the hooks grammars
 //   override.
 // outline: compileJoins, compileUnion, compileLock, compileInsertUsing, compileInsertOrIgnore,
-//   compileUpsert, compileUpdateWithJoins, compileDeleteWithJoins
+//   compileUpsert, compileUpdateWithJoins, compileDeleteWithJoins, rowWrites
 // --- about end ---
 package org.aristonis.diwan.database.query;
 
 import org.aristonis.diwan.database.Connection;
+import org.aristonis.diwan.database.Internal;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -351,5 +352,20 @@ abstract class JoinUnionGrammar extends WhereGrammar {
      */
     protected String compileDeleteWithJoins(Builder query, String table, String where) {
         throw unsupported("Delete with joins");
+    }
+
+    // ---- changed rows ----
+
+    /**
+     * Returns how this database runs a write and reports the keys of the changed rows. A write to
+     * a table that a row hook watches goes through it.
+     *
+     * @return the writes, never {@code null}
+     * @throws DiwanDatabaseException with code {@code ROW_CHANGE_UNSUPPORTED} always, in the base
+     *     grammar
+     */
+    @Internal
+    protected RowWrites rowWrites() {
+        throw QueryErrors.rowChangeUnsupported("this database cannot report changed rows");
     }
 }

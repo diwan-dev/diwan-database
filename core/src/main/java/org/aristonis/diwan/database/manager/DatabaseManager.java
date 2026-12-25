@@ -6,9 +6,12 @@
 package org.aristonis.diwan.database.manager;
 
 import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.Deque;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
@@ -17,11 +20,14 @@ import java.util.TreeSet;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.Consumer;
 import java.util.function.Supplier;
 import javax.sql.DataSource;
 import org.aristonis.diwan.database.Connection;
 import org.aristonis.diwan.database.Internal;
+import org.aristonis.diwan.database.event.ConnectionEvents;
 import org.aristonis.diwan.database.event.ConnectionListener;
+import org.aristonis.diwan.database.event.RowChangeListener;
 import org.aristonis.diwan.database.exception.internal.ConnectionErrors;
 import org.aristonis.diwan.database.exception.DatabaseConfigException;
 import org.aristonis.diwan.database.exception.DiwanDatabaseException;
@@ -65,7 +71,23 @@ public final class DatabaseManager implements AutoCloseable {
         this.connectors = Collections.unmodifiableMap(new LinkedHashMap<>(builder.connectors));
         this.dataSources = Collections.unmodifiableMap(new LinkedHashMap<>(builder.dataSources));
         this.listeners = builder.listeners.copy();
+        attachRowHooks(listeners, new ArrayList<>(builder.rowHooks));
         this.defaultName = config.defaultConnection();
+    }
+
+    // First among the manager listeners, so a write made by one of them already reaches the hooks.
+    private static void attachRowHooks(ManagerListeners listeners, List<Consumer<ConnectionEvents>> hooks) {
+        if (hooks.isEmpty()) {
+            return;
+        }
+        listeners.manager().add(0, new ManagerListener() {
+            @Override
+            public void connectionEstablished(ConnectionEstablished event) {
+                for (Consumer<ConnectionEvents> hook : hooks) {
+                    hook.accept(event.connection().events());
+                }
+            }
+        });
     }
 
     /**
@@ -503,6 +525,7 @@ public final class DatabaseManager implements AutoCloseable {
         private final Map<String, Connector> connectors = new LinkedHashMap<>();
         private final Map<String, Supplier<? extends DataSource>> dataSources = new LinkedHashMap<>();
         private final ManagerListeners listeners = new ManagerListeners();
+        private final List<Consumer<ConnectionEvents>> rowHooks = new ArrayList<>();
         private DatabaseConfig config;
 
         private Builder() {
@@ -575,6 +598,34 @@ public final class DatabaseManager implements AutoCloseable {
          */
         public Builder listener(ConnectionListener listener) {
             listeners.addConnection(listener);
+            return this;
+        }
+
+        /**
+         * Adds a row hook to every connection the manager builds or rebuilds, before it is published.
+         *
+         * @param listener the hook, never {@code null}
+         * @return this builder
+         * @throws NullPointerException if {@code listener} is {@code null}
+         * @see ConnectionEvents#onRowsChanged(RowChangeListener)
+         */
+        public Builder onRowsChanged(RowChangeListener listener) {
+            return onRowsChangedExcept(Collections.<String>emptyList(), listener);
+        }
+
+        /**
+         * Adds a row hook as {@link #onRowsChanged(RowChangeListener)} does, for every table but
+         * the listed ones.
+         *
+         * @param skippedTables the tables to skip, copied, never {@code null}; may be empty
+         * @param listener the hook, never {@code null}
+         * @return this builder
+         * @throws NullPointerException if an argument or a name is {@code null}
+         * @throws DiwanDatabaseException with code {@code INVALID_TABLE_NAME} if a name is blank
+         * @see ConnectionEvents#onRowsChangedExcept(Collection, RowChangeListener)
+         */
+        public Builder onRowsChangedExcept(Collection<String> skippedTables, RowChangeListener listener) {
+            rowHooks.add(ConnectionEvents.rowHookRegistration(skippedTables, listener));
             return this;
         }
 

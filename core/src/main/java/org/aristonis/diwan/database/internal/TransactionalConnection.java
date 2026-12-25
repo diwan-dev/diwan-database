@@ -156,11 +156,14 @@ class TransactionalConnection extends AbstractConnection {
         if (state.isExternal()) {
             throw ConnectionErrors.afterCommitInExternalTransaction(EXTERNAL_MESSAGE);
         }
-        state.callbacks().onCommit(cursorLevel(), callback);
+        state.callbacks().onCommit(cursorLevel(),
+                settings().events().carryingRowHookMark(callback));
     }
 
     @Override
     void recordTableChanges(Map<String, Set<TableChangeKind>> changes) {
+        // A report on an ended transaction would be dropped without a word.
+        ensureOpen();
         if (state.isExternal()) {
             super.recordTableChanges(changes);
             return;
@@ -181,7 +184,8 @@ class TransactionalConnection extends AbstractConnection {
     public final void afterRollback(Runnable callback) {
         Objects.requireNonNull(callback, "callback");
         ensureOpen();
-        state.callbacks().onRollback(cursorLevel(), callback);
+        state.callbacks().onRollback(cursorLevel(),
+                settings().events().carryingRowHookMark(callback));
     }
 
     // The current level is the state's depth, not cursorLevel(): a scope answers a fixed level even

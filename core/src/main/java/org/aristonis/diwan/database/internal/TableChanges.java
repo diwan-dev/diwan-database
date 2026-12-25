@@ -82,7 +82,7 @@ public final class TableChanges {
         ((AbstractConnection) connection).recordTableChanges(changes);
     }
 
-    private static String withoutAlias(String from) {
+    static String withoutAlias(String from) {
         return TRAILING_ALIAS.matcher(from.trim()).replaceFirst("").trim();
     }
 }

@@ -3,7 +3,7 @@
 // outline: PostgresQueryGrammar, eagerKeyChunkSize, inlineKeyChunkSize, searchPattern,
 //   unsupportedOperators, extraOperators, whereBasic, compileBasicHaving, bitwiseCondition,
 //   compileUpsert, onConflict, compileInsertGetId, compileUpdate, compileDelete,
-//   compileTruncateMany
+//   compileTruncateMany, rowWrites
 // --- about end ---
 package org.aristonis.diwan.database.pgsql;
 
@@ -26,6 +26,7 @@ import org.aristonis.diwan.database.query.LockStrength;
 import org.aristonis.diwan.database.query.LockWait;
 import org.aristonis.diwan.database.query.QueryGrammar;
 import org.aristonis.diwan.database.query.RowLock;
+import org.aristonis.diwan.database.query.RowWrites;
 import org.aristonis.diwan.database.query.SearchOptions;
 import org.aristonis.diwan.database.query.SearchWhere;
 import org.aristonis.diwan.database.query.Where;
@@ -420,6 +421,16 @@ public class PostgresQueryGrammar extends QueryGrammar {
         statements.put("truncate " + String.join(", ", wrapped) + " restart identity" + (cascade ? " cascade" : ""),
                 Collections.emptyList());
         return Collections.unmodifiableMap(statements);
+    }
+
+    /**
+     * {@inheritDoc}
+     *
+     * @implNote Each write runs with {@code returning} and the key columns.
+     */
+    @Override
+    protected RowWrites rowWrites() {
+        return new PostgresRowWrites();
     }
 
     /**

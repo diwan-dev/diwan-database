@@ -356,7 +356,13 @@ public enum DiwanDatabaseErrorCode implements ErrorCode {
      * A dialect was set on a connection that uses a non-JDBC driver, so it cannot apply; kind
      * USAGE, no context keys.
      */
-    DIALECT_WITHOUT_JDBC_DRIVER(ErrorKind.USAGE);
+    DIALECT_WITHOUT_JDBC_DRIVER(ErrorKind.USAGE),
+    /** A watched table has no primary key and no usable unique index; kind USAGE, keys {@code table}. */
+    ROW_KEY_MISSING(ErrorKind.USAGE, "table"),
+    /** A write sets a key column of a watched table; kind USAGE, keys {@code table}, {@code column}. */
+    ROW_KEY_CHANGED(ErrorKind.USAGE, "table", "column"),
+    /** This write or connection cannot report its rows to the row hooks; kind USAGE, no context keys. */
+    ROW_CHANGE_UNSUPPORTED(ErrorKind.USAGE);
 
     private static final String NAMESPACE = "diwan.database";
 

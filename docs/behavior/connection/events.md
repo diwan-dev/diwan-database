@@ -359,6 +359,7 @@ and the values are gone.
 ## More
 
 - [Connection](README.md)
+- [Row change hooks](../query/row-changes.md)
 - [Database manager and configuration](database-manager.md)
 - Decision: [0025 Connection events](../../adr/0025-connection-events.md)
 - Decision: [0026 Model after-commit listeners, migration events and manager wiring](../../adr/0026-model-after-commit-migration-and-manager-events.md)

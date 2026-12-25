@@ -84,6 +84,8 @@ connection.transaction { c -> db.on(c).table("accounts")   // inside a transacti
   (approximate for very large sums). `sum` returns a `Number`.
 - `upsert` needs a unique index on exactly the `uniqueBy` columns, and SQLite 3.24 (Android API 30).
   `updateOrInsert` reads then writes and is not atomic.
+- With a row hook on the table (`onRowsChanged`), name the `upsert` update columns without the key:
+  `upsert(rows, List.of("email"), List.of("name"))` (see `diwan-usage`).
 - `chunk` pages by offset and can skip rows on a changing table. Use `chunkById`.
 - `cursorPaginate` needs an `orderBy` on columns that are never null. Cursor tokens are not signed.
 - Batched `insert`, `upsert` and `insertOrIgnore` must stay under the binding limit (999 on SQLite

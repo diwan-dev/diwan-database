@@ -59,6 +59,7 @@ final class FakeDb {
                             return false;
                         case "afterRollback":
                         case "keepForRollback":
+                        case "events":
                             return null;
                         case "transaction":
                             return transaction((TransactionCallback<?>) args[0], (Connection) proxy);

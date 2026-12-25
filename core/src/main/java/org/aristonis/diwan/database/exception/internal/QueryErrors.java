@@ -1,7 +1,7 @@
 // --- about start ---
 // desc: Builds the query-builder errors and the grammar states that should never be reached.
 // outline: invalidColumnList, invalidWhereOperator, invalidDatePart, invalidChunkSize,
-//   orderByRequired, invalidCursorToken
+//   orderByRequired, invalidCursorToken, rowKeyMissing, rowKeyChanged, rowChangeUnsupported
 // --- about end ---
 package org.aristonis.diwan.database.exception.internal;
 
@@ -14,7 +14,7 @@ import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 
 /**
  * Builds the query-builder errors: bad column lists, where clauses, cursors, pagination, inserts and
- * upserts, and the grammar states that should never be reached.
+ * upserts, row hooks, and the grammar states that should never be reached.
  *
  * <p>Each method returns the error so the caller writes {@code throw QueryErrors.x(...)}. Methods
  * with a cause parameter keep the failure that led to the error.
@@ -456,5 +456,50 @@ public final class QueryErrors {
      */
     public static DiwanDatabaseException searchValueRequired(String message) {
         return build(DiwanDatabaseErrorCode.SEARCH_VALUE_REQUIRED, message, none(), null);
+    }
+
+    /**
+     * Builds the error for a watched table with no key: no primary key and no usable unique index
+     * was found, which is also so when the name is a view or a table that does not exist.
+     *
+     * @param table the table that was written
+     * @return the error, ready to throw
+     */
+    public static DiwanDatabaseException rowKeyMissing(String table) {
+        Map<String, Object> context = new LinkedHashMap<>();
+        context.put("table", table);
+        return build(DiwanDatabaseErrorCode.ROW_KEY_MISSING,
+                "Table [" + table + "] has a row hook but no primary key and no usable unique index"
+                        + " was found; check that the table exists and is not a view, add a key, or"
+                        + " skip it with onRowsChangedExcept",
+                context, null);
+    }
+
+    /**
+     * Builds the error for a write that sets a key column of a watched table.
+     *
+     * @param table the table that was written
+     * @param column the key column the write sets
+     * @return the error, ready to throw
+     */
+    public static DiwanDatabaseException rowKeyChanged(String table, String column) {
+        Map<String, Object> context = new LinkedHashMap<>();
+        context.put("table", table);
+        context.put("column", column);
+        return build(DiwanDatabaseErrorCode.ROW_KEY_CHANGED,
+                "A write to table [" + table + "], which has a row hook, sets the key column [" + column
+                        + "]; leave it out of the update columns of upsert, or delete and insert the row",
+                context, null);
+    }
+
+    /**
+     * Builds the error for a write or connection that cannot report its rows to the row hooks.
+     *
+     * @param reason why the rows cannot be reported
+     * @return the error, ready to throw
+     */
+    public static DiwanDatabaseException rowChangeUnsupported(String reason) {
+        return build(DiwanDatabaseErrorCode.ROW_CHANGE_UNSUPPORTED,
+                "The changed rows cannot be reported to the row hooks: " + reason, none(), null);
     }
 }

@@ -59,6 +59,9 @@ final class RecordingConnection {
                             return transaction((TransactionCallback<?>) args[0], (Connection) proxy);
                         case "writeSide":
                             return proxy;
+                        case "events":
+                            // No events, so no row hooks: every write takes the plain path.
+                            return null;
                         default:
                             return run(name, (String) args[0], bindings(args[1]));
                     }

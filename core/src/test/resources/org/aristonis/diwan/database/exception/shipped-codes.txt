@@ -137,3 +137,6 @@ diwan.database.DATABASE_FILE_FAILED ENVIRONMENT -
 diwan.database.DIALECT_MODULE_MISSING CONFIG database,artifact
 diwan.database.DIALECT_PROVIDER_FAILED CONFIG provider
 diwan.database.DIALECT_WITHOUT_JDBC_DRIVER USAGE -
+diwan.database.ROW_KEY_MISSING USAGE table
+diwan.database.ROW_KEY_CHANGED USAGE table,column
+diwan.database.ROW_CHANGE_UNSUPPORTED USAGE -

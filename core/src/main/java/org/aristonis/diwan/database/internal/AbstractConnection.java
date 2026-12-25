@@ -1,6 +1,6 @@
 // --- about start ---
 // desc: Holds the SQL methods every connection shares and maps each method to a session call.
-// outline: statement, affectingStatement, insert, update, recordTableChanges
+// outline: statement, affectingStatement, insert, update, tablesChanged, recordTableChanges
 // --- about end ---
 package org.aristonis.diwan.database.internal;
 
@@ -13,20 +13,22 @@ import org.aristonis.diwan.database.Rows;
 import org.aristonis.diwan.database.event.ConnectionEvents;
 import org.aristonis.diwan.database.event.QueryExecuted;
 import org.aristonis.diwan.database.event.QueryFailed;
+import org.aristonis.diwan.database.event.RowChangeKind;
 import org.aristonis.diwan.database.event.TableChangeKind;
 import org.aristonis.diwan.database.event.TablesChanged;
 import org.aristonis.diwan.database.exception.ForeignKeyViolationException;
 import org.aristonis.diwan.database.exception.MultipleColumnsSelectedException;
 import org.aristonis.diwan.database.exception.QueryException;
 import org.aristonis.diwan.database.exception.UniqueConstraintViolationException;
+import org.aristonis.diwan.database.exception.internal.QueryErrors;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.EnumSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import java.util.Optional;
 import java.util.Set;
 import org.aristonis.diwan.database.exception.DriverException;
 import org.aristonis.diwan.database.driver.DriverInfo;
@@ -64,6 +66,48 @@ abstract class AbstractConnection implements Connection {
             return;
         }
         events.tablesChanged(new TablesChanged(settings.name(), changes));
+    }
+
+    @Override
+    public final void tablesChanged(String table, TableChangeKind... kinds) {
+        Objects.requireNonNull(table, "table");
+        Objects.requireNonNull(kinds, "kinds");
+        Set<TableChangeKind> given = EnumSet.noneOf(TableChangeKind.class);
+        for (TableChangeKind kind : kinds) {
+            given.add(Objects.requireNonNull(kind, "kind"));
+        }
+        if (table.trim().isEmpty()) {
+            throw QueryErrors.invalidTableName("tablesChanged needs a non-blank table name");
+        }
+        Map<String, Set<TableChangeKind>> changes = Collections.singletonMap(TableChanges.withoutAlias(table),
+                given.isEmpty() ? EnumSet.allOf(TableChangeKind.class) : given);
+        if (!RowChanges.isWatched(this, table)) {
+            recordTableChanges(changes);
+            return;
+        }
+        RowChangeKind rowKind = rowKind(given);
+        // The hooks run first, so a failed hook announces nothing.
+        transaction(tx -> {
+            RowChanges.fireUnknown(tx, table, rowKind);
+            ((AbstractConnection) tx).recordTableChanges(changes);
+            return null;
+        });
+    }
+
+    private static RowChangeKind rowKind(Set<TableChangeKind> given) {
+        if (given.size() != 1) {
+            return RowChangeKind.AFFECTED;
+        }
+        switch (given.iterator().next()) {
+            case INSERTED:
+                return RowChangeKind.INSERTED;
+            case UPDATED:
+                return RowChangeKind.UPDATED;
+            case DELETED:
+                return RowChangeKind.DELETED;
+            default:
+                return RowChangeKind.AFFECTED;
+        }
     }
 
     /** Runs a statement whose SQL and bindings were already checked. */
@@ -312,7 +356,12 @@ abstract class AbstractConnection implements Connection {
 
     @Override
     public void afterCommit(Runnable callback) {
-        Objects.requireNonNull(callback, "callback").run();
+        Objects.requireNonNull(callback, "callback");
+        // There is nothing to wait for, so the callback runs as it would after a commit.
+        settings.events().withRowChangesOn(() -> {
+            callback.run();
+            return null;
+        });
     }
 
     @Override

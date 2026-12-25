@@ -1,7 +1,8 @@
 // --- about start ---
-// desc: Configures and builds a root connection, with its drivers, retry policy and listeners.
+// desc: Configures and builds a root connection, with its drivers, retry policy, listeners and
+//   row hooks.
 // outline: name, driver, dataSource, readDriver, connectionProvider, retryPolicy, listener,
-//   timeZone, dialect, build
+//   onRowsChanged, onRowsChangedExcept, timeZone, dialect, build
 // --- about end ---
 package org.aristonis.diwan.database;
 
@@ -9,6 +10,7 @@ import org.aristonis.diwan.database.exception.internal.ConnectionErrors;
 import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.aristonis.diwan.database.event.ConnectionEvents;
 import org.aristonis.diwan.database.event.ConnectionListener;
+import org.aristonis.diwan.database.event.RowChangeListener;
 import org.aristonis.diwan.database.exception.DriverException;
 import org.aristonis.diwan.database.exception.QueryException;
 import org.aristonis.diwan.database.internal.Bindings;
@@ -16,6 +18,8 @@ import org.aristonis.diwan.database.internal.ConnectionSettings;
 import org.aristonis.diwan.database.internal.RootConnection;
 import java.time.ZoneId;
 import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
 import java.util.function.Consumer;
@@ -37,8 +41,8 @@ import org.aristonis.diwan.database.jdbc.spi.JdbcDialect;
  * read driver source is optional: {@link #readDriver(Driver)} or
  * {@link #readDataSource(DataSource)}. The other settings have defaults: an empty table prefix,
  * bindings hidden in error messages, strict transactions on, and cleanup failures logged as
- * warnings through {@code java.util.logging}, no listeners and a query log limited to 1000
- * entries.
+ * warnings through {@code java.util.logging}, no listeners, no row hooks and a query log limited
+ * to 1000 entries.
  *
  * <p>A builder is not thread-safe. The connection it builds keeps a snapshot of the settings, so
  * changing the builder afterwards does not affect it.
@@ -67,6 +71,8 @@ public final class ConnectionBuilder {
     private ZoneId timeZone;
     private int queryLogLimit = ConnectionEvents.DEFAULT_QUERY_LOG_LIMIT;
     private final List<ConnectionListener> listeners = new ArrayList<ConnectionListener>();
+
+    private final List<Consumer<ConnectionEvents>> rowHooks = new ArrayList<>();
 
     ConnectionBuilder() {
     }
@@ -349,6 +355,33 @@ public final class ConnectionBuilder {
     }
 
     /**
+     * Adds a row hook for every table of the connection family.
+     *
+     * @param listener the hook, never {@code null}
+     * @return this builder
+     * @throws NullPointerException if {@code listener} is {@code null}
+     * @see ConnectionEvents#onRowsChanged(RowChangeListener)
+     */
+    public ConnectionBuilder onRowsChanged(RowChangeListener listener) {
+        return onRowsChangedExcept(Collections.<String>emptyList(), listener);
+    }
+
+    /**
+     * Adds a row hook for every table of the connection family but the listed ones.
+     *
+     * @param skippedTables the tables to skip, copied, never {@code null}; may be empty
+     * @param listener the hook, never {@code null}
+     * @return this builder
+     * @throws NullPointerException if an argument or a name is {@code null}
+     * @throws DiwanDatabaseException with code {@code INVALID_TABLE_NAME} if a name is blank
+     * @see ConnectionEvents#onRowsChangedExcept(Collection, RowChangeListener)
+     */
+    public ConnectionBuilder onRowsChangedExcept(Collection<String> skippedTables, RowChangeListener listener) {
+        rowHooks.add(ConnectionEvents.rowHookRegistration(skippedTables, listener));
+        return this;
+    }
+
+    /**
      * Sets how many statements the query log keeps.
      *
      * @apiNote The log is off until {@link ConnectionEvents#enableQueryLog()} is called; once full,
@@ -395,10 +428,14 @@ public final class ConnectionBuilder {
         if (readSide == null && readJdbcSource != null) {
             readSide = jdbcDriver(readJdbcSource);
         }
-        return new RootConnection(writeDriver, readSide, new ConnectionSettings(
+        Connection built = new RootConnection(writeDriver, readSide, new ConnectionSettings(
                 name, tablePrefix, showBindingsInErrors, strictTransactions, threadBoundTransactions,
                 sanitizeDriverCause, cleanupFailureHandler, retryPolicy, writeDriver, timeZone, queryLogLimit,
                 new ArrayList<ConnectionListener>(listeners)));
+        for (Consumer<ConnectionEvents> hook : rowHooks) {
+            hook.accept(built.events());
+        }
+        return built;
     }
 
     private JdbcDriver jdbcDriver(JdbcConnectionProvider provider) {
