@@ -192,8 +192,29 @@ public class AndroidSqliteSessionTest {
     }
 
     @Test
-    public void commitOrRollbackWithoutATransactionIsRefused() {
+    public void aSavepointInATransactionTheSessionDidNotBeginUndoesOnlyItsOwnWork() {
+        database.beginTransaction();
         DriverSession session = driver.open();
+        try {
+            session.update("insert into v (i) values (1)", Collections.emptyList());
+            session.savepoint("a");
+            session.update("insert into v (i) values (2)", Collections.emptyList());
+            session.rollbackToSavepoint("a");
+            session.releaseSavepoint("a");
+            database.setTransactionSuccessful();
+        } finally {
+            session.close();
+            database.endTransaction();
+        }
+
+        assertEquals(Collections.singletonList(1L), column("select i from v"));
+    }
+
+    @Test
+    public void commitRollbackOrSavepointWithoutATransactionIsRefused() {
+        DriverSession session = driver.open();
+        assertEquals(DiwanDatabaseErrorCode.TRANSACTION_REQUIRED,
+                assertThrows(DiwanDatabaseException.class, () -> session.savepoint("a")).errorCode());
         assertEquals(DiwanDatabaseErrorCode.TRANSACTION_REQUIRED,
                 assertThrows(DiwanDatabaseException.class, session::commit).errorCode());
         assertEquals(DiwanDatabaseErrorCode.TRANSACTION_REQUIRED,

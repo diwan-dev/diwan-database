@@ -490,7 +490,10 @@ final class AndroidSqliteSession implements DriverSession {
     @Override
     public void savepoint(String name) {
         ensureOpen();
-        requireBegun();
+        // A transaction the application opened on the database takes savepoints too.
+        if (!inExternalTransaction()) {
+            requireBegun();
+        }
         checkName(name);
         String key = name.toLowerCase(Locale.ROOT);
         if (savepoints.contains(key)) {
