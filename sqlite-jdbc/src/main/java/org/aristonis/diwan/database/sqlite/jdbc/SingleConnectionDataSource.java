@@ -23,6 +23,7 @@ import java.sql.SQLXML;
 import java.sql.Savepoint;
 import java.sql.Statement;
 import java.sql.Struct;
+import java.util.Collections;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Properties;
@@ -159,6 +160,15 @@ final class SingleConnectionDataSource implements DataSource, AutoCloseable {
                 throw new SQLException("The session on in-memory SQLite database [" + name + "] is closed");
             }
             return real;
+        }
+
+        // The JDBC client info setters may throw only this subtype of SQLException.
+        private Connection liveForClientInfo() throws SQLClientInfoException {
+            try {
+                return live();
+            } catch (SQLException closed) {
+                throw new SQLClientInfoException(closed.getMessage(), Collections.emptyMap(), closed);
+            }
         }
 
         @Override
@@ -385,12 +395,12 @@ final class SingleConnectionDataSource implements DataSource, AutoCloseable {
 
         @Override
         public void setClientInfo(String clientName, String value) throws SQLClientInfoException {
-            real.setClientInfo(clientName, value);
+            liveForClientInfo().setClientInfo(clientName, value);
         }
 
         @Override
         public void setClientInfo(Properties properties) throws SQLClientInfoException {
-            real.setClientInfo(properties);
+            liveForClientInfo().setClientInfo(properties);
         }
 
         @Override
