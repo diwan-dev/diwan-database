@@ -10,6 +10,7 @@ import org.aristonis.diwan.database.Internal;
 import org.aristonis.diwan.database.QueryKind;
 import org.aristonis.diwan.database.exception.QueryException;
 import org.aristonis.diwan.database.internal.Bindings;
+import org.aristonis.diwan.database.internal.FailureRedaction;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -122,7 +123,8 @@ public final class QueryFailed {
      * Returns the failure that is about to reach the caller.
      *
      * @apiNote A listener that throws while handling this event has its exception added to this
-     *     one as a suppressed exception.
+     *     one as a suppressed exception. On an event from {@link #redacted()} this is the masked
+     *     copy described there.
      * @return the exception, never {@code null}
      */
     public QueryException exception() {
@@ -130,13 +132,29 @@ public final class QueryFailed {
     }
 
     /**
-     * Returns a copy whose binding values are replaced by {@code "?"}.
+     * Returns a copy that gives no bound value away, neither through its bindings nor through its
+     * exception. This event and its exception stay as they are.
      *
-     * @return a new event with the same fields and one {@code "?"} per binding, never {@code null}
+     * <p>The copy's exception has the same type, code, context, SQL, connection name, SQL state,
+     * vendor code, data reason, hint and stack trace, with one {@code "?"} per binding and a message
+     * without values or the database's own error text. Its driver failure holds no database text.
+     * Every exception below that failure, and every suppressed one, is replaced by a copy that keeps
+     * only the class name (as its message), the SQL state, the vendor code and the stack trace. A very
+     * long or branching failure is cut off rather than copied in full.
+     *
+     * <p>The SQL text is not masked, so a value written into the statement itself stays. The message
+     * of the driver failure is kept: a third-party driver that puts values in it keeps them. The
+     * constraint, table and column names the database reports are kept too, so a trigger that puts a
+     * value into one of those names shows it. A listener failure that is added to the original
+     * exception later is on the original only.
+     *
+     * @return a new event with a masked exception and one {@code "?"} per binding, never
+     *     {@code null}
      */
     public QueryFailed redacted() {
         List<Object> masked = new ArrayList<Object>(Collections.nCopies(bindings.size(), "?"));
-        return new QueryFailed(connectionName, kind, sql, masked, time, transactionLevel, exception);
+        return new QueryFailed(connectionName, kind, sql, masked, time, transactionLevel,
+                FailureRedaction.redact(exception));
     }
 
     /**

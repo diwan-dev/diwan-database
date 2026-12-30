@@ -125,6 +125,7 @@ The entries use the [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) sec
 - **BREAKING**: `Connection.afterCommit` and `afterRollback` on a session connection while its own transaction runs throw `CALLBACK_ON_WRONG_CONNECTION`, strict or not; register them on the transaction connection. The callback would not have waited for the commit.
 - **BREAKING**: in strict mode (the default) a transaction started on a session connection counts as the thread's transaction: root calls inside it, reads included, and root `afterCommit`/`afterRollback` inside it or inside a `beginTransaction()` scope throw `ROOT_CONNECTION_IN_TRANSACTION`. This reaches an SQLite table-rebuild migration that reads through the root connection; use the connection the migration is given. On SQLite and Android it also refuses a query listener that uses the root connection while a table rebuild or a truncate of linked tables runs.
 - `Connection.canDeferUntilCommit()` is `false` in those cases, so a model with after-commit listeners is refused with `AFTER_COMMIT_UNAVAILABLE`, with the reason, before any row is written.
+- `QueryFailed.redacted()` also masks the exception: no values and no database text in its bindings, message, causes or suppressed exceptions. The SQL text, constraint, table and column names, and a third-party driver's message are not masked.
 
 ### Removed
 - **BREAKING**: `DatabaseFamily` (public enum in `org.aristonis.diwan.database.driver`) is removed. Read the product name from `DriverInfo.databaseName()` and the dialect from `DriverInfo.dialect()`.

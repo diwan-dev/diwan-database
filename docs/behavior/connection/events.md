@@ -334,7 +334,10 @@ while something listens, logs or has a handler are counted. A negative threshold
 A `QueryExecuted` or `QueryFailed` event carries the values you passed: passwords, tokens, names.
 Do not send the raw event to a log service, a metrics tag or a crash report. Call `redacted()`
 first. It returns a copy with every binding replaced by `?`, so the SQL, time, kind and level stay
-and the values are gone.
+and the values are gone. On `QueryFailed` the copy's exception is masked too: no values and no
+database text in its message, causes or suppressed exceptions. The SQL text is not masked,
+constraint, table and column names are kept, and the
+message of the driver failure is kept.
 
 ## Design choices
 

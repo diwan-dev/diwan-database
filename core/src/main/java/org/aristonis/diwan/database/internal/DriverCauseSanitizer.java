@@ -159,7 +159,7 @@ final class DriverCauseSanitizer {
     }
 
     /** The visited set and node budget shared by one whole copy. */
-    private static final class Walk {
+    static final class Walk {
 
         private final Set<Throwable> visited = Collections.newSetFromMap(new IdentityHashMap<>());
         private int remaining = MAX_NODES;
