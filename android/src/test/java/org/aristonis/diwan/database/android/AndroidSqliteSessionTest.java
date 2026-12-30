@@ -220,7 +220,7 @@ public class AndroidSqliteSessionTest {
         assertEquals(DiwanDatabaseErrorCode.TRANSACTION_REQUIRED,
                 assertThrows(DiwanDatabaseException.class, session::rollback).errorCode());
         session.begin();
-        assertEquals(AndroidErrorCode.TRANSACTION_ALREADY_ACTIVE,
+        assertEquals(DiwanDatabaseErrorCode.TRANSACTION_ALREADY_ACTIVE,
                 assertThrows(DiwanDatabaseException.class, session::begin).errorCode());
         session.rollback();
         session.close();

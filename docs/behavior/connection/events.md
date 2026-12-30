@@ -194,6 +194,8 @@ Each level fires its own events, with `level()` (1 is the outermost transaction)
 
 A transaction opened on a `session(cb)` connection does not bind the thread, so root calls made inside
 it still run on their own sessions.
+While it runs, another transaction started on the `session(cb)` connection is refused with
+`TRANSACTION_ALREADY_ACTIVE`; nest with the connection the transaction callback receives.
 
 A rollback of a level fires `transactionRolledBack` once for that level, after the rollback
 succeeded. The [models written in that level](../eloquent/README.md#when-a-transaction-rolls-back)

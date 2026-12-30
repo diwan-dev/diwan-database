@@ -384,6 +384,7 @@ public interface Connection {
      * @param callback the work to run, never {@code null}
      * @return the result of the callback, may be {@code null}
      * @throws NullPointerException if {@code callback} is {@code null}
+     * @throws DiwanDatabaseException {@code TRANSACTION_ALREADY_ACTIVE} if this session runs one
      * @throws QueryException if the database refuses to start, commit or roll back the transaction
      * @throws RuntimeException any failure of the callback, rethrown after the rollback
      */
@@ -404,6 +405,7 @@ public interface Connection {
      * @return the result of the successful attempt, may be {@code null}
      * @throws NullPointerException if {@code callback} is {@code null}
      * @throws DiwanDatabaseException with code {@code INVALID_ATTEMPTS} if {@code attempts} is below 1
+     * @throws DiwanDatabaseException {@code TRANSACTION_ALREADY_ACTIVE} if this session runs one
      * @throws QueryException if the database refuses to start, commit or roll back the transaction
      * @throws RuntimeException the failure of the last attempt, rethrown after the rollback
      */
@@ -454,6 +456,7 @@ public interface Connection {
      *     read-only; {@code EXTERNAL_TRANSACTION_SETTINGS} if an external transaction does; no SQL is
      *     sent. With code {@code UNSUPPORTED_BY_DRIVER} if the driver cannot limit the wait for a lock, or
      *     cannot apply the isolation level or read-only
+     * @throws DiwanDatabaseException {@code TRANSACTION_ALREADY_ACTIVE} if this session runs one
      * @throws QueryException if the database refuses to start, commit or roll back the transaction
      * @throws RuntimeException the failure of the last attempt, rethrown after the rollback
      */
@@ -546,7 +549,9 @@ public interface Connection {
      * <p>Every statement and transaction the callback runs on the connection it is given uses the
      * same physical connection, so a session setting such as SQLite's {@code PRAGMA foreign_keys}
      * stays in force for all of it, even when this connection borrows from a pool. No transaction
-     * is started; start one inside with {@link #transaction(TransactionCallback)}.
+     * is started; start one inside with {@link #transaction(TransactionCallback)}. While that
+     * transaction runs, starting another on the same connection is refused; nest with the
+     * connection the transaction callback receives.
      *
      * <p>When the callback throws, the session is discarded rather than closed
      * ({@code DriverSession.discard}), so a pool that the driver can tell drops the connection, and a

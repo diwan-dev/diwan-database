@@ -3,6 +3,5 @@
 # a minor bump in 0.x, a major bump from 1.0. A removed code is never reused.
 # Add new codes at the end. The pin test does not check line order; this is a convention.
 diwan.database.CURSOR_WRONG_THREAD USAGE -
-diwan.database.TRANSACTION_ALREADY_ACTIVE USAGE -
 diwan.database.EXTERNAL_TRANSACTION_NOT_ENDED USAGE attempts
 diwan.database.TRANSACTION_WRONG_THREAD USAGE -

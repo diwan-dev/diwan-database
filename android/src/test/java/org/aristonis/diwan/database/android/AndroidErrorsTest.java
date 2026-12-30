@@ -13,7 +13,7 @@ import org.aristonis.diwan.contracts.error.ErrorKind;
 import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.junit.Test;
 
-/** The four errors {@link AndroidErrors} builds. */
+/** The three errors {@link AndroidErrors} builds. */
 public class AndroidErrorsTest {
 
     private static void assertError(DiwanDatabaseException error, ErrorCode code,
@@ -29,13 +29,6 @@ public class AndroidErrorsTest {
         DiwanDatabaseException error = AndroidErrors.cursorWrongThread("boom");
 
         assertError(error, AndroidErrorCode.CURSOR_WRONG_THREAD, Collections.emptyMap());
-    }
-
-    @Test
-    public void transactionAlreadyActiveBuildsTheMatchingError() {
-        DiwanDatabaseException error = AndroidErrors.transactionAlreadyActive("boom");
-
-        assertError(error, AndroidErrorCode.TRANSACTION_ALREADY_ACTIVE, Collections.emptyMap());
     }
 
     @Test

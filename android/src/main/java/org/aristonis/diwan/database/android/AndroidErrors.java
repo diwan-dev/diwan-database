@@ -1,8 +1,7 @@
 // --- about start ---
 // desc: Builds the errors only the Android driver raises, for thread ownership and transaction
 //   state.
-// outline: cursorWrongThread, transactionAlreadyActive, externalTransactionNotEnded,
-//   transactionWrongThread
+// outline: cursorWrongThread, externalTransactionNotEnded, transactionWrongThread
 // --- about end ---
 package org.aristonis.diwan.database.android;
 
@@ -32,17 +31,6 @@ final class AndroidErrors {
     static DiwanDatabaseException cursorWrongThread(String message) {
         return DiwanDatabaseException.of(
                 AndroidErrorCode.CURSOR_WRONG_THREAD, message, Collections.emptyMap());
-    }
-
-    /**
-     * Builds the error for a transaction begun while one is open.
-     *
-     * @param message the message, without row values or user data
-     * @return the error, ready to throw
-     */
-    static DiwanDatabaseException transactionAlreadyActive(String message) {
-        return DiwanDatabaseException.of(
-                AndroidErrorCode.TRANSACTION_ALREADY_ACTIVE, message, Collections.emptyMap());
     }
 
     /**

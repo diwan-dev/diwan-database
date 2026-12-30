@@ -34,6 +34,8 @@ final class SessionConnection extends AbstractConnection {
 
     private static final String ENDED_MESSAGE = "This session already ended; the connection passed to a"
             + " session callback may only be used inside that callback";
+    private static final String RUNNING_MESSAGE = "A transaction is already running on this"
+            + " session connection; use the connection the transaction callback receives";
 
     private final DriverSession session;
     private final boolean canReleaseSavepoints;
@@ -41,6 +43,9 @@ final class SessionConnection extends AbstractConnection {
     private final StickyScopes.Scope mark;
     private volatile boolean ended;
     private volatile boolean isStateUnknown;
+    // From just before an attempt begins until its commit or rollback is over, so that listeners
+    // and callbacks running after it may start the next transaction.
+    private volatile boolean isTransactionRunning;
 
     SessionConnection(ConnectionSettings settings, DriverSession session, boolean canReleaseSavepoints,
             StickyScopes.Scope mark) {
@@ -125,6 +130,10 @@ final class SessionConnection extends AbstractConnection {
         Objects.requireNonNull(callback, "callback");
         Objects.requireNonNull(options, "options");
         ensureOpen();
+        // A second begin would not nest: on some drivers its commit would commit the outer writes.
+        if (isTransactionRunning) {
+            throw ConnectionErrors.transactionAlreadyActive(RUNNING_MESSAGE);
+        }
         // After-rollback work of a failed attempt waits until the whole call is over, as on the root.
         List<Runnable> deferred = new ArrayList<>();
         T result = null;
@@ -170,16 +179,19 @@ final class SessionConnection extends AbstractConnection {
     private TransactionState begin(TransactionOptions options) {
         cursorGuard.check();
         TransactionBegin begin = new TransactionBegin(session);
+        isTransactionRunning = true;
         try {
             // The caller owns this session. A failed undo or restore is attached to the failure, and
             // the session is dropped when that failure ends the session callback.
             return begin.run(options, canReleaseSavepoints, cursorGuard, mark, settings());
         } catch (DriverException failure) {
+            isTransactionRunning = false;
             if (begin.isListenerFailed() && begin.isUnclean()) {
                 isStateUnknown = true;
             }
             throw queryFailure("begin", Collections.<Object>emptyList(), failure);
         } catch (Throwable failure) {
+            isTransactionRunning = false;
             if (begin.isListenerFailed() && begin.isUnclean()) {
                 isStateUnknown = true;
             }
@@ -187,7 +199,7 @@ final class SessionConnection extends AbstractConnection {
         }
     }
 
-    private static <T> T runAttempt(TransactionalConnection connection, TransactionCallback<T> callback) {
+    private <T> T runAttempt(TransactionalConnection connection, TransactionCallback<T> callback) {
         try {
             T result = callback.run(connection);
             connection.closeOpenChild();
@@ -205,6 +217,7 @@ final class SessionConnection extends AbstractConnection {
             }
             throw failure;
         } finally {
+            isTransactionRunning = false;
             connection.end();
         }
     }

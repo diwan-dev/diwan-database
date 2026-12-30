@@ -441,4 +441,16 @@ class ConnectionErrorsTest {
 
         assertError(error, DiwanDatabaseErrorCode.DIALECT_WITHOUT_JDBC_DRIVER, ErrorKind.USAGE, context);
     }
+
+    @Test
+    void transactionAlreadyActiveBuildsTheMatchingError() {
+        Map<String, Object> context = new LinkedHashMap<>();
+        DiwanDatabaseException error = ConnectionErrors.transactionAlreadyActive("boom");
+
+        assertError(
+                error,
+                DiwanDatabaseErrorCode.TRANSACTION_ALREADY_ACTIVE,
+                ErrorKind.USAGE,
+                context);
+    }
 }

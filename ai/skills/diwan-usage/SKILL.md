@@ -267,6 +267,9 @@ transactions, section "Row changes".
   (the default) a `db` call on the same thread joins the transaction, and another thread runs outside it.
   With `threadBoundTransactions(false)`, or inside a `beginTransaction()` scope, strict transactions
   throw a coded `DiwanDatabaseException` for it. For the query factory or schema, call `db.on(tx)` so the work runs on the transaction.
+- Inside `session(s -> ...)`, a `s.transaction(...)` started while another transaction of `s` runs is refused
+  with `TRANSACTION_ALREADY_ACTIVE`. Use `tx` for every statement and nest with `tx.transaction(...)`.
+  Docs: Connections and transactions, https://aristonis.org/open-source/diwan-database/docs/main/home
 - Bound a lock wait with `db.transaction(cb, TransactionOptions.lockWait(Duration.ofSeconds(2)).withAttempts(3))`
   (outermost transaction only; a nested one throws a coded `DiwanDatabaseException`), or with the connection key
   `lock_wait` (whole milliseconds, such as `5000`; the same as `busy_timeout` on SQLite). A timeout is a

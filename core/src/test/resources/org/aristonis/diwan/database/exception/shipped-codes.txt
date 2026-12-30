@@ -140,3 +140,4 @@ diwan.database.DIALECT_WITHOUT_JDBC_DRIVER USAGE -
 diwan.database.ROW_KEY_MISSING USAGE table
 diwan.database.ROW_KEY_CHANGED USAGE table,column
 diwan.database.ROW_CHANGE_UNSUPPORTED USAGE -
+diwan.database.TRANSACTION_ALREADY_ACTIVE USAGE -

@@ -386,7 +386,7 @@ final class AndroidSqliteSession implements DriverSession {
     public void begin() {
         ensureOpen();
         if (hasBegun) {
-            throw AndroidErrors.transactionAlreadyActive("A transaction is already open");
+            throw ConnectionErrors.transactionAlreadyActive("A transaction is already open");
         }
         if (database.inTransaction()) {
             throw ConnectionErrors.externalTransactionActive(

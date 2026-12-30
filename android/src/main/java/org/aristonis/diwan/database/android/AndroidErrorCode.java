@@ -25,8 +25,6 @@ public enum AndroidErrorCode implements ErrorCode {
 
     /** An Android cursor was used off its owner thread; kind USAGE, no context keys. */
     CURSOR_WRONG_THREAD(ErrorKind.USAGE),
-    /** A transaction was begun while one is open; kind USAGE, no context keys. */
-    TRANSACTION_ALREADY_ACTIVE(ErrorKind.USAGE),
     /** Raw SQL left a transaction that would not end within the bound; kind USAGE, keys {@code attempts}. */
     EXTERNAL_TRANSACTION_NOT_ENDED(ErrorKind.USAGE, "attempts"),
     /** A transaction was ended off its owner thread; kind USAGE, no context keys. */

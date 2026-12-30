@@ -2,7 +2,7 @@
 // desc: Builds the errors of the connection, transaction, cursor and session layers.
 // outline: unsupportedByDriver, transactionRequired, cursorClosed, cursorAlreadyOpen,
 //   cursorAlreadyIterated, dialectModuleMissing, dialectProviderFailed,
-//   dialectWithoutJdbcDriver, invalidConfig
+//   dialectWithoutJdbcDriver, invalidConfig, transactionAlreadyActive
 // --- about end ---
 package org.aristonis.diwan.database.exception.internal;
 
@@ -85,6 +85,20 @@ public final class ConnectionErrors {
     public static DiwanDatabaseException transactionApiNotAvailableInSession(String message) {
         return DiwanDatabaseException.of(
                 DiwanDatabaseErrorCode.TRANSACTION_API_NOT_AVAILABLE_IN_SESSION, message, Collections.emptyMap());
+    }
+
+    /**
+     * Builds the error for a transaction begun while one is open.
+     *
+     * @param message the message, without row values or user data
+     * @return the error, ready to throw
+     */
+    @Internal
+    public static DiwanDatabaseException transactionAlreadyActive(String message) {
+        return DiwanDatabaseException.of(
+                DiwanDatabaseErrorCode.TRANSACTION_ALREADY_ACTIVE,
+                message,
+                Collections.emptyMap());
     }
 
     /**
