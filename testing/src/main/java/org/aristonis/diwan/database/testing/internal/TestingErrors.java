@@ -108,7 +108,7 @@ public final class TestingErrors {
     }
 
     /**
-     * Builds the error for a {@code perDatabase} function that did not open the given path.
+     * Builds the error for a {@code perDatabase} function that opened another database or file.
      *
      * @param message the description of the problem
      * @return the error, ready to throw

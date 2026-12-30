@@ -1,11 +1,12 @@
 // --- about start ---
 // desc: Tests template mode on PostgreSQL: one template per migration list, one copy per test,
-//   sweeps.
+//   sweeps, and refusing a database it did not name.
 // --- about end ---
 package org.aristonis.diwan.database.testing.pgsql;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
@@ -17,14 +18,21 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
+import java.util.function.UnaryOperator;
 import java.util.logging.Handler;
 import java.util.logging.Level;
 import java.util.logging.LogRecord;
 import java.util.logging.Logger;
+import java.util.stream.Stream;
 import javax.sql.DataSource;
 import org.aristonis.diwan.database.Connection;
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
+import org.aristonis.diwan.database.fixtures.TestConfigs;
+import org.aristonis.diwan.database.manager.DatabaseConfig;
 import org.aristonis.diwan.database.manager.DatabaseManager;
 import org.aristonis.diwan.database.migrations.Migration;
+import org.aristonis.diwan.database.pgsql.PostgresConnector;
 import org.aristonis.diwan.database.pgsql.PostgresSchema;
 import org.aristonis.diwan.database.pgsql.fixtures.PostgresServer;
 import org.aristonis.diwan.database.query.QueryFactory;
@@ -34,6 +42,7 @@ import org.aristonis.diwan.database.schema.DatabaseVersion;
 import org.aristonis.diwan.database.testing.KitRun;
 import org.aristonis.diwan.database.testing.PostgresTemplateFixtures;
 import org.aristonis.diwan.database.testing.RefreshDatabase;
+import org.aristonis.diwan.database.testing.TestingErrorCode;
 import org.aristonis.diwan.database.testing.spi.TemplateName;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -67,10 +76,16 @@ class PostgresTemplateModeTest {
     private static volatile CopyStrategy strategy;
     private static volatile boolean isDroppingStale;
     private static volatile Consumer<String> onBuilding;
+    /** The database the fixtures' {@code perDatabase} opens for the name it is given. */
+    private static volatile UnaryOperator<String> opens;
+    /** When set, the build database is only the read side and this database takes the writes. */
+    private static volatile String splitWrite;
 
     private static final List<String> SEEN_DATABASES = Collections.synchronizedList(new ArrayList<String>());
     private static final List<Long> SEEN_COUNTS = Collections.synchronizedList(new ArrayList<Long>());
     private static final AtomicBoolean BODY_RAN = new AtomicBoolean();
+    private static final List<DatabaseManager> OPENED =
+            Collections.synchronizedList(new ArrayList<DatabaseManager>());
 
     /** One root for every fixture run: the fixtures build their extension per test, from the plan. */
     private static final PGSimpleDataSource ROOT = new PGSimpleDataSource() {
@@ -92,6 +107,9 @@ class PostgresTemplateModeTest {
         strategy = null;
         isDroppingStale = false;
         onBuilding = name -> { };
+        opens = UnaryOperator.identity();
+        splitWrite = null;
+        OPENED.clear();
         migrations = PostgresTemplateFixtures.uniqueMigrations();
         hash8 = TemplateName.of(migrations).hash8();
         SEEN_DATABASES.clear();
@@ -103,6 +121,7 @@ class PostgresTemplateModeTest {
     void removeWhatTheTestMade() {
         PostgresTemplateFixtures.dropAll("diwan\\_t\\_" + hash8 + "\\_%");
         PostgresTemplateFixtures.dropAll("diwan\\_tpl\\_" + hash8 + "%");
+        PostgresTemplateFixtures.dropAll("diwan\\_victim\\_" + hash8);
     }
 
     @Test
@@ -252,6 +271,52 @@ class PostgresTemplateModeTest {
     }
 
     @Test
+    void aBuildThatOpensAnotherDatabaseDropsNothing() {
+        String victim = createVictim();
+        opens = database -> victim;
+
+        EngineExecutionResults results = KitRun.run(OnlyCurrentDatabase.class);
+
+        String message = wrongDatabaseMessage(results);
+        assertTrue(message.contains("diwan_tpl_" + hash8 + "_b_"), message);
+        assertTrue(message.contains(victim), message);
+        assertEquals(2, victimRows(victim));
+        assertEquals(0, PostgresTemplateFixtures.count("diwan\\_tpl\\_" + hash8 + "%"));
+        assertAllClosed();
+    }
+
+    @Test
+    void aBuildWhoseWriteSideIsAnotherDatabaseDropsNothing() {
+        String victim = createVictim();
+        splitWrite = victim;
+
+        EngineExecutionResults results = KitRun.run(OnlyCurrentDatabase.class);
+
+        String message = wrongDatabaseMessage(results);
+        assertTrue(message.contains("diwan_tpl_" + hash8 + "_b_"), message);
+        assertTrue(message.contains(victim), message);
+        assertEquals(2, victimRows(victim));
+        assertEquals(0, PostgresTemplateFixtures.count("diwan\\_tpl\\_" + hash8 + "%"));
+        assertAllClosed();
+    }
+
+    @Test
+    void aCopyThatOpensAnotherDatabaseIsRefused() {
+        String victim = createVictim();
+        opens = database -> database.startsWith("diwan_t_") ? victim : database;
+
+        EngineExecutionResults results = KitRun.run(OnlyCurrentDatabase.class);
+
+        String message = wrongDatabaseMessage(results);
+        assertTrue(message.contains("diwan_t_" + hash8) && message.contains(victim), message);
+        assertEquals(Collections.emptyList(), SEEN_DATABASES);
+        assertEquals(2, victimRows(victim));
+        assertEquals(0, PostgresTemplateFixtures.count("diwan\\_t\\_" + hash8 + "\\_%"));
+        assertTrue(PostgresTemplateFixtures.exists("diwan_tpl_" + hash8));
+        assertAllClosed();
+    }
+
+    @Test
     void aSessionLeftOnTheTemplateIsReportedNamingIt() throws Exception {
         KitRun.run(OnlyCurrentDatabase.class).testEvents().assertStatistics(stats -> stats.succeeded(1));
         String template = "diwan_tpl_" + hash8;
@@ -338,6 +403,47 @@ class PostgresTemplateModeTest {
         KitRun.run(Sequential.class).testEvents().assertStatistics(stats -> stats.succeeded(2));
     }
 
+    /** Creates a throwaway database with one table of two rows, standing for a developer's own. */
+    private String createVictim() {
+        String victim = "diwan_victim_" + hash8;
+        PostgresTemplateFixtures.admin()
+                .statement("create database \"" + victim + "\" template template0");
+        try (DatabaseManager manager = PostgresTemplateFixtures.manager(victim)) {
+            manager.connection().unprepared("create table keep_me (id integer primary key)");
+            manager.connection().unprepared("insert into keep_me (id) values (1), (2)");
+        }
+        return victim;
+    }
+
+    private static long victimRows(String victim) {
+        try (DatabaseManager manager = PostgresTemplateFixtures.manager(victim)) {
+            Connection connection = manager.connection();
+            Object rows = connection.scalar("select count(*) from keep_me").orElseThrow();
+            return ((Number) rows).longValue();
+        }
+    }
+
+    private static String wrongDatabaseMessage(EngineExecutionResults results) {
+        DiwanDatabaseException error = Stream.concat(results.containerEvents().failed().stream(),
+                        results.testEvents().failed().stream())
+                .flatMap(event -> event.getPayload(TestExecutionResult.class)
+                        .flatMap(TestExecutionResult::getThrowable).stream())
+                .filter(DiwanDatabaseException.class::isInstance)
+                .map(DiwanDatabaseException.class::cast)
+                .findFirst()
+                .orElseThrow();
+        assertEquals(TestingErrorCode.PER_DATABASE_WRONG_PATH, error.errorCode());
+        return error.getMessage();
+    }
+
+    private static void assertAllClosed() {
+        assertFalse(OPENED.isEmpty());
+        for (DatabaseManager manager : OPENED) {
+            assertEquals(DiwanDatabaseErrorCode.MANAGER_CLOSED,
+                    assertThrows(DiwanDatabaseException.class, manager::query).errorCode());
+        }
+    }
+
     private static List<String> failureMessages(EngineExecutionResults results) {
         List<String> messages = new ArrayList<>();
         results.containerEvents().failed().stream().forEach(event -> event.getPayload(TestExecutionResult.class)
@@ -353,7 +459,19 @@ class PostgresTemplateModeTest {
         if (database.contains("_b_")) {
             onBuilding.accept(database);
         }
-        return PostgresTemplateFixtures.manager(server, database, user);
+        DatabaseManager manager = splitWrite != null && database.contains("_b_")
+                ? splitManager(database, splitWrite)
+                : PostgresTemplateFixtures.manager(server, opens.apply(database), user);
+        OPENED.add(manager);
+        return manager;
+    }
+
+    private static DatabaseManager splitManager(String read, String write) {
+        DatabaseConfig config = TestConfigs.connections("main", Map.of("main", TestConfigs.map(
+                "driver", "pgsql", "host", server.getServerNames()[0],
+                "port", String.valueOf(server.getPortNumbers()[0]), "database", write,
+                "username", user, "read.database", read)));
+        return DatabaseManager.builder().config(config).connector(new PostgresConnector()).build();
     }
 
     private static RefreshDatabase extension() {

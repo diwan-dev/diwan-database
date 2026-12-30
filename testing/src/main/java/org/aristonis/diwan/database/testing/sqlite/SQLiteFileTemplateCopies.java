@@ -160,8 +160,13 @@ final class SQLiteFileTemplateCopies implements TemplateCopies {
 
     @Override
     public void afterOpen(String copy, DatabaseManager manager) {
-        Path expected = Paths.get(copy);
-        Object opened = manager.connection().scalar(OPENED_FILE_SQL).orElse("");
+        requireOpened(Paths.get(copy), manager.connection());
+    }
+
+    // The query opens the session, which creates a missing file, so the right file exists by now.
+    private static void requireOpened(Path expected, Connection connection) {
+        // Drops go to the write side; a plain read could be answered by a different read file.
+        Object opened = connection.writeSide().scalar(OPENED_FILE_SQL).orElse("");
         if (!isSameFile(expected, String.valueOf(opened))) {
             throw TestingErrors.perDatabaseWrongPath("perDatabase must open the path it is given: expected "
                     + expected + ", opened " + (String.valueOf(opened).isEmpty() ? "no file" : opened));
@@ -190,6 +195,7 @@ final class SQLiteFileTemplateCopies implements TemplateCopies {
         Path building = file(name.building(runId));
         try {
             TemplateCopies.migrateInto(perDatabase, building.toString(), connection -> {
+                requireOpened(building, connection);
                 migrate.accept(connection);
                 connection.unprepared(CHECKPOINT_SQL);
             });

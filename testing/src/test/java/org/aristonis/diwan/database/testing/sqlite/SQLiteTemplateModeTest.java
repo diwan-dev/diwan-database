@@ -1,6 +1,6 @@
 // --- about start ---
-// desc: Tests SQLite file copies: one built template, isolated copies, sweep rules and the path
-//   check.
+// desc: Tests SQLite file copies: one built template, isolated copies, sweep rules and the
+//   opened-file check of builds and copies.
 // --- about end ---
 package org.aristonis.diwan.database.testing.sqlite;
 
@@ -20,17 +20,23 @@ import java.nio.file.StandardOpenOption;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Function;
 import org.aristonis.diwan.database.testing.TestingErrorCode;
 import org.aristonis.diwan.database.Connection;
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
 import org.aristonis.diwan.database.exception.DiwanDatabaseException;
+import org.aristonis.diwan.database.fixtures.TestConfigs;
+import org.aristonis.diwan.database.manager.DatabaseConfig;
 import org.aristonis.diwan.database.manager.DatabaseManager;
 import org.aristonis.diwan.database.sqlite.SQLiteSchema;
+import org.aristonis.diwan.database.sqlite.jdbc.SQLiteConnector;
 import org.aristonis.diwan.database.testing.Fixtures;
 import org.aristonis.diwan.database.testing.KitRoots;
 import org.aristonis.diwan.database.testing.spi.TemplateName;
@@ -212,6 +218,75 @@ class SQLiteTemplateModeTest {
     }
 
     @Test
+    void aBuildThatOpensAnotherFileDropsNothing() {
+        String victim = folder.resolve("victim.db").toString();
+        try (DatabaseManager manager = Fixtures.fileManager(victim)) {
+            migrate(manager.connection(), 2, 0);
+        }
+        List<DatabaseManager> opened = new ArrayList<>();
+        SQLiteFileTemplateCopies copies = copies();
+
+        Function<String, DatabaseManager> opensVictim = file -> {
+            DatabaseManager manager = Fixtures.fileManager(victim);
+            opened.add(manager);
+            return manager;
+        };
+
+        DiwanDatabaseException error = assertThrows(DiwanDatabaseException.class,
+                () -> copies.prepare(opensVictim, c -> c.unprepared("drop table users")));
+
+        assertEquals(TestingErrorCode.PER_DATABASE_WRONG_PATH, error.errorCode());
+        String building = name.building(TemplateName.runId()) + ".db";
+        assertTrue(error.getMessage().contains(building), error.getMessage());
+        assertTrue(error.getMessage().contains("victim.db"), error.getMessage());
+        assertEquals(2, count(victim));
+        assertFalse(Files.exists(folder.resolve(building)));
+        assertFalse(Files.exists(folder.resolve(name.template() + ".db")));
+        DiwanDatabaseException closed = assertThrows(DiwanDatabaseException.class,
+                () -> opened.get(0).query());
+        assertEquals(DiwanDatabaseErrorCode.MANAGER_CLOSED, closed.errorCode());
+    }
+
+    @Test
+    void aBuildWhoseWriteSideIsAnotherFileDropsNothing() throws IOException {
+        String victim = folder.resolve("victim.db").toString();
+        try (DatabaseManager manager = Fixtures.fileManager(victim)) {
+            migrate(manager.connection(), 2, 0);
+        }
+        String building = name.building(TemplateName.runId()) + ".db";
+        // The read side is the file the kit asks for; it is opened read-only, so it must exist.
+        Files.createFile(folder.resolve(building));
+        SQLiteFileTemplateCopies copies = copies();
+
+        Function<String, DatabaseManager> opensSplit = file -> splitManager(file, victim);
+
+        DiwanDatabaseException error = assertThrows(DiwanDatabaseException.class,
+                () -> copies.prepare(opensSplit, c -> c.unprepared("drop table users")));
+
+        assertEquals(TestingErrorCode.PER_DATABASE_WRONG_PATH, error.errorCode());
+        assertTrue(error.getMessage().contains(building), error.getMessage());
+        assertTrue(error.getMessage().contains("victim.db"), error.getMessage());
+        assertEquals(2, count(victim));
+        assertFalse(Files.exists(folder.resolve(building)));
+        assertFalse(Files.exists(folder.resolve(name.template() + ".db")));
+    }
+
+    @Test
+    void aBuildThatOpensAnInMemoryDatabaseIsRefusedBeforeItMigrates() {
+        SQLiteFileTemplateCopies copies = copies();
+
+        Function<String, DatabaseManager> opensMemory = file -> Fixtures.fileManager(":memory:");
+
+        DiwanDatabaseException error = assertThrows(DiwanDatabaseException.class,
+                () -> copies.prepare(opensMemory, c -> migrations.incrementAndGet()));
+
+        assertEquals(TestingErrorCode.PER_DATABASE_WRONG_PATH, error.errorCode());
+        assertTrue(error.getMessage().contains("opened no file"), error.getMessage());
+        assertEquals(0, migrations.get());
+        assertFalse(Files.exists(folder.resolve(name.template() + ".db")));
+    }
+
+    @Test
     void aManagerOnTheCopyIsAccepted() {
         SQLiteFileTemplateCopies copies = prepared();
         String copy = copies.createCopy(1);
@@ -359,6 +434,12 @@ class SQLiteTemplateModeTest {
         second.close();
 
         assertFalse(Files.exists(lockFile));
+    }
+
+    private static DatabaseManager splitManager(String read, String write) {
+        DatabaseConfig config = TestConfigs.connections("main", Map.of("main",
+                TestConfigs.map("driver", "sqlite", "database", write, "read.database", read)));
+        return DatabaseManager.builder().config(config).connector(new SQLiteConnector()).build();
     }
 
     private Path touch(String fileName) throws IOException {

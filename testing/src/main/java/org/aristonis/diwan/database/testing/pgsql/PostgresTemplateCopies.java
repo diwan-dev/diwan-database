@@ -1,6 +1,6 @@
 // --- about start ---
 // desc: Creates and drops template-mode test databases on PostgreSQL from one shared template.
-// outline: PostgresTemplateCopies, prepare, sweep, createCopy, dropCopy, close
+// outline: PostgresTemplateCopies, prepare, sweep, createCopy, afterOpen, dropCopy, close
 // --- about end ---
 package org.aristonis.diwan.database.testing.pgsql;
 
@@ -113,8 +113,10 @@ final class PostgresTemplateCopies implements TemplateCopies {
      * runs' sweeps.
      *
      * @throws DiwanDatabaseException with code {@code ROLE_CANNOT_CREATE_DATABASE} if the role cannot create
-     *     databases, {@code UNSUPPORTED_SERVER_VERSION} if an explicit strategy needs a newer server, or
-     *     {@code UNEXPECTED_DRIVER_RESULT} if the server does not report its version
+     *     databases, {@code UNSUPPORTED_SERVER_VERSION} if an explicit strategy needs a newer
+     *     server, {@code PER_DATABASE_WRONG_PATH} if {@code perDatabase} opened another database
+     *     than the one being built, or {@code UNEXPECTED_DRIVER_RESULT} if the server does not
+     *     report its version
      * @throws QueryException if the server refuses a step of the build
      */
     @Override
@@ -164,6 +166,12 @@ final class PostgresTemplateCopies implements TemplateCopies {
         return copy;
     }
 
+    /** {@inheritDoc} */
+    @Override
+    public void afterOpen(String copy, DatabaseManager manager) {
+        requireOpened(copy, manager.connection());
+    }
+
     /**
      * {@inheritDoc}
      *
@@ -211,13 +219,27 @@ final class PostgresTemplateCopies implements TemplateCopies {
         create(building, null, null);
         RuntimeException failure = null;
         try {
-            TemplateCopies.migrateInto(perDatabase, building, migrate);
+            TemplateCopies.migrateInto(perDatabase, building, target -> {
+                requireOpened(building, target);
+                migrate.accept(target);
+            });
             publish(building);
         } catch (RuntimeException e) {
             failure = e;
             throw e;
         } finally {
             dropBuilding(building, failure);
+        }
+    }
+
+    private static void requireOpened(String expected, Connection target) {
+        // Drops go to the write side; a plain read could be answered by a different read database.
+        String opened = target.writeSide().scalar("select current_database()")
+                .map(Object::toString).orElse("");
+        if (!expected.equals(opened)) {
+            String message = "perDatabase must open the database it is given: expected '"
+                    + expected + "', opened '" + opened + "'";
+            throw TestingErrors.perDatabaseWrongPath(message);
         }
     }
 

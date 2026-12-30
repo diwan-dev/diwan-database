@@ -128,6 +128,7 @@ The entries use the [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) sec
 
 ### Fixed
 - PostgreSQL: `change()` on an auto-increment column throws `AUTO_INCREMENT_COLUMN_LOCKED` and shows the SQL to use, instead of dropping the default so that new rows got no id.
+- Testing: template mode on PostgreSQL and SQLite checks which database `perDatabase` opened, on the write side, before it drops anything, and throws `PER_DATABASE_WRONG_PATH` for another one.
 - A model date read with a `dateFormat()` that holds an offset or a region, such as `uuuu-MM-dd HH:mm:ssxxx`, now uses it. Before, `2026-01-05 13:00:00+03:00` was read as 13:00 in the model time zone.
 - PostgreSQL `insertOrIgnoreUsing` keeps its `on conflict do nothing` when the source query ends in a line comment; before, the clause was commented out and a duplicate row failed the insert.
 - A many-to-many `save`, `saveMany`, `create` or `createMany` that rolls back puts every model saved in its transaction back as it was before the call (`exists()`, `wasRecentlyCreated()`, id, attributes, unsaved changes, connection). Before, the model kept the id of a row that was gone, so a later `save()` could update nothing or another row and return `true`. A model on another connection than the parent, and a call whose commit went through, are left as they are.

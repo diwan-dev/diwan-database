@@ -47,7 +47,9 @@ public enum TestingErrorCode implements ErrorCode {
     UNSAFE_DATABASE_NAME(ErrorKind.INTERNAL),
     /** perDatabase returned null; kind USAGE, keys {@code database}. */
     PER_DATABASE_RETURNED_NULL(ErrorKind.USAGE, "database"),
-    /** perDatabase did not open the given path; kind USAGE, no context keys. */
+    /**
+     * perDatabase opened another database or file than the one named; kind USAGE, no context keys.
+     */
     PER_DATABASE_WRONG_PATH(ErrorKind.USAGE),
     /** A copy is not in the template directory; kind USAGE, no context keys. */
     COPY_OUTSIDE_TEMPLATE_DIRECTORY(ErrorKind.USAGE),

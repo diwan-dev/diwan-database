@@ -38,7 +38,9 @@ public interface TemplateCopies extends AutoCloseable {
      *     the caller closes the manager it gets
      * @param migrate migrates the database behind the given connection, never {@code null}
      * @throws DiwanDatabaseException with code {@code TEMPLATE_FILE_FAILED}, {@code TEMPLATE_LOCK_FAILED}
-     *     or {@code ROLE_CANNOT_CREATE_DATABASE} if the template cannot be built or the engine refuses
+     *     or {@code ROLE_CANNOT_CREATE_DATABASE} if the template cannot be built or the engine
+     *     refuses, or {@code PER_DATABASE_WRONG_PATH} if {@code perDatabase} opened another
+     *     database or file than the one to build
      */
     void prepare(Function<String, DatabaseManager> perDatabase, Consumer<Connection> migrate);
 
@@ -64,8 +66,8 @@ public interface TemplateCopies extends AutoCloseable {
      *
      * @param copy the name {@link #createCopy} returned, never {@code null}
      * @param manager the manager {@code perDatabase} returned, never {@code null}
-     * @throws DiwanDatabaseException with code {@code PER_DATABASE_WRONG_PATH} if the manager did not open
-     *     the copy
+     * @throws DiwanDatabaseException with code {@code PER_DATABASE_WRONG_PATH} if the manager
+     *     opened another database or file than the copy
      */
     default void afterOpen(String copy, DatabaseManager manager) {
     }
