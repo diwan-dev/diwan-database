@@ -1,10 +1,11 @@
 // --- about start ---
 // desc: Translates JDBC failures into driver exceptions without exposing database text.
-// outline: translate, translateWith
+// outline: translate, translateConnect, translateWith
 // --- about end ---
 package org.aristonis.diwan.database.jdbc;
 
 import java.sql.SQLException;
+import java.sql.SQLTransientConnectionException;
 import java.util.Collections;
 import java.util.EnumSet;
 import java.util.IdentityHashMap;
@@ -44,6 +45,7 @@ public final class JdbcFailures {
     private static final String CHECK_STATE = "23514";
     private static final String NOT_NULL_STATE = "23502";
     private static final String CANCELLED_STATE = "57014";
+    private static final String TOO_MANY_CONNECTIONS_STATE = "53300";
 
     /** Bounds the walk over a very long cause chain. */
     private static final int MAX_CHAIN = 32;
@@ -111,6 +113,25 @@ public final class JdbcFailures {
     }
 
     /**
+     * Translates the failure of an attempt to get a connection.
+     *
+     * <p>Same as {@link #translate(SQLException, JdbcDialect)}, and adds the kind
+     * {@link DriverFailureKind#CONNECTION_UNAVAILABLE} when no connection could be handed out in
+     * time: usually the server or the pool is full, and a slow or unreachable server can look the
+     * same at first. Only for a failed {@code getConnection}: no other failure means that.
+     *
+     * @param failure the failure, never {@code null}; kept as the cause
+     * @param dialect the dialect of the database, or the generic one while it is unknown
+     * @return the driver failure, never {@code null}
+     * @throws NullPointerException if {@code dialect} is {@code null}
+     */
+    @Internal
+    public static DriverException translateConnect(SQLException failure, JdbcDialect dialect) {
+        Objects.requireNonNull(dialect, "dialect");
+        return build(failure, dialect.failures(), true);
+    }
+
+    /**
      * Translates a JDBC failure with the rules of one dialect.
      *
      * @param failure the failure, never {@code null}; kept as the cause
@@ -118,6 +139,11 @@ public final class JdbcFailures {
      * @return the driver failure, never {@code null}
      */
     static DriverException translateWith(SQLException failure, JdbcFailureTranslator dialect) {
+        return build(failure, dialect, false);
+    }
+
+    private static DriverException build(SQLException failure, JdbcFailureTranslator dialect,
+            boolean isConnectAttempt) {
         String state = null;
         int vendorCode = 0;
         String databaseMessage = null;
@@ -160,6 +186,9 @@ public final class JdbcFailures {
             kinds.remove(DriverFailureKind.CONCURRENCY);
             kinds.remove(DriverFailureKind.LOCK_WAIT_TIMEOUT);
             kinds.add(DriverFailureKind.CONNECTION_LOST);
+        } else if (isConnectAttempt && isNotHandedOut(failure, state)) {
+            // Added here because the message and the error below are built from the kinds.
+            kinds.add(DriverFailureKind.CONNECTION_UNAVAILABLE);
         }
         ConstraintDetails details = details(dialect, kinds, first);
         DiwanError error = DiwanError.of(kinds, details.key().orElse(null), details.table().orElse(null),
@@ -172,6 +201,17 @@ public final class JdbcFailures {
         DriverException withReason = dataReason == null ? translated : translated.withDataReason(dataReason);
         String hint = dialect.hint(state).orElse(null);
         return hint == null ? withReason : withReason.withHint(hint);
+    }
+
+    // A pool attaches the failure of its own last attempt to a timeout, so one with a cause may be a
+    // bad path or login and stays as it is. A bare timeout says only that none could be handed out in
+    // time: usually the pool is full, but a first attempt still running looks the same.
+    private static boolean isNotHandedOut(SQLException failure, String state) {
+        if (TOO_MANY_CONNECTIONS_STATE.equals(state)) {
+            return true;
+        }
+        return failure instanceof SQLTransientConnectionException && state == null
+                && failure.getCause() == null && failure.getNextException() == null;
     }
 
     private static void addStandardKinds(Set<DriverFailureKind> kinds, String state) {

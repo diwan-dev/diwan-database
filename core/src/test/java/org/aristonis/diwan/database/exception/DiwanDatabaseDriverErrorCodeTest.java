@@ -21,7 +21,7 @@ import org.junit.jupiter.api.Test;
 
 class DiwanDatabaseDriverErrorCodeTest {
 
-    private static final int DRIVER_CODE_COUNT = 15;
+    private static final int DRIVER_CODE_COUNT = 16;
 
     @Test
     void codeIsNamespaceDotName() {
@@ -59,6 +59,9 @@ class DiwanDatabaseDriverErrorCodeTest {
         assertEquals("diwan.database.ACCESS_DENIED", DiwanDatabaseDriverErrorCode.ACCESS_DENIED.code());
         assertEquals("diwan.database.IO_ERROR", DiwanDatabaseDriverErrorCode.IO_ERROR.code());
         assertEquals("diwan.database.CORRUPTION", DiwanDatabaseDriverErrorCode.CORRUPTION.code());
+        assertEquals(
+                "diwan.database.CONNECTION_UNAVAILABLE",
+                DiwanDatabaseDriverErrorCode.CONNECTION_UNAVAILABLE.code());
     }
 
     @Test
@@ -78,6 +81,7 @@ class DiwanDatabaseDriverErrorCodeTest {
         assertEquals(ErrorKind.CONFIG, DiwanDatabaseDriverErrorCode.ACCESS_DENIED.kind());
         assertEquals(ErrorKind.ENVIRONMENT, DiwanDatabaseDriverErrorCode.IO_ERROR.kind());
         assertEquals(ErrorKind.ENVIRONMENT, DiwanDatabaseDriverErrorCode.CORRUPTION.kind());
+        assertEquals(ErrorKind.TRANSIENT, DiwanDatabaseDriverErrorCode.CONNECTION_UNAVAILABLE.kind());
     }
 
     @Test
@@ -97,6 +101,7 @@ class DiwanDatabaseDriverErrorCodeTest {
         assertEquals("DWN-ACC-0002", DiwanDatabaseDriverErrorCode.ACCESS_DENIED.dwnCode());
         assertEquals("DWN-STO-0001", DiwanDatabaseDriverErrorCode.IO_ERROR.dwnCode());
         assertEquals("DWN-STO-0002", DiwanDatabaseDriverErrorCode.CORRUPTION.dwnCode());
+        assertEquals("DWN-CNX-0002", DiwanDatabaseDriverErrorCode.CONNECTION_UNAVAILABLE.dwnCode());
     }
 
     @Test

@@ -2,7 +2,8 @@
 // desc: Classifies a driver failure so the core can react without knowing the database.
 // outline: UNIQUE_VIOLATION, CONCURRENCY, FOREIGN_KEY_VIOLATION, CANCELLED, CONNECTION_LOST,
 //   COMMIT_OUTCOME_UNKNOWN, CHECK_VIOLATION, NOT_NULL_VIOLATION, DATA_EXCEPTION, READ_ONLY,
-//   INSUFFICIENT_RESOURCES, LOCK_WAIT_TIMEOUT, ACCESS_DENIED, IO_ERROR, CORRUPTION
+//   INSUFFICIENT_RESOURCES, LOCK_WAIT_TIMEOUT, ACCESS_DENIED, IO_ERROR, CORRUPTION,
+//   CONNECTION_UNAVAILABLE
 // --- about end ---
 package org.aristonis.diwan.database.driver;
 
@@ -87,7 +88,8 @@ public enum DriverFailureKind {
      * Marks a failure because the database ran out of a resource it needs, such as memory, disk space
      * or connection slots.
      *
-     * <p>A retry does not help until the resource is freed.
+     * <p>A retry does not help until the resource is freed. A server with no free connection slot also
+     * carries {@link #CONNECTION_UNAVAILABLE}, and a later try may work then.
      */
     INSUFFICIENT_RESOURCES,
 
@@ -123,5 +125,14 @@ public enum DriverFailureKind {
      *
      * <p>A retry does not help: restore the database from a backup.
      */
-    CORRUPTION
+    CORRUPTION,
+
+    /**
+     * Marks a failure to get a connection because none could be handed out in time, so no statement
+     * ran.
+     *
+     * <p>Usually the server or the pool is full, though a slow or unreachable server can look the
+     * same at first. A later try may work. Diwan does not retry it by itself.
+     */
+    CONNECTION_UNAVAILABLE
 }

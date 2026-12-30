@@ -12,6 +12,7 @@ import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.SQLTransientConnectionException;
 import java.sql.Statement;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -19,8 +20,10 @@ import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import org.junit.jupiter.api.Test;
+import org.aristonis.diwan.database.exception.DiwanDatabaseDriverErrorCode;
 import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
 import org.aristonis.diwan.database.exception.DiwanDatabaseException;
+import org.aristonis.diwan.database.exception.QueryException;
 
 class SingleConnectionDataSourceTest {
 
@@ -86,10 +89,25 @@ class SingleConnectionDataSourceTest {
     @Test
     void aSessionThatWaitsPastTheTimeoutFailsWithTheBusyMessage() throws SQLException {
         try (SingleConnectionDataSource source = open(SHORT_TIMEOUT_MILLIS); Connection held = source.getConnection()) {
-            SQLException e = assertThrows(SQLException.class, source::getConnection);
+            SQLException e = assertThrows(SQLTransientConnectionException.class, source::getConnection);
 
             assertEquals("In-memory SQLite database [mem] is busy: one session at a time", e.getMessage());
             assertFalse(held.isClosed());
+        }
+    }
+
+    @Test
+    void aBusyInMemoryDatabaseGivesTheUnavailableCodeThroughAConnection() throws SQLException {
+        try (SingleConnectionDataSource source = open(SHORT_TIMEOUT_MILLIS)) {
+            org.aristonis.diwan.database.Connection db =
+                    org.aristonis.diwan.database.Connection.builder().name("mem").dataSource(source).build();
+
+            try (Connection held = source.getConnection()) {
+                QueryException failure = assertThrows(QueryException.class, () -> db.scalar("select 1"));
+
+                assertEquals(DiwanDatabaseDriverErrorCode.CONNECTION_UNAVAILABLE, failure.errorCode());
+                assertFalse(held.isClosed());
+            }
         }
     }
 

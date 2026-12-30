@@ -37,6 +37,7 @@ The entries use the [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) sec
 - `ConnectionEvents.withoutRowChanges(...)` and the skip list of `onRowsChangedExcept` switch the row hooks off for one call or for a table.
 - `Connection.tablesChanged(table, kinds...)` reports a table raw SQL changed to the row hooks and the table-change listeners.
 - Error codes `ROW_KEY_MISSING`, `ROW_KEY_CHANGED` and `ROW_CHANGE_UNSUPPORTED` (all USAGE).
+- `DriverFailureKind.CONNECTION_UNAVAILABLE` and `DiwanDatabaseDriverErrorCode.CONNECTION_UNAVAILABLE` (`DWN-CNX-0002`, `TRANSIENT`): no connection could be handed out in time, usually because the server (SQL state 53300) or the pool is full. The pool rule is made for HikariCP; Android never raises it. Diwan does not retry it by itself.
 
 ### Changed
 - **BREAKING**: a transaction started on a `session(...)` connection while a transaction of that connection is running throws `TRANSACTION_ALREADY_ACTIVE` on every platform; on JDBC it committed the outer writes before. So do calls made through the session connection there that open a transaction themselves: a watched-table write, a `truncate` or schema change of several statements, `saveOrFail()` on a model bound to it and pivot writes of several statements such as `sync()`. A call of one statement, such as a one-statement `truncate` or `attach()`, runs in the outer transaction. Make every call through the connection the transaction callback receives.

@@ -11,6 +11,7 @@ import java.sql.SQLException;
 import java.sql.SQLTransientConnectionException;
 import java.sql.Statement;
 import java.util.Objects;
+import java.util.Set;
 import java.util.concurrent.TimeUnit;
 import javax.sql.DataSource;
 import org.aristonis.diwan.database.driver.DriverFailureKind;
@@ -113,10 +114,14 @@ public final class PostgresMigrationLock implements MigrationLock {
         if (held != null) {
             throw CoreErrors.migrationLockAlreadyHeld("The migration lock is already held");
         }
-        java.sql.Connection connection = null;
-        String savedTimeout = null;
+        java.sql.Connection connection;
         try {
             connection = dataSource.getConnection();
+        } catch (SQLException e) {
+            throw JdbcFailures.translateConnect(e, PostgresDialect.INSTANCE);
+        }
+        String savedTimeout = null;
+        try {
             connection.setAutoCommit(true);
             keepSessionAlive(connection);
             savedTimeout = clearLockTimeout(connection);
@@ -208,8 +213,13 @@ public final class PostgresMigrationLock implements MigrationLock {
         if (cause instanceof SQLTransientConnectionException) {
             return true;
         }
-        return cause instanceof DriverException
-                && ((DriverException) cause).kinds().contains(DriverFailureKind.CONNECTION_LOST);
+        if (!(cause instanceof DriverException)) {
+            return false;
+        }
+        // The kinds, not the SQL exception type: a sanitized driver cause no longer has that type.
+        Set<DriverFailureKind> kinds = ((DriverException) cause).kinds();
+        return kinds.contains(DriverFailureKind.CONNECTION_LOST)
+                || kinds.contains(DriverFailureKind.CONNECTION_UNAVAILABLE);
     }
 
     // Migrations are not bounded by a configured lock_wait: the session waits for no lock timeout.

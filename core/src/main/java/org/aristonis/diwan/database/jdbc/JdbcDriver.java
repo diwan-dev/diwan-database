@@ -1,6 +1,6 @@
 // --- about start ---
 // desc: Implements the driver contract over JDBC connections taken from a JdbcConnectionProvider.
-// outline: JdbcDriver, open, info, exactDecimalDigits, translateConnectFailure, describe
+// outline: JdbcDriver, open, info, exactDecimalDigits, knownDialect, translateFailure, describe
 // --- about end ---
 package org.aristonis.diwan.database.jdbc;
 
@@ -16,6 +16,7 @@ import org.aristonis.diwan.database.driver.Driver;
 import org.aristonis.diwan.database.exception.DriverException;
 import org.aristonis.diwan.database.driver.DriverInfo;
 import org.aristonis.diwan.database.driver.DriverSession;
+import org.aristonis.diwan.database.jdbc.spi.GenericJdbcDialect;
 import org.aristonis.diwan.database.jdbc.spi.JdbcDialect;
 import org.aristonis.diwan.database.jdbc.spi.JdbcDialects;
 import org.aristonis.diwan.database.jdbc.spi.JdbcLockWait;
@@ -86,7 +87,9 @@ public final class JdbcDriver implements Driver {
      * Opens a session on a connection acquired from the provider.
      *
      * @return a new session, never {@code null}
-     * @throws DriverException if no connection can be acquired or prepared
+     * @throws DriverException if no connection can be acquired or prepared; its kinds hold
+     *     {@code CONNECTION_UNAVAILABLE} when no connection could be handed out in time: usually the
+     *     server or the pool is full, and a slow or unreachable server can look the same at first
      */
     @Override
     public DriverSession open() {
@@ -94,7 +97,7 @@ public final class JdbcDriver implements Driver {
         try {
             connection = provider.acquire();
         } catch (SQLException e) {
-            throw translateConnectFailure(e);
+            throw JdbcFailures.translateConnect(e, knownDialect());
         }
         return JdbcSession.open(provider, connection, info, dialect, registry);
     }
@@ -138,11 +141,13 @@ public final class JdbcDriver implements Driver {
         return exactDigits.get();
     }
 
-    private DriverException translateConnectFailure(SQLException failure) {
+    private JdbcDialect knownDialect() {
         JdbcDialect known = dialect.get();
-        return known == null
-                ? JdbcFailures.translate(failure, (String) null)
-                : JdbcFailures.translateWith(failure, known.failures());
+        return known == null ? GenericJdbcDialect.INSTANCE : known;
+    }
+
+    private DriverException translateFailure(SQLException failure) {
+        return JdbcFailures.translate(failure, knownDialect());
     }
 
     private DriverInfo readInfo() {
@@ -150,14 +155,14 @@ public final class JdbcDriver implements Driver {
         try {
             connection = provider.acquire();
         } catch (SQLException e) {
-            throw translateConnectFailure(e);
+            throw JdbcFailures.translateConnect(e, knownDialect());
         }
         DriverException failure = null;
         DriverInfo result = null;
         try {
             result = describe(connection.getMetaData(), dialect, registry);
         } catch (SQLException e) {
-            failure = translateConnectFailure(e);
+            failure = translateFailure(e);
         } catch (RuntimeException e) {
             releaseAfterFailure(connection, e);
             throw e;
@@ -165,7 +170,7 @@ public final class JdbcDriver implements Driver {
         try {
             provider.release(connection);
         } catch (SQLException e) {
-            DriverException releaseFailure = translateConnectFailure(e);
+            DriverException releaseFailure = translateFailure(e);
             if (failure == null) {
                 failure = releaseFailure;
             } else {

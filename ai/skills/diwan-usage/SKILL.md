@@ -292,8 +292,9 @@ transactions, section "Row changes".
   violation (`DiwanDatabaseDriverErrorCode.UNIQUE_VIOLATION`, via `dwnCode()`), or on `e.errorCode()`,
   a `DiwanDatabaseErrorCode`, `MigrationErrorCode` (migrations and seeding) or, for a code only one module raises, that module's enum (`EloquentErrorCode`, `TestingErrorCode`, `AndroidErrorCode`, `SqliteErrorCode`, `PostgresErrorCode`). `catch (DiwanException e)` covers every Diwan failure, and
   `errorCode().code()` is its code. Never branch on vendor codes or message text.
-- Three more driver codes: `DWN-DAT-0001` (`DATA_EXCEPTION`, a value too long, out of range or of the wrong form), `DWN-ACC-0001` (`READ_ONLY`, a write on a read-only database or transaction) and `DWN-RES-0001` (`INSUFFICIENT_RESOURCES`, disk full, memory or connection limits). For `DATA_EXCEPTION`, `dataReason()` on `DriverException` or `QueryException` names the reason; SQLite gives only `VALUE_TOO_LONG` and `INVALID_VALUE`, so it returns empty for the rest.
+- Three more driver codes: `DWN-DAT-0001` (`DATA_EXCEPTION`, a value too long, out of range or of the wrong form), `DWN-ACC-0001` (`READ_ONLY`, a write on a read-only database or transaction) and `DWN-RES-0001` (`INSUFFICIENT_RESOURCES`, disk full or memory). For `DATA_EXCEPTION`, `dataReason()` on `DriverException` or `QueryException` names the reason; SQLite gives only `VALUE_TOO_LONG` and `INVALID_VALUE`, so it returns empty for the rest.
 - Four more driver codes: `DWN-TXN-0002` (`LOCK_WAIT_TIMEOUT`, a lock that was not free in time: a busy SQLite database or a PostgreSQL lock timeout; a retry works as for `CONCURRENCY_FAILURE`), `DWN-ACC-0002` (`ACCESS_DENIED`, a missing permission; a retry does not help), `DWN-STO-0001` (`IO_ERROR`, the storage failed while reading or writing) and `DWN-STO-0002` (`CORRUPTION`, a damaged database file or index; restore from a backup).
+- `DWN-CNX-0002` (`CONNECTION_UNAVAILABLE`, kind `TRANSIENT`): the server or the pool had no free connection; try again later.
 - `error().table()` is an `Optional` naming the table of the failure when the driver can tell. On SQLite it is empty for a foreign key or check failure.
 
   Kotlin:

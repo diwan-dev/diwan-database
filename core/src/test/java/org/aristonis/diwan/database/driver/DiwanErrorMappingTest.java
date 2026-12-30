@@ -37,6 +37,7 @@ class DiwanErrorMappingTest {
         assertEquals("DWN-TXN-0001", codeFor(DriverFailureKind.CONCURRENCY).code());
         assertEquals("DWN-TXN-0003", codeFor(DriverFailureKind.COMMIT_OUTCOME_UNKNOWN).code());
         assertEquals("DWN-CNX-0001", codeFor(DriverFailureKind.CONNECTION_LOST).code());
+        assertEquals("DWN-CNX-0002", codeFor(DriverFailureKind.CONNECTION_UNAVAILABLE).code());
         assertEquals("DWN-QRY-0001", codeFor(DriverFailureKind.CANCELLED).code());
         assertEquals("DWN-RES-0001", codeFor(DriverFailureKind.INSUFFICIENT_RESOURCES).code());
         assertEquals("DWN-ACC-0001", codeFor(DriverFailureKind.READ_ONLY).code());
@@ -130,6 +131,16 @@ class DiwanErrorMappingTest {
                 DriverFailureKind.INSUFFICIENT_RESOURCES).code());
         assertEquals("DWN-ACC-0001",
                 codeFor(DriverFailureKind.DATA_EXCEPTION, DriverFailureKind.READ_ONLY).code());
+    }
+
+    @Test
+    void connectionUnavailableWinsOverResourcesButNotOverConnectionLost() {
+        assertEquals("DWN-CNX-0002", codeFor(DriverFailureKind.INSUFFICIENT_RESOURCES,
+                DriverFailureKind.CONNECTION_UNAVAILABLE).code());
+        assertEquals("DWN-CNX-0001", codeFor(DriverFailureKind.CONNECTION_LOST,
+                DriverFailureKind.CONNECTION_UNAVAILABLE).code());
+        assertEquals(DriverFailureKind.CONNECTION_UNAVAILABLE,
+                DiwanErrorCodes.kindOf("DWN-CNX-0002").orElseThrow());
     }
 
     @Test

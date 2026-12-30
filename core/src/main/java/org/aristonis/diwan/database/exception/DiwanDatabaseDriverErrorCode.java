@@ -86,7 +86,13 @@ public enum DiwanDatabaseDriverErrorCode implements ErrorCode {
      * The database file is damaged or is not a database file; kind ENVIRONMENT, no context keys,
      * driver code {@code DWN-STO-0002}.
      */
-    CORRUPTION(ErrorKind.ENVIRONMENT, "DWN-STO-0002");
+    CORRUPTION(ErrorKind.ENVIRONMENT, "DWN-STO-0002"),
+    /**
+     * No connection could be handed out in time, so no statement ran; usually the server or the pool
+     * is full, and a slow or unreachable server can look the same at first; kind TRANSIENT, no context
+     * keys, driver code {@code DWN-CNX-0002}.
+     */
+    CONNECTION_UNAVAILABLE(ErrorKind.TRANSIENT, "DWN-CNX-0002");
 
     private static final String NAMESPACE = "diwan.database";
 

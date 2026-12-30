@@ -18,6 +18,7 @@ import java.sql.PreparedStatement;
 import java.sql.SQLClientInfoException;
 import java.sql.SQLException;
 import java.sql.SQLFeatureNotSupportedException;
+import java.sql.SQLTransientConnectionException;
 import java.sql.SQLWarning;
 import java.sql.SQLXML;
 import java.sql.Savepoint;
@@ -90,7 +91,8 @@ final class SingleConnectionDataSource implements DataSource, AutoCloseable {
             throw new SQLException("Interrupted while waiting for the in-memory SQLite database [" + name + "]", e);
         }
         if (!isAcquired) {
-            throw new SQLException(
+            // The type a pool uses for a timed-out wait, so this source gets the same error code.
+            throw new SQLTransientConnectionException(
                     "In-memory SQLite database [" + name + "] is busy: one session at a time");
         }
         if (real.isClosed()) {

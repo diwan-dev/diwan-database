@@ -20,7 +20,9 @@ import org.aristonis.diwan.database.Internal;
  * lock wait row comes before the concurrency row, because a lock wait failure carries both kinds and
  * reports the more specific code. Every other row that was
  * added after the first release comes last, so a failure that also has an older kind keeps the
- * older code. Codes are public API and are never renumbered or reused.
+ * older code. The connection unavailable row is the exception: it comes before the insufficient
+ * resources row, because a full server carries both kinds and must report the code that says a later
+ * try may work. Codes are public API and are never renumbered or reused.
  *
  * @apiNote Internal: the table is read through {@code DiwanError}; only the codes are public.
  */
@@ -42,6 +44,7 @@ public final class DiwanErrorCodes {
         new Row(DriverFailureKind.CANCELLED, "DWN-QRY-0001"),
         new Row(DriverFailureKind.CORRUPTION, "DWN-STO-0002"),
         new Row(DriverFailureKind.IO_ERROR, "DWN-STO-0001"),
+        new Row(DriverFailureKind.CONNECTION_UNAVAILABLE, "DWN-CNX-0002"),
         new Row(DriverFailureKind.INSUFFICIENT_RESOURCES, "DWN-RES-0001"),
         new Row(DriverFailureKind.READ_ONLY, "DWN-ACC-0001"),
         new Row(DriverFailureKind.ACCESS_DENIED, "DWN-ACC-0002"),
