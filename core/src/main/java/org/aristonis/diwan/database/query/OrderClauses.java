@@ -467,11 +467,13 @@ abstract class OrderClauses extends SelectClauses {
 
     Builder forPageById(int perPage, Object lastId, String column, String operator, String direction) {
         withoutColumnOrder(column);
-        if (lastId == null) {
-            whereNotNull(column);
-        } else {
-            where(column, operator, lastId);
-        }
+        whereLimiting(query -> {
+            if (lastId == null) {
+                query.whereNotNull(column);
+            } else {
+                query.where(column, operator, lastId);
+            }
+        });
         return orderBy(column, direction).limit(perPage);
     }
 }

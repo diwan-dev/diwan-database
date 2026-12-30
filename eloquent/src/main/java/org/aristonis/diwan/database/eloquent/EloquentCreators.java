@@ -188,7 +188,7 @@ abstract class EloquentCreators<T extends Model> extends EloquentClauses<T> {
      * @throws MassAssignmentException as {@link Model#fill(Map)}, for a new model
      */
     public final T firstOrNew(Map<String, ?> attributes, Map<String, ?> values) {
-        Optional<T> found = copy().where(lookup(attributes)).first();
+        Optional<T> found = firstMatching(attributes);
         return found.isPresent() ? found.get() : make(merge(attributes, values));
     }
 
@@ -215,7 +215,7 @@ abstract class EloquentCreators<T extends Model> extends EloquentClauses<T> {
      * @throws MassAssignmentException as {@link Model#fill(Map)}, for a new model
      */
     public final T firstOrCreate(Map<String, ?> attributes, Map<String, ?> values) {
-        Optional<T> found = copy().where(lookup(attributes)).first();
+        Optional<T> found = firstMatching(attributes);
         return found.isPresent() ? found.get() : createOrFirst(attributes, values);
     }
 
@@ -240,7 +240,7 @@ abstract class EloquentCreators<T extends Model> extends EloquentClauses<T> {
             }
             return create(merged);
         } catch (UniqueConstraintViolationException e) {
-            Optional<T> found = copy().where(lookup(attributes)).first();
+            Optional<T> found = firstMatching(attributes);
             if (found.isPresent()) {
                 return found.get();
             }
@@ -264,6 +264,20 @@ abstract class EloquentCreators<T extends Model> extends EloquentClauses<T> {
             found.fill(values).save();
         }
         return found;
+    }
+
+    // Limiting, so an "or" the caller wrote cannot match a row without the attributes.
+    private Optional<T> firstMatching(Map<String, ?> attributes) {
+        return copy().limiting(matching -> matching.where(lookup(attributes))).first();
+    }
+
+    // Where conditions bind left to right, so the earlier ones are grouped or an "or" among them
+    // would escape the added ones.
+    final EloquentBuilder<T> limiting(Consumer<EloquentBuilder<T>> conditions) {
+        int sizeBefore = query.getWheres().size();
+        conditions.accept(self());
+        query.groupWheresAt(sizeBefore, true);
+        return self();
     }
 
     // The lookup matches what create stores, so a finer moment finds the row it created.

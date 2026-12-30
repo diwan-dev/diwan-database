@@ -337,4 +337,14 @@ class QueryErrorsTest {
 
         assertError(DiwanDatabaseErrorCode.SEARCH_VALUE_REQUIRED, ErrorKind.USAGE, Collections.emptyMap(), error);
     }
+
+    @Test
+    void unsupportedWriteClauseBuildsUnsupportedWriteClause() {
+        Map<String, Object> context = new LinkedHashMap<>();
+        context.put("clause", "offset");
+        DiwanDatabaseException error = QueryErrors.unsupportedWriteClause("the message", "offset");
+
+        assertError(
+                DiwanDatabaseErrorCode.UNSUPPORTED_WRITE_CLAUSE, ErrorKind.USAGE, context, error);
+    }
 }

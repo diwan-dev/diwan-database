@@ -415,11 +415,11 @@ class SQLiteRowWritesTest {
     }
 
     @Test
-    void anOffsetOrOrderWithoutALimitIsIgnoredAsWithoutAHook() {
+    void anOrderWithoutALimitIsIgnoredAsWithoutAHook() {
         seed("a", "b");
 
-        int watched = db.table("orders").orderBy("id").offset(1).update(row("status", "x"));
-        int unwatched = db.table("plain").orderBy("id").offset(1).update(row("status", "x"));
+        int watched = db.table("orders").orderBy("id").update(row("status", "x"));
+        int unwatched = db.table("plain").orderBy("id").update(row("status", "x"));
 
         assertEquals(unwatched, watched);
         assertEquals(ids(1, 2), lastIds());

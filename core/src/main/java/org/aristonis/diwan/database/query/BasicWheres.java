@@ -554,6 +554,14 @@ abstract class BasicWheres extends BuilderState {
         return grouped;
     }
 
+    // Where conditions bind left to right, so one added after an "or" would limit only its last
+    // branch unless the earlier ones are grouped.
+    Builder whereLimiting(Consumer<Builder> conditions) {
+        int sizeBefore = wheres.size();
+        conditions.accept(self());
+        return groupWheresAt(sizeBefore, true);
+    }
+
     Builder forNestedWhere() {
         Builder query = self().newQuery();
         query.from = from;

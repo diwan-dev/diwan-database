@@ -153,6 +153,18 @@ abstract class CompositeKeyFinderContract {
     }
 
     @Test
+    void findAndFindManyKeepAnEarlierOr() {
+        Optional<ProductLevelPrice> excluded = prices.query()
+                .where("price", 11).orWhere("price", 12)
+                .find(CompositeKey.of(2, 1));
+        Iterable<ProductLevelPrice> found = prices.query().where("price", 11).orWhere("price", 12)
+                .findMany(Arrays.asList(CompositeKey.of(1, 1), CompositeKey.of(2, 1)));
+
+        assertFalse(excluded.isPresent());
+        assertEquals(keys(CompositeKey.of(1, 1)), keysOf(found));
+    }
+
+    @Test
     void findOnMissReturnsEmpty() {
         assertFalse(prices.find(CompositeKey.of(9, 9)).isPresent());
     }

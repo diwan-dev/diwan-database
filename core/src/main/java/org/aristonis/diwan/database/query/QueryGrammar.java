@@ -443,12 +443,16 @@ public abstract class QueryGrammar extends JoinUnionGrammar {
      * @throws DiwanDatabaseException if {@code values} is empty
      * @throws DiwanDatabaseException if the query has joins and the grammar cannot update
      *     with joins, as the base grammar cannot
+     * @throws DiwanDatabaseException with code {@code UNSUPPORTED_WRITE_CLAUSE} if the query has
+     *     no join, {@link #writesFullSelect} is {@code false} and it has an offset above 0, a
+     *     group, a having or a union; SQLite and PostgreSQL write a full select for a limit
      */
     public String compileUpdate(Builder query, Map<String, ?> values) {
         Objects.requireNonNull(query, "query");
         if (Objects.requireNonNull(values, "values").isEmpty()) {
             throw QueryErrors.emptyUpdate("An update needs at least one column");
         }
+        WriteClauseCheck.require(query, writesFullSelect(query));
         String table = wrapTable(query.getFrom());
         String columns = compileUpdateColumns(query, values);
         String where = compileWheres(query);
@@ -492,7 +496,7 @@ public abstract class QueryGrammar extends JoinUnionGrammar {
      * PostgreSQL rewrites put the joins in a subquery after {@code set}, so they come after the
      * values here. The buckets are every one but select when {@link #writesFullSelect} is
      * {@code true}, otherwise from, join and where only, since a plain {@code update ... set ...
-     * where} writes no group, having, order or union clause.
+     * where} writes no order; {@link #compileUpdate} refuses a group, having or union there.
      *
      * @param query the query, never {@code null}
      * @param values the columns and new values, never {@code null}; {@link Expression} values are
@@ -571,8 +575,12 @@ public abstract class QueryGrammar extends JoinUnionGrammar {
      * @return the SQL, never {@code null}
      * @throws DiwanDatabaseException if the query has joins and the grammar cannot delete
      *     with joins, as the base grammar cannot
+     * @throws DiwanDatabaseException with code {@code UNSUPPORTED_WRITE_CLAUSE} if the query has
+     *     no join, {@link #writesFullSelect} is {@code false} and it has an offset above 0, a
+     *     group, a having or a union; SQLite and PostgreSQL write a full select for a limit
      */
     public String compileDelete(Builder query) {
+        WriteClauseCheck.require(query, writesFullSelect(query));
         String table = wrapTable(query.getFrom());
         String where = compileWheres(query);
         return (query.joins.isEmpty() ? compileDeleteWithoutJoins(query, table, where)

@@ -235,6 +235,17 @@ class ModelFinderRulesTest {
     }
 
     @Test
+    void createOrFirstRereadsOnlyARowWithTheAttributesUnderAnOr() {
+        database.sql("insert into accounts (name, email)"
+                + " values ('First', 'first@x'), ('Second', 'dup@x')");
+
+        Account found = accounts.query().where("name", "First").orWhere("name", "Second")
+                .createOrFirst(row("email", "dup@x"), row("name", "Mine"));
+
+        assertEquals(2L, ((Number) found.getKey()).longValue());
+    }
+
+    @Test
     void firstOrNewReadsTheFoundModelThroughWithCasts() {
         EloquentBuilder<Account> query = accounts.query().withCasts(row("votes", "string"));
         assertFalse(query.firstOrNew(row("email", "a@x")).exists());

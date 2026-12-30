@@ -215,7 +215,8 @@ public final class EloquentBuilder<T extends Model> extends EloquentAggregates<T
     }
 
     /**
-     * Finds a model by its primary key.
+     * Finds a model by its primary key. The key limits every condition written before it, an
+     * {@code or} included, unlike a plain {@code whereKey} in a chain.
      *
      * <p>A collection of keys is refused, because a single return type cannot express
      * the list a collection of keys would give. {@link #find(Collection)} and
@@ -230,7 +231,7 @@ public final class EloquentBuilder<T extends Model> extends EloquentAggregates<T
         if (id instanceof Collection) {
             throw ModelErrors.singleKeyRequired("find() takes one key; use findMany() for a collection of keys");
         }
-        return whereKey(id).first();
+        return limiting(matching -> matching.whereKey(id)).first();
     }
 
     /**
@@ -262,7 +263,7 @@ public final class EloquentBuilder<T extends Model> extends EloquentAggregates<T
         if (model.isCompositeKey()) {
             return findManyComposite(ids);
         }
-        return whereKey(ids).get();
+        return limiting(matching -> matching.whereKey(ids)).get();
     }
 
     // copy() keeps the scopes, eager loads and row hook on every chunk's query.
@@ -270,7 +271,7 @@ public final class EloquentBuilder<T extends Model> extends EloquentAggregates<T
         List<CompositeKey> keys = CompositeKeys.distinct(model, ids);
         List<T> found = new ArrayList<>();
         for (List<CompositeKey> chunk : CompositeKeyQueries.chunks(this, keys)) {
-            found.addAll(copy().whereKey(chunk).get());
+            found.addAll(copy().limiting(matching -> matching.whereKey(chunk)).get());
         }
         AutoloadGroup.bindIfEnabled(found);
         return new ModelCollection<>(found, source);

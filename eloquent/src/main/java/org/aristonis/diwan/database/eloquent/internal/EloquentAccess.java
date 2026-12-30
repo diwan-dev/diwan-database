@@ -59,6 +59,17 @@ public interface EloquentAccess {
     <T extends Model> EloquentBuilder<T> copy(EloquentBuilder<T> builder);
 
     /**
+     * Adds conditions that limit every condition already on the builder, an {@code or} included.
+     *
+     * @param builder the builder to change, never {@code null}
+     * @param conditions adds the conditions, never {@code null}
+     * @param <T> the model class
+     * @return {@code builder}
+     */
+    <T extends Model> EloquentBuilder<T> limiting(EloquentBuilder<T> builder,
+            Consumer<EloquentBuilder<T>> conditions);
+
+    /**
      * Copies a builder without its eager loads.
      *
      * @param <T> the model type

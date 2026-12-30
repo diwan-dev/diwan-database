@@ -78,7 +78,7 @@ final class KeysetPager implements ChunkSupport.Pager {
         for (String column : columns) {
             copy.withoutColumnOrder(column);
         }
-        restrictPage(copy, direction);
+        copy.whereLimiting(query -> restrictPage(query, direction));
         for (String column : columns) {
             copy.orderBy(column, direction);
         }

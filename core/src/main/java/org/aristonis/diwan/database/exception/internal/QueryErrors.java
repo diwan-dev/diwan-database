@@ -1,7 +1,8 @@
 // --- about start ---
 // desc: Builds the query-builder errors and the grammar states that should never be reached.
 // outline: invalidColumnList, invalidWhereOperator, invalidDatePart, invalidChunkSize,
-//   orderByRequired, invalidCursorToken, rowKeyMissing, rowKeyChanged, rowChangeUnsupported
+//   orderByRequired, invalidCursorToken, rowKeyMissing, rowKeyChanged, rowChangeUnsupported,
+//   unsupportedWriteClause
 // --- about end ---
 package org.aristonis.diwan.database.exception.internal;
 
@@ -501,5 +502,18 @@ public final class QueryErrors {
     public static DiwanDatabaseException rowChangeUnsupported(String reason) {
         return build(DiwanDatabaseErrorCode.ROW_CHANGE_UNSUPPORTED,
                 "The changed rows cannot be reported to the row hooks: " + reason, none(), null);
+    }
+
+    /**
+     * Builds the error for a delete or update that carries a clause it cannot write.
+     *
+     * @param message the description of the problem
+     * @param clause the name of the clause
+     * @return the error, ready to throw
+     */
+    public static DiwanDatabaseException unsupportedWriteClause(String message, String clause) {
+        Map<String, Object> context = new LinkedHashMap<>();
+        context.put("clause", clause);
+        return build(DiwanDatabaseErrorCode.UNSUPPORTED_WRITE_CLAUSE, message, context, null);
     }
 }

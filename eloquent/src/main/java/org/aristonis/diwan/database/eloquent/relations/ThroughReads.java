@@ -10,6 +10,7 @@ import java.util.Optional;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
 import org.aristonis.diwan.collection.Enumerable;
+import org.aristonis.diwan.database.eloquent.internal.Access;
 import org.aristonis.diwan.database.eloquent.EloquentBuilder;
 import org.aristonis.diwan.database.eloquent.Model;
 import org.aristonis.diwan.database.eloquent.ModelCollection;
@@ -452,7 +453,9 @@ abstract class ThroughReads<R extends Model, S extends ThroughReads<R, S>> exten
             throw ModelErrors.singleKeyRequired("findSole() takes one key");
         }
         Object key = PivotRecords.findKey(id, relatedKey());
-        return prepared(PivotReads.Select.REPLACE).where(getRelated().qualifyColumn(relatedKey()), key).sole();
+        String column = getRelated().qualifyColumn(relatedKey());
+        EloquentBuilder<R> related = prepared(PivotReads.Select.REPLACE);
+        return Access.eloquent().limiting(related, matching -> matching.where(column, key)).sole();
     }
 
     private String relatedKey() {

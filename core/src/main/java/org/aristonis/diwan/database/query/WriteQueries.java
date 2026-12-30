@@ -414,7 +414,7 @@ abstract class WriteQueries extends AggregateQueries {
         Objects.requireNonNull(attributes, "attributes");
         Objects.requireNonNull(values, "values");
         requireTable();
-        if (!self().clone().where(attributes).exists()) {
+        if (!matching(attributes).exists()) {
             Map<String, Object> merged = new LinkedHashMap<>(attributes);
             merged.putAll(values);
             return insert(merged);
@@ -422,7 +422,11 @@ abstract class WriteQueries extends AggregateQueries {
         if (values.isEmpty()) {
             return true;
         }
-        return self().clone().where(attributes).limit(1).update(values) > 0;
+        return matching(attributes).limit(1).update(values) > 0;
+    }
+
+    private Builder matching(Map<String, ?> attributes) {
+        return self().clone().whereLimiting(query -> query.where(attributes));
     }
 
     /**
@@ -441,6 +445,9 @@ abstract class WriteQueries extends AggregateQueries {
      * @throws DiwanDatabaseException if the query has joins and the grammar cannot
      *     update with joins
      * @throws DiwanDatabaseException if the query reads no table, as after {@link Builder#fromSub}
+     * @throws DiwanDatabaseException with code {@code UNSUPPORTED_WRITE_CLAUSE} if the query has
+     *     an offset above 0, a group, a having or a union and the grammar writes no full select
+     *     for it; SQLite and PostgreSQL write one when the query has a join or a limit
      * @throws org.aristonis.diwan.database.exception.QueryException if the database refuses the update
      */
     public final int update(Map<String, ?> values) {
@@ -618,6 +625,9 @@ abstract class WriteQueries extends AggregateQueries {
      * @throws DiwanDatabaseException if the query has joins and the grammar cannot
      *     delete with joins
      * @throws DiwanDatabaseException if the query reads no table, as after {@link Builder#fromSub}
+     * @throws DiwanDatabaseException with code {@code UNSUPPORTED_WRITE_CLAUSE} if the query has
+     *     an offset above 0, a group, a having or a union and the grammar writes no full select
+     *     for it; SQLite and PostgreSQL write one when the query has a join or a limit
      * @throws org.aristonis.diwan.database.exception.QueryException if the database refuses the delete
      */
     public final int delete() {
@@ -635,19 +645,25 @@ abstract class WriteQueries extends AggregateQueries {
 
     /**
      * Deletes the row whose {@code id} equals the value. The key is qualified with the table's
-     * alias when it has one, never with the whole {@code "table as alias"} text.
+     * alias when it has one, never with the whole {@code "table as alias"} text. The key limits
+     * every condition written before it, an {@code or} included; an {@code or} inside the text of
+     * a raw condition is not bracketed. The condition stays on this builder.
      *
      * @param id the key, never {@code null}
      * @return the number of rows deleted
      * @throws NullPointerException if {@code id} is {@code null}
      * @throws DiwanDatabaseException if {@code id} is a list, map, array or builder
      * @throws DiwanDatabaseException if the query reads no table, as after {@link Builder#fromSub}
+     * @throws DiwanDatabaseException with code {@code UNSUPPORTED_WRITE_CLAUSE} if the query has
+     *     an offset above 0, a group, a having or a union and the grammar writes no full select
+     *     for it; SQLite and PostgreSQL write one when the query has a join or a limit
      * @throws org.aristonis.diwan.database.exception.QueryException if the database refuses the delete
      */
     public final int delete(Object id) {
         Objects.requireNonNull(id, "id");
         String table = from == null ? null : Results.resultName(from);
-        return where(table == null ? DEFAULT_KEY : table + "." + DEFAULT_KEY, "=", id).delete();
+        String key = table == null ? DEFAULT_KEY : table + "." + DEFAULT_KEY;
+        return whereLimiting(query -> query.where(key, "=", id)).delete();
     }
 
     /**

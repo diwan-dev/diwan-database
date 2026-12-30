@@ -449,6 +449,8 @@ public class SQLiteQueryGrammar extends QueryGrammar {
      * @return the SQL, never {@code null}
      * @throws NullPointerException if an argument is {@code null}
      * @throws DiwanDatabaseException with code {@code EMPTY_UPDATE} if {@code values} is empty
+     * @throws DiwanDatabaseException with code {@code UNSUPPORTED_WRITE_CLAUSE} if, without a
+     *     join or a limit, the query has an offset above 0, a group, a having or a union
      */
     @Override
     public String compileUpdate(Builder query, Map<String, ?> values) {
@@ -469,6 +471,8 @@ public class SQLiteQueryGrammar extends QueryGrammar {
      *
      * @param query the query, never {@code null}, with a table; not changed
      * @return the SQL, never {@code null}
+     * @throws DiwanDatabaseException with code {@code UNSUPPORTED_WRITE_CLAUSE} if, without a
+     *     join or a limit, the query has an offset above 0, a group, a having or a union
      */
     @Override
     public String compileDelete(Builder query) {

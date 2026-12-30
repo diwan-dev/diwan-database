@@ -373,7 +373,9 @@ abstract class PivotModelWrites<R extends Model> extends PivotSync<R> {
         Objects.requireNonNull(values, "values");
         Objects.requireNonNull(pivotAttributes, "pivotAttributes");
         requireParentKey();
-        Optional<R> linked = prepared(Select.REPLACE).where(attributes).first();
+        EloquentBuilder<R> related = prepared(Select.REPLACE);
+        Optional<R> linked = Access.eloquent()
+                .limiting(related, matching -> matching.where(attributes)).first();
         if (linked.isPresent()) {
             return linked.get();
         }

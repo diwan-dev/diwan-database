@@ -76,8 +76,10 @@ final class PaginationOrders {
      * @param cursor the cursor that gives the value of each order column
      */
     static void addConditions(Builder query, List<Order.Column> orders, Cursor cursor) {
-        whereFirstBound(query, query, orders, cursor::parameter);
-        whereAfter(query, orders, cursor::parameter);
+        query.whereLimiting(target -> {
+            whereFirstBound(target, target, orders, cursor::parameter);
+            whereAfter(target, orders, cursor::parameter);
+        });
         if (query.unions.isEmpty()) {
             return;
         }
@@ -85,8 +87,10 @@ final class PaginationOrders {
         List<Object> unionBindings = new ArrayList<>();
         for (Union union : query.unions) {
             Builder part = union.builder().clone();
-            whereFirstBound(part, part, orders, cursor::parameter);
-            part.where(group -> keyset(group, part, orders, cursor::parameter, 0, query));
+            part.whereLimiting(target -> {
+                whereFirstBound(target, target, orders, cursor::parameter);
+                target.where(group -> keyset(group, target, orders, cursor::parameter, 0, query));
+            });
             parts.add(new Union(part, union.isAll()));
             unionBindings.addAll(part.getBindings());
         }

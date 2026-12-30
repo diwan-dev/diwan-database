@@ -53,7 +53,8 @@ abstract class ReadQueries extends SubqueryClauses {
     }
 
     /**
-     * Finds the row whose {@code id} equals the value, on a copy.
+     * Finds the row whose {@code id} equals the value, on a copy. The key limits every condition
+     * written before it, an {@code or} included.
      *
      * @param id the key, never {@code null}
      * @return the row, empty if there is none
@@ -63,7 +64,7 @@ abstract class ReadQueries extends SubqueryClauses {
      */
     public final Optional<Row> find(Object id) {
         Objects.requireNonNull(id, "id");
-        return self().clone().where(DEFAULT_KEY, "=", id).first();
+        return self().clone().whereLimiting(query -> query.where(DEFAULT_KEY, "=", id)).first();
     }
 
     /**

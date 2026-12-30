@@ -67,11 +67,17 @@ connection.transaction { c -> db.on(c).table("accounts")   // inside a transacti
 - Raw methods (`selectRaw`, `whereRaw`, `orderByRaw`, `groupByRaw`, `havingRaw`, `fromRaw`,
   `Expression.raw`) take SQL as given. Put values in the bindings list:
   `whereRaw("total > ? and status = ?", List.of(100, status))`. The SQL text comes from constants.
+- An `or` inside `whereRaw` text is not bracketed: write the parentheses yourself. `find(id)`, `delete(id)`,
+  `forPageBeforeId`, `forPageAfterId`, `chunkById`, `lazyById` and `cursorPaginate` do group a normal
+  `orWhere` written before them, so it cannot leak into their key condition.
 - An operator the database does not support, or an unknown one, throws `INVALID_WHERE_OPERATOR`:
   `where("total", "=>", 10)` is refused. A `null` value goes only with `=`, `<>` and `!=`; for a
   null-safe comparison use `whereNullSafeEquals`, not `<=>`.
 - An empty `whereIn` matches no row; an empty `whereNotIn` matches every row. Check
   the list before a delete.
+- `update` and `delete` refuse an offset, `groupBy`, `having` or a union (`UNSUPPORTED_WRITE_CLAUSE`) unless
+  the query has a `limit` or a join. For a partial delete or update, add `limit(n)`. A plain `orderBy` is fine.
+  Docs: Query builder, https://aristonis.org/open-source/diwan-database/docs/main/home
 - User text goes through `whereContains`, `whereStartsWith` or `whereEndsWith`, which escape `%`
   and `_`. Never build a `whereLike` pattern from user input: `whereLike` takes `%` and `_` as
   wildcards and escapes nothing. Pass `SearchOptions.caseSensitive()` as a third argument for a

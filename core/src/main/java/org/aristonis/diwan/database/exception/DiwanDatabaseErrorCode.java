@@ -364,7 +364,9 @@ public enum DiwanDatabaseErrorCode implements ErrorCode {
     /** This write or connection cannot report its rows to the row hooks; kind USAGE, no context keys. */
     ROW_CHANGE_UNSUPPORTED(ErrorKind.USAGE),
     /** A transaction was begun while one is open; kind USAGE, no context keys. */
-    TRANSACTION_ALREADY_ACTIVE(ErrorKind.USAGE);
+    TRANSACTION_ALREADY_ACTIVE(ErrorKind.USAGE),
+    /** A delete or update carries a clause it cannot write; kind USAGE, keys {@code clause}. */
+    UNSUPPORTED_WRITE_CLAUSE(ErrorKind.USAGE, "clause");
 
     private static final String NAMESPACE = "diwan.database";
 

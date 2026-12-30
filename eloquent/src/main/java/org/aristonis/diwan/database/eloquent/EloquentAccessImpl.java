@@ -46,6 +46,12 @@ final class EloquentAccessImpl implements EloquentAccess {
     }
 
     @Override
+    public <T extends Model> EloquentBuilder<T> limiting(EloquentBuilder<T> builder,
+            Consumer<EloquentBuilder<T>> conditions) {
+        return builder.limiting(conditions);
+    }
+
+    @Override
     public <T extends Model> EloquentBuilder<T> withoutEagerLoads(EloquentBuilder<T> builder) {
         EloquentBuilder<T> copied = Objects.requireNonNull(builder, "builder").copy();
         copied.clearEagerLoads();

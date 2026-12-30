@@ -189,7 +189,8 @@ abstract class ThroughCreators<R extends Model, S extends ThroughReads<R, S>> ex
         for (Map.Entry<String, ?> entry : attributes.entrySet()) {
             qualified.put(getRelated().qualifyColumn(entry.getKey()), entry.getValue());
         }
-        return prepared(PivotReads.Select.REPLACE).where(qualified).first();
+        EloquentBuilder<R> related = prepared(PivotReads.Select.REPLACE);
+        return Access.eloquent().limiting(related, matching -> matching.where(qualified)).first();
     }
 
     private R make(Map<String, ?> values) {

@@ -141,3 +141,4 @@ diwan.database.ROW_KEY_MISSING USAGE table
 diwan.database.ROW_KEY_CHANGED USAGE table,column
 diwan.database.ROW_CHANGE_UNSUPPORTED USAGE -
 diwan.database.TRANSACTION_ALREADY_ACTIVE USAGE -
+diwan.database.UNSUPPORTED_WRITE_CLAUSE USAGE clause

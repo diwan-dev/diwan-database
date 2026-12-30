@@ -99,6 +99,10 @@ Write
   extra columns), `incrementEach`, `decrementEach`.
 - `delete()` and `delete(id)`; update and delete with a limit change at most that many rows on
   both databases.
+- `delete(id)`, `find` and the other key lookups limit every condition written before them, an `or`
+  included. An `or` inside raw SQL text is not bracketed.
+- Update and delete without a limit or a join are refused with `UNSUPPORTED_WRITE_CLAUSE` when the
+  query has an offset above 0, a group, a having or a union.
 - `truncate()` empties the table and resets its id counter.
 - `insertUsing(columns, query)` copies the rows a subquery returns; `insertOrIgnoreUsing` skips
   rows that break a unique key (SQLite `insert or ignore`, PostgreSQL `on conflict do nothing`).
