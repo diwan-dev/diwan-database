@@ -13,7 +13,9 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.OptionalInt;
@@ -52,6 +54,7 @@ public final class ConnectionConfig {
     private static final Pattern TIME_ZONE_VALUE = Pattern.compile("[A-Za-z0-9/_+:-]+");
     private static final String TIME_ZONE_NAME_REASON =
             "must name a time zone, a short id or a whole-minute offset";
+    private static final Map<String, String> SHORT_ZONE_IDS = shortZoneIds();
     private static final int SECONDS_PER_MINUTE = 60;
     private static final int MAX_PORT = 65_535;
     // The lookbehind starts a match only at the start of a parameter name, which keeps the scan linear.
@@ -374,8 +377,9 @@ public final class ConnectionConfig {
      * Returns the time zone named by the {@code timezone} option.
      *
      * <p>The value is used as it is stored, with no trimming, and is read as a region id, a short
-     * id such as {@code EST}, or a fixed offset. An empty or blank text is a value and fails the
-     * check like any other text that names no zone. An offset with seconds is refused.
+     * id, or a fixed offset. The short ids {@code EST}, {@code MST} and {@code HST} are the fixed
+     * offsets -05:00, -07:00 and -10:00 on every Java version. An empty or blank text is a value
+     * and fails the check like any other text that names no zone. An offset with seconds is refused.
      *
      * @return the zone, empty when the option is missing, stored as null or an empty list or group
      * @throws DatabaseConfigException if the value holds other characters, names no zone, or is an
@@ -387,13 +391,22 @@ public final class ConnectionConfig {
         return option("timezone", String.class).map(this::zoneOf);
     }
 
+    // JDK 25 maps these three ids to regions, earlier versions to offsets, so they are pinned here.
+    private static Map<String, String> shortZoneIds() {
+        Map<String, String> ids = new HashMap<>(ZoneId.SHORT_IDS);
+        ids.put("EST", "-05:00");
+        ids.put("MST", "-07:00");
+        ids.put("HST", "-10:00");
+        return Collections.unmodifiableMap(ids);
+    }
+
     private ZoneId zoneOf(String id) {
         if (!TIME_ZONE_VALUE.matcher(id).matches()) {
             throw refused("timezone", "may hold only letters, digits and / _ + - :");
         }
         ZoneId zone;
         try {
-            zone = ZoneId.of(id, ZoneId.SHORT_IDS);
+            zone = ZoneId.of(id, SHORT_ZONE_IDS);
         } catch (DateTimeException unknownZone) {
             // The JDK message quotes the value, so it is not kept as the cause.
             throw refused("timezone", TIME_ZONE_NAME_REASON);

@@ -18,6 +18,8 @@ import java.time.ZoneOffset;
 import java.util.Optional;
 import org.aristonis.diwan.database.exception.DatabaseConfigException;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 class ConnectionConfigTimeZoneTest {
 
@@ -104,10 +106,31 @@ class ConnectionConfigTimeZoneTest {
         assertEquals(Optional.of(ZoneOffset.ofHours(3)), withZone("+03:00").timeZone());
     }
 
-    @Test
-    void acceptsAShortId() {
-        assertEquals(Optional.of(ZoneOffset.ofHours(-5)),
-                withZone("EST").timeZone().map(ZoneId::normalized));
+    @ParameterizedTest
+    @CsvSource({"EST, -05:00", "MST, -07:00", "HST, -10:00"})
+    void readsAnAmericanShortIdAsAFixedOffsetOnEveryJdk(String id, String offset) {
+        assertEquals(Optional.of(ZoneOffset.of(offset)), withZone(id).timeZone());
+    }
+
+    // The JDK owns these entries; a version that changes one fails here.
+    @ParameterizedTest
+    @CsvSource({
+            "ACT, Australia/Darwin", "AET, Australia/Sydney",
+            "AGT, America/Argentina/Buenos_Aires", "ART, Africa/Cairo",
+            "AST, America/Anchorage", "BET, America/Sao_Paulo",
+            "BST, Asia/Dhaka", "CAT, Africa/Harare",
+            "CNT, America/St_Johns", "CST, America/Chicago",
+            "CTT, Asia/Shanghai", "EAT, Africa/Addis_Ababa",
+            "ECT, Europe/Paris", "IET, America/Indiana/Indianapolis",
+            "IST, Asia/Kolkata", "JST, Asia/Tokyo",
+            "MIT, Pacific/Apia", "NET, Asia/Yerevan",
+            "NST, Pacific/Auckland", "PLT, Asia/Karachi",
+            "PNT, America/Phoenix", "PRT, America/Puerto_Rico",
+            "PST, America/Los_Angeles", "SST, Pacific/Guadalcanal",
+            "VST, Asia/Ho_Chi_Minh"
+    })
+    void readsAnyOtherShortIdAsItsRegion(String id, String region) {
+        assertEquals(Optional.of(ZoneId.of(region)), withZone(id).timeZone());
     }
 
     @Test
