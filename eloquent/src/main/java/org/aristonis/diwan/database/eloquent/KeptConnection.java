@@ -2,13 +2,14 @@
 // desc: The connection one model is bound to or stays on, and the lookup that uses it.
 // outline: runLent, liveLoan, current, resolve, connectionNameOf, nameToKeep, keep,
 //   nameForOthers, bindByUser, loan, borrow, dropName, rememberBinding, remember, passOn,
-//   lendOn, unlent, adopt, isShared.
+//   lendOn, unlent, adopt, isShared, keyOf, Key.
 // --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import java.util.Objects;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
+import org.aristonis.diwan.database.Connection;
 import org.aristonis.diwan.database.eloquent.exception.internal.ModelErrors;
 import org.aristonis.diwan.database.eloquent.internal.FactoryLoan;
 import org.aristonis.diwan.database.exception.DiwanDatabaseException;
@@ -18,7 +19,9 @@ import org.aristonis.diwan.database.query.QueryFactory;
  * Where one model finds its connection: the factory or resolver it is bound to, and the name it
  * stays on once it is loaded or inserted, so that a later change of the resolver's default, such
  * as the end of a {@code usingConnection} block, does not move it. A model whose class names a
- * connection keeps none.
+ * connection keeps none; made through a relation, it looks its name up in the other model's
+ * resolver, never taking that model's factory or loan. A factory wins over a resolver when a
+ * model has both.
  *
  * <p>A {@link FactoryLoan}, such as that of a transaction, wins over the bound factory while it is
  * open and leaves it as it was. A model on a loan that was rolled back, itself or one outside it,
@@ -252,19 +255,27 @@ final class KeptConnection {
      * Puts a child that is about to be saved through a relation on its parent's connection. A
      * child bound to no factory and no resolver takes the parent's, with the parent's loan, and
      * the name the parent stays on goes over any name the child was created with, unless the
-     * parent is bound to a factory. An existing child, one whose class names a connection, and one
-     * bound to another resolver are left alone.
+     * parent is bound to a factory. A child whose class names a connection takes only the
+     * parent's resolver, and only when it is bound to nothing. An existing child and one bound to
+     * another resolver are left alone.
      *
      * @param parent the model the relation belongs to, never {@code null}
      * @param child the related model, never {@code null}
      */
     static void adopt(Model parent, Model child) {
-        if (child.exists() || child.getConnectionName() != null) {
+        if (child.exists()) {
             return;
         }
         KeptConnection from = parent.kept;
         KeptConnection to = child.kept;
-        if (to.factory == null && to.resolver == null) {
+        boolean isUnbound = to.factory == null && to.resolver == null;
+        if (child.getConnectionName() != null) {
+            if (isUnbound) {
+                to.resolver = from.resolver;
+            }
+            return;
+        }
+        if (isUnbound) {
             to.factory = from.factory;
             to.resolver = from.resolver;
             if (from.loan != null) {
@@ -279,8 +290,9 @@ final class KeptConnection {
 
     /**
      * Tells whether two models are sure to read from the same connection, without building one:
-     * both bound to factories of one connection, or both unbound with the same resolver, class
-     * connection name and kept name.
+     * both bound to factories of one connection, or both unbound with the same class connection
+     * name and kept name. Either way they need the same resolver, which their related models
+     * that name a connection are looked up in.
      *
      * @param first a model, never {@code null}
      * @param second another model, never {@code null}
@@ -289,11 +301,61 @@ final class KeptConnection {
     static boolean isShared(Model first, Model second) {
         QueryFactory mine = first.kept.current();
         QueryFactory theirs = second.kept.current();
+        if (ConnectionResolver.identityOf(first.kept.resolver)
+                != ConnectionResolver.identityOf(second.kept.resolver)) {
+            return false;
+        }
         if (mine != null || theirs != null) {
             return mine != null && theirs != null && mine.connection() == theirs.connection();
         }
-        return first.kept.resolver == second.kept.resolver
-                && Objects.equals(first.getConnectionName(), second.getConnectionName())
+        return Objects.equals(first.getConnectionName(), second.getConnectionName())
                 && Objects.equals(first.kept.name, second.kept.name);
+    }
+
+    /**
+     * Returns what tells the database a model is on apart from others, without building a
+     * connection. A loan is left out, so a transaction does not split one database.
+     *
+     * @param model a model, never {@code null}
+     * @return the key, never {@code null}
+     */
+    static Key keyOf(Model model) {
+        KeptConnection kept = model.kept;
+        Connection bound = kept.factory == null ? null : kept.factory.connection();
+        return new Key(ConnectionResolver.identityOf(kept.resolver), bound,
+                kept.connectionNameOf(model));
+    }
+
+    /**
+     * A resolver, the connection of a bound factory and a connection name, the first two compared
+     * by identity: a name alone does not tell two databases apart.
+     */
+    static final class Key {
+
+        private final Object resolver;
+        private final Connection bound;
+        private final String name;
+
+        private Key(Object resolver, Connection bound, String name) {
+            this.resolver = resolver;
+            this.bound = bound;
+            this.name = name;
+        }
+
+        String name() {
+            return name;
+        }
+
+        @Override
+        public boolean equals(Object other) {
+            return other instanceof Key key && resolver == key.resolver && bound == key.bound
+                    && Objects.equals(name, key.name);
+        }
+
+        @Override
+        public int hashCode() {
+            int hash = 31 * System.identityHashCode(resolver) + System.identityHashCode(bound);
+            return 31 * hash + Objects.hashCode(name);
+        }
     }
 }

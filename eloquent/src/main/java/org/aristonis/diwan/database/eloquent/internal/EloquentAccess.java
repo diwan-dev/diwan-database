@@ -217,7 +217,8 @@ public interface EloquentAccess {
     /**
      * Creates a new model from the registry entry of a class, loading the class first when its entry
      * is missing. The new model is bound to {@code connectionOf}'s connection when it has no
-     * connection of its own and {@code connectionOf} is bound; an unbound {@code connectionOf}
+     * connection of its own and {@code connectionOf} is bound; one whose class names a connection
+     * takes only {@code connectionOf}'s resolver, when it has one. An unbound {@code connectionOf}
      * passes on the resolver name it keeps.
      *
      * @param <M> the model class

@@ -216,10 +216,15 @@ final class EloquentAccessImpl implements EloquentAccess {
     public <M extends Model> M newRegistered(Class<M> type, Model connectionOf) {
         ModelQuery<?> entry = ModelQuery.registeredOrLoad(Objects.requireNonNull(type, "type"));
         Model model = entry.newModel();
-        // A model with no connection of its own runs on the parent's.
-        // A registered entry is never bound, so its connection name decides.
-        if (!model.isBound() && model.getConnectionName() == null && connectionOf != null && connectionOf.isBound()) {
-            model = entry.following(connectionOf).newModel();
+        // A model with no connection of its own runs on the parent's; one that names a
+        // connection is looked up in the parent's resolver. A registered entry is never bound,
+        // so its connection name decides.
+        if (!model.isBound() && connectionOf != null && connectionOf.isBound()) {
+            if (model.getConnectionName() == null) {
+                model = entry.following(connectionOf).newModel();
+            } else if (connectionOf.kept.resolver != null) {
+                model = entry.using(connectionOf.kept.resolver).newModel();
+            }
         } else if (connectionOf != null && !connectionOf.isBound()) {
             KeptConnection.passOn(connectionOf, model);
         }

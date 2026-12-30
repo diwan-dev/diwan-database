@@ -317,7 +317,8 @@ abstract class ModelRelations extends ModelSerialization {
 
     /**
      * Builds an unconstrained query on a related class, loading its registry entry when the class
-     * has not been initialised yet.
+     * has not been initialised yet. The related model runs on this model's connection; one whose
+     * class names a connection is looked up in this model's resolver, when it has one.
      *
      * @param <R> the related model class
      * @param related the related model class, never {@code null}
@@ -334,10 +335,16 @@ abstract class ModelRelations extends ModelSerialization {
         R instance = entry.newModel();
         Model parent = self();
         // A related model with no connection of its own runs on the
-        // parent's. A registered entry is never bound, so its connection name decides.
-        if (!instance.isBound() && instance.getConnectionName() == null && parent.isBound()) {
-            entry = entry.following(parent);
-            instance = entry.newModel();
+        // parent's; one that names a connection is looked up in the parent's resolver. A
+        // registered entry is never bound, so its connection name decides.
+        if (!instance.isBound() && parent.isBound()) {
+            if (instance.getConnectionName() == null) {
+                entry = entry.following(parent);
+                instance = entry.newModel();
+            } else if (parent.kept.resolver != null) {
+                entry = entry.using(parent.kept.resolver);
+                instance = entry.newModel();
+            }
         } else if (!parent.isBound()) {
             KeptConnection.passOn(parent, instance);
         }

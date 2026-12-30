@@ -125,6 +125,8 @@ The entries use the [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) sec
 - **BREAKING**: `Connection.afterCommit` and `afterRollback` on a session connection while its own transaction runs throw `CALLBACK_ON_WRONG_CONNECTION`, strict or not; register them on the transaction connection. The callback would not have waited for the commit.
 - **BREAKING**: in strict mode (the default) a transaction started on a session connection counts as the thread's transaction: root calls inside it, reads included, and root `afterCommit`/`afterRollback` inside it or inside a `beginTransaction()` scope throw `ROOT_CONNECTION_IN_TRANSACTION`. This reaches an SQLite table-rebuild migration that reads through the root connection; use the connection the migration is given. On SQLite and Android it also refuses a query listener that uses the root connection while a table rebuild or a truncate of linked tables runs.
 - `Connection.canDeferUntilCommit()` is `false` in those cases, so a model with after-commit listeners is refused with `AFTER_COMMIT_UNAVAILABLE`, with the reason, before any row is written.
+- **BREAKING**: a related model whose class names a connection is looked up in the resolver of its parent (`ModelQuery.using`), also after `on(Connection)`, `on(QueryFactory)` and `setConnection`; a name that resolver does not have throws `UNKNOWN_CONNECTION` instead of using the default resolver. A model list is grouped by resolver and connection name, or by the bound connection; two resolvers of one manager count as one.
+- **BREAKING**: factories write nested models with no connection of their own to the outer factory's connection, also one from `ModelQuery.using` or `on(QueryFactory)`, instead of the default one. `afterMaking` hooks and states of a model that will be created see that connection.
 - `QueryFailed.redacted()` also masks the exception: no values and no database text in its bindings, message, causes or suppressed exceptions. The SQL text, constraint, table and column names, and a third-party driver's message are not masked.
 
 ### Removed
@@ -137,6 +139,7 @@ The entries use the [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) sec
 ### Fixed
 
 - A write on a session connection inside its own transaction reports `tablesChanged` after the commit, and never after a rollback.
+- `load` on a model list no longer reads the default database when the first model of the list is new.
 - A key condition now limits an earlier `orWhere`, so only rows that match both are read or changed: `delete(id)`, `find`, `findMany`, `chunkById`, `lazyById`, `cursorPaginate`, `updateOrInsert`, `firstOrNew`, `firstOrCreate` and `createOrFirst`. An `or` written inside `whereRaw` text is not bracketed.
 - A relation whose parent has no key (a `morphTo` without a type or an id, or a null key) reads, updates and deletes no row; `rawUpdate` on a `morphTo` without an owner updated the whole table. An `or` added through `getQuery()` can still leave the relation's own condition.
 - PostgreSQL: `change()` on an auto-increment column throws `AUTO_INCREMENT_COLUMN_LOCKED` and shows the SQL to use, instead of dropping the default so that new rows got no id.

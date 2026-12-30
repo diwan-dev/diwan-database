@@ -112,7 +112,8 @@ fun find(id: Long): Optional<UnitInfo> {
   and relations, also after `usingConnection` ends or the default changes. A new model follows the
   default at the moment it is saved. `setConnection`, `on(...)` and `connectionName()` win.
 - A new child saved through a relation goes to the parent's connection, unless you bound the child or its
-  class names one. A parent class with `connectionName()` passes nothing on: name it on the related class
+  class names one. A related class that names a connection is looked up in the parent's resolver
+  (`using`). A parent class with `connectionName()` passes nothing on: name it on the related class
   too. A child saved through a parent you bound to a transaction (`on(tx)`) cannot be saved again after
   the transaction ends; load it again.
 - A model made or read in a hook of `saveOrFail()` works afterwards, unless it rolled back: then

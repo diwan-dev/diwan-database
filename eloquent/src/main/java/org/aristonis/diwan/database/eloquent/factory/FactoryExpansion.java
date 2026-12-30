@@ -81,7 +81,8 @@ final class FactoryExpansion {
             FactoryBuild.requireSingleKey(recycled);
             return recycled.getKey();
         }
-        return createdKey(nested.withConnectionIfAbsent(spec.connection()), run);
+        return createdKey(nested.withConnectionIfAbsent(spec.connection()),
+                run.under(spec.effectiveQuery().newModel()));
     }
 
     /**

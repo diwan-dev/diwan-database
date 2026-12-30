@@ -88,6 +88,10 @@ saved through a relation use it, also after a `usingConnection` block ends or th
   it is open and the parent's own connection afterwards. After a rollback, a model made or read in
   the hook refuses `save()`, `refresh()` and every other use of the database
   (`CALLBACK_CONNECTION_ENDED`): load it again, or `replicate()` it for a new row.
+- A related model whose class names a connection is looked up in the parent's resolver
+  (`using(resolver)`), also after `on(tx)`; a name it does not have fails with `UNKNOWN_CONNECTION`.
+  `on(factory)` keeps a resolver
+  too; a parent that never had one uses the default resolver.
 - A parent whose class has `connectionName()` passes nothing on: its relations and new children use
   the default, unless the related class names the same connection.
 - Automatic eager loading runs one query per connection. `create` and `fillAndInsert` on a query

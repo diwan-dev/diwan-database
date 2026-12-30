@@ -30,10 +30,14 @@ final class FactoryBuild {
      */
     static <M extends Model> M makeOne(FactorySpec<M> spec, FactoryRun run, int index) {
         M model = spec.effectiveQuery().newModel();
-        model.forceFill(FactoryRows.row(spec, index, run));
-        for (BiConsumer<M, Model> hook : spec.afterMaking()) {
-            hook.accept(model, run.parent());
-        }
+        // A model that is going to be created is filled and hooked on the connection it is saved on.
+        run.through(model, () -> {
+            model.forceFill(FactoryRows.row(spec, index, run));
+            for (BiConsumer<M, Model> hook : spec.afterMaking()) {
+                hook.accept(model, run.parent());
+            }
+            return true;
+        });
         return model;
     }
 
@@ -62,7 +66,7 @@ final class FactoryBuild {
      */
     static <M extends Model> M createOne(FactorySpec<M> spec, FactoryRun run, int index) {
         M model = makeOne(spec, run, index);
-        if (!model.save() || !model.exists()) {
+        if (!run.through(model, model::save) || !model.exists()) {
             throw FactoryErrors.factorySaveFailed("Saving [" + model.getClass().getName()
                     + "] was stopped by a model event hook or stored no row", model.getClass().getName());
         }

@@ -75,7 +75,8 @@ final class FactoryOwners {
         if (recycled != null) {
             return recycled;
         }
-        return createParent(parentSpec.withConnectionIfAbsent(spec.connection()), run);
+        return createParent(parentSpec.withConnectionIfAbsent(spec.connection()),
+                run.under(spec.effectiveQuery().newModel()));
     }
 
     private static Model savedModel(Model model) {

@@ -67,6 +67,12 @@ public final class ConnectionResolver {
                 operation + " is not supported: this resolver reads from " + manager + "; change the manager instead");
     }
 
+    // Manager-backed resolvers hold no state, so those over one manager are one source of
+    // connections; any other resolver is only itself.
+    static Object identityOf(ConnectionResolver resolver) {
+        return resolver != null && resolver.manager != null ? resolver.manager : resolver;
+    }
+
     /**
      * Registers a query factory under a name, replacing any factory registered under it.
      *

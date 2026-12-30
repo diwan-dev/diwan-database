@@ -7,6 +7,7 @@ package org.aristonis.diwan.database.eloquent;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -21,7 +22,6 @@ import org.aristonis.diwan.collection.list.AbstractEnumerableList;
 import org.aristonis.diwan.database.eloquent.internal.Access;
 import org.aristonis.diwan.database.eloquent.internal.ModelClasses;
 import org.aristonis.diwan.database.eloquent.relations.Relation;
-import org.aristonis.diwan.database.query.QueryFactory;
 
 /**
  * A read-only list of models, with collection helpers for models.
@@ -49,8 +49,9 @@ import org.aristonis.diwan.database.query.QueryFactory;
  *
  * <p>{@link #fresh()} and the {@code load} methods run once for each connection the models are on,
  * in order of first appearance, so each model gets the rows of its own database. Connections are
- * told apart by name, as {@link Model#is(Model)} does. A constraint callback therefore runs once
- * for each connection.
+ * told apart by the resolver a model is bound to, the connection of its bound factory and the
+ * connection's name, so equal names of two databases run apart. Manager-backed resolvers of one
+ * manager count as one. A constraint callback therefore runs once for each.
  *
  * <p>{@code toJson()} writes each model's map with the built-in writer, not with the model's JSON
  * codec; {@code toJson(encoder)} uses the encoder for the whole list. In
@@ -224,10 +225,10 @@ public final class ModelCollection<T extends Model> extends AbstractEnumerableLi
     }
 
     /**
-     * Reloads the models with one query per connection of the stored models, keeping this list's
-     * order and leaving out unsaved models and models whose row is gone. When the first stored
-     * model of a connection was made or read in a {@code saveOrFail()} hook, the reloaded models
-     * follow its parent's transaction as it does.
+     * Reloads the models with one query per resolver and connection of the stored models, keeping
+     * this list's order and leaving out unsaved models and models whose row is gone. When the first
+     * stored model of a connection was made or read in a {@code saveOrFail()} hook, the reloaded
+     * models follow its parent's transaction as it does.
      *
      * @return a new collection of new instances, never {@code null}
      * @throws org.aristonis.diwan.database.exception.DiwanDatabaseException with code {@code NO_CONNECTION_FOR_MODEL} if the models have no connection
@@ -240,12 +241,12 @@ public final class ModelCollection<T extends Model> extends AbstractEnumerableLi
         }
         // One query reads one table, so another class's key would match the wrong row.
         ModelClasses.requireOne(models, "Cannot reload models of different classes", "model");
-        Map<String, Map<Object, T>> byConnection = new HashMap<>();
+        Map<KeptConnection.Key, Map<Object, T>> byConnection = new HashMap<>();
         Map<Object, T> shared = null;
         // Only a stored model has a row to read, so no other model may start a query of its own.
-        Map<String, List<T>> groups = connectionGroups(Model::exists);
+        Map<KeptConnection.Key, List<T>> groups = connectionGroups(Model::exists);
         if (groups.size() > 1) {
-            groups.forEach((name, group) -> byConnection.put(name, rowsByKey(group)));
+            groups.forEach((on, group) -> byConnection.put(on, rowsByKey(group)));
         } else {
             shared = rowsByKey(models);
         }
@@ -256,7 +257,7 @@ public final class ModelCollection<T extends Model> extends AbstractEnumerableLi
                 continue;
             }
             Map<Object, T> rows = shared != null
-                    ? shared : byConnection.get(model.kept.connectionNameOf(model));
+                    ? shared : byConnection.get(KeptConnection.keyOf(model));
             T match = rows.get(AttributeValues.looseForm(key));
             if (match != null) {
                 ordered.add(match);
@@ -273,15 +274,14 @@ public final class ModelCollection<T extends Model> extends AbstractEnumerableLi
         return byKey;
     }
 
-    // The source's entry, so its clock and resolver stay, on the group's first stored connection.
+    // The source's entry, so its clock stays, on the connection and resolver of the group's first
+    // stored model.
     private EloquentBuilder<T> freshQuery(List<T> group) {
         for (T model : group) {
             if (model.exists()) {
-                QueryFactory bound = model.kept.current();
-                ModelQuery<T> entry = bound == null ? source : source.on(bound);
-                if (model.kept.loan() != null) {
-                    entry = source.following(model);
-                }
+                boolean isPlaced = model.kept.current() != null || model.kept.loan() != null;
+                ModelQuery<T> entry = isPlaced
+                        ? source.following(model) : source.resolvingIn(model.kept.resolver);
                 T template = entry.newModel();
                 KeptConnection.passOn(model, template);
                 return new EloquentBuilder<>(entry, template);
@@ -306,29 +306,53 @@ public final class ModelCollection<T extends Model> extends AbstractEnumerableLi
     // Relation loads read through one model, so models of another connection need their own run.
     private void perConnection(Consumer<List<T>> work, String mismatch, String nullName) {
         Predicate<T> isPlaced = model -> model.exists() || model.isBound();
-        Map<String, List<T>> groups = connectionGroups(isPlaced);
+        Map<KeptConnection.Key, List<T>> groups = connectionGroups(isPlaced);
         if (groups.size() <= 1) {
-            work.accept(models);
+            work.accept(placedFirst(isPlaced));
             return;
         }
         // Checked on the whole list, or each group could pass alone and run its queries.
         ModelClasses.requireOne(models, mismatch, nullName);
-        List<T> first = groups.values().iterator().next();
         for (T model : models) {
             // A new, unbound model may have no connection at all, so it starts no run of its own.
             if (!isPlaced.test(model)) {
-                groups.getOrDefault(model.kept.connectionNameOf(model), first).add(model);
+                groupFor(groups, model).add(model);
             }
         }
         groups.values().forEach(work);
     }
 
-    private Map<String, List<T>> connectionGroups(Predicate<? super T> isCounted) {
-        Map<String, List<T>> groups = new LinkedHashMap<>();
+    // A load reads through its first model, so a new unbound one must not lead. The sort is on a
+    // copy and stable: the list keeps its order.
+    private List<T> placedFirst(Predicate<? super T> isPlaced) {
+        if (models.isEmpty() || isPlaced.test(models.get(0))) {
+            return models;
+        }
+        List<T> ordered = new ArrayList<>(models);
+        ordered.sort(Comparator.comparing(model -> !isPlaced.test(model)));
+        return ordered;
+    }
+
+    // The group of the model's own connection, else one of the same name, else the first.
+    private List<T> groupFor(Map<KeptConnection.Key, List<T>> groups, T model) {
+        KeptConnection.Key own = KeptConnection.keyOf(model);
+        List<T> group = groups.get(own);
+        if (group != null) {
+            return group;
+        }
+        return groups.entrySet().stream()
+                .filter(entry -> Objects.equals(entry.getKey().name(), own.name()))
+                .map(Map.Entry::getValue)
+                .findFirst()
+                .orElseGet(() -> groups.values().iterator().next());
+    }
+
+    private Map<KeptConnection.Key, List<T>> connectionGroups(Predicate<? super T> isCounted) {
+        Map<KeptConnection.Key, List<T>> groups = new LinkedHashMap<>();
         for (T model : models) {
             if (isCounted.test(model)) {
-                String name = model.kept.connectionNameOf(model);
-                groups.computeIfAbsent(name, key -> new ArrayList<>()).add(model);
+                groups.computeIfAbsent(KeptConnection.keyOf(model), key -> new ArrayList<>())
+                        .add(model);
             }
         }
         return groups;

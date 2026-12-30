@@ -200,7 +200,8 @@ class. Relation names and kinds are checked before the first row is written.
 
 ## Connection and depth
 
-A nested factory uses the connection of the factory that created it unless it set its own with
+A nested factory uses the connection of the factory that created it, also one bound with
+`using(resolver)` or `on(factory)`, unless it set its own with
 `connection`. A model given to `forParent` or `hasAttached(List, ...)` keeps its own. Creation stops
 at 32 levels with `IllegalStateException`. There is no transaction around a tree: rows already
 written stay.

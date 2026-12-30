@@ -66,7 +66,8 @@ public abstract class Model extends ModelSoftDeletes
     // ---- connection ----
 
     /**
-     * Binds this model to a query factory, which then wins over any resolver.
+     * Binds this model to a query factory, which then wins over any resolver. A resolver the model
+     * already has stays: related models whose class names a connection are still looked up in it.
      *
      * @param queryFactory the factory, never {@code null}
      * @return this model

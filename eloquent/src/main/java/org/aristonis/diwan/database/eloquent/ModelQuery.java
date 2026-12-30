@@ -276,15 +276,16 @@ public final class ModelQuery<T extends Model> extends ModelQueryScopes<T> {
     }
 
     /**
-     * Returns an entry whose models use the given query factory.
+     * Returns an entry whose models use the given query factory. A resolver given to {@link #using}
+     * stays: related models whose class names a connection are still looked up in it.
      *
      * @param queryFactory the factory, never {@code null}
      * @return a new entry, never {@code null}
      * @throws NullPointerException if {@code queryFactory} is {@code null}
      */
     public ModelQuery<T> on(QueryFactory queryFactory) {
-        return new ModelQuery<>(type, constructor, Objects.requireNonNull(queryFactory, "queryFactory"), null, clock,
-                relations, touches, null, null);
+        return new ModelQuery<>(type, constructor, Objects.requireNonNull(queryFactory, "queryFactory"), resolver,
+                clock, relations, touches, null, null);
     }
 
     /**
@@ -296,6 +297,8 @@ public final class ModelQuery<T extends Model> extends ModelQueryScopes<T> {
      * <pre>{@code
      * db.connection().transaction(c -> User.query.on(c).find(1));
      * }</pre>
+     *
+     * <p>A resolver given to {@link #using} stays, as with {@link #on(QueryFactory)}.
      *
      * @param connection the connection, never {@code null}
      * @return a new entry, never {@code null}
@@ -310,15 +313,21 @@ public final class ModelQuery<T extends Model> extends ModelQueryScopes<T> {
     }
 
     /**
-     * Returns an entry whose models find their factory by connection name in a resolver.
+     * Returns an entry whose models find their factory by connection name in a resolver. A model
+     * reached through their relations whose class names a connection is looked up in it too.
      *
      * @param connections the resolver, never {@code null}
      * @return a new entry, never {@code null}
      * @throws NullPointerException if {@code connections} is {@code null}
      */
     public ModelQuery<T> using(ConnectionResolver connections) {
-        return new ModelQuery<>(type, constructor, null, Objects.requireNonNull(connections, "connections"), clock,
-                relations, touches, null, null);
+        return resolvingIn(Objects.requireNonNull(connections, "connections"));
+    }
+
+    // An entry bound to no factory, whose models look up in the resolver, or without one in the
+    // process default.
+    ModelQuery<T> resolvingIn(ConnectionResolver connections) {
+        return new ModelQuery<>(type, constructor, null, connections, clock, relations, touches, null, null);
     }
 
     /**
@@ -333,12 +342,14 @@ public final class ModelQuery<T extends Model> extends ModelQueryScopes<T> {
                 relations, touches, loan, keptName);
     }
 
-    // The entry for models that use the connection of another one. A model on a loan passes on
-    // its own connection, else this entry's, and the loan in any state, never the lent factory.
+    // The entry for models that use the connection of another one, resolver included: related
+    // models that name a connection are looked up there. A model on a loan passes on its own
+    // binding, else this entry's, and the loan in any state, never the lent factory.
     ModelQuery<T> following(Model from) {
         KeptConnection source = from.kept;
         if (source.loan() == null) {
-            return on(from.getQueryFactory());
+            return new ModelQuery<>(type, constructor, from.getQueryFactory(), source.resolver, clock,
+                    relations, touches, null, null);
         }
         boolean isUnbound = source.factory == null && source.resolver == null;
         return new ModelQuery<>(type, constructor, isUnbound ? factory : source.factory,
