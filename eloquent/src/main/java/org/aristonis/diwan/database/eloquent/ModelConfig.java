@@ -200,6 +200,9 @@ abstract class ModelConfig {
      * Returns the {@link java.time.format.DateTimeFormatter} pattern of text timestamps;
      * {@code yyyy-MM-dd HH:mm:ss} by default.
      *
+     * <p>A pattern that stores the zone uses offset letters such as {@code xxx}. Zone names, letter
+     * {@code z}, are written and read differently by different Java versions.
+     *
      * @return the pattern, never {@code null}
      */
     protected String dateFormat() {

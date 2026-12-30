@@ -11,8 +11,10 @@ import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
+import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
+import java.time.temporal.TemporalAccessor;
 import java.util.Locale;
 import org.aristonis.diwan.database.eloquent.exception.internal.CastErrors;
 import org.aristonis.diwan.database.exception.DiwanDatabaseException;
@@ -163,7 +165,7 @@ public final class CastValues {
     /**
      * Parses text as a moment: first in the model's date format, then as an ISO-8601 date-time
      * with an offset, then as an ISO-8601 local date-time. Zone-less forms are read in {@code zone};
-     * text with an offset ignores it.
+     * text with an offset or a region, in the model's date format too, ignores it.
      *
      * @param text the text to parse; not null
      * @param dateFormat the model's date format, a {@code DateTimeFormatter} pattern
@@ -174,8 +176,11 @@ public final class CastValues {
      */
     public static Instant parseInstant(String text, String dateFormat, ZoneId zone) {
         try {
-            return LocalDateTime.parse(text, DateTimeFormatter.ofPattern(dateFormat, Locale.ROOT))
-                    .atZone(zone).toInstant();
+            TemporalAccessor parsed = DateTimeFormatter.ofPattern(dateFormat, Locale.ROOT)
+                    .parseBest(text, ZonedDateTime::from, LocalDateTime::from);
+            return parsed instanceof ZonedDateTime
+                    ? ((ZonedDateTime) parsed).toInstant()
+                    : ((LocalDateTime) parsed).atZone(zone).toInstant();
         } catch (DateTimeParseException | IllegalArgumentException e) {
             // Not in the model's format; fall through to the ISO forms.
         }

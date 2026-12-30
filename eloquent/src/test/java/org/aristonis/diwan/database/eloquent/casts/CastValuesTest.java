@@ -1,5 +1,5 @@
 // --- about start ---
-// desc: Tests the value conversions used by the casts: decimal, long, BigDecimal and boolean.
+// desc: Tests the value conversions used by the casts: numbers, booleans and moments.
 // --- about end ---
 package org.aristonis.diwan.database.eloquent.casts;
 
@@ -140,6 +140,30 @@ class CastValuesTest {
         assertEquals(NOON, CastValues.toInstant(NOON, FORMAT, dubai));
         assertEquals(Instant.parse("2026-12-09T12:30:00Z"),
                 CastValues.toInstant("2026-12-09T14:30:00+02:00", FORMAT, dubai));
+    }
+
+    @Test
+    void parseInstantKeepsAnOffsetTheDateFormatHolds() {
+        String format = "uuuu-MM-dd HH:mm:ssxxx";
+
+        assertEquals(NOON, CastValues.parseInstant("2026-01-02 15:00:00+03:00", format));
+        assertEquals(NOON, CastValues.parseInstant("2026-01-02 15:00:00+03:00", format, ZoneId.of("Asia/Tokyo")));
+    }
+
+    @Test
+    void parseInstantKeepsARegionTheDateFormatHolds() {
+        assertEquals(NOON, CastValues.parseInstant("2026-01-02 21:00:00 Asia/Tokyo", "uuuu-MM-dd HH:mm:ss VV"));
+    }
+
+    @Test
+    void parseInstantKeepsTheOffsetOfAnHourThatHappensTwice() {
+        String format = "uuuu-MM-dd HH:mm:ssxxx";
+        ZoneId berlin = ZoneId.of("Europe/Berlin");
+
+        assertEquals(Instant.parse("2026-10-25T00:30:00Z"),
+                CastValues.parseInstant("2026-10-25 02:30:00+02:00", format, berlin));
+        assertEquals(Instant.parse("2026-10-25T01:30:00Z"),
+                CastValues.parseInstant("2026-10-25 02:30:00+01:00", format, berlin));
     }
 
     @Test
