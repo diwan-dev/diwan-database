@@ -4,6 +4,8 @@
 package org.aristonis.diwan.database.pgsql;
 
 import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
 import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 
@@ -49,5 +51,22 @@ final class PostgresErrors {
     static DiwanDatabaseException rawColumnWithoutDefinition(String message) {
         return DiwanDatabaseException.of(
                 DiwanDatabaseErrorCode.RAW_COLUMN_WITHOUT_DEFINITION, message, Collections.emptyMap());
+    }
+
+    /**
+     * Builds the error for a change of a column that numbers its own rows.
+     *
+     * @param message the message, without row values or user data
+     * @param table the name of the table
+     * @param column the name of the column
+     * @return the error, ready to throw
+     */
+    static DiwanDatabaseException autoIncrementColumnLocked(
+            String message, String table, String column) {
+        Map<String, Object> context = new LinkedHashMap<>();
+        context.put("table", table);
+        context.put("column", column);
+        return DiwanDatabaseException.of(
+                DiwanDatabaseErrorCode.AUTO_INCREMENT_COLUMN_LOCKED, message, context);
     }
 }

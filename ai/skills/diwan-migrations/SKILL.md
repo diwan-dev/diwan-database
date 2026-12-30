@@ -87,6 +87,8 @@ default) or `Seeding.run(manager, DatabaseSeeder::new, SeedOptions.defaults().in
 - `MigrationChecksumException` (a coded `DiwanDatabaseException`) means a ran migration changed. Nothing ran. Restore the file and
   add a new migration; repair only as recovery.
 - `change()` replaces the whole column definition. Restate every modifier you keep.
+- On PostgreSQL, `change()` refuses an auto-increment column (`AUTO_INCREMENT_COLUMN_LOCKED`). Run the alter
+  statement yourself with `schema.statement(sql)`. Docs: Schema and Migrations, https://aristonis.org/open-source/diwan-database/docs/main/home
 - `index(...)` and `unique(...)` return an `IndexDefinition`: chain `.where("outcome", "STARTED")`, `.whereNull(...)`, `.whereNotNull(...)`, `.desc(...)` or `.collate(...)` on it. Column-level `.index()` takes none of these.
 
   Kotlin:

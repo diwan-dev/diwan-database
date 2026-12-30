@@ -38,4 +38,16 @@ class PostgresErrorsTest {
 
         assertError(error, DiwanDatabaseErrorCode.INSERT_RETURNING_MISSING, ErrorKind.INTERNAL, context);
     }
+
+    @Test
+    void autoIncrementColumnLockedBuildsTheMatchingError() {
+        Map<String, Object> context = new LinkedHashMap<>();
+        context.put("table", "table-value");
+        context.put("column", "column-value");
+        DiwanDatabaseException error = PostgresErrors.autoIncrementColumnLocked(
+                "boom", "table-value", "column-value");
+
+        assertError(error, DiwanDatabaseErrorCode.AUTO_INCREMENT_COLUMN_LOCKED,
+                ErrorKind.USAGE, context);
+    }
 }

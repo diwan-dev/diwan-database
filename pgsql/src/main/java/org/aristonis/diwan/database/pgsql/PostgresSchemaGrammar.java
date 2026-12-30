@@ -188,8 +188,8 @@ public class PostgresSchemaGrammar extends SchemaGrammar {
     /**
      * {@inheritDoc}
      *
-     * @return one {@code alter table} that sets the type (with its collation when one is set,
-     *     converting with {@code using}), the nullability and the default; enum, raw and generated columns and checks are refused
+     * @return one {@code alter table} setting type (with any collation, through {@code using}),
+     *     nullability and default; enum, raw, generated, checked and auto-increment refused
      */
     @Override
     protected List<String> compileChange(Blueprint blueprint, Command command, Connection connection) {
@@ -199,6 +199,8 @@ public class PostgresSchemaGrammar extends SchemaGrammar {
             throw ConnectionErrors.unsupportedByDriver("PostgreSQL change() does not support enum, raw or generated"
                     + " columns or checks; column " + column.name());
         }
+        PostgresAutoIncrement.refuse(
+                connection, wrapTable(blueprint.table()), blueprint.table(), column.name());
         String name = wrap(column.name());
         String type = type(column);
         String alter = "alter column " + name;

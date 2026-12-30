@@ -141,6 +141,8 @@ schema-qualified names, listings of tables and columns.
   blueprint runs in one transaction.
 - `change()` sets type (with `using`), nullability and default in one statement; enum, raw and
   generated columns and new checks are refused.
+- `change()` on an identity column, or on a column that owns its sequence, is refused with
+  `AUTO_INCREMENT_COLUMN_LOCKED`.
 - `virtualAs` needs PostgreSQL 18; `storedAs` works on every supported version.
 - `hasTable`, `hasColumn`, `indexes` and `foreignKeys` read the current schema only.
 - `PostgresMigrationLock` keeps two processes from migrating at once.
