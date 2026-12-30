@@ -29,9 +29,9 @@ import org.aristonis.diwan.database.exception.DiwanDatabaseException;
  *
  * <p>The type column holds a morph alias or a class name, resolved through {@code MorphMap}. The
  * lazy query is {@code where owner.ownerKey = ?} on the resolved class, read with
- * {@code first()}. A child with no type or no id runs no query: it gets the default or
- * {@code null}. For such a child the relation is built over a placeholder query on the child's
- * own class, which is never run.
+ * {@code first()}. For a child with no type or no id, {@code getResults()} runs no query and
+ * gives the default or {@code null}, and every other read or write through the relation matches no
+ * row. A child with no type has its relation built over a query on the child's own class.
  *
  * <p>Eager loading groups the children by type and runs one chunked query per resolved class.
  * Every type is resolved before the first query, so an unknown type throws with nothing run.
@@ -250,6 +250,7 @@ public final class MorphTo<R extends Model> extends Relation<R, MorphTo<R>> {
     @Override
     void addConstraints() {
         if (!hasOwnerReference(getChild())) {
+            RelationWheres.matchNoRow(baseQuery(), foreignKey);
             return;
         }
         baseQuery().where(getRelated().qualifyColumn(ownerKeyFor(getRelated())), "=",

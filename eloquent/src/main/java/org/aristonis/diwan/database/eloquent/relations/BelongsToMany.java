@@ -185,8 +185,12 @@ public class BelongsToMany<R extends Model> extends PivotModelWrites<R> {
     @Override
     void addConstraints() {
         performJoin(baseQuery());
-        baseQuery().where(getQualifiedForeignPivotKeyName(), "=",
-                EagerKeys.stored(getParent(), getParentKeyName()));
+        Object key = EagerKeys.stored(getParent(), getParentKeyName());
+        if (key == null) {
+            RelationWheres.matchNoRow(baseQuery(), getQualifiedForeignPivotKeyName());
+            return;
+        }
+        baseQuery().where(getQualifiedForeignPivotKeyName(), "=", key);
     }
 
     /**

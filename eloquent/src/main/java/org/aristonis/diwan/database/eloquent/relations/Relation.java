@@ -134,7 +134,7 @@ public abstract class Relation<R extends Model, S extends Relation<R, S>> extend
     /**
      * Runs the lazy query and returns every related model it finds.
      *
-     * @return the models, never {@code null}
+     * @return the models, never {@code null}; empty when the parent has no key for the relation
      */
     public final ModelCollection<R> get() {
         ModelCollection<R> results = readQuery().get();
@@ -207,7 +207,7 @@ public abstract class Relation<R extends Model, S extends Relation<R, S>> extend
      *
      * @param attributes the columns and their new values, never {@code null} or empty; values are
      *     bound as given
-     * @return the number of rows changed
+     * @return the number of rows changed, {@code 0} when the parent has no key for the relation
      * @throws NullPointerException if {@code attributes} is {@code null}
      * @throws DiwanDatabaseException if {@code attributes} is empty or a value is a list, map or array
      * @throws org.aristonis.diwan.database.exception.QueryException if the database refuses the update

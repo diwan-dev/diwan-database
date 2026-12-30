@@ -127,6 +127,7 @@ The entries use the [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) sec
 - **BREAKING**: `SchemaGrammar.supportsCopyStrategy` is removed; a strategy the database does not list is refused with `UNSUPPORTED_BY_DRIVER`.
 
 ### Fixed
+- A relation whose parent has no key (a `morphTo` without a type or an id, or a null key) reads, updates and deletes no row; `rawUpdate` on a `morphTo` without an owner updated the whole table. An `or` added through `getQuery()` can still leave the relation's own condition.
 - PostgreSQL: `change()` on an auto-increment column throws `AUTO_INCREMENT_COLUMN_LOCKED` and shows the SQL to use, instead of dropping the default so that new rows got no id.
 - Testing: template mode on PostgreSQL and SQLite checks which database `perDatabase` opened, on the write side, before it drops anything, and throws `PER_DATABASE_WRONG_PATH` for another one.
 - A model date read with a `dateFormat()` that holds an offset or a region, such as `uuuu-MM-dd HH:mm:ssxxx`, now uses it. Before, `2026-01-05 13:00:00+03:00` was read as 13:00 in the model time zone.

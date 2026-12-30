@@ -203,7 +203,12 @@ public abstract class HasOneOrManyThrough<R extends Model, S extends HasOneOrMan
     final void addConstraints() {
         refuseSameTables();
         performJoin(baseQuery());
-        baseQuery().where(getQualifiedFirstKeyName(), "=", EagerKeys.stored(getParent(), localKey));
+        Object key = EagerKeys.stored(getParent(), localKey);
+        if (key == null) {
+            RelationWheres.matchNoRow(baseQuery(), getQualifiedFirstKeyName());
+        } else {
+            baseQuery().where(getQualifiedFirstKeyName(), "=", key);
+        }
         addThroughParentFilter(baseQuery(), throughParent.getTable());
     }
 

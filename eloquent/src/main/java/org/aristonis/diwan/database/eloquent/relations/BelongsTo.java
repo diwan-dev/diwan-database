@@ -396,7 +396,12 @@ public final class BelongsTo<R extends Model> extends Relation<R, BelongsTo<R>> 
     @Override
     void addConstraints() {
         if (pairs == null) {
-            baseQuery().where(getQualifiedOwnerKeyName(), "=", EagerKeys.stored(getChild(), foreignKey));
+            Object key = EagerKeys.stored(getChild(), foreignKey);
+            if (key == null) {
+                RelationWheres.matchNoRow(baseQuery(), getQualifiedOwnerKeyName());
+                return;
+            }
+            baseQuery().where(getQualifiedOwnerKeyName(), "=", key);
             return;
         }
         for (int i = 0; i < ownerKeys.size(); i++) {
