@@ -26,7 +26,7 @@ import org.junit.jupiter.api.Test;
 
 class DiwanDatabaseErrorCodeTest {
 
-    private static final int CODE_COUNT = 140;
+    private static final int CODE_COUNT = 141;
 
     @Test
     void codeIsNamespaceDotName() {

@@ -346,6 +346,22 @@ public final class ConnectionErrors {
     }
 
     /**
+     * Builds the error for a commit or rollback callback registered on a session connection while
+     * its own transaction runs.
+     *
+     * @param message the message, without row values or user data
+     * @param connection the connection name
+     * @return the error, ready to throw
+     */
+    @Internal
+    public static DiwanDatabaseException callbackOnWrongConnection(String message, String connection) {
+        Map<String, Object> context = new LinkedHashMap<>();
+        context.put("connection", connection);
+        return DiwanDatabaseException.of(
+                DiwanDatabaseErrorCode.CALLBACK_ON_WRONG_CONNECTION, message, context);
+    }
+
+    /**
      * Builds the error for a thread that already has a bound transaction.
      *
      * @param message the message, without row values or user data

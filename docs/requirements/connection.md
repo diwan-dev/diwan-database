@@ -153,7 +153,9 @@ the result into a failure. It goes to the connection's cleanup-failure handler (
 warning through `java.util.logging`), and the result is returned.
 
 FR29. With strict transactions on (the default), a call on the root connection from a thread
-inside a transaction that root opened fails at once. Strict mode can be switched off.
+inside a transaction of that connection it is not bound to fails at once, `afterCommit` and
+`afterRollback` included. A transaction started on a session connection counts. Strict mode can be
+switched off.
 
 ### Transactions Diwan Database does not own
 

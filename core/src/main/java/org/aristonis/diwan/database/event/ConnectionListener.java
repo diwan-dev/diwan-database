@@ -19,7 +19,12 @@ import org.aristonis.diwan.database.exception.QueryException;
  *
  * @apiNote While a listener method runs, statements the same thread runs on the connection fire no
  *     events and are not logged, so a listener may use the connection without recursing. A listener
- *     that throws does not stop the others: see each method for what reaches the caller.
+ *     that throws does not stop the others: see each method for what reaches the caller. While a
+ *     transaction of a session runs, strict mode refuses a listener that uses the root connection
+ *     ({@code ROOT_CONNECTION_IN_TRANSACTION}). That includes the transactions the library opens
+ *     on a session itself: on SQLite, a table rebuild through the schema and a truncate of tables
+ *     linked by foreign keys. On PostgreSQL the same listener joins the root transaction of the
+ *     change while thread binding is on.
  * @implSpec An implementation must be safe to call from any thread that uses the connection, and
  *     should return quickly, because it runs on the caller's thread.
  */

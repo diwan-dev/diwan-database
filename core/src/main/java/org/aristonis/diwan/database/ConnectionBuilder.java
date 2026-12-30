@@ -275,15 +275,16 @@ public final class ConnectionBuilder {
     }
 
     /**
-     * Sets whether the root connection refuses calls from a thread that is inside a transaction it
-     * opened, when thread binding is off.
+     * Sets whether the root connection refuses calls from a thread that is inside a transaction of
+     * this connection it is not bound to.
      *
-     * @apiNote Such a call, or one from a thread that holds an outermost {@code beginTransaction()}
-     *     scope, which never binds its thread, would borrow a second connection outside the transaction, so its writes
-     *     escape the rollback and a small pool can deadlock. The refusal applies only when
-     *     {@link #threadBoundTransactions(boolean) thread binding} is off, because a bound thread's
-     *     calls join the transaction instead. Switch it off only for code that writes outside the
-     *     transaction on purpose, such as an audit log. The default is {@code true}.
+     * @apiNote Such a call would borrow a second connection outside the transaction, so its writes
+     *     escape the rollback and a small pool can deadlock. An outermost {@code beginTransaction()}
+     *     scope and a transaction of a {@link Connection#session} connection never bind their thread;
+     *     a root {@code transaction(...)} does, and its calls join it, unless
+     *     {@link #threadBoundTransactions(boolean) thread binding} is off. The refusal covers
+     *     {@code afterCommit} and {@code afterRollback} too. Switch it off only for code that writes
+     *     outside the transaction on purpose, such as an audit log. The default is {@code true}.
      * @param strictTransactions {@code true} to refuse such calls
      * @return this builder
      */

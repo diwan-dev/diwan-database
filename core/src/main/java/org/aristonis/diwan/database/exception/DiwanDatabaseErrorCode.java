@@ -366,7 +366,12 @@ public enum DiwanDatabaseErrorCode implements ErrorCode {
     /** A transaction was begun while one is open; kind USAGE, no context keys. */
     TRANSACTION_ALREADY_ACTIVE(ErrorKind.USAGE),
     /** A delete or update carries a clause it cannot write; kind USAGE, keys {@code clause}. */
-    UNSUPPORTED_WRITE_CLAUSE(ErrorKind.USAGE, "clause");
+    UNSUPPORTED_WRITE_CLAUSE(ErrorKind.USAGE, "clause"),
+    /**
+     * {@code afterCommit} or {@code afterRollback} was called on a session connection while its own
+     * transaction runs; kind USAGE, keys {@code connection}.
+     */
+    CALLBACK_ON_WRONG_CONNECTION(ErrorKind.USAGE, "connection");
 
     private static final String NAMESPACE = "diwan.database";
 

@@ -10,6 +10,7 @@ import org.aristonis.diwan.database.Connection;
 import org.aristonis.diwan.database.QueryKind;
 import org.aristonis.diwan.database.Row;
 import org.aristonis.diwan.database.Rows;
+import org.aristonis.diwan.database.TransactionCallback;
 import org.aristonis.diwan.database.event.ConnectionEvents;
 import org.aristonis.diwan.database.event.QueryExecuted;
 import org.aristonis.diwan.database.event.QueryFailed;
@@ -87,11 +88,16 @@ abstract class AbstractConnection implements Connection {
         }
         RowChangeKind rowKind = rowKind(given);
         // The hooks run first, so a failed hook announces nothing.
-        transaction(tx -> {
+        transactionForReport(tx -> {
             RowChanges.fireUnknown(tx, table, rowKind);
             ((AbstractConnection) tx).recordTableChanges(changes);
             return null;
         });
+    }
+
+    /** Runs the row hooks of a reported change in a new transaction, or a savepoint inside one. */
+    void transactionForReport(TransactionCallback<Void> work) {
+        transaction(work);
     }
 
     private static RowChangeKind rowKind(Set<TableChangeKind> given) {

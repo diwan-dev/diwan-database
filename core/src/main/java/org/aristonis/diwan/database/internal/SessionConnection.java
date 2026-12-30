@@ -1,6 +1,7 @@
 // --- about start ---
 // desc: A connection held to one driver session for the life of a session callback.
-// outline: transaction, beginTransaction, pretend, exactDecimalDigits, transactionLevel
+// outline: afterCommit, afterRollback, canDeferUntilCommit, recordTableChanges, transaction,
+//   beginTransaction, pretend, exactDecimalDigits, transactionLevel
 // --- about end ---
 package org.aristonis.diwan.database.internal;
 
@@ -10,11 +11,15 @@ import org.aristonis.diwan.database.PretendCallback;
 import org.aristonis.diwan.database.TransactionCallback;
 import org.aristonis.diwan.database.TransactionOptions;
 import org.aristonis.diwan.database.TransactionScope;
+import org.aristonis.diwan.database.event.TableChangeKind;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.OptionalInt;
+import java.util.Set;
+import java.util.function.Supplier;
 import org.aristonis.diwan.database.exception.internal.ConnectionErrors;
 import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.aristonis.diwan.database.exception.DriverException;
@@ -29,6 +34,9 @@ import org.aristonis.diwan.database.driver.RowCursor;
  * <p>The caller keeps the session after a transaction on it ends. If the lock wait of that
  * transaction cannot be restored, the failure is reported but the session stays open with the
  * shorter timeout until the callback ends; a failure that leaves the callback drops the session.
+ *
+ * <p>While a transaction of this connection runs, its commit and rollback belong to the connection
+ * the transaction callback receives, so commit and rollback callbacks are refused here.
  */
 final class SessionConnection extends AbstractConnection {
 
@@ -43,16 +51,23 @@ final class SessionConnection extends AbstractConnection {
     private final StickyScopes.Scope mark;
     private volatile boolean ended;
     private volatile boolean isStateUnknown;
+    // Counts a transaction of this session as its thread's transaction on the root; the step it
+    // returns takes that back.
+    private final Supplier<Runnable> enterTransaction;
     // From just before an attempt begins until its commit or rollback is over, so that listeners
     // and callbacks running after it may start the next transaction.
     private volatile boolean isTransactionRunning;
+    private Runnable leaveTransaction;
+    // Set once the begin succeeded, so a table change reported here waits for that commit.
+    private volatile TransactionalConnection running;
 
     SessionConnection(ConnectionSettings settings, DriverSession session, boolean canReleaseSavepoints,
-            StickyScopes.Scope mark) {
+            StickyScopes.Scope mark, Supplier<Runnable> enterTransaction) {
         super(settings);
         this.session = session;
         this.canReleaseSavepoints = canReleaseSavepoints;
         this.mark = mark;
+        this.enterTransaction = enterTransaction;
     }
 
     /**
@@ -155,6 +170,7 @@ final class SessionConnection extends AbstractConnection {
 
     private <T> T attempt(TransactionState state, TransactionCallback<T> callback, List<Runnable> deferred) {
         TransactionalConnection connection = new TransactionalConnection(settings(), state);
+        running = connection;
         T result;
         try {
             result = runAttempt(connection, callback);
@@ -179,19 +195,20 @@ final class SessionConnection extends AbstractConnection {
     private TransactionState begin(TransactionOptions options) {
         cursorGuard.check();
         TransactionBegin begin = new TransactionBegin(session);
+        leaveTransaction = enterTransaction.get();
         isTransactionRunning = true;
         try {
             // The caller owns this session. A failed undo or restore is attached to the failure, and
             // the session is dropped when that failure ends the session callback.
             return begin.run(options, canReleaseSavepoints, cursorGuard, mark, settings());
         } catch (DriverException failure) {
-            isTransactionRunning = false;
+            finishTransaction();
             if (begin.isListenerFailed() && begin.isUnclean()) {
                 isStateUnknown = true;
             }
             throw queryFailure("begin", Collections.<Object>emptyList(), failure);
         } catch (Throwable failure) {
-            isTransactionRunning = false;
+            finishTransaction();
             if (begin.isListenerFailed() && begin.isUnclean()) {
                 isStateUnknown = true;
             }
@@ -217,8 +234,62 @@ final class SessionConnection extends AbstractConnection {
             }
             throw failure;
         } finally {
-            isTransactionRunning = false;
+            finishTransaction();
             connection.end();
+        }
+    }
+
+    // Runs before the end events and callbacks, so they may use the root connection again.
+    private void finishTransaction() {
+        running = null;
+        isTransactionRunning = false;
+        leaveTransaction.run();
+    }
+
+    @Override
+    public void afterCommit(Runnable callback) {
+        refuseCallbackWhileRunning("afterCommit", callback);
+        super.afterCommit(callback);
+    }
+
+    @Override
+    public void afterRollback(Runnable callback) {
+        refuseCallbackWhileRunning("afterRollback", callback);
+        super.afterRollback(callback);
+    }
+
+    private void refuseCallbackWhileRunning(String method, Runnable callback) {
+        Objects.requireNonNull(callback, "callback");
+        if (isTransactionRunning) {
+            throw ConnectionErrors.callbackOnWrongConnection(method + " was called on a session connection"
+                    + " while its own transaction runs; register the callback on the connection the"
+                    + " transaction callback receives", getName());
+        }
+    }
+
+    @Override
+    public boolean canDeferUntilCommit() {
+        return !isTransactionRunning;
+    }
+
+    // A savepoint of the running transaction, so the reported change waits for that commit.
+    @Override
+    void transactionForReport(TransactionCallback<Void> work) {
+        TransactionalConnection transaction = running;
+        if (transaction != null) {
+            transaction.transaction(work);
+        } else {
+            super.transactionForReport(work);
+        }
+    }
+
+    @Override
+    void recordTableChanges(Map<String, Set<TableChangeKind>> changes) {
+        TransactionalConnection transaction = running;
+        if (transaction != null) {
+            transaction.recordTableChanges(changes);
+        } else {
+            super.recordTableChanges(changes);
         }
     }
 

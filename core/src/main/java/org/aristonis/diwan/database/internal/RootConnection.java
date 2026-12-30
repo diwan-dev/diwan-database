@@ -2,7 +2,7 @@
 // desc: Runs each statement on a session borrowed for that one call, and opens transactions on
 //   sessions of their own.
 // outline: writeSide, transaction, beginTransaction, recordTableChanges, afterCommit,
-//   exactDecimalDigits
+//   canDeferUntilCommit, exactDecimalDigits
 // --- about end ---
 package org.aristonis.diwan.database.internal;
 
@@ -37,10 +37,10 @@ import org.aristonis.diwan.database.event.TableChangeKind;
 /**
  * Runs each statement on a session borrowed from the driver for that one call, and opens
  * transactions on a session of their own. Its only mutable state is the strict-mode nesting count of
- * each thread inside a transaction it opened, and the transaction each thread is bound to, either a
- * {@code transaction(...)} callback's own (when thread-bound transactions are on) or one joined
- * through {@code beginJoinedTransaction}; a {@code beginTransaction()} scope does not bind its
- * thread. Both live in thread-locals, so the connection is safe to share and dead
+ * each thread inside a transaction it or one of its sessions opened, and the transaction each thread
+ * is bound to, either a {@code transaction(...)} callback's own (when thread-bound transactions are
+ * on) or one joined through {@code beginJoinedTransaction}; a {@code beginTransaction()} scope does
+ * not bind its thread. Both live in thread-locals, so the connection is safe to share and dead
  * threads never accumulate.
  */
 @Internal
@@ -245,16 +245,21 @@ public final class RootConnection extends AbstractConnection {
     // A root call from inside the transaction would borrow a second connection, so its
     // writes escape the rollback and a small pool can deadlock.
     private void refuseInsideOwnTransaction() {
-        if (!settings().strictTransactions()) {
-            return;
-        }
-        Depth depth = depths.get();
-        if (depth != null && depth.count.get() > 0) {
+        if (isInsideOwnTransaction()) {
             throw ConnectionErrors.rootConnectionInTransaction("This thread is inside a transaction on connection '"
                     + getName()
                     + "'; use the connection passed to the transaction callback, or the transaction scope, instead"
                     + " of the root connection, or build the connection with strictTransactions(false)", getName());
         }
+    }
+
+    // Only strict mode counts, so without it a thread is never seen as inside.
+    private boolean isInsideOwnTransaction() {
+        if (!settings().strictTransactions()) {
+            return false;
+        }
+        Depth depth = depths.get();
+        return depth != null && depth.count.get() > 0;
     }
 
     @Override
@@ -467,6 +472,11 @@ public final class RootConnection extends AbstractConnection {
         }
     }
 
+    // A session's transaction counts like one opened here, so root calls inside it are refused too.
+    private Runnable enterForSession() {
+        return endAction(settings().strictTransactions() ? enter() : null, null);
+    }
+
     // The scope is built before it can be bound, so a joined scope's end action holds its Binding and
     // clears it from whichever thread closes the scope. A strict-mode scope also holds its opener's
     // Depth, so a close on another thread still ends the opener's count.
@@ -508,6 +518,8 @@ public final class RootConnection extends AbstractConnection {
             scope.afterCommit(callback);
             return null;
         }, () -> {
+            Objects.requireNonNull(callback, "callback");
+            refuseInsideOwnTransaction();
             super.afterCommit(callback);
             return null;
         });
@@ -530,6 +542,8 @@ public final class RootConnection extends AbstractConnection {
             scope.afterRollback(callback);
             return null;
         }, () -> {
+            Objects.requireNonNull(callback, "callback");
+            refuseInsideOwnTransaction();
             super.afterRollback(callback);
             return null;
         });
@@ -570,7 +584,7 @@ public final class RootConnection extends AbstractConnection {
         boolean canRelease = getDriverInfo().supports(DriverCapability.SAVEPOINT_RELEASE);
         DriverSession session = open(driver, "session", Collections.<Object>emptyList());
         SessionConnection held = new SessionConnection(settings(), session, canRelease,
-                readDriver == null ? null : stickyScopes.current());
+                readDriver == null ? null : stickyScopes.current(), this::enterForSession);
         T result;
         boolean isExternalAtOpen;
         try {
@@ -632,7 +646,7 @@ public final class RootConnection extends AbstractConnection {
 
     @Override
     public boolean canDeferUntilCommit() {
-        return joinedOr(TransactionalConnection::canDeferUntilCommit, () -> true);
+        return joinedOr(TransactionalConnection::canDeferUntilCommit, () -> !isInsideOwnTransaction());
     }
 
     @Override

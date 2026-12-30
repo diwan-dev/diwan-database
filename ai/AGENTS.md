@@ -71,10 +71,11 @@ Never:
 - Call `upsert` on SQLite older than 3.24 (Android API 28 and 29). It throws
   a coded `DiwanDatabaseException`.
 - Use reflection or annotations to register models, relations or migrations. Diwan scans nothing.
-- Call the root connection from inside one of its own transactions when thread binding is off
-  (`threadBoundTransactions(false)`) or inside a `beginTransaction()` scope. Strict transactions
-  refuse it with a coded `DiwanDatabaseException`; with thread binding on (the default) a call inside the
-  transaction joins it.
+- Call the root connection, reads included, inside a `beginTransaction()` scope or a transaction
+  started on a session connection, or inside its own `transaction(...)` when thread binding is off
+  (`threadBoundTransactions(false)`). Strict transactions refuse it with
+  a coded `DiwanDatabaseException`; with thread binding on (the default) a call inside a root
+  `transaction(...)` joins it.
 - Put a connection string with a password, or binding values with personal data, in logs or issues.
 
 ## Docs

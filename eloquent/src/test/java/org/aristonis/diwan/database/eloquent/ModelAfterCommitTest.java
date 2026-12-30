@@ -27,7 +27,6 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.aristonis.diwan.database.Connection;
 import org.aristonis.diwan.database.eloquent.EventFixtures.Article;
-import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
 import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.aristonis.diwan.database.jdbc.JdbcConnectionProvider;
 import org.aristonis.diwan.database.query.QueryFactory;
@@ -409,7 +408,7 @@ class ModelAfterCommitTest {
         Article.QUERY.events().afterCommit().saved(this::remember);
 
         strict.transaction(tx -> {
-            assertEquals(DiwanDatabaseErrorCode.ROOT_CONNECTION_IN_TRANSACTION,
+            assertEquals(EloquentErrorCode.AFTER_COMMIT_UNAVAILABLE,
                     assertThrows(DiwanDatabaseException.class, () -> titled(SQLiteQuery.of(strict), "Root").save()).errorCode());
             return null;
         });

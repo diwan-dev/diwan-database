@@ -192,8 +192,11 @@ Each level fires its own events, with `level()` (1 is the outermost transaction)
 | A held `session` with a `transaction` inside it | The same events as on the root. |
 | A transaction a caller opened outside the library (for example Spring) | The outermost level is only a savepoint, so its events have `isSavepoint()` true. The library never commits or rolls back the caller's transaction, and fires no event for it. |
 
-A transaction opened on a `session(cb)` connection does not bind the thread, so root calls made inside
-it still run on their own sessions.
+A transaction opened on a `session(cb)` connection does not bind the thread. It counts for strict
+transactions, so with them on (the default) root calls made inside it, reads included, are refused
+with `ROOT_CONNECTION_IN_TRANSACTION`; with them off they run on their own sessions. While it runs,
+`afterCommit` and `afterRollback` on the session connection are refused with
+`CALLBACK_ON_WRONG_CONNECTION`, and a table change reported there waits for the commit.
 While it runs, another transaction started on the `session(cb)` connection is refused with
 `TRANSACTION_ALREADY_ACTIVE`; nest with the connection the transaction callback receives.
 
@@ -246,10 +249,15 @@ Both are on `Connection`. They take a `Runnable`, reject `null`, and keep regist
     the outermost transaction, or added as a suppressed exception to the failure that caused the
     rollback. Later failures are suppressed onto it.
 11. Inside a transaction a caller opened outside the library, `afterCommit` throws
-    `IllegalStateException`, because the library cannot know when the caller commits.
+    `AFTER_COMMIT_IN_EXTERNAL_TRANSACTION`, because the library cannot know when the caller commits.
     `afterRollback` is accepted and runs when the library rolls back its own savepoint.
 12. Registering on a connection whose transaction or scope has already ended throws
-    `IllegalStateException`.
+    `CALLBACK_CONNECTION_ENDED`.
+13. On a session connection while its own transaction runs, both methods throw
+    `CALLBACK_ON_WRONG_CONNECTION`. In strict mode, on the root inside a transaction the thread is
+    not bound to, both throw `ROOT_CONNECTION_IN_TRANSACTION`; with strict mode off the root treats
+    the call as outside a transaction. `canDeferUntilCommit()` is `false` wherever `afterCommit`
+    refuses.
 
 Rules 2 to 4 also hold for a nested `transaction(...)` opened from a `beginTransaction()` scope or a
 joined one: its callback gets a connection of the nested level, so an undone part keeps no

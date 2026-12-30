@@ -163,9 +163,9 @@ holds no dot.
 A parameter that the `url` already holds wins over `foreign_keys`, `transaction_mode`,
 `busy_timeout`, `sslmode` and the schema keys.
 
-`strict_transactions` matters when `thread_bound_transactions` is `false`. With
+`strict_transactions` refuses root calls from a thread inside a transaction it is not bound to. With
 `thread_bound_transactions` `true`, a root transaction binds its thread, so root calls from that
-thread join it.
+thread join it; a transaction of a session connection and a `beginTransaction()` scope never bind.
 
 Read-side keys sit under `database.connections.<name>.read.`: `host`, `port`, `database`,
 `username`, `password` and `url` only, with the same rules as the keys above.

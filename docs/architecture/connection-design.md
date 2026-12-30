@@ -120,7 +120,7 @@ added later arrive as `default` methods so existing code keeps compiling.
 | `dataSource(DataSource)`, `connectionProvider(JdbcConnectionProvider)` or `driver(Driver)` | required, exactly one; a second is refused |
 | `tablePrefix(String)` | empty; only ASCII letters, digits and underscores, because grammars paste it into identifiers |
 | `showBindingsInErrors(boolean)` | false |
-| `strictTransactions(boolean)` | true; applies when thread binding is off (section 11) |
+| `strictTransactions(boolean)` | true; applies where the thread is not bound to its transaction (section 11) |
 | `threadBoundTransactions(boolean)` | true; a root transaction binds its thread so that thread's root calls run inside it (section 11) |
 | `onCleanupFailure(Consumer<Throwable>)` | a warning through `java.util.logging` |
 
@@ -397,11 +397,13 @@ connection from the pool. Other threads are not joined and not refused: they use
 and their work runs outside the transaction. Work handed to another thread, such as an executor, a
 parallel stream or a coroutine that resumes elsewhere, runs outside it too.
 
-Strict mode applies only when binding is switched off (`threadBoundTransactions(false)` on the
-builder, or `thread_bound_transactions=false` in configuration). A root call from inside a
-transaction callback then borrows a second connection outside the transaction: writes escape the
+Strict mode applies where the thread is inside a transaction it is not bound to: one started on a
+`session(...)` connection, a `beginTransaction()` scope, or any transaction when binding is switched
+off (`threadBoundTransactions(false)` on the builder, or `thread_bound_transactions=false` in
+configuration). A root call from inside such a transaction would borrow a second connection outside the transaction: writes escape the
 rollback, and a small pool deadlocks. Strict mode keeps a map of the threads currently inside a
-transaction the root opened, with a nesting count per thread, and refuses such a call with
+transaction the root or one of its sessions opened, with a nesting count per thread, and refuses such
+a call, `afterCommit` and `afterRollback` included, with
 a coded `DiwanDatabaseException`. The map holds its threads weakly, so dead threads never accumulate. A scope
 closed on another thread still frees the thread that opened it. Code that deliberately writes
 outside the transaction (an audit log) switches binding off for its connection.

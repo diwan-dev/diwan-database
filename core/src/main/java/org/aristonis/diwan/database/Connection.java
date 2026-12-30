@@ -378,7 +378,7 @@ public interface Connection {
      * a coroutine that resumes on another thread runs outside the transaction. With
      * {@link ConnectionBuilder#threadBoundTransactions(boolean)} turned off the thread is not bound,
      * and a root call from inside its own transaction is refused in strict mode or borrows a session
-     * of its own.
+     * of its own. A transaction of a {@link #session} connection never binds the thread.
      *
      * @param <T> the type of the result
      * @param callback the work to run, never {@code null}
@@ -549,9 +549,12 @@ public interface Connection {
      * <p>Every statement and transaction the callback runs on the connection it is given uses the
      * same physical connection, so a session setting such as SQLite's {@code PRAGMA foreign_keys}
      * stays in force for all of it, even when this connection borrows from a pool. No transaction
-     * is started; start one inside with {@link #transaction(TransactionCallback)}. While that
-     * transaction runs, starting another on the same connection is refused; nest with the
-     * connection the transaction callback receives.
+     * is started; start one inside with {@link #transaction(TransactionCallback)}. While it runs,
+     * another on the same connection is refused (nest with the connection the transaction callback
+     * receives), and so are {@link #afterCommit(Runnable)} and {@link #afterRollback(Runnable)}
+     * ({@code CALLBACK_ON_WRONG_CONNECTION}); a table change reported here waits for the commit. In
+     * strict mode, root calls from that thread, reads included, are then refused too
+     * ({@code ROOT_CONNECTION_IN_TRANSACTION}).
      *
      * <p>When the callback throws, the session is discarded rather than closed
      * ({@code DriverSession.discard}), so a pool that the driver can tell drops the connection, and a
@@ -664,14 +667,16 @@ public interface Connection {
      * throws never causes a rollback; the first failure is rethrown to the caller of the outermost
      * transaction with later ones attached as suppressed failures.
      *
-     * <p>Inside a transaction that the caller opened outside this library the outermost level is only
-     * a savepoint, so the library cannot know when the caller commits and registration is refused.
+     * <p>Registration is refused where the commit cannot be seen from this connection: inside a
+     * transaction the caller opened outside this library, on a {@link #session} connection whose own
+     * transaction runs, and, in strict mode, on an unbound root whose thread is inside a transaction
+     * of it. With strict mode off that root runs the callback at once, as its writes commit alone.
      *
      * @param callback the work to run after the commit, never {@code null}
      * @throws NullPointerException if {@code callback} is {@code null}
-     * @throws DiwanDatabaseException with code {@code AFTER_COMMIT_IN_EXTERNAL_TRANSACTION} if this
-     *     connection runs inside a transaction opened outside this library, or
-     *     {@code CALLBACK_CONNECTION_ENDED} if its transaction or scope already ended
+     * @throws DiwanDatabaseException {@code AFTER_COMMIT_IN_EXTERNAL_TRANSACTION},
+     *     {@code CALLBACK_ON_WRONG_CONNECTION} or {@code ROOT_CONNECTION_IN_TRANSACTION} for those
+     *     three refusals, or {@code CALLBACK_CONNECTION_ENDED} if the transaction or scope ended
      * @throws RuntimeException any failure of the callback when it runs at once outside a transaction
      */
     void afterCommit(Runnable callback);
@@ -680,17 +685,12 @@ public interface Connection {
      * Tells whether {@link #afterCommit(Runnable)} can wait for a commit on this connection.
      *
      * <p>A caller of a model event or a similar feature asks before it writes, so it can refuse the
-     * write instead of failing after the rows are already changed. Inside a transaction the caller
-     * opened outside this library the commit is not known, so a callback cannot wait for it.
-     *
-     * <p>On a thread bound to a transaction of this root connection, the answer is the one for that
-     * transaction: {@code false} when it runs over an external transaction the caller owns, and
-     * {@code true} otherwise. See {@link #transaction(TransactionCallback)} for the binding.
+     * write instead of failing after the rows are already changed. It is {@code false} where
+     * {@code afterCommit} refuses a callback because it cannot see the commit.
      *
      * @implSpec The default returns {@code true}. An implementation whose {@code afterCommit} refuses
      *     registration for a reason that does not depend on the callback must return {@code false}.
-     * @return {@code true} when {@code afterCommit} accepts a callback on this connection now,
-     *     {@code false} when it refuses it because the surrounding transaction belongs to the caller
+     * @return {@code true} when {@code afterCommit} accepts a callback on this connection now
      */
     default boolean canDeferUntilCommit() {
         return true;
@@ -711,14 +711,15 @@ public interface Connection {
      *
      * <p>The callback may run even though the commit landed: when the connection dropped during the
      * COMMIT, its outcome is unknown and the library reports a failed commit. Undo logic must check
-     * the database before it compensates, for example before it refunds an order. A callback that throws never
-     * changes the transaction's outcome; the first failure is attached to the failure that caused
-     * the rollback as a suppressed failure, or rethrown when the transaction itself succeeded.
+     * the database before it compensates, for example before it refunds an order. A callback that
+     * throws never changes the transaction's outcome; the first failure is attached to the failure
+     * that caused the rollback as a suppressed failure, or rethrown when the transaction succeeded.
      *
      * @param callback the work to run after the rollback, never {@code null}
      * @throws NullPointerException if {@code callback} is {@code null}
-     * @throws DiwanDatabaseException with code {@code CALLBACK_CONNECTION_ENDED} if this connection's
-     *     transaction or scope already ended
+     * @throws DiwanDatabaseException {@code CALLBACK_ON_WRONG_CONNECTION} or
+     *     {@code ROOT_CONNECTION_IN_TRANSACTION} where {@code afterCommit} raises them, or
+     *     {@code CALLBACK_CONNECTION_ENDED} if the transaction or scope already ended
      */
     void afterRollback(Runnable callback);
 

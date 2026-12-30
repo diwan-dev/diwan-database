@@ -20,7 +20,7 @@ the agreed coverage.
 | Connection name | required | Shown in errors |
 | Table prefix | empty | Kept for later grammars; raw SQL is never changed; only letters, digits and underscores |
 | Show values in error messages | off | Values can hold personal data; switch on for development |
-| Strict transactions | on | Matters when thread binding is off: the outer connection refuses calls from inside its own transaction. With binding on (the default), a root call from the transaction's own thread joins the transaction. Another thread uses its own session |
+| Strict transactions | on | The outer connection refuses calls from inside a transaction of it that the thread is not bound to: a session transaction, a `beginTransaction()` scope, or binding off. With binding on (the default), a root call from the transaction's own thread joins the transaction. Another thread uses its own session |
 | Cleanup-failure handler | warning through `java.util.logging` | Receives a failure to give a connection back after the work succeeded |
 | Retry attempts for a transaction | 1 (no retry) | Set per call |
 

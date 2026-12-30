@@ -237,6 +237,15 @@ class ConnectionErrorsTest {
     }
 
     @Test
+    void callbackOnWrongConnectionBuildsTheMatchingError() {
+        Map<String, Object> context = new LinkedHashMap<>();
+        context.put("connection", "connection-value");
+        DiwanDatabaseException error = ConnectionErrors.callbackOnWrongConnection("boom", "connection-value");
+
+        assertError(error, DiwanDatabaseErrorCode.CALLBACK_ON_WRONG_CONNECTION, ErrorKind.USAGE, context);
+    }
+
+    @Test
     void transactionAlreadyBoundBuildsTheMatchingError() {
         Map<String, Object> context = new LinkedHashMap<>();
         context.put("connection", "connection-value");

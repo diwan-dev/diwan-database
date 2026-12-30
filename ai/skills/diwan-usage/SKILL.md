@@ -264,11 +264,13 @@ transactions, section "Row changes".
 ## Pitfalls
 
 - Inside a transaction, pass `tx` down; never call the root connection there. With thread binding on
-  (the default) a `db` call on the same thread joins the transaction, and another thread runs outside it.
-  With `threadBoundTransactions(false)`, or inside a `beginTransaction()` scope, strict transactions
-  throw a coded `DiwanDatabaseException` for it. For the query factory or schema, call `db.on(tx)` so the work runs on the transaction.
-- Inside `session(s -> ...)`, a `s.transaction(...)` started while another transaction of `s` runs is refused
-  with `TRANSACTION_ALREADY_ACTIVE`. Use `tx` for every statement and nest with `tx.transaction(...)`.
+  (the default) a `db` call on the same thread joins a `db.transaction(...)`, and another thread runs
+  outside it. Inside a `beginTransaction()` scope or a transaction started on a session connection,
+  and with `threadBoundTransactions(false)`, strict transactions refuse `db` calls, reads included,
+  with a coded `DiwanDatabaseException`. For the query factory or schema, call `db.on(tx)` so the work runs on the transaction.
+- Inside `session(s -> s.transaction(tx -> ...))`, use `tx` for every statement and for `afterCommit`
+  and `afterRollback`: on `s` those two throw `CALLBACK_ON_WRONG_CONNECTION`. Nest with
+  `tx.transaction(...)`; another `s.transaction(...)` is refused with `TRANSACTION_ALREADY_ACTIVE`.
   Docs: Connections and transactions, https://aristonis.org/open-source/diwan-database/docs/main/home
 - Bound a lock wait with `db.transaction(cb, TransactionOptions.lockWait(Duration.ofSeconds(2)).withAttempts(3))`
   (outermost transaction only; a nested one throws a coded `DiwanDatabaseException`), or with the connection key
