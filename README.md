@@ -23,7 +23,8 @@ Diwan Database is a database layer for Java. It uses Java's own idioms (`Optiona
 `java.time`, try-with-resources, unchecked exceptions).
 
 It covers a connection with nested transactions and savepoints, a schema builder, a query builder,
-migrations, and models with relations. It has no runtime dependency.
+migrations, and models with relations. Its only runtime dependencies are `diwan-collections` and
+`diwan-contracts`.
 
 ## Modules
 
@@ -35,24 +36,33 @@ migrations, and models with relations. It has no runtime dependency.
 | `diwan-database-pgsql` | The PostgreSQL grammars and the migration lock. |
 | `diwan-database-eloquent` | Models, relations, eager loading, scopes and soft deletes. |
 | `diwan-database-android` | A driver over Android's own `SQLiteDatabase`. |
+| `diwan-database-testing` | Test helpers, such as `RefreshDatabase` and database assertions. |
 
 `diwan-database` brings in `diwan-collections` and `diwan-contracts`; no extra dependency lines are needed.
 
-All of them are published as `org.aristonis:<module>:0.7.0`.
+All of them are published as `org.aristonis:<module>:0.8.0`.
 
 ```kotlin
-implementation("org.aristonis:diwan-database:0.7.0")
-implementation("org.aristonis:diwan-database-sqlite-jdbc:0.7.0") // SQLite on the JVM; or -pgsql, plus the PostgreSQL JDBC driver
-implementation("org.aristonis:diwan-database-eloquent:0.7.0") // optional
+implementation("org.aristonis:diwan-database:0.8.0")
+implementation("org.aristonis:diwan-database-sqlite-jdbc:0.8.0") // SQLite on the JVM; or -pgsql, plus the PostgreSQL JDBC driver
+implementation("org.aristonis:diwan-database-eloquent:0.8.0") // optional
 ```
 
 ```xml
 <dependency>
   <groupId>org.aristonis</groupId>
   <artifactId>diwan-database</artifactId>
-  <version>0.7.0</version>
+  <version>0.8.0</version>
+</dependency>
+<dependency>
+  <groupId>org.aristonis</groupId>
+  <artifactId>diwan-database-sqlite-jdbc</artifactId>
+  <version>0.8.0</version>
 </dependency>
 ```
+
+On Android, use `diwan-database-android` with `diwan-database-sqlite` instead of the JVM module; see
+the [Android guide](https://aristonis.org/open-source/diwan-database/docs/main/android).
 
 ## Platforms
 

@@ -9,19 +9,6 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 Changes since the last release are in [CHANGELOG_UNRELEASED.md](CHANGELOG_UNRELEASED.md) until they ship.
 
-## [0.7.1] - not published
-
-Status: tests checked, not published.
-
-### Fixed
-- A model could be written to the wrong database. A model that gets its connection from a
-  `ConnectionResolver` asked for the default connection on every call, so one loaded inside
-  `usingConnection("tenantB", ...)` and saved after it was saved to the default database. A model now
-  stays on the connection it was loaded from or inserted into: `save`, `delete`, `refresh`, `fresh`,
-  relations, and children created or saved through a relation use it, also after the default changes.
-  Every release since 0.1.0 has the problem. Models bound with `on(...)` or `setConnection(...)`, and
-  model classes that name a connection, are not affected.
-
 ## [0.7.0] - 2026-12-08
 
 ### Added
@@ -442,8 +429,7 @@ in the [design choices guide](https://aristonis.org/open-source/diwan-database/d
 - On SQLite a `decimal()` column turns values into floating-point numbers; store exact amounts as
   integer minor units.
 
-[Unreleased]: https://github.com/diwan-dev/diwan-database/compare/v0.7.1...HEAD
-[0.7.1]: https://github.com/diwan-dev/diwan-database/compare/v0.7.0...v0.7.1
+[Unreleased]: https://github.com/diwan-dev/diwan-database/compare/v0.7.0...HEAD
 [0.7.0]: https://github.com/diwan-dev/diwan-database/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/diwan-dev/diwan-database/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/diwan-dev/diwan-database/compare/v0.4.0...v0.5.0

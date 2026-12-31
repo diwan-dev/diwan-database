@@ -10,7 +10,8 @@ Use GitHub private vulnerability reporting for the repository:
 
 Include:
 
-- The Diwan version and module (core, sqlite, pgsql, eloquent or android).
+- The Diwan version and module (core, sqlite, sqlite-jdbc, pgsql, eloquent,
+  android or testing).
 - The database and its version, and the Java version or Android API level.
 - What an attacker can do, and the conditions that make it possible.
 - The smallest code that shows the problem, on an empty database.
