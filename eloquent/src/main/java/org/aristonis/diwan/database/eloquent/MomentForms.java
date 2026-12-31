@@ -10,11 +10,14 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
+import java.time.ZoneOffset;
 import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeFormatterBuilder;
 import java.time.temporal.ChronoField;
 import java.time.temporal.ChronoUnit;
+import java.time.temporal.TemporalAccessor;
+import java.time.temporal.TemporalQueries;
 import java.util.Locale;
 import java.util.Map;
 import org.aristonis.diwan.database.eloquent.casts.Cast;
@@ -171,12 +174,21 @@ final class MomentForms {
             return column.indexOf('.') < 0 ? column : null;
         }
 
-        private boolean isReadBack(String text, Instant moment) {
+        // An offset in the text decides which of two equal local times is meant.
+        private Stored readBack(String text, Instant moment) {
             try {
-                LocalDateTime wall = LocalDateTime.from(reader().parse(text));
-                return wall.atZone(zone()).toInstant().equals(moment);
+                TemporalAccessor parsed = reader().parse(text);
+                LocalDateTime wall = LocalDateTime.from(parsed);
+                ZoneOffset offset = parsed.query(TemporalQueries.offset());
+                if (offset != null) {
+                    return new Stored(text, wall.toInstant(offset).equals(moment));
+                }
+                ZonedDateTime local = wall.atZone(zone());
+                boolean isExact = local.toInstant().equals(moment);
+                return new Stored(text, isExact,
+                        !isExact && local.withLaterOffsetAtOverlap().toInstant().equals(moment));
             } catch (DateTimeException e) {
-                return false;
+                return new Stored(text, false);
             }
         }
     }
@@ -185,6 +197,7 @@ final class MomentForms {
     static final class Stored {
         private final Object form;
         private final boolean isExact;
+        private final boolean isRepeated;
 
         /**
          * Creates a converted value.
@@ -193,8 +206,13 @@ final class MomentForms {
          * @param isExact whether the form is exact
          */
         Stored(Object form, boolean isExact) {
+            this(form, isExact, false);
+        }
+
+        private Stored(Object form, boolean isExact, boolean isRepeated) {
             this.form = form;
             this.isExact = isExact;
+            this.isRepeated = isRepeated;
         }
 
         /**
@@ -370,7 +388,7 @@ final class MomentForms {
 
     private static Stored textForm(Target target, Instant moment) {
         Object form = target.model().fromDateTime(moment);
-        return new Stored(form, target.isReadBack((String) form, moment));
+        return target.readBack((String) form, moment);
     }
 
     private static Stored date(Target target, Object value) {
@@ -420,9 +438,18 @@ final class MomentForms {
      * Builds the error for an inexact value that an exact match cannot take.
      *
      * @param target the column
+     * @param inexact the converted value that is not exact
      * @return the exception to throw
      */
-    static RuntimeException inexact(Target target) {
+    static RuntimeException inexact(Target target, Stored inexact) {
+        if (inexact.isRepeated) {
+            String format = target.model().getDateFormat();
+            String column = target.column();
+            return notStorable(target, "Column '" + column + "' stores wall-time text in '"
+                    + format + "', and the local time of the value occurs twice in zone "
+                    + target.zone() + ", so the text cannot tell the two moments apart. Use a"
+                    + " date format that holds an offset, or pass a String in the stored form.");
+        }
         String stored = target.kind() == Kind.DATE ? "an ISO date"
                 : target.kind() == Kind.INSTANT ? "an instant at microsecond precision"
                 : "wall-time text in '" + target.model().getDateFormat() + "'";

@@ -178,7 +178,7 @@ final class StoredMoments {
             return new Comparison(operator, stored.form());
         }
         if (!isRange) {
-            throw MomentForms.inexact(target);
+            throw MomentForms.inexact(target, stored);
         }
         boolean isLowerBound = operator.startsWith(GREATER);
         return new Comparison(isLowerBound ? GREATER : LESS_OR_EQUAL, stored.form());
@@ -365,7 +365,7 @@ final class StoredMoments {
     private static Object exact(Target target, Object value) {
         Stored stored = MomentForms.convert(target, value);
         if (!stored.isExact()) {
-            throw MomentForms.inexact(target);
+            throw MomentForms.inexact(target, stored);
         }
         return stored.form();
     }

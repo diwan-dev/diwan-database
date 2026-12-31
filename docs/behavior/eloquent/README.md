@@ -271,6 +271,14 @@ column compares bytes, so pass `BinaryIds.uuidBytes(uuid)` or `BinaryIds.ulidByt
 and `toJson()` give the text form. Null stays SQL NULL. The key of a model with a binary key is not
 generated as bytes; set it yourself or use a text key.
 
+## Exact matches on moments
+
+`where`, `whereIn` and the other exact matches refuse a moment that the stored text cannot express
+exactly, with `DATE_VALUE_NOT_STORABLE`. In the local hour that repeats when summer time ends, a
+date format without an offset writes both moments as the same text: a match on the first occurrence
+works and one on the second is refused, naming the repeated time. A format that holds an offset,
+such as `yyyy-MM-dd HH:mm:ssxxx`, matches each of them. Such a format cannot be used for a range.
+
 ## Relations
 
 ```java
