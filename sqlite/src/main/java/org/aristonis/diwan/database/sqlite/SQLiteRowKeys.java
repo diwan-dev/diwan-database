@@ -25,7 +25,8 @@ import org.aristonis.diwan.database.query.Builder;
  */
 final class SQLiteRowKeys {
 
-    private static final Pattern ALIAS = Pattern.compile("\\s+as\\s+", Pattern.CASE_INSENSITIVE);
+    // The look-behind and the possessive quantifiers keep a long run of spaces linear.
+    static final Pattern ALIAS = Pattern.compile("(?<!\\s)\\s++as\\s++", Pattern.CASE_INSENSITIVE);
     private static final int[] TABLE_XINFO_SINCE = {3, 26, 0};
     private static final String ROWID = "rowid";
     private static final String PRIMARY_KEY_ORIGIN = "pk";

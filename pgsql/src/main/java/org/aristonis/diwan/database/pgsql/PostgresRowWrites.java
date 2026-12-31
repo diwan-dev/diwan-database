@@ -24,7 +24,8 @@ import org.aristonis.diwan.database.query.ReturningRowWrites;
  */
 final class PostgresRowWrites extends ReturningRowWrites {
 
-    private static final Pattern ALIAS = Pattern.compile("\\s+as\\s+", Pattern.CASE_INSENSITIVE);
+    // The look-behind and the possessive quantifiers keep a long run of spaces linear.
+    static final Pattern ALIAS = Pattern.compile("(?<!\\s)\\s++as\\s++", Pattern.CASE_INSENSITIVE);
 
     // indnkeyatts leaves out the INCLUDE columns, which take no part in uniqueness.
     private static final String KEY_COLUMNS = "select a.attname as name from ("

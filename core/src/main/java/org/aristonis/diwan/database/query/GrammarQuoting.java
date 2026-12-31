@@ -26,7 +26,9 @@ import org.aristonis.diwan.database.exception.internal.QueryErrors;
 abstract class GrammarQuoting {
 
     private static final Pattern LEADING_BOOLEAN = Pattern.compile("and |or ", Pattern.CASE_INSENSITIVE);
-    private static final Pattern ALIAS = Pattern.compile("\\s+as\\s+", Pattern.CASE_INSENSITIVE);
+    // The look-behind and the possessive quantifiers keep a long run of spaces linear.
+    private static final Pattern ALIAS =
+            Pattern.compile("(?<!\\s)\\s++as\\s++", Pattern.CASE_INSENSITIVE);
     private static final char QUOTE = '"';
 
     final String tablePrefix;

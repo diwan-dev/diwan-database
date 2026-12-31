@@ -16,7 +16,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
-import java.util.regex.Pattern;
 import org.aristonis.diwan.database.Connection;
 import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.aristonis.diwan.database.exception.internal.QueryErrors;
@@ -60,7 +59,6 @@ public class PostgresQueryGrammar extends QueryGrammar {
             "&&", "@>", "<@", "||", "-", "@@", "#-",
             "is distinct from", "is not distinct from")));
     private static final Set<String> BITWISE = Collections.unmodifiableSet(new LinkedHashSet<>(Arrays.asList("&", "|")));
-    private static final Pattern ALIAS = Pattern.compile("\\s+as\\s+", Pattern.CASE_INSENSITIVE);
     private static final char[] HEX = "0123456789abcdef".toCharArray();
     private static final int NIBBLE = 4;
     private static final int LOW_NIBBLE = 0x0f;
@@ -386,7 +384,7 @@ public class PostgresQueryGrammar extends QueryGrammar {
     }
 
     private String ctidSelect(Builder query) {
-        String[] parts = ALIAS.split(query.getFrom());
+        String[] parts = PostgresRowWrites.ALIAS.split(query.getFrom());
         return compileSelect(query.clone().select(parts[parts.length - 1] + ".ctid"));
     }
 

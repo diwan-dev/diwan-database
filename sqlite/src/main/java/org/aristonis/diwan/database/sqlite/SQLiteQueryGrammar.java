@@ -59,7 +59,6 @@ public class SQLiteQueryGrammar extends QueryGrammar {
     private static final Set<String> UNSUPPORTED_OPERATORS = Collections.singleton("^");
     private static final Pattern SEQUENCE_DELETE =
             Pattern.compile("^delete from ((?:\"(?:[^\"]|\"\")*\"\\.)?)sqlite_sequence where .*$", Pattern.DOTALL);
-    private static final Pattern ALIAS = Pattern.compile("\\s+as\\s+", Pattern.CASE_INSENSITIVE);
     private static final String ROWID = "rowid";
     /** The pragma that postpones foreign-key checks to the commit, shared with the schema grammar. */
     static final String DEFER_FOREIGN_KEYS = "PRAGMA defer_foreign_keys = ON";
@@ -497,7 +496,7 @@ public class SQLiteQueryGrammar extends QueryGrammar {
      * columns stay as they were.
      */
     private String rowidIn(Builder query) {
-        String[] parts = ALIAS.split(query.getFrom());
+        String[] parts = SQLiteRowKeys.ALIAS.split(query.getFrom());
         Builder rowids = query.clone().select(parts[parts.length - 1] + "." + ROWID);
         return wrap(ROWID) + " in (" + compileSelect(rowids) + ")";
     }
@@ -515,7 +514,7 @@ public class SQLiteQueryGrammar extends QueryGrammar {
      */
     @Override
     public Map<String, List<Object>> compileTruncate(Builder query) {
-        String table = ALIAS.split(query.getFrom())[0];
+        String table = SQLiteRowKeys.ALIAS.split(query.getFrom())[0];
         int dot = table.indexOf('.');
         String schema = dot < 0 ? "" : wrapValue(table.substring(0, dot)) + ".";
         String name = dot < 0 ? table : table.substring(dot + 1);
@@ -551,7 +550,7 @@ public class SQLiteQueryGrammar extends QueryGrammar {
         Map<String, List<Object>> counters = new LinkedHashMap<>();
         statements.put(DEFER_FOREIGN_KEYS, Collections.emptyList());
         for (String table : tables) {
-            String bare = ALIAS.split(table)[0];
+            String bare = SQLiteRowKeys.ALIAS.split(table)[0];
             int dot = bare.indexOf('.');
             String schema = dot < 0 ? "" : wrapValue(bare.substring(0, dot)) + ".";
             counters.computeIfAbsent(schema, key -> new ArrayList<>()).add(getTablePrefix() + bare.substring(dot + 1));
@@ -624,7 +623,7 @@ public class SQLiteQueryGrammar extends QueryGrammar {
         Set<String> known = new LinkedHashSet<>();
         Set<String> schemas = new LinkedHashSet<>();
         for (String table : tables) {
-            String bare = ALIAS.split(table)[0];
+            String bare = SQLiteRowKeys.ALIAS.split(table)[0];
             int dot = bare.indexOf('.');
             schemas.add(dot < 0 ? "" : bare.substring(0, dot));
             known.add(SQLiteForeignKeyOrder.key(dot < 0 ? null : bare.substring(0, dot),
@@ -672,7 +671,7 @@ public class SQLiteQueryGrammar extends QueryGrammar {
     private List<String> childrenFirst(List<String> tables, Connection connection) {
         List<SQLiteForeignKeyOrder.Ref> refs = new ArrayList<>(tables.size());
         for (String table : tables) {
-            String bare = ALIAS.split(table)[0];
+            String bare = SQLiteRowKeys.ALIAS.split(table)[0];
             int dot = bare.indexOf('.');
             refs.add(new SQLiteForeignKeyOrder.Ref(dot < 0 ? null : bare.substring(0, dot),
                     getTablePrefix() + bare.substring(dot + 1)));
@@ -713,7 +712,7 @@ public class SQLiteQueryGrammar extends QueryGrammar {
     private List<SQLiteForeignKeyOrder.Ref> refs(List<String> tables) {
         List<SQLiteForeignKeyOrder.Ref> refs = new ArrayList<>(tables.size());
         for (String table : tables) {
-            String bare = ALIAS.split(table.trim())[0];
+            String bare = SQLiteRowKeys.ALIAS.split(table.trim())[0];
             int dot = bare.indexOf('.');
             refs.add(new SQLiteForeignKeyOrder.Ref(dot < 0 ? null : bare.substring(0, dot),
                     getTablePrefix() + bare.substring(dot + 1)));

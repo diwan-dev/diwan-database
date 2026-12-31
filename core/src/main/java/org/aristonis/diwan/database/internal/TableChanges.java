@@ -24,8 +24,9 @@ import org.aristonis.diwan.database.event.TableChangeKind;
 @Internal
 public final class TableChanges {
 
+    // The look-behind and the possessive quantifiers keep a long run of spaces linear.
     private static final Pattern TRAILING_ALIAS =
-            Pattern.compile("\\s+as\\s+\\S+\\s*$", Pattern.CASE_INSENSITIVE);
+            Pattern.compile("(?<!\\s)\\s++as\\s++\\S++\\s*+$", Pattern.CASE_INSENSITIVE);
 
     private TableChanges() {
     }
