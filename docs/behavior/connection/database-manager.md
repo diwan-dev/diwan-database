@@ -337,10 +337,10 @@ whose name ends in `password`, `passwd`, `pwd`, `secret` or `token`, and the pas
 show URLs through it.
 
 - A URL on its own (a text that starts with `jdbc:` or `scheme://`) hides more when in doubt. A
-  parameter value runs to the next `&` or `;`, and a password may hold any character, so a port or
-  a host part can disappear.
+  parameter value runs to the next `&`, so a `;` is part of it, and a password may hold any
+  character, so a port or a host part can disappear.
 - In a text around a URL, a value also ends at white space and a password holds none, so the
-  words around the URL stay readable.
+  words around the URL stay readable. A `;` does not end a value there either.
 
 An error from `DriverManager` is rethrown with its message masked. The driver's cause is not passed
 on when any part of it quotes the URL or holds a secret.

@@ -59,7 +59,8 @@ public final class ConnectionConfig {
     private static final int MAX_PORT = 65_535;
     // The lookbehind starts a match only at the start of a parameter name, which keeps the scan linear.
     private static final Pattern URL_SECRET = Pattern.compile(
-            "(?i)(?<![A-Za-z0-9_.-])([A-Za-z0-9_.-]*(?:password|passwd|pwd|secret|token))=[^&;\\s]*");
+            "(?i)(?<![A-Za-z0-9_.-])"
+                    + "([A-Za-z0-9_.-]*(?:password|passwd|pwd|secret|token))=[^&\\s]*");
     // The password runs to the last @ before a query parameter starts, so it may hold / ? and #.
     private static final Pattern URL_USER_INFO = Pattern.compile(
             "(?<=://)([^/:@\\s]*):(?:(?!\\?[\\w.-]+=)\\S)*@");
@@ -67,7 +68,7 @@ public final class ConnectionConfig {
             "(?i)\\s*+(?:jdbc:|[a-z][a-z0-9+.-]*+://)");
     // Unlike URL_SECRET, white space does not end the value: nothing but the URL can follow it.
     private static final Pattern URL_ALONE_SECRET = Pattern.compile(
-            "(?i)(?<![A-Za-z0-9_.-])[A-Za-z0-9_.-]*(?:password|passwd|pwd|secret|token)=([^&;]*)");
+            "(?i)(?<![A-Za-z0-9_.-])[A-Za-z0-9_.-]*(?:password|passwd|pwd|secret|token)=([^&]*)");
     // An earlier @ ends the password only when host/path?name= follows it, so that an @ in a query
     // parameter stays readable. Otherwise the password runs to the very last @.
     private static final Pattern URL_ALONE_USER_INFO = Pattern.compile(
@@ -170,10 +171,11 @@ public final class ConnectionConfig {
      * log.
      *
      * <p>A text that starts with {@code jdbc:} or {@code scheme://} is taken as a URL on its own,
-     * and more is hidden when in doubt: a parameter value runs to the next {@code &} or
-     * {@code ;}, white space included, and the user-info password may hold any character. It ends
+     * and more is hidden when in doubt: a parameter value runs to the next {@code &}, {@code ;}
+     * and white space included, and the user-info password may hold any character. It ends
      * at the last {@code @}, or at an earlier one that {@code host/path?name=} follows. In any
-     * other text a parameter value also ends at white space, and a user-info password holds no
+     * other text a parameter value also ends at white space, though not at {@code ;}, and a
+     * user-info password holds no
      * white space and ends at the last {@code @} before a query parameter.
      *
      * @param text the text, or {@code null}

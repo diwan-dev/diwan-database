@@ -62,9 +62,9 @@ class SecretMaskingTest {
 
     @ParameterizedTest
     @CsvSource(delimiter = '|', value = {
-        "a=1;pwd=hunter2;b=2 | a=1;pwd=***;b=2",
+        "a=1;pwd=hunter2;b=2 | a=1;pwd=***",
         "PASSWORD=hunter2 | PASSWORD=***",
-        "a=1;sslpassword=hunter2;b=2 | a=1;sslpassword=***;b=2",
+        "a=1;sslpassword=hunter2;b=2 | a=1;sslpassword=***",
         "jdbc:x://h/db?sslpassword=abc&ssl=true | jdbc:x://h/db?sslpassword=***&ssl=true",
         "jdbc:x://h/db?ssl_key_password=abc | jdbc:x://h/db?ssl_key_password=***",
         "jdbc:x://h/db?PGPASSWORD=abc | jdbc:x://h/db?PGPASSWORD=***",
@@ -75,6 +75,10 @@ class SecretMaskingTest {
         "jdbc:x://h/db?password=my pass&ssl=true | jdbc:x://h/db?password=***&ssl=true",
         "jdbc:x://h/db?password=a b&ssl=true&token=c d "
                 + "| jdbc:x://h/db?password=***&ssl=true&token=***",
+        "jdbc:x://h/db?password=ab;cdef | jdbc:x://h/db?password=***",
+        "jdbc:x://h/db?password=ab;cdef&ssl=true | jdbc:x://h/db?password=***&ssl=true",
+        "retry with password=ab;cdef now | retry with password=*** now",
+        "retry with url?token=ab;cdef&ssl=true | retry with url?token=***&ssl=true",
         "postgresql://u:hunter2@h/db | postgresql://u:***@h/db",
         "jdbc:postgresql://u:@h/db | jdbc:postgresql://u:***@h/db",
         "jdbc:postgresql://u:p@ss@host:5432/db | jdbc:postgresql://u:***@host:5432/db",
