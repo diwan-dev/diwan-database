@@ -20,7 +20,10 @@ import java.util.function.Predicate;
 import java.util.regex.Pattern;
 import org.aristonis.diwan.database.Connection;
 import org.aristonis.diwan.database.Expression;
+import org.aristonis.diwan.database.QueryKind;
 import org.aristonis.diwan.database.Row;
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.aristonis.diwan.database.exception.QueryException;
 import org.aristonis.diwan.database.exception.internal.QueryErrors;
 import org.aristonis.diwan.database.query.Builder;
@@ -42,6 +45,8 @@ final class SQLiteRowWrites extends RowWrites {
     private static final String KEY_LABEL = "k";
     private static final String SOURCE = "\"diwan_source\"";
     private static final String LAST_ID = "last_insert_rowid()";
+    // For a write that picked no row: running its own condition again could match one by now.
+    private static final String NO_ROW = "1 = 0";
     private static final Pattern WHOLE_NUMBER = Pattern.compile("-?\\d{1,18}");
 
     private final Function<Builder, String> wheres;
@@ -84,9 +89,27 @@ final class SQLiteRowWrites extends RowWrites {
         }
     }
 
+    /**
+     * {@inheritDoc}
+     *
+     * @throws DiwanDatabaseException with code {@code ROW_KEY_MISSING} if the table is declared
+     *     {@code without rowid}: it has a key, but these writes find their rows by {@code rowid}
+     */
     @Override
     public List<String> keyColumns(Builder query) {
-        return table(query).keyColumns();
+        SQLiteRowKeys keys = table(query);
+        List<String> key = keys.keyColumns();
+        if (key.isEmpty() && keys.isWithoutRowid()) {
+            throw withoutRowid(query.getFrom());
+        }
+        return key;
+    }
+
+    private static DiwanDatabaseException withoutRowid(String table) {
+        return DiwanDatabaseException.of(DiwanDatabaseErrorCode.ROW_KEY_MISSING,
+                "Table [" + table + "] has a row hook but is declared without rowid, and SQLite"
+                        + " reads the changed rows by rowid; skip it with onRowsChangedExcept",
+                Collections.<String, Object>singletonMap("table", table));
     }
 
     private SQLiteRowKeys table(Builder query) {
@@ -105,7 +128,7 @@ final class SQLiteRowWrites extends RowWrites {
             List<? extends Map<String, ?>> one = Collections.singletonList(row);
             String sql = grammar.compileInsert(query, one).orElseThrow(
                     () -> QueryErrors.insertNotCompiled("An insert of one row always compiles"));
-            insertOne(query, sql, insertBindings(query, one), key, changed);
+            insertOne(query, QueryKind.INSERT, sql, insertBindings(query, one), key, changed);
         }
         return changed.written();
     }
@@ -117,7 +140,7 @@ final class SQLiteRowWrites extends RowWrites {
         for (Map<String, ?> row : SQLiteComputedRows.of(query, rows)) {
             List<? extends Map<String, ?>> one = Collections.singletonList(row);
             String sql = compileInsertOrIgnore(query, one);
-            insertOne(query, sql, insertBindings(query, one), key, changed);
+            insertOne(query, QueryKind.AFFECTING, sql, insertBindings(query, one), key, changed);
         }
         return changed.written();
     }
@@ -139,7 +162,9 @@ final class SQLiteRowWrites extends RowWrites {
         boolean isReturning = SQLiteProcessor.supportsReturning(
                 connection.getDriverInfo().databaseVersion());
         return withoutListeners(query, () -> {
-            if (connection.affectingStatement(sql, insertBindings(query, one)) == 0) {
+            // The unwatched insert reads the key with returning where SQLite has it.
+            QueryKind kind = isReturning ? QueryKind.SELECT_ONE : QueryKind.INSERT;
+            if (affect(query, kind, sql, insertBindings(query, one)) == 0) {
                 Object stale = isReturning ? null
                         : connection.scalar("select " + LAST_ID).orElse(null);
                 return new Written(0, new ArrayList<Map<String, Object>>(), toId(stale));
@@ -188,7 +213,7 @@ final class SQLiteRowWrites extends RowWrites {
             for (String name : names) {
                 one.add(row.get(name));
             }
-            insertOne(query, insert, one, key, changed);
+            insertOne(query, QueryKind.AFFECTING, insert, one, key, changed);
         }
         return changed.written();
     }
@@ -199,7 +224,7 @@ final class SQLiteRowWrites extends RowWrites {
      * @implNote The written row is found by its values in {@code uniqueBy}, compared under the
      *     collations of the unique index; with a {@code null} among them it can only be a new row.
      *     A row two rows of the list write counts twice and has one key.
-     * @throws org.aristonis.diwan.database.exception.DiwanDatabaseException with code
+     * @throws DiwanDatabaseException with code
      *     {@code ROW_CHANGE_UNSUPPORTED} before any write if a row lacks a column of
      *     {@code uniqueBy} or gives it as an {@code Expression}, and after a write whose row is
      *     not found by those values
@@ -273,10 +298,10 @@ final class SQLiteRowWrites extends RowWrites {
 
     // A conflict clause or a trigger can skip any insert, and last_insert_rowid() then still names
     // an older row, so it is read only after a row was counted.
-    private void insertOne(Builder query, String sql, List<Object> bindings, List<String> key,
-            Changed changed) {
+    private void insertOne(Builder query, QueryKind kind, String sql, List<Object> bindings,
+            List<String> key, Changed changed) {
         withoutListeners(query, () -> {
-            int count = query.getConnection().affectingStatement(sql, bindings);
+            int count = affect(query, kind, sql, bindings);
             if (count > 0) {
                 changed.add(count, onlyRow(lastInserted(query, key)), key);
             }
@@ -337,9 +362,9 @@ final class SQLiteRowWrites extends RowWrites {
     /**
      * {@inheritDoc}
      *
-     * @implNote An update that picks no row still runs as an unwatched one does, so a wrong
-     *     column fails the same way.
-     * @throws org.aristonis.diwan.database.exception.DiwanDatabaseException with code
+     * @implNote An update that picks no row still runs one that can match none, so it is reported
+     *     as an update and a wrong column in its values fails the same way.
+     * @throws DiwanDatabaseException with code
      *     {@code ROW_CHANGE_UNSUPPORTED} before any write if the rows need several statements and
      *     a value is a subquery or an {@code Expression} other than an increment or decrement,
      *     since each statement would compute it again, and after a write that did not change
@@ -355,19 +380,16 @@ final class SQLiteRowWrites extends RowWrites {
         if (picked.rowids.size() > grammar.inlineKeyChunkSize()) {
             SQLiteUpdateChecks.requireSameInEveryChunk(grammar, values);
         }
-        List<Object> bindings = grammar.prepareBindings(picked.rowids.isEmpty()
-                ? grammar.prepareBindingsForUpdate(query, values)
-                : grammar.prepareBindingsForUpdate(query.newQuery(), values));
+        List<Object> bindings = grammar.prepareBindings(
+                grammar.prepareBindingsForUpdate(query.newQuery(), values));
+        String update = "update " + grammar.wrapTable(query.getFrom()) + " set "
+                + assignments.apply(query, values);
+        List<String> conditions = picked.rowids.isEmpty()
+                ? Collections.singletonList(NO_ROW) : chunks(query, picked.rowids);
         int count = 0;
-        if (picked.rowids.isEmpty()) {
-            count = query.getConnection().update(grammar.compileUpdate(query, values), bindings);
-        } else {
-            String update = "update " + grammar.wrapTable(query.getFrom()) + " set "
-                    + assignments.apply(query, values);
-            for (String chunk : chunks(query, picked.rowids)) {
-                // A new line, because a raw value at the end of the set list may end in a comment.
-                count += query.getConnection().update(update + "\nwhere " + chunk, bindings);
-            }
+        for (String condition : conditions) {
+            // A new line, because a raw value at the end of the set list may end in a comment.
+            count += query.getConnection().update(update + "\nwhere " + condition, bindings);
         }
         if (count != picked.rowids.size()) {
             throw QueryErrors.rowChangeUnsupported("the update changed " + count + " rows where "
@@ -387,6 +409,11 @@ final class SQLiteRowWrites extends RowWrites {
     public Written delete(Builder query, List<String> key) {
         Picked picked = pick(query, key);
         String from = query.getGrammar().wrapTable(query.getFrom());
+        if (picked.rowids.isEmpty()) {
+            // Still reported as a delete, and refused where any delete on the table is.
+            query.getConnection().delete("delete from " + from + " where " + NO_ROW,
+                    Collections.emptyList());
+        }
         List<String> chunks = chunks(query, picked.rowids);
         int count = 0;
         for (String chunk : chunks) {

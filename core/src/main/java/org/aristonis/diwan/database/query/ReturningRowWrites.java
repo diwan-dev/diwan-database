@@ -13,14 +13,16 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import org.aristonis.diwan.database.Internal;
+import org.aristonis.diwan.database.QueryKind;
 import org.aristonis.diwan.database.Row;
 import org.aristonis.diwan.database.exception.internal.QueryErrors;
+import org.aristonis.diwan.database.internal.WriteStatements;
 
 /**
  * The {@link RowWrites} of a database with {@code returning}: each write runs the grammar's compiled
- * statement with {@code returning} and the key columns added, as a read on the query's connection,
- * and the returned rows give both the keys and the count. A subclass supplies
- * {@link #keyColumns(Builder)}.
+ * statement with {@code returning} and the key columns added, as a read on the query's connection
+ * reported under the kind of the unwatched write, and the returned rows give both the keys and the
+ * count. A subclass supplies {@link #keyColumns(Builder)}.
  */
 @Internal
 public abstract class ReturningRowWrites extends RowWrites {
@@ -31,12 +33,14 @@ public abstract class ReturningRowWrites extends RowWrites {
 
     @Override
     public Written insert(Builder query, List<? extends Map<String, ?>> rows, List<String> key) {
-        return run(query, insertSql(query, rows), insertBindings(query, rows), key);
+        return run(query, QueryKind.INSERT, insertSql(query, rows), insertBindings(query, rows),
+                key);
     }
 
     @Override
     public Written insertOrIgnore(Builder query, List<? extends Map<String, ?>> rows, List<String> key) {
-        return run(query, compileInsertOrIgnore(query, rows), insertBindings(query, rows), key);
+        return run(query, QueryKind.AFFECTING, compileInsertOrIgnore(query, rows),
+                insertBindings(query, rows), key);
     }
 
     /**
@@ -54,7 +58,8 @@ public abstract class ReturningRowWrites extends RowWrites {
         if (!returned.contains(sequence)) {
             returned.add(sequence);
         }
-        List<Row> result = returning(query, insertSql(query, rows), insertBindings(query, rows), returned);
+        List<Row> result = returning(query, QueryKind.SELECT_ONE, insertSql(query, rows),
+                insertBindings(query, rows), returned);
         if (result.isEmpty()) {
             throw QueryErrors.rowChangeUnsupported("the insert returned no row");
         }
@@ -68,27 +73,28 @@ public abstract class ReturningRowWrites extends RowWrites {
         QueryGrammar grammar = query.getGrammar();
         String insert = isIgnoring ? grammar.compileInsertOrIgnoreUsing(query, columns, sql)
                 : grammar.compileInsertUsing(query, columns, sql);
-        return run(query, insert, bindings, key);
+        return run(query, QueryKind.AFFECTING, insert, bindings, key);
     }
 
     @Override
     public Written upsert(Builder query, List<? extends Map<String, ?>> rows, List<String> uniqueBy,
             List<String> excluded, Map<String, ?> values, List<String> key) {
-        return run(query, compileUpsert(query, rows, uniqueBy, excluded, values),
+        return run(query, QueryKind.AFFECTING,
+                compileUpsert(query, rows, uniqueBy, excluded, values),
                 upsertBindings(query, rows, values), key);
     }
 
     @Override
     public Written update(Builder query, Map<String, ?> values, List<String> key) {
         QueryGrammar grammar = query.getGrammar();
-        return run(query, grammar.compileUpdate(query, values),
+        return run(query, QueryKind.UPDATE, grammar.compileUpdate(query, values),
                 grammar.prepareBindings(grammar.prepareBindingsForUpdate(query, values)), key);
     }
 
     @Override
     public Written delete(Builder query, List<String> key) {
         QueryGrammar grammar = query.getGrammar();
-        return run(query, grammar.compileDelete(query),
+        return run(query, QueryKind.DELETE, grammar.compileDelete(query),
                 grammar.prepareBindings(grammar.prepareBindingsForDelete(query)), key);
     }
 
@@ -97,17 +103,18 @@ public abstract class ReturningRowWrites extends RowWrites {
         return sql.orElseThrow(() -> QueryErrors.insertNotCompiled("An insert of rows always compiles"));
     }
 
-    private Written run(Builder query, String sql, List<Object> bindings, List<String> key) {
-        List<Row> result = returning(query, sql, bindings, key);
+    private Written run(Builder query, QueryKind kind, String sql, List<Object> bindings,
+            List<String> key) {
+        List<Row> result = returning(query, kind, sql, bindings, key);
         return new Written(result.size(), keys(result, key));
     }
 
-    private static List<Row> returning(Builder query, String sql, List<Object> bindings,
-            List<String> columns) {
+    private static List<Row> returning(Builder query, QueryKind kind, String sql,
+            List<Object> bindings, List<String> columns) {
         // A new line, because a raw condition at the end of the statement may end in a comment.
         String returning = sql + "\nreturning " + query.getGrammar().columnize(columns);
         List<Row> rows = new ArrayList<>();
-        for (Row row : query.getConnection().select(returning, bindings)) {
+        for (Row row : WriteStatements.read(query.getConnection(), kind, returning, bindings)) {
             rows.add(row);
         }
         return rows;

@@ -162,6 +162,19 @@ class SQLiteRowKeysTest {
     }
 
     @Test
+    void theRefusalOfATableWithoutRowidSaysSoAndNamesTheWayOut() {
+        db.statement("create table w (code text primary key, a text) without rowid");
+
+        DiwanDatabaseException error = assertThrows(DiwanDatabaseException.class,
+                () -> insert("w", row("code", "c", "a", "x")));
+
+        assertEquals(DiwanDatabaseErrorCode.ROW_KEY_MISSING, error.errorCode());
+        assertEquals(Collections.singletonMap("table", "w"), error.context());
+        assertTrue(error.getMessage().contains("without rowid"), error.getMessage());
+        assertTrue(error.getMessage().contains("onRowsChangedExcept"), error.getMessage());
+    }
+
+    @Test
     void aTableWithAColumnNamedRowidIsRefused() {
         db.statement("create table t (id integer primary key, \"RowId\" text)");
 

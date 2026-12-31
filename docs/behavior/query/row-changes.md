@@ -43,7 +43,8 @@ declared primary key that allows null, possible on SQLite, cannot be used, and n
 stands in for it. A table without a primary key uses the usable unique index with the fewest
 columns, then by name. A usable index has only `not null` columns, no condition and no expression;
 on PostgreSQL a deferrable primary key or index does not count. The key is read from the database
-on every watched write.
+on every watched write. On SQLite a `without rowid` table is refused with `ROW_KEY_MISSING` even
+with a primary key, because the writes find their rows by `rowid`.
 
 A table with no usable key refuses the write with `ROW_KEY_MISSING` before any row is written, and
 so do a table that does not exist and a view. A

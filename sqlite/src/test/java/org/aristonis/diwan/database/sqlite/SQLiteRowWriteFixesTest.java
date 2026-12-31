@@ -377,6 +377,38 @@ class SQLiteRowWriteFixesTest {
         });
     }
 
+    // A condition that answers differently each time it is asked: the rows read for the keys and
+    // a second run of it need not agree.
+    private static final String COIN = "abs(random()) % 2 = 0";
+
+    // Enough tries that a second run of the condition would almost surely have matched once.
+    private static final int TRIES = 60;
+
+    @Test
+    void aWatchedDeleteWhoseConditionChangesNeverChangesARowItDidNotPick() {
+        for (int i = 0; i < TRIES; i++) {
+            connection.statement("delete from orders");
+            connection.statement("insert into orders (id, code) values (1, 'a')");
+
+            int deleted = db.table("orders").whereRaw(COIN).delete();
+
+            assertEquals(1 - deleted, stored("orders").size());
+        }
+    }
+
+    @Test
+    void aWatchedUpdateWhoseConditionChangesNeverChangesARowItDidNotPick() {
+        for (int i = 0; i < TRIES; i++) {
+            connection.statement("delete from orders");
+            connection.statement("insert into orders (id, code) values (1, 'a')");
+
+            int updated = db.table("orders").whereRaw(COIN).update(row("note", "seen"));
+
+            String note = updated == 1 ? "'seen'" : "NULL";
+            assertEquals(List.of("'a' NULL " + note), stored("orders"));
+        }
+    }
+
     // The driver of the test with another version in its metadata.
     private DataSource reporting(String version) {
         return proxy(DataSource.class, dataSource(), "getConnection", opened -> proxy(

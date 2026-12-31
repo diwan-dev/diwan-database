@@ -276,12 +276,12 @@ abstract class AbstractConnection implements Connection {
         }, Boolean.TRUE));
     }
 
-    private int affect(String sql, List<Object> bindings, QueryKind kind) {
+    int affect(String sql, List<Object> bindings, QueryKind kind) {
         return timed(kind, PendingStatement.<Integer>write(sql, bindings, (session, text, values) ->
                 session.update(text, values), 0));
     }
 
-    private Rows query(String sql, List<Object> bindings, QueryKind kind) {
+    Rows query(String sql, List<Object> bindings, QueryKind kind) {
         return timed(kind, PendingStatement.<Rows>read(sql, bindings,
                 (session, text, values) -> ResultRows.wrap(frozenRows(session.query(text, values))),
                 ResultRows.wrap(Collections.<Map<String, Object>>emptyList())));

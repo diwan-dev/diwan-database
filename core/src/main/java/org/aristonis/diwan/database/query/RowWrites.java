@@ -1,7 +1,7 @@
 // --- about start ---
 // desc: Declares how one database runs each write and reports the keys of the rows it changed.
 // outline: RowWrites, keyColumns, insert, insertOrIgnore, insertGetId, insertUsing, upsert,
-//   update, delete, prepare, withoutListeners, Written
+//   update, delete, prepare, withoutListeners, affect, Written
 // --- about end ---
 package org.aristonis.diwan.database.query;
 
@@ -12,6 +12,8 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.function.Supplier;
 import org.aristonis.diwan.database.Internal;
+import org.aristonis.diwan.database.QueryKind;
+import org.aristonis.diwan.database.internal.WriteStatements;
 
 /**
  * Runs the writes of one database and reports the keys of the rows each one changed, for the row
@@ -163,6 +165,21 @@ public abstract class RowWrites {
      */
     protected static <T> T withoutListeners(Builder query, Supplier<T> work) {
         return query.getConnection().events().holdQueryEvents(work);
+    }
+
+    /**
+     * Runs a statement that returns a row count and reports it under the given kind, so a watched
+     * write reports the kind of the unwatched one.
+     *
+     * @param query the query whose connection runs the statement, never {@code null}
+     * @param kind the kind the query events report, never {@code null}
+     * @param sql the statement, never {@code null}
+     * @param bindings the values of the parameters, never {@code null}
+     * @return the number of rows changed
+     * @throws org.aristonis.diwan.database.exception.QueryException if the database refuses it
+     */
+    protected static int affect(Builder query, QueryKind kind, String sql, List<Object> bindings) {
+        return WriteStatements.affect(query.getConnection(), kind, sql, bindings);
     }
 
     /**

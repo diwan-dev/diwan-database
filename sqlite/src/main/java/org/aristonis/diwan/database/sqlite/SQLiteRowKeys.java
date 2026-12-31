@@ -1,7 +1,7 @@
 // --- about start ---
 // desc: Reads from a SQLite schema which columns identify a row of the table a query writes.
 // outline: of, keyColumns, isRowidAlias, collations, insertableColumns, column, referTo,
-//   tableOf, quote
+//   tableOf, quote, isWithoutRowid, ALIAS
 // --- about end ---
 package org.aristonis.diwan.database.sqlite;
 
@@ -115,6 +115,12 @@ final class SQLiteRowKeys {
         // A unique index never stands in for a declared primary key that can be null.
         return isRowidAlias(primary.get(0)) || isNotNull(primary) ? primary
                 : Collections.<String>emptyList();
+    }
+
+    /** Returns whether the table is declared {@code without rowid}. */
+    boolean isWithoutRowid() {
+        return !columns.isEmpty()
+                && primaryKeyIndex().filter(index -> !holdsRowid(index)).isPresent();
     }
 
     /**
