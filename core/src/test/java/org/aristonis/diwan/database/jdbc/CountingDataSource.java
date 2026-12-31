@@ -40,6 +40,12 @@ final class CountingDataSource implements DataSource {
         return this;
     }
 
+    /** Commits without waiting for the disk, for a test of many small commits. */
+    CountingDataSource withoutDiskSync() {
+        target.setSynchronous("OFF");
+        return this;
+    }
+
     CountingDataSource(String file) {
         target.setUrl("jdbc:sqlite:" + file);
         target.setBusyTimeout(10_000);

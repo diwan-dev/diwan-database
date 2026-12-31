@@ -279,6 +279,9 @@ class JdbcSqliteTest {
 
     @Test
     void servesManyThreadsAtOnce() throws Exception {
+        // SQLite has one writer at a time and its busy wait is not fair. When every commit waits for
+        // a slow disk, one thread can be passed over for longer than any sensible wait.
+        dataSource.withoutDiskSync();
         ExecutorService pool = Executors.newFixedThreadPool(8);
         List<Future<?>> work = new ArrayList<>();
         for (int t = 0; t < 8; t++) {
