@@ -5,6 +5,7 @@ package org.aristonis.diwan.database.query;
 
 import org.aristonis.diwan.database.Expression;
 import org.aristonis.diwan.database.internal.AsciiCase;
+import org.aristonis.diwan.database.internal.MessageText;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
@@ -57,7 +58,8 @@ final class Clauses {
         if (grammar.isSupportedOperator(folded)) {
             return folded;
         }
-        throw QueryErrors.invalidWhereOperator("Operator not supported by this database: " + operator);
+        throw QueryErrors.invalidWhereOperator("Operator not supported by this database: "
+                + MessageText.name(operator));
     }
 
     /** Adds an insert value to the bindings; an {@link Expression} is written into the SQL instead. */

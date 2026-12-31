@@ -93,6 +93,18 @@ class OperatorGuardTest {
     }
 
     @Test
+    void aRefusedOperatorIsEscapedAndCutInTheMessage() {
+        Builder query = table("=");
+
+        Throwable failure = assertThrows(Throwable.class,
+                () -> query.where("a", "^\r\n" + "x".repeat(100_000), 1));
+
+        String message = failure.getMessage();
+        assertTrue(message.contains("Operator not supported by this database: ^\\r\\nxx"), message);
+        assertTrue(message.length() < 1_000, () -> "length " + message.length());
+    }
+
+    @Test
     void aGrammarWithIlikeAcceptsItAndWritesItAsListed() {
         Builder query = table("=", "ilike").where("a", "ILIKE", "x");
 
