@@ -222,7 +222,11 @@ public final class ModelQuery<T extends Model> extends ModelQueryScopes<T> {
      * grouped. A grouped result keeps batching after the switch is turned off. A grouped read loads
      * before the lazy-loading guard, so it never throws
      * {@link org.aristonis.diwan.database.eloquent.exception.LazyLoadingViolationException}.
-     * Relations whose own query sets a limit or an offset keep the plain lazy read.
+     * Relations whose own query sets a limit or an offset keep the plain lazy read. A relation
+     * whose method puts an attribute of its parent into a condition, such as
+     * {@code where("title", getString("name"))}, does not work when grouped, as with an explicit
+     * {@code with()}: the group's query is built from a model without attributes, so the value is
+     * {@code null} there and the condition matches only rows without a title, usually none.
      *
      * <p>This is a boot-time setting for every entry and every thread, not a per-request one: set it
      * once at start-up rather than toggling it around a call. One model held by the caller keeps its

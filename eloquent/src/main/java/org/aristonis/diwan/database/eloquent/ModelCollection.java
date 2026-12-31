@@ -40,7 +40,7 @@ import org.aristonis.diwan.database.eloquent.relations.Relation;
  * without a key is a row of its own. The argument of {@code diff} and {@code intersection} is read
  * as models, so a primary key in it matches nothing.
  *
- * <p>The results of {@code filter}, {@code reject}, {@code sortBy}, {@code take}, the
+ * <p>The results of {@code filter}, {@code reject}, {@code sortedBy}, {@code take}, the
  * {@code where} methods, {@code concat}, {@code partition}, {@code chunk}, the groups of
  * {@code groupBy} and the like are model collections, as is {@link #subList(int, int)}. A result
  * that holds {@code null} is a plain list. {@code equals}, {@code hashCode}, {@code toSet()},
@@ -362,7 +362,10 @@ public final class ModelCollection<T extends Model> extends AbstractEnumerableLi
      * Groups the models of this collection for automatic eager loading, whatever the process-wide
      * switch says. The first read of a relation that is not loaded on any model loads it for every
      * model of that class and connection here, and the related models it loads are grouped the
-     * same way. A one-model collection still batches the nested reads of its related models.
+     * same way. A one-model collection still batches the nested reads of its related models. A
+     * relation whose method puts an attribute of its parent into a condition reads {@code null}
+     * for it when grouped, as with an explicit {@code with()}; see
+     * {@link ModelQuery#automaticallyEagerLoadRelationships(boolean)}.
      *
      * <p>Relations already loaded on the models keep no group, so reads on their related models
      * batch only from the next load. One model held by the caller keeps the whole group alive. The

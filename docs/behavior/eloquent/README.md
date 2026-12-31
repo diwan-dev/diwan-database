@@ -552,6 +552,11 @@ put back once the commit went through, such as when an after-commit listener thr
 - A relation instance is single-use and not thread-safe. Call the relation method again for a new
   query.
 - An eager constraint runs once per chunk plus once, and an `or` in it is not grouped. It may not set `limit` or `offset`.
+- Automatic eager loading keeps the plain lazy read for a relation whose query sets a `limit` or an
+  `offset`. A relation whose method puts an attribute of its parent into a condition, such as
+  `h.where("title", getString("name"))`, does not work when grouped, as with an explicit `with()`:
+  the group's query is built from a model without attributes, so the value is `null` there and the
+  condition matches only rows without a title, usually none.
 - `with` given the same relation twice runs both constraints.
 - `save` and `create` through a has-one, has-many or morph-one/many relation run without a
   transaction.

@@ -69,6 +69,10 @@ public interface QueryCursor<T> extends Enumerable<T>, AutoCloseable {
      * closing either closes both. The mapper runs as each element is read; when it throws, the
      * cursor is closed and the exception is rethrown.
      *
+     * <p>The view is a cursor, not a list, so it cannot be read after the block that closes it.
+     * Collect inside the block, such as {@code cursor.map(f).toList()}; this holds for Kotlin's
+     * {@code use { it.map { ... } }} too, which returns the view.
+     *
      * @param <R> the type of the mapped elements
      * @param mapper the mapping, never {@code null}
      * @return the mapped view, never {@code null}
