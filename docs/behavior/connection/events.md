@@ -199,10 +199,10 @@ transactions, so with them on (the default) root calls made inside it, reads inc
 with `ROOT_CONNECTION_IN_TRANSACTION`; with them off they run on their own sessions. While it runs,
 `afterCommit` and `afterRollback` on the session connection are refused with
 `CALLBACK_ON_WRONG_CONNECTION`, and a table change reported there waits for the commit.
-While it runs, another transaction started on the `session(cb)` connection is refused with
-`TRANSACTION_ALREADY_ACTIVE`; nest with the connection the transaction callback receives.
 `tablesChanged` on the root is refused inside your own transaction like any other root call, so a
 report cannot fire for work that may still roll back.
+While it runs, another transaction started on the `session(cb)` connection is refused with
+`TRANSACTION_ALREADY_ACTIVE`; nest with the connection the transaction callback receives.
 
 A rollback of a level fires `transactionRolledBack` once for that level, after the rollback
 succeeded. The [models written in that level](../eloquent/README.md#when-a-transaction-rolls-back)
@@ -253,12 +253,16 @@ Both are on `Connection`. They take a `Runnable`, reject `null`, and keep regist
 10. A callback that throws does not stop the others. The first failure is rethrown to the caller of
     the outermost transaction, or added as a suppressed exception to the failure that caused the
     rollback. Later failures are suppressed onto it.
-11. Inside a transaction a caller opened outside the library, `afterCommit` throws
+11. When `COMMIT` succeeds but the connection cannot be restored afterwards, the transaction counts
+    as committed: the call returns, the committed event fires and the `afterCommit` callbacks run.
+    The failure goes to the cleanup failure handler, and the database connection is discarded. A
+    held session that ran the transaction refuses further statements with `SESSION_CLOSED`.
+12. Inside a transaction a caller opened outside the library, `afterCommit` throws
     `AFTER_COMMIT_IN_EXTERNAL_TRANSACTION`, because the library cannot know when the caller commits.
     `afterRollback` is accepted and runs when the library rolls back its own savepoint.
-12. Registering on a connection whose transaction or scope has already ended throws
+13. Registering on a connection whose transaction or scope has already ended throws
     `CALLBACK_CONNECTION_ENDED`.
-13. On a session connection while its own transaction runs, both methods throw
+14. On a session connection while its own transaction runs, both methods throw
     `CALLBACK_ON_WRONG_CONNECTION`. In strict mode, on the root inside a transaction the thread is
     not bound to, both throw `ROOT_CONNECTION_IN_TRANSACTION`; with strict mode off the root treats
     the call as outside a transaction. `canDeferUntilCommit()` is `false` wherever `afterCommit`

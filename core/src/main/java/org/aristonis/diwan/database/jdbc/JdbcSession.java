@@ -22,7 +22,6 @@ import java.util.OptionalInt;
 import java.util.Set;
 import java.util.concurrent.Executor;
 import java.util.concurrent.atomic.AtomicReference;
-import java.util.function.Consumer;
 import java.util.function.Supplier;
 import org.aristonis.diwan.database.TransactionOptions;
 import org.aristonis.diwan.database.driver.DriverCapability;
@@ -85,6 +84,12 @@ final class JdbcSession implements DriverSession {
     private boolean isClosed;
     /** Whether a binding count is compared with the placeholders before a statement runs. */
     private final boolean checksBindingCount;
+    /**
+     * The failure to restore auto-commit after a commit that landed, or {@code null}. Once set,
+     * the session takes no more work, and ending it discards the connection and reports this
+     * failure.
+     */
+    private DriverException commitCleanupFailure;
     /**
      * The guard of the open read-only transaction, or {@code null}; cleared once its restore
      * succeeded, so a failed restore leaves it set.
@@ -341,7 +346,7 @@ final class JdbcSession implements DriverSession {
      */
     @Override
     public boolean hasForeignTransaction() {
-        if (isExternal || isClosed || isTransactionOpen) {
+        if (isExternal || isClosed || isTransactionOpen || commitCleanupFailure != null) {
             return false;
         }
         try {
@@ -387,7 +392,7 @@ final class JdbcSession implements DriverSession {
             } else {
                 connection.commit();
                 endTransaction();
-                resumeAutoCommit();
+                resumeAutoCommitAfterCommit();
             }
         } catch (SQLException e) {
             throw commitFailure(failure(e));
@@ -484,6 +489,10 @@ final class JdbcSession implements DriverSession {
         if (isClosed) {
             return;
         }
+        if (commitCleanupFailure != null) {
+            discard();
+            return;
+        }
         isClosed = true;
         List<Exception> failures = new ArrayList<>();
         // Runs whether or not a transaction is open, so a held session whose OFF failed
@@ -534,7 +543,8 @@ final class JdbcSession implements DriverSession {
      *     drivers do on newer Java versions), the failure is reported and the
      *     connection is rolled back before it is released, so the next borrower does not inherit an
      *     open transaction. Where {@code Connection.abort} does not exist (Android), the connection
-     *     is only released.
+     *     is only released. A session whose auto-commit could not be restored after a commit also
+     *     closes the physical connection when it was not aborted, so no borrower gets it again.
      */
     @Override
     public void discard() {
@@ -544,6 +554,9 @@ final class JdbcSession implements DriverSession {
         isClosed = true;
         endTransaction();
         List<Exception> failures = new ArrayList<>();
+        if (commitCleanupFailure != null) {
+            failures.add(commitCleanupFailure);
+        }
         LockWaitGuard pendingReadOnly = readOnlyGuard;
         if (pendingReadOnly != null) {
             try {
@@ -558,6 +571,9 @@ final class JdbcSession implements DriverSession {
         } catch (ReflectiveOperationException | RuntimeException e) {
             failures.add(e);
             rollbackBeforeRelease(failures);
+        }
+        if (commitCleanupFailure != null && !isAborted) {
+            closePhysical(failures);
         }
         try {
             provider.release(connection);
@@ -584,6 +600,16 @@ final class JdbcSession implements DriverSession {
             } else {
                 connection.rollback();
             }
+        } catch (SQLException | RuntimeException e) {
+            failures.add(e);
+        }
+    }
+
+    // A pool that resets nothing would hand auto-commit off to its next borrower, and closing the
+    // physical connection is the only way left to keep it from being used again.
+    private void closePhysical(List<Exception> failures) {
+        try {
+            connection.unwrap(Connection.class).close();
         } catch (SQLException | RuntimeException e) {
             failures.add(e);
         }
@@ -633,6 +659,15 @@ final class JdbcSession implements DriverSession {
         }
     }
 
+    // The commit landed, so a failure here must not reach the caller as a failed commit.
+    private void resumeAutoCommitAfterCommit() {
+        try {
+            resumeAutoCommit();
+        } catch (SQLException | RuntimeException e) {
+            commitCleanupFailure = toDriverException(e);
+        }
+    }
+
     private void ensureOwnTransaction() {
         if (isExternal) {
             throw ConnectionErrors.externalTransactionActive("session is in an external transaction it does not own");
@@ -647,6 +682,10 @@ final class JdbcSession implements DriverSession {
     private void ensureOpen() {
         if (isClosed) {
             throw ConnectionErrors.sessionClosed("session is closed");
+        }
+        if (commitCleanupFailure != null) {
+            throw ConnectionErrors.sessionClosed(
+                    "session is closed: auto-commit could not be restored after a commit");
         }
     }
 
@@ -696,7 +735,7 @@ final class JdbcSession implements DriverSession {
         if (lockWait == null) {
             return DriverSession.super.lockWait(millis);
         }
-        return new TranslatingGuard(lockWait.guard(connection, millis));
+        return new JdbcTranslatingGuard(this, lockWait.guard(connection, millis));
     }
 
     @Override
@@ -706,9 +745,9 @@ final class JdbcSession implements DriverSession {
         }
         LockWaitGuard delegate = settings.guard(connection, options);
         if (!options.isReadOnly()) {
-            return new TranslatingGuard(delegate);
+            return new JdbcTranslatingGuard(this, delegate);
         }
-        TranslatingGuard guard = new TranslatingGuard(delegate, g -> {
+        JdbcTranslatingGuard guard = new JdbcTranslatingGuard(this, delegate, g -> {
             if (readOnlyGuard == g) {
                 readOnlyGuard = null;
             }
@@ -722,57 +761,11 @@ final class JdbcSession implements DriverSession {
         if (lockWait == null) {
             return DriverSession.super.statementLockWait(millis);
         }
-        return new TranslatingGuard(lockWait.statement(connection, millis));
+        return new JdbcTranslatingGuard(this, lockWait.statement(connection, millis));
     }
 
     @Override
     public OptionalInt exactDecimalDigits() {
         return lockWait == null ? DriverSession.super.exactDecimalDigits() : lockWait.exactDecimalDigits();
-    }
-
-    /** Translates the SQL failure of a guard step like any other failure of the session. */
-    private final class TranslatingGuard implements LockWaitGuard {
-        private final LockWaitGuard delegate;
-        /** Called with this guard after a restore succeeded, or {@code null}. */
-        private final Consumer<LockWaitGuard> onRestored;
-
-        TranslatingGuard(LockWaitGuard delegate) {
-            this(delegate, null);
-        }
-
-        TranslatingGuard(LockWaitGuard delegate, Consumer<LockWaitGuard> onRestored) {
-            this.delegate = delegate;
-            this.onRestored = onRestored;
-        }
-
-        @Override
-        public void beforeBegin() {
-            try {
-                delegate.beforeBegin();
-            } catch (JdbcLockWait.Failure e) {
-                throw failure(e.sqlException());
-            }
-        }
-
-        @Override
-        public void afterBegin() {
-            try {
-                delegate.afterBegin();
-            } catch (JdbcLockWait.Failure e) {
-                throw failure(e.sqlException());
-            }
-        }
-
-        @Override
-        public void restore() {
-            try {
-                delegate.restore();
-            } catch (JdbcLockWait.Failure e) {
-                throw failure(e.sqlException());
-            }
-            if (onRestored != null) {
-                onRestored.accept(this);
-            }
-        }
     }
 }
