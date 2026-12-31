@@ -28,8 +28,8 @@ LengthAwarePage page = query.table("orders")
         .orderBy(column).orderBy("id")
         .paginate(20, 1);
 
-try (QueryCursor<Map<String, Object>> rows = query.table("orders").orderBy("id").cursor()) {
-    for (Map<String, Object> row : rows) {
+try (QueryCursor<Row> rows = query.table("orders").orderBy("id").cursor()) {
+    for (Row row : rows) {
         export(row);
     }
 }
@@ -62,7 +62,8 @@ connection.transaction { c -> db.on(c).table("accounts")   // inside a transacti
 ## Pitfalls
 
 - Close every `QueryCursor` in try-with-resources. An unclosed cursor keeps its pooled connection.
-  `stream()` and `iterator()` are single use, and closing the stream closes the cursor.
+  `stream()` and `iterator()` are single use, and closing the stream closes the cursor. `map` on a
+  cursor returns a cursor, not a list: collect it inside the block.
 - Column and direction names are quoted, not bound. An allowlist is your job.
 - Raw methods (`selectRaw`, `whereRaw`, `orderByRaw`, `groupByRaw`, `havingRaw`, `fromRaw`,
   `Expression.raw`) take SQL as given. Put values in the bindings list:
@@ -80,8 +81,8 @@ connection.transaction { c -> db.on(c).table("accounts")   // inside a transacti
   Docs: Query builder, https://aristonis.org/open-source/diwan-database/docs/main/home
 - User text goes through `whereContains`, `whereStartsWith` or `whereEndsWith`, which escape `%`
   and `_`. Never build a `whereLike` pattern from user input: `whereLike` takes `%` and `_` as
-  wildcards and escapes nothing. Pass `SearchOptions.caseSensitive()` as a third argument for a
-  case-sensitive match; the boolean form is deprecated.
+  wildcards and escapes nothing. Pass `SearchOptions.caseSensitive()` as a third argument to
+  `whereContains`, `whereStartsWith` or `whereEndsWith` for a case-sensitive match.
 - Row locks need a transaction on PostgreSQL, which throws a coded `DiwanDatabaseException` outside one.
   SQLite has no row locks: every strength is a no-op there, and `NOWAIT` and `SKIP_LOCKED` are refused.
 - `lock(LockStrength.UPDATE, Duration.ofSeconds(2))` is a timed row lock: PostgreSQL only, inside a
@@ -91,7 +92,7 @@ connection.transaction { c -> db.on(c).table("accounts")   // inside a transacti
 - `upsert` needs a unique index on exactly the `uniqueBy` columns, and SQLite 3.24 (Android API 30).
   `updateOrInsert` reads then writes and is not atomic.
 - With a row hook on the table (`onRowsChanged`), name the `upsert` update columns without the key:
-  `upsert(rows, List.of("email"), List.of("name"))` (see `diwan-usage`).
+  `upsert(rows, List.of("email"), List.of("name"))` (see `diwan-change-events`).
 - `chunk` pages by offset and can skip rows on a changing table. Use `chunkById`.
 - `cursorPaginate` needs an `orderBy` on columns that are never null. Cursor tokens are not signed.
 - Batched `insert`, `upsert` and `insertOrIgnore` must stay under the binding limit (999 on SQLite

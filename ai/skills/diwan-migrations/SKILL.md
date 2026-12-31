@@ -99,7 +99,8 @@ default) or `Seeding.run(manager, DatabaseSeeder::new, SeedOptions.defaults().in
   }
   ```
 - The migrator refuses to run inside your own transaction.
-- On several processes, plug in a lock: `.lock(new PostgresMigrationLock(dataSource))`.
+- `Migrator.of(manager, name)` already takes the connection's migration lock. With a migrator built from
+  `Migrator.builder(schema)` and run by several processes, set one: `.lock(new PostgresMigrationLock(dataSource))`.
 - Rollback with a recorded migration missing from your list throws `MissingMigrationsException` (a coded `DiwanDatabaseException`).
 - `migrator.fresh()` drops every view and table (migrations table included), then runs. For test and local
   databases only. `schema.getTables()`, `getTableListing()` and `getViews()` return real names (with the

@@ -14,7 +14,7 @@ https://github.com/diwan-dev/diwan-database/security/advisories/new and stop.
 ## Steps
 
 1. Reduce the failure to the smallest code that still fails, on an empty database.
-2. Collect: Diwan version, module (core, sqlite, sqlite-jdbc, pgsql, eloquent, android), database and version,
+2. Collect: Diwan version, module (core, sqlite, sqlite-jdbc, pgsql, eloquent, android, testing), database and version,
    Java version or Android API level.
 3. Copy the full exception with its cause chain, not only the top message.
 4. Scrub it (see below), write the report to a file, show it to the user, and file it only after they approve.
@@ -30,8 +30,8 @@ gh issue create --repo diwan-dev/diwan-database \
 `issue.md`:
 
 ```markdown
-**Diwan version:** 0.1.0
-**Module:** diwan-database-sqlite
+**Diwan version:** 0.8.0
+**Module:** diwan-database-sqlite-jdbc
 **Database:** SQLite 3.45
 **Java / Android:** Java 17
 
@@ -52,6 +52,5 @@ gh issue create --repo diwan-dev/diwan-database \
 - Do not paste the whole project. A minimal example is faster to fix.
 - Check the docs page for the feature first. Behavior that looks wrong may be documented there, or on the errors page.
 - A report about the docs or a skill goes to diwan-dev/diwan-docs or the skills folder issues.
-- The repository URL works once the project is public.
 
 Docs: Report an issue on https://aristonis.org/open-source/diwan-database/docs/main/home

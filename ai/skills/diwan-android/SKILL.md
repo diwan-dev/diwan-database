@@ -61,15 +61,11 @@ val db = manager.query()
   a coded `DiwanDatabaseException`. Use a read-then-write inside a transaction there.
   Right joins need API 34.
 - Without write-ahead logging a long transaction blocks reads from other threads.
-- `transaction_mode` on Android (set it in your copy of `DatabaseConfigFile`): unset or `exclusive` uses `beginTransaction()`, `immediate` uses `beginTransactionNonExclusive()`, and `deferred` is refused at connect time. The name matches in any ASCII letter case, with no spaces around it.
-- `lock_wait` (env `DB_LOCK_WAIT`) is whole milliseconds, such as `5000`. It bounds statement and
-  migration lock waits. When it is not set, the database keeps its own wait and the migration
-  lock waits 60 seconds. Android does not read `busy_timeout`.
-- Android has no read side. A `read` group on the `android` connection is refused at connect time.
-- Android does not read `DB_DATABASE`, `DB_URL` or `DB_FOREIGN_KEYS`.
-- A config error names the full key: `DatabaseConfigException` (`INVALID_CONFIG`) for `deferred`,
-  a `read` group or an out-of-range `lock_wait`; the contracts `CONFIG_VALUE_INVALID` for another
-  `transaction_mode` or a `lock_wait` that is not a whole number.
+- Set `transaction_mode` to `immediate` in your copy of `DatabaseConfigFile` to let other threads read
+  during a transaction (with write-ahead logging). `deferred` is refused.
+- Android has no read side and does not read `busy_timeout`, `DB_DATABASE`, `DB_URL` or
+  `DB_FOREIGN_KEYS`. For lock waits set `DB_LOCK_WAIT`, in whole milliseconds. Every key and its errors:
+  https://aristonis.org/open-source/diwan-database/docs/main/configuration
 - `cursor()` refills its window by re-running the query. Prefer `chunkById` or `lazyById`.
 - R8 only breaks defaults taken from class names. Override `table()` on models, name relation keys,
   and give each migration a fixed `name()`. Use `checksum()`, not bytecode, to detect an edit.
@@ -77,6 +73,6 @@ val db = manager.query()
 - Foreign keys are off on Android until you enable them.
 - For a live screen, register `onTablesChanged` and re-run the query off the main thread. A transaction your code opened on the driver (`beginTransaction()`) fires the event right after the write, not at its commit.
 - In Kotlin, copy the helpers from the Kotlin coroutines and Flow page: `observe(tables) { query }` gives a `Flow` that re-runs the query, and `transactionIO { }` keeps a transaction on one IO thread. The table listener only signals; never query inside it.
-- For a change log or outbox saved with the data, use `onRowsChanged`, not `onTablesChanged` (see `diwan-usage`).
+- For a change log or outbox saved with the data, use `onRowsChanged`, not `onTablesChanged` (see `diwan-change-events`).
 
 Docs: Android and Kotlin coroutines and Flow on https://aristonis.org/open-source/diwan-database/docs/main/home
