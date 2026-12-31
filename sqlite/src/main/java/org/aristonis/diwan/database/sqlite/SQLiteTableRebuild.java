@@ -57,6 +57,7 @@ final class SQLiteTableRebuild {
             apply(command);
         }
         if (isRebuildPending) {
+            state.refuseRebuildIfUncarried();
             for (String old : renamedInPlace) {
                 state.refuseIfMentioned(old, false);
             }
@@ -81,7 +82,7 @@ final class SQLiteTableRebuild {
                 ColumnDefinition changed = command.column();
                 state.changeColumn(changed.name(), changed.type() == ColumnType.ENUM ? "varchar"
                         : grammar.typeOf(changed), changed.allowed(), grammar.modifiersOf(blueprint, changed),
-                        SQLiteChecks.kindOf(changed));
+                        SQLiteChecks.kindOf(changed), SQLiteSchemaGrammar.isNotNull(changed));
                 state.describe(changed.name(), expressions(changed), changed.isGenerated());
                 isRebuildPending = true;
                 break;

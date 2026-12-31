@@ -34,6 +34,8 @@ final class SQLiteTableState {
         // The SQL of this column's checks and generated expression, searched for column names.
         List<String> expressions = Collections.emptyList();
         boolean isGenerated;
+        // The on conflict clause of the column's not null, which a rebuild would drop, or null.
+        String notNullClause;
 
         Column(String name, String source, String type, String rest) {
             this.name = name;
@@ -49,6 +51,8 @@ final class SQLiteTableState {
         final List<String> references;
         final String onUpdate;
         final String onDelete;
+        // The deferral of this key in the live table, which a rebuild would drop, or null.
+        String clause;
 
         Key(List<String> columns, String table, List<String> references, String onUpdate, String onDelete) {
             this.columns = columns;
@@ -113,6 +117,10 @@ final class SQLiteTableState {
     final List<TableCheck> checks = new ArrayList<>();
     String autoIncrementColumn;
     long sequence = -1;
+    // Clauses of the live table that a rebuild would drop, named for the refusal, or null. The
+    // fixed one belongs to a unique constraint or to a part no change can remove.
+    String fixedClause;
+    String primaryKeyClause;
 
     SQLiteTableState(String table) {
         this.table = table;
@@ -136,9 +144,12 @@ final class SQLiteTableState {
 
     /**
      * Replaces a column's definition. The column keeps its type check only if it already had the one
-     * the new definition asks for, so a change never adds one to an old column.
+     * the new definition asks for, so a change never adds one to an old column. A definition that
+     * allows null gives up the conflict clause of the old not null; one that keeps not null cannot
+     * restate it, so the clause still counts.
      */
-    void changeColumn(String name, String type, List<String> allowed, String rest, SQLiteChecks.Kind typeCheck) {
+    void changeColumn(String name, String type, List<String> allowed, String rest,
+            SQLiteChecks.Kind typeCheck, boolean isNotNull) {
         Column column = require(name);
         if (autoIncrementColumn != null && autoIncrementColumn.equalsIgnoreCase(name)) {
             throw SqliteErrors.autoIncrementColumnLocked(
@@ -151,6 +162,9 @@ final class SQLiteTableState {
         column.extras = "";
         column.expressions = Collections.emptyList();
         column.isGenerated = false;
+        if (!isNotNull) {
+            column.notNullClause = null;
+        }
     }
 
     /** Records the SQL of a column's checks and generated expression from its new definition. */
@@ -294,6 +308,7 @@ final class SQLiteTableState {
         }
         primaryKey.clear();
         autoIncrementColumn = null;
+        primaryKeyClause = null;
     }
 
     void addKey(Key key) {
@@ -333,6 +348,24 @@ final class SQLiteTableState {
         }
         throw SqliteErrors.indexNotFound("Table " + table + " has no index " + name
                 + " that can be changed; a unique constraint written into the table cannot be", table);
+    }
+
+    // Asked only when a rebuild is due: a change made in place keeps the clause.
+    void refuseRebuildIfUncarried() {
+        refuseIfPresent(fixedClause);
+        refuseIfPresent(primaryKeyClause);
+        for (Column column : columns) {
+            refuseIfPresent(column.notNullClause);
+        }
+        for (Key key : keys) {
+            refuseIfPresent(key.clause);
+        }
+    }
+
+    private void refuseIfPresent(String clause) {
+        if (clause != null) {
+            throw SQLiteTableReader.cannotCarry(table, clause);
+        }
     }
 
     /** Marks every column as present under its current name, as after a rebuild. */

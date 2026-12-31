@@ -580,6 +580,11 @@ public class SQLiteSchemaGrammar extends SchemaGrammar {
         return modifiers(column, true);
     }
 
+    // A generated column is not null only when asked, since its expression may give null.
+    static boolean isNotNull(ColumnDefinition column) {
+        return column.isGenerated() ? column.isNotNullStated() : !column.isNullable();
+    }
+
     // The type-made check goes after the generated expression and before the column's own checks; the
     // table rebuild keeps it as a flag on the column, so it asks for the text without it.
     private String modifiers(ColumnDefinition column, boolean isTypeChecked) {
@@ -591,7 +596,7 @@ public class SQLiteSchemaGrammar extends SchemaGrammar {
         if (column.isAutoIncrement()) {
             sql.append(" primary key autoincrement");
         }
-        if (column.isGenerated() ? column.isNotNullStated() : !column.isNullable()) {
+        if (isNotNull(column)) {
             sql.append(" not null");
         }
         if (column.defaultValue().isPresent()) {

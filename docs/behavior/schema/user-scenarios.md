@@ -90,3 +90,8 @@
 | E76 | PostgreSQL: renaming a column a check names | The check follows | `PostgresSchemaTest#aRenamedColumnStaysInItsCheck` |
 | E77 | PostgreSQL: two migrators at once | The second waits, then finds nothing to run | `PostgresMigratorTest#aSecondMigratorWaitsForTheLockThenFindsNothingToRun` |
 | E78 | PostgreSQL: blog migrations up, down, up | All succeed | `PostgresMigratorTest#blogMigrationsRunRollBackAndRunAgain` |
+| E79 | A rebuild that would keep a part with `on conflict` or a deferred foreign key | Refused naming the clause; table unchanged | `SQLiteUncarriedClausesTest#aRebuildThatWouldDropAClauseIsRefusedAndLeavesTheTableAsItWas` |
+| E80 | The same words in a default, check, quoted name or comment, or a clause that is the default | Rebuilt | `SQLiteUncarriedClausesTest#aTableWithoutAClauseToLoseIsRebuilt` |
+| E81 | A rename SQLite makes in place on such a table | Runs; the clause stays | `SQLiteUncarriedClausesTest#aChangeMadeInPlaceKeepsTheClauseAndIsNotRefused` |
+| E82 | The change drops the deferred key, the column, its not null or the primary key with the clause | Rebuilt | `SQLiteUncarriedClausesTest#droppingTheDeferredForeignKeyLetsTheTableBeRebuilt`, `#droppingTheColumnWithTheClauseLetsTheTableBeRebuilt`, `#changingTheColumnToNullableRemovesItsNotNullClause`, `#droppingThePrimaryKeyLetsTheTableBeRebuilt` |
+| E83 | One part with a clause removed, another kept | Refused naming the kept clause | `SQLiteUncarriedClausesTest#removingOnePartWhileAnotherKeepsItsClauseStillRefuses` |

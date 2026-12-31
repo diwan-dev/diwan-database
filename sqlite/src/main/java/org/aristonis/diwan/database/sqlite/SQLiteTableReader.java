@@ -1,7 +1,7 @@
 // --- about start ---
 // desc: Reads the shape of a live SQLite table into a table state, from its pragma rows and
 //   create text.
-// outline: load
+// outline: load, cannotCarry
 // --- about end ---
 package org.aristonis.diwan.database.sqlite;
 
@@ -87,7 +87,40 @@ final class SQLiteTableReader {
         }
         readKeys(state, connection);
         readIndexes(state, connection);
+        for (SQLiteUncarriedClauses.Clause clause
+                : SQLiteUncarriedClauses.find(SQLiteSqlTokens.parts(tokens))) {
+            tie(state, clause);
+        }
         return state;
+    }
+
+    // Marks the part of the state that holds the clause, so removing the part removes the clause.
+    // A part that cannot be found keeps the clause for good.
+    private static void tie(SQLiteTableState state, SQLiteUncarriedClauses.Clause clause) {
+        boolean isTied = false;
+        if (clause.part == SQLiteUncarriedClauses.Part.PRIMARY_KEY) {
+            state.primaryKeyClause = clause.description;
+            isTied = true;
+        } else if (clause.part == SQLiteUncarriedClauses.Part.NOT_NULL) {
+            for (Column column : state.columns) {
+                List<String> name = Collections.singletonList(column.name);
+                if (SQLiteTableState.sameNames(name, clause.columns)) {
+                    column.notNullClause = clause.description;
+                    isTied = true;
+                }
+            }
+        } else if (clause.part == SQLiteUncarriedClauses.Part.FOREIGN_KEY) {
+            // Keys on the same columns cannot be told apart, so each of them holds the clause.
+            for (Key key : state.keys) {
+                if (SQLiteTableState.sameNames(key.columns, clause.columns)) {
+                    key.clause = clause.description;
+                    isTied = true;
+                }
+            }
+        }
+        if (!isTied) {
+            state.fixedClause = clause.description;
+        }
     }
 
     private static void refuseUnsupported(Connection connection, String table) {
@@ -103,7 +136,7 @@ final class SQLiteTableReader {
         }
     }
 
-    private static DiwanDatabaseException cannotCarry(String table, String reason) {
+    static DiwanDatabaseException cannotCarry(String table, String reason) {
         return SqliteErrors.unsupportedSchemaChange("Table " + table + " has " + reason
                 + ", which a SQLite table rebuild cannot carry over", table);
     }
