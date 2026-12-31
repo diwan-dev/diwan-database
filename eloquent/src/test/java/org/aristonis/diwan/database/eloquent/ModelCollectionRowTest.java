@@ -334,7 +334,7 @@ class ModelCollectionRowTest {
 
         assertHolds(models.filter(user -> key(user) != 2), 1, 2);
         assertHolds(models.reject(user -> key(user) == 2), 3, 2);
-        assertHolds(models.sortBy(user -> key(user)), 3);
+        assertHolds(models.sortedBy(user -> key(user)), 3);
         assertHolds(models.take(2), 1, 2);
         assertHolds(models.where(User::getKey, 2), 2, 1);
     }
