@@ -490,6 +490,7 @@ abstract class ModelRelations extends ModelSerialization {
         Model source = self();
         Model copy = source.newInstanceLike();
         copy.restoreAttributes(source.snapshotAttributes());
+        copy.kept.zone = source.kept.zone;
         if (source.exists()) {
             copy.markExisting();
         }

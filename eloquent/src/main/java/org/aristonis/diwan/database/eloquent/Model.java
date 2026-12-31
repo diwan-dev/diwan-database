@@ -7,6 +7,7 @@ package org.aristonis.diwan.database.eloquent;
 import org.aristonis.diwan.database.eloquent.exception.MassAssignmentException;
 import org.aristonis.diwan.database.eloquent.exception.ModelNotFoundException;
 import java.time.Instant;
+import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.Collections;
 import java.util.LinkedHashMap;
@@ -152,12 +153,18 @@ public abstract class Model extends ModelSoftDeletes
 
     final void markExisting() {
         exists = true;
+        kept.rememberZone(this);
     }
 
     // Whether getQueryFactory() has something to resolve from; it does not check the name resolves.
     @Override
     final boolean hasConnection() {
         return isBound() || ConnectionResolver.getDefault().isPresent();
+    }
+
+    @Override
+    final ZoneId rememberedZone() {
+        return kept.zone;
     }
 
     final boolean isBound() {
@@ -167,6 +174,7 @@ public abstract class Model extends ModelSoftDeletes
     final void hydrateFrom(Map<String, Object> row) {
         setRawAttributes(row, true);
         exists = true;
+        kept.rememberZone(this);
         fire(ModelEvent.RETRIEVED);
     }
 
@@ -330,6 +338,7 @@ public abstract class Model extends ModelSoftDeletes
         if (!dirty.isEmpty()) {
             beforeWrite();
             beforeSql(setKeysForSaveQuery(newBaseQuery())).update(dirty);
+            kept.rememberZone(this);
             syncChanges();
             fire(ModelEvent.UPDATED);
         }
@@ -369,6 +378,7 @@ public abstract class Model extends ModelSoftDeletes
         exists = true;
         wasRecentlyCreated = true;
         kept.keep(target);
+        kept.rememberZone(this);
         fire(ModelEvent.CREATED);
         return true;
     }
@@ -560,6 +570,8 @@ public abstract class Model extends ModelSoftDeletes
             throw new ModelNotFoundException(getClass(), Collections.<Object>emptyList());
         }
         setRawAttributes(row.get().toMap(), true);
+        kept.zone = null;
+        kept.rememberZone(this);
         return reloadLoadedRelations();
     }
 
@@ -606,6 +618,8 @@ public abstract class Model extends ModelSoftDeletes
         }
         Model copy = KeptConnection.unlent(newInstanceLike());
         copy.setRawAttributes(attributes);
+        // The attributes are still in the form this model read them in.
+        copy.kept.zone = kept.zone;
         copy.fire(ModelEvent.REPLICATING);
         return (M) copy;
     }

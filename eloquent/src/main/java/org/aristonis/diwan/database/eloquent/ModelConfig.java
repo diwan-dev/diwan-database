@@ -213,9 +213,17 @@ abstract class ModelConfig {
      * Returns the zone stored wall-time values are in: the connection's {@code timezone}, else UTC.
      * Overriding it pins a model, for example a table filled in UTC on a non-UTC connection.
      *
+     * <p>A model that was loaded or saved keeps the zone it was read or written with, also after
+     * the database manager is closed or the default resolver is reset. {@code setConnection} drops
+     * it, and {@code refresh()} takes it again from the connection it reads.
+     *
      * @return the zone, never {@code null}
      */
     protected ZoneId timeZone() {
+        ZoneId noted = rememberedZone();
+        if (noted != null) {
+            return noted;
+        }
         // A model with nothing to resolve from uses UTC; an unknown connection name throws here.
         if (!hasConnection()) {
             return ZoneOffset.UTC;
@@ -642,6 +650,9 @@ abstract class ModelConfig {
 
     // Whether getQueryFactory() has something to resolve from.
     abstract boolean hasConnection();
+
+    // The zone noted when the model was read or written, or null.
+    abstract ZoneId rememberedZone();
 
     /**
      * Returns the query factory this model uses, as {@code Model.getQueryFactory()}.

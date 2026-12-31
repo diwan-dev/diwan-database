@@ -2,10 +2,12 @@
 // desc: The connection one model is bound to or stays on, and the lookup that uses it.
 // outline: runLent, liveLoan, current, resolve, connectionNameOf, nameToKeep, keep,
 //   nameForOthers, bindByUser, loan, borrow, dropName, rememberBinding, remember, passOn,
-//   lendOn, unlent, adopt, isShared, keyOf, Key.
+//   lendOn, unlent, adopt, isShared, keyOf, Key, zone, rememberZone.
 // --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
+import java.time.ZoneId;
+import java.time.ZoneOffset;
 import java.util.Objects;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
@@ -27,6 +29,9 @@ import org.aristonis.diwan.database.query.QueryFactory;
  * open and leaves it as it was. A model on a loan that was rolled back, itself or one outside it,
  * answers with that loan's ended factory, whatever the model did inside: what it holds may no
  * longer match the database.
+ *
+ * <p>It also notes the time zone of the connection a model was read or written on, so the model
+ * still reads its dates once that connection cannot be reached.
  */
 final class KeptConnection {
 
@@ -34,6 +39,26 @@ final class KeptConnection {
     ConnectionResolver resolver;
     private FactoryLoan loan;
     private String name;
+    // One instance per connection, so a result of many rows shares it.
+    ZoneId zone;
+
+    /**
+     * Notes the zone of the connection the model is on now, UTC when that has none, unless a zone
+     * is noted already or the model has no connection to ask.
+     *
+     * @param model the model this belongs to, never {@code null}
+     */
+    void rememberZone(Model model) {
+        if (zone != null || !model.hasConnection()) {
+            return;
+        }
+        try {
+            zone = resolve(model).connection().getTimeZone().orElse(ZoneOffset.UTC);
+        } catch (DiwanDatabaseException unresolvable) {
+            // Noting the zone must not fail a read or write that worked; a later use of the zone
+            // asks the connection again and reports this there.
+        }
+    }
 
     /**
      * Runs work with the model on a loan, then puts back the earlier one. A model that carried
@@ -169,6 +194,7 @@ final class KeptConnection {
     void bindByUser(QueryFactory next) {
         factory = next;
         loan = null;
+        zone = null;
     }
 
     /** Returns the loan the model carries, open or not, or {@code null}. */
@@ -187,7 +213,7 @@ final class KeptConnection {
     }
 
     /**
-     * Remembers the bound factory, the resolver and the kept name, not the loan.
+     * Remembers the bound factory, the resolver, the kept name and the noted zone, not the loan.
      *
      * @return the step that puts them on a model's connection, holding no reference to this one,
      *     never {@code null}
@@ -196,15 +222,17 @@ final class KeptConnection {
         QueryFactory priorFactory = factory;
         ConnectionResolver priorResolver = resolver;
         String priorName = name;
+        ZoneId priorZone = zone;
         return to -> {
             to.factory = priorFactory;
             to.resolver = priorResolver;
             to.name = priorName;
+            to.zone = priorZone;
         };
     }
 
     /**
-     * Remembers the bound factory, the resolver, the kept name and the loan.
+     * Remembers the bound factory, the resolver, the kept name, the noted zone and the loan.
      *
      * @return the step that puts them back, never {@code null}
      */
@@ -275,6 +303,8 @@ final class KeptConnection {
             }
             return;
         }
+        // A replica carries its source's zone, which its parent's connection may not share.
+        to.zone = null;
         if (isUnbound) {
             to.factory = from.factory;
             to.resolver = from.resolver;

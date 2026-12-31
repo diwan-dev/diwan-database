@@ -98,6 +98,16 @@ saved through a relation use it, also after a `usingConnection` block ends or th
   convert dates in the time zone of the query's connection.
 - A resolver installed later that does not know the kept name fails with `UNKNOWN_CONNECTION`.
 
+## Which time zone a model reads its dates in
+
+Stored wall-time text is in the zone of the model's connection, or UTC when it has none, unless the
+class overrides `timeZone()`, which always wins. A model that was loaded or saved keeps that zone,
+so `toMap()`, `toJson()` and `getInstant` still work after the database manager is closed or the
+default resolver is reset. `replicate()` and `withoutRelations()` copy it, a rollback puts it back,
+`setConnection` drops it and `refresh()` takes it again from the connection it reads.
+A model writes its dates in that zone too: after switching the default resolver, load the model
+again.
+
 ## When a transaction rolls back
 
 A rolled-back transaction or savepoint puts each model written in it back, at once, to what it had
