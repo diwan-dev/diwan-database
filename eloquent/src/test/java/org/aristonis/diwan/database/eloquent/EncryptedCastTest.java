@@ -1,5 +1,9 @@
+// --- about start ---
+// desc: Tests the encrypted casts on a model: null handling, storage, serialization and failures.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
+import static org.aristonis.diwan.database.eloquent.ErrorAsserts.assertCode;
 import static org.aristonis.diwan.database.eloquent.FakeDb.row;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -20,8 +24,10 @@ import org.aristonis.diwan.database.eloquent.casts.Cast;
 import org.aristonis.diwan.database.eloquent.casts.Casts;
 import org.aristonis.diwan.database.eloquent.exception.InvalidCastException;
 import org.aristonis.diwan.database.eloquent.exception.JsonException;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.aristonis.diwan.database.eloquent.exception.EloquentErrorCode;
 
 /** The encrypted casts on a model: the hook, null handling, storage, serialization and failures. */
 class EncryptedCastTest {
@@ -180,26 +186,22 @@ class EncryptedCastTest {
         Bare bare = new Bare();
         bare.setRawAttributes(row("secret", "1:abc"), true);
 
-        InvalidCastException e = assertThrows(InvalidCastException.class, () -> bare.getAttribute("secret"));
+        DiwanDatabaseException e = assertThrows(DiwanDatabaseException.class, () -> bare.getAttribute("secret"));
 
-        assertEquals("encrypted", e.getCastName());
-        assertEquals("secret", e.getKey());
-        assertInstanceOf(IllegalStateException.class, e.getCause());
-        assertTrue(e.getCause().getMessage().contains(Bare.class.getName()), e.getCause().getMessage());
-        assertTrue(e.getCause().getMessage().contains("secret"), e.getCause().getMessage());
+        assertEquals(EloquentErrorCode.CAST_HOOK_MISSING, e.errorCode());
+        assertTrue(e.getMessage().contains(Bare.class.getName()), e.getMessage());
+        assertTrue(e.getMessage().contains("secret"), e.getMessage());
     }
 
     @Test
     void writingWithoutAnEncrypterNamesTheModelAndKey() {
         Bare bare = new Bare();
 
-        InvalidCastException e = assertThrows(InvalidCastException.class, () -> bare.setAttribute("secret", "x"));
+        DiwanDatabaseException e = assertThrows(DiwanDatabaseException.class, () -> bare.setAttribute("secret", "x"));
 
-        assertEquals("encrypted", e.getCastName());
-        assertEquals("secret", e.getKey());
-        assertInstanceOf(IllegalStateException.class, e.getCause());
-        assertTrue(e.getCause().getMessage().contains(Bare.class.getName()), e.getCause().getMessage());
-        assertTrue(e.getCause().getMessage().contains("secret"), e.getCause().getMessage());
+        assertEquals(EloquentErrorCode.CAST_HOOK_MISSING, e.errorCode());
+        assertTrue(e.getMessage().contains(Bare.class.getName()), e.getMessage());
+        assertTrue(e.getMessage().contains("secret"), e.getMessage());
         assertFalse(e.getMessage().contains("x]"), e.getMessage());
     }
 
@@ -417,7 +419,7 @@ class EncryptedCastTest {
         InvalidCastException e = assertThrows(InvalidCastException.class,
                 () -> new Vault().setAttribute("secret", "x"));
 
-        assertInstanceOf(IllegalStateException.class, e.getCause());
+        assertEquals(EloquentErrorCode.CAST_FAILED, e.errorCode());
         assertEquals("secret", e.getKey());
     }
 
@@ -446,11 +448,11 @@ class EncryptedCastTest {
     void theMissingEncrypterMessageIsExact() {
         Bare bare = new Bare();
 
-        InvalidCastException e = assertThrows(InvalidCastException.class, () -> bare.setAttribute("secret", "x"));
+        DiwanDatabaseException e = assertCode(EloquentErrorCode.CAST_HOOK_MISSING, () -> bare.setAttribute("secret", "x"));
 
-        assertEquals("Model [" + Bare.class.getName()
+        assertEquals("diwan.database.CAST_HOOK_MISSING: Model [" + Bare.class.getName()
                 + "] has no attribute encrypter for encrypted attribute [secret]; override attributeEncrypter()",
-                e.getCause().getMessage());
+                e.getMessage());
     }
 
     @Test
@@ -460,8 +462,9 @@ class EncryptedCastTest {
         InvalidCastException e = assertThrows(InvalidCastException.class,
                 () -> new Vault().setAttribute("secret", "x"));
 
-        assertEquals("Encrypter for [" + Vault.class.getName() + "] returned null for encrypted attribute [secret]",
-                e.getCause().getMessage());
+        assertEquals(EloquentErrorCode.CAST_FAILED, e.errorCode());
+        assertEquals("diwan.database.CAST_FAILED: Invalid cast [encrypted] for attribute [secret] on [" + Vault.class.getName()
+                + "]: Encrypter returned null", e.getMessage());
     }
 
     @Test
@@ -472,7 +475,8 @@ class EncryptedCastTest {
 
         assertEquals("encrypted", e.getCastName());
         assertEquals("secret", e.getKey());
-        assertInstanceOf(IllegalArgumentException.class, e.getCause());
-        assertEquals("column holds unsupported type Long", e.getCause().getMessage());
+        assertInstanceOf(DiwanDatabaseException.class, e.getCause());
+        assertEquals("diwan.database.VALUE_NOT_CONVERTIBLE: column holds unsupported type Long",
+                e.getCause().getMessage());
     }
 }

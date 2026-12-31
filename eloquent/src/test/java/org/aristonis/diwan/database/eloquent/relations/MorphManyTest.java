@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests lazy and eager reads of a morph-many relation for each parent.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

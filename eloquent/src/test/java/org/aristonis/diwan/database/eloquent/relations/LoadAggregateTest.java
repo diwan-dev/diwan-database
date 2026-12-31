@@ -1,6 +1,10 @@
+// --- about start ---
+// desc: Tests that collection aggregate loads copy values onto the loaded models.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
 import org.aristonis.diwan.database.eloquent.exception.RelationNotFoundException;
+import static org.aristonis.diwan.database.eloquent.ErrorAsserts.assertCode;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -31,6 +35,7 @@ import org.aristonis.diwan.database.sqlite.SQLiteSchema;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.aristonis.diwan.database.eloquent.exception.EloquentErrorCode;
 
 /**
  * The collection's {@code load*} aggregate methods: one key-only
@@ -338,7 +343,7 @@ class LoadAggregateTest {
         ModelCollection<Model> collection = (ModelCollection<Model>) Access.eloquent()
                 .newCollection((EloquentBuilder) User.QUERY.on(db.db).query(), mixed);
 
-        assertThrows(IllegalArgumentException.class, () -> collection.loadCount("posts"));
+        assertCode(EloquentErrorCode.MODEL_CLASS_MISMATCH, () -> collection.loadCount("posts"));
     }
 
     @Test

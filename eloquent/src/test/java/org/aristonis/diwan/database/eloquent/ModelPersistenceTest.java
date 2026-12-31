@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests save, update, delete, increment, refresh and replicate against the database.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import org.aristonis.diwan.database.eloquent.exception.ModelNotFoundException;
@@ -21,7 +24,9 @@ import org.aristonis.diwan.database.eloquent.TestModels.Doc;
 import org.aristonis.diwan.database.eloquent.TestModels.Event;
 import org.aristonis.diwan.database.eloquent.TestModels.Note;
 import org.aristonis.diwan.database.eloquent.TestModels.User;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.junit.jupiter.api.Test;
+import org.aristonis.diwan.database.eloquent.exception.EloquentErrorCode;
 
 class ModelPersistenceTest {
 
@@ -146,8 +151,9 @@ class ModelPersistenceTest {
             }
         }.bindTo(fake);
 
-        IllegalStateException e = assertThrows(IllegalStateException.class, keyless::delete);
-        assertEquals("No primary key defined on model.", e.getMessage());
+        DiwanDatabaseException e = assertThrows(DiwanDatabaseException.class, keyless::delete);
+        assertEquals(EloquentErrorCode.NO_PRIMARY_KEY, e.errorCode());
+        assertEquals("diwan.database.NO_PRIMARY_KEY: No primary key defined on model.", e.getMessage());
     }
 
     @Test
@@ -165,7 +171,8 @@ class ModelPersistenceTest {
     void incrementOnAModelNotInTheDatabaseIsRefused() {
         User user = users.newModel();
 
-        assertThrows(IllegalStateException.class, () -> user.increment("votes"));
+        assertEquals(EloquentErrorCode.MODEL_NOT_PERSISTED,
+                assertThrows(DiwanDatabaseException.class, () -> user.increment("votes")).errorCode());
         assertTrue(fake.calls.isEmpty());
     }
 
@@ -299,7 +306,7 @@ class ModelPersistenceTest {
         User user = existing();
 
         ModelNotFoundException e = assertThrows(ModelNotFoundException.class, user::refresh);
-        assertEquals("No query results for model [" + User.class.getName() + "].", e.getMessage());
+        assertEquals("diwan.database.MODEL_NOT_FOUND: No query results for model [" + User.class.getName() + "].", e.getMessage());
         assertFalse(user.fresh().isPresent());
         User fresh = users.newModel();
         assertSame(fresh, fresh.refresh());
@@ -355,7 +362,8 @@ class ModelPersistenceTest {
         User user = new User();
         user.setAttribute("name", "x");
 
-        IllegalStateException e = assertThrows(IllegalStateException.class, user::save);
+        DiwanDatabaseException e = assertThrows(DiwanDatabaseException.class, user::save);
+        assertEquals(EloquentErrorCode.NO_CONNECTION_FOR_MODEL, e.errorCode());
         assertTrue(e.getMessage().contains("No connection"), e.getMessage());
     }
 

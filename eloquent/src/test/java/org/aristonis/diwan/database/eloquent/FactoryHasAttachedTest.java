@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests hasAttached, which attaches created models to a parent through pivot values.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -21,9 +24,11 @@ import org.aristonis.diwan.database.eloquent.relations.MorphToMany;
 import org.aristonis.diwan.database.eloquent.json.JsonCodec;
 import org.aristonis.diwan.database.eloquent.relations.Pivot;
 import org.aristonis.diwan.database.eloquent.relations.RelationMap;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.aristonis.diwan.database.eloquent.exception.EloquentErrorCode;
 
 /** Factory hasAttached: related models attached through many-to-many and morph-to-many relations. */
 class FactoryHasAttachedTest {
@@ -243,10 +248,11 @@ class FactoryHasAttachedTest {
     }
 
     @Test
-    void anEmptyPivotListThrowsIllegalArgument() {
+    void anEmptyPivotListThrowsEmptyFactoryInput() {
         List<Map<String, Object>> none = new ArrayList<>();
 
-        assertThrows(IllegalArgumentException.class, () -> posts().hasAttached(tags(), none, "tags"));
+        assertEquals(EloquentErrorCode.EMPTY_FACTORY_INPUT,
+                assertThrows(DiwanDatabaseException.class, () -> posts().hasAttached(tags(), none, "tags")).errorCode());
     }
 
     @Test
@@ -265,7 +271,9 @@ class FactoryHasAttachedTest {
         List<Tag> unsaved = Collections.singletonList(tags().make());
         Factory<Post> factory = posts().hasAttached(unsaved, map("weight", 3), "tags");
 
-        assertThrows(IllegalArgumentException.class, factory::create);
+        DiwanDatabaseException failure = assertThrows(DiwanDatabaseException.class, factory::create);
+
+        assertEquals(EloquentErrorCode.MODEL_KEY_MISSING, failure.errorCode());
     }
 
     @Test
@@ -280,7 +288,7 @@ class FactoryHasAttachedTest {
     @Test
     void arrayCastPivotValuesReadBackEqual() {
         // A pivot attached through a using class takes its columns raw, so the cast value is encoded here.
-        String encoded = JsonCodec.standard().encode(Arrays.asList("a", "b"));
+        String encoded = JsonCodec.standard().encoder().encode(Arrays.asList("a", "b"));
         Post post = posts().hasAttached(tags(), map("meta", encoded), "arrayTags").create();
 
         Post reloaded = Post.QUERY.on(database.db).findOrFail(post.getKey());
@@ -293,7 +301,7 @@ class FactoryHasAttachedTest {
     void jsonCastPivotValuesReadBackEqual() {
         Map<String, Object> meta = map("k", "v", "j", "w");
         // A pivot attached through a using class takes its columns raw, so the cast value is encoded here.
-        Post post = posts().hasAttached(tags(), map("meta", JsonCodec.standard().encode(meta)), "jsonTags").create();
+        Post post = posts().hasAttached(tags(), map("meta", JsonCodec.standard().encoder().encode(meta)), "jsonTags").create();
 
         Post reloaded = Post.QUERY.on(database.db).findOrFail(post.getKey());
 

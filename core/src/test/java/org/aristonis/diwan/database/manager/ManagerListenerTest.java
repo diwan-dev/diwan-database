@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests which connection events the manager fires and how a failing listener is handled.
+// --- about end ---
 package org.aristonis.diwan.database.manager;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -10,17 +13,22 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.aristonis.diwan.database.Connection;
 import org.aristonis.diwan.database.event.ConnectionListener;
 import org.aristonis.diwan.database.event.QueryExecuted;
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
+import org.aristonis.diwan.database.fixtures.TestConfigs;
 import org.aristonis.diwan.database.migrations.Migration;
+import org.aristonis.diwan.database.migrations.Migrator;
 import org.aristonis.diwan.database.migrations.event.MigrationEvent;
 import org.aristonis.diwan.database.migrations.event.MigrationListener;
 import org.aristonis.diwan.database.schema.Schema;
-import org.aristonis.diwan.database.sqlite.SQLiteConnector;
+import org.aristonis.diwan.database.sqlite.jdbc.SQLiteConnector;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -143,7 +151,8 @@ class ManagerListenerTest {
                 }).build();
         holder[0] = manager;
 
-        IllegalStateException failure = assertThrows(IllegalStateException.class, () -> manager.connection("main"));
+        DiwanDatabaseException failure = assertThrows(DiwanDatabaseException.class, () -> manager.connection("main"));
+        assertEquals(DiwanDatabaseErrorCode.CONNECTION_REQUESTED_WHILE_BUILDING, failure.errorCode());
 
         assertTrue(failure.getMessage().contains("[main]"), failure.getMessage());
         assertEquals(1, connector.connects());
@@ -179,33 +188,28 @@ class ManagerListenerTest {
 
         assertThrows(NullPointerException.class, () -> builder.listener(null));
         assertThrows(NullPointerException.class, () -> builder.managerListener(null));
-        assertThrows(NullPointerException.class, () -> builder.migrationListener(null));
     }
 
     @Test
-    void migratorReceivesTheManagersMigrationListeners(@TempDir Path folder) {
+    void migratorBuilderCarriesTheListenersAddedToIt(@TempDir Path folder) {
         List<String> ended = new ArrayList<>();
         List<String> second = new ArrayList<>();
-        DatabaseConfig config = DatabaseConfig.builder().defaultConnection("main")
-                .connection(ConnectionConfig.builder("main").driver(SQLiteConnector.DRIVER)
-                        .database(folder.resolve("main.db").toString()).build())
-                .build();
-        DatabaseManager manager = DatabaseManager.builder().config(config).connector(new SQLiteConnector())
-                .migrationListener(new MigrationListener() {
-                    @Override
-                    public void migrationEnded(MigrationEvent event) {
-                        ended.add(event.name());
-                    }
-                })
-                .migrationListener(new MigrationListener() {
-                    @Override
-                    public void migrationEnded(MigrationEvent event) {
-                        second.add(event.name());
-                    }
-                }).build();
+        DatabaseConfig config = TestConfigs.connections("main", Map.of("main", TestConfigs.map(
+                "driver", SQLiteConnector.DRIVER, "database", folder.resolve("main.db").toString())));
+        DatabaseManager manager = DatabaseManager.builder().config(config).connector(new SQLiteConnector()).build();
 
         try {
-            manager.migrator("main").add(new Migration() {
+            Migrator.of(manager, "main").listener(new MigrationListener() {
+                @Override
+                public void migrationEnded(MigrationEvent event) {
+                    ended.add(event.name());
+                }
+            }).listener(new MigrationListener() {
+                @Override
+                public void migrationEnded(MigrationEvent event) {
+                    second.add(event.name());
+                }
+            }).add(new Migration() {
                 @Override
                 public String name() {
                     return "2026_01_create_things";

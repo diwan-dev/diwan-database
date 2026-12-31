@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests one-of-many relations on PostgreSQL, which rejects ungrouped subquery selects.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

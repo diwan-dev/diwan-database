@@ -1,8 +1,12 @@
+// --- about start ---
+// desc: Tests that re-entrant relation saves stop at a recursion guard and recover after an
+//   exception.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
+import static org.aristonis.diwan.database.eloquent.ErrorAsserts.assertCode;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.sql.SQLException;
@@ -19,6 +23,7 @@ import org.aristonis.diwan.database.eloquent.relations.RelationModels.User;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.aristonis.diwan.database.eloquent.exception.EloquentErrorCode;
 
 class RecursionGuardTest {
 
@@ -102,7 +107,7 @@ class RecursionGuardTest {
         user.setRelation("posts", posts);
         user.append("no_such_accessor");
 
-        assertThrows(IllegalStateException.class, post::toMap);
+        assertCode(EloquentErrorCode.APPEND_ACCESSOR_MISSING, post::toMap);
         user.withoutAppends();
         Map<String, Object> map = post.toMap();
 
@@ -112,7 +117,7 @@ class RecursionGuardTest {
     }
 
     // Each of toMap(), push() and touchOwners() starts its own VisitPath, so an outer path that
-    // holds the post is not seen by any of them (R5).
+    // holds the post is not seen by any of them.
     @Test
     void independentCallsDoNotSeeTheOuterPath() {
         User user = user(1);
@@ -137,7 +142,7 @@ class RecursionGuardTest {
         assertFalse(outer.contains(post));
     }
 
-    // R5: serialization, touch and push walk the same cyclic graph; each ends, each releases its
+    // Serialization, touch and push walk the same cyclic graph; each ends, each releases its
     // path, and one does not change what the next one sees.
     @Test
     void threeGuardsAgree() throws SQLException {

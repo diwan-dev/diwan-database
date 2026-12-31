@@ -1,5 +1,9 @@
+// --- about start ---
+// desc: Parses JSON text with a strict RFC 8259 recursive-descent parser.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.json;
 
+import org.aristonis.diwan.contracts.support.JsonEncoder;
 import org.aristonis.diwan.database.eloquent.exception.JsonException;
 import java.math.BigDecimal;
 import java.math.BigInteger;
@@ -7,6 +11,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import org.aristonis.diwan.database.eloquent.exception.EloquentErrorCode;
 
 /**
  * Strict RFC 8259 recursive-descent parser.
@@ -15,13 +20,13 @@ import java.util.Map;
  * surrogates; accepts NUL. Integers become {@code Long}, or {@code BigInteger} past the long range;
  * any number with a fraction or exponent becomes {@code BigDecimal}. An earlier design read those as
  * {@code Double}, which rounded {@code 0.1} and large ids on re-encode — that is why no
- * {@code Double} ever comes out of here. Error messages carry a position and reason, never input.
+ * {@code Double} ever comes out of here. A number literal longer than
+ * {@value #MAX_NUMBER_LENGTH} characters is refused, because the JDK converts digits in time that
+ * grows with the square of their count. Error messages carry a position and reason, never input.
  */
 final class JsonParser {
 
-    /** Deepest array/object nesting accepted. */
-    static final int MAX_DEPTH = 512;
-
+    private static final int MAX_NUMBER_LENGTH = 10_000;
     private static final int HEX_DIGITS = 4;
     private static final int HEX_RADIX = 16;
     private static final char FIRST_NON_CONTROL = 0x20;
@@ -35,7 +40,7 @@ final class JsonParser {
 
     static Object parse(String text) {
         if (text == null) {
-            throw new JsonException("Cannot decode null text");
+            throw new JsonException(EloquentErrorCode.JSON_DECODE_FAILED, "Cannot decode null text");
         }
         JsonParser parser = new JsonParser(text);
         parser.skipWhitespace();
@@ -120,8 +125,8 @@ final class JsonParser {
     }
 
     private void checkDepth(int depth) {
-        if (depth > MAX_DEPTH) {
-            throw error("nesting deeper than " + MAX_DEPTH + " levels");
+        if (depth > JsonEncoder.DEFAULT_MAX_DEPTH) {
+            throw error("nesting deeper than " + JsonEncoder.DEFAULT_MAX_DEPTH + " levels");
         }
     }
 
@@ -154,6 +159,9 @@ final class JsonParser {
                 consume('-');
             }
             requireDigits();
+        }
+        if (pos - start > MAX_NUMBER_LENGTH) {
+            throw error("number longer than " + MAX_NUMBER_LENGTH + " characters", start);
         }
         String literal = text.substring(start, pos);
         if (isInteger) {
@@ -300,6 +308,7 @@ final class JsonParser {
     }
 
     private JsonException error(String reason, int at) {
-        return new JsonException("Invalid JSON at position " + at + ": " + reason);
+        return new JsonException(EloquentErrorCode.JSON_DECODE_FAILED,
+                "Invalid JSON at position " + at + ": " + reason);
     }
 }

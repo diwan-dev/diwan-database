@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Tests that an untouched model class still gets its registry entry when asked for by class
+//   literal.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import static org.junit.jupiter.api.Assertions.assertNotNull;

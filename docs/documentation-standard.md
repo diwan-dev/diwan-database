@@ -92,6 +92,33 @@ own shape as it grows. A general rule against writing that narrates a change is 
 documentation which should read as though the current state were always the state. A contract other
 people implement is not that: the rejected alternative is part of what a reader needs.
 
+A18. Every Java file (main, test, test fixtures and scripts) opens with a file header in `//`
+lines on line 1 of the file, above the package or import line and above any leading Javadoc
+(`module-info`, `package-info`). The header lets codeintel `about` say what the file does
+without opening it:
+
+```java
+// --- about start ---
+// desc: Builds the SQL for a select query from the builder's parts.
+// outline: compileSelect, compileWheres
+// --- about end ---
+```
+
+`desc` is one sentence and is required; `outline` lists the main members and is optional. Outline
+entries are bare identifiers: no parentheses and no type arguments (`map`, not `map()` or `Box<T>`).
+Lines stay under 100 columns; a longer value continues on the next `//` line with no key. A
+continuation line must not start with a `word:` form, which reads as a new key. A new file gets its
+header when it is created, and a change to a file's job updates its `desc`. No planning ids, dates,
+names or comparisons with other libraries; A9 covers the dates.
+
+Upkeep: when a file changes, check its header in the same commit. An outline name that no longer
+exists, a desc that no longer matches the file's job, or a new main member missing from the outline
+is fixed then.
+
+The build checks every header: `./gradlew aboutHeaders` (part of `check`) fails on a missing
+header or desc, a header line of 100 columns or more, an unknown key, a planning id, or an outline
+name that no longer occurs in the file. Whether the desc is still true is a review item.
+
 ## Part B: project docs
 
 B1. Six kinds of document, six homes.
@@ -105,8 +132,10 @@ B1. Six kinds of document, six homes.
 | Overview, glossary | `docs/*.md` | Living. |
 | Behavior | `docs/behavior/<feature>/README.md`, `user-stories.md`, `user-scenarios.md` | Living. What one feature does now, in plain language, with the test behind each edge case. |
 
-`README.md` and `CHANGELOG.md` stay at the repository root. A behavior folder also opens with a
-`README.md`, the one name B8's kebab-case rule does not cover. The changelog follows Keep a Changelog.
+`README.md`, `CHANGELOG.md` and `CHANGELOG_UNRELEASED.md` stay at the repository root. A behavior folder
+also opens with a `README.md`, the one name B8's kebab-case rule does not cover. The changelog follows
+Keep a Changelog. Work since the last release goes to `CHANGELOG_UNRELEASED.md`, whose top note says
+the entries can still change; at the release they move into `CHANGELOG.md` under the new version.
 
 B2. A design spec uses these sections in this order: purpose and scope, rules, contracts, naming,
 decisions, migration, open questions. Same shape for every area, so a reader knows where to look.

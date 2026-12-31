@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: A read-only list of result rows in the order the database returned them.
+// outline: values, keyed, toMaps, of
+// --- about end ---
 package org.aristonis.diwan.database;
 
 import java.util.ArrayList;
@@ -5,6 +9,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import org.aristonis.diwan.collection.EnumerableList;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.aristonis.diwan.database.internal.ResultRows;
 
 /**
@@ -27,7 +32,7 @@ public interface Rows extends EnumerableList<Row> {
      *
      * @param column the column name, as selected
      * @return an unmodifiable enumerable list with one value per row, keeping {@code null} values
-     * @throws IllegalArgumentException if a row has no such column
+     * @throws DiwanDatabaseException with code {@code COLUMN_NOT_IN_ROW} if a row has no such column
      */
     EnumerableList<Object> values(String column);
 
@@ -40,7 +45,7 @@ public interface Rows extends EnumerableList<Row> {
      * @param keyColumn the column holding the keys
      * @param valueColumn the column holding the values
      * @return an unmodifiable map in first-seen key order
-     * @throws IllegalArgumentException if a row lacks either column
+     * @throws DiwanDatabaseException with code {@code COLUMN_NOT_IN_ROW} if a row lacks either column
      */
     Map<Object, Object> keyed(String keyColumn, String valueColumn);
 

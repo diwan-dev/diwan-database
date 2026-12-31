@@ -1,3 +1,8 @@
+// --- about start ---
+// desc: Compares SQLite version strings such as 3.45.1 for checks that depend on the SQLite
+//   version.
+// outline: isReadable, atLeast
+// --- about end ---
 package org.aristonis.diwan.database.sqlite;
 
 import org.aristonis.diwan.database.Internal;

@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Tests the query exception's fields, the masking of binding values and concurrency
+//   detection.
+// --- about end ---
 package org.aristonis.diwan.database.exception;
 
 import org.aristonis.diwan.database.Connection;
@@ -10,7 +14,11 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.Arrays;
 import java.util.EnumSet;
-import org.aristonis.diwan.database.exception.DriverException;
+import org.aristonis.diwan.database.driver.DataReason;
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.ObjectInputStream;
+import java.io.ObjectOutputStream;
 import org.aristonis.diwan.database.driver.DriverFailureKind;
 import org.junit.jupiter.api.Test;
 
@@ -44,7 +52,7 @@ class QueryExceptionTest {
                 "main", "select * from users where email = ?", Arrays.<Object>asList("ana@example.com"),
                 failure("42P01"), false);
 
-        assertEquals("SQL: select * from users where email = ? (Connection: main, SQL state 42P01, vendor code 7)"
+        assertEquals("diwan.core.UNKNOWN: SQL: select * from users where email = ? (Connection: main, SQL state 42P01, vendor code 7)"
                 + " [DWN-UNK-0000]", error.getMessage());
         assertFalse(error.getMessage().contains("ana@example.com"));
     }
@@ -62,7 +70,7 @@ class QueryExceptionTest {
     void namesAMissingSqlStateAsUnknown() {
         QueryException error = new QueryException("main", "select 1", Arrays.asList(), failure(null), false);
 
-        assertEquals("SQL: select 1 (Connection: main, SQL state unknown, vendor code 7)"
+        assertEquals("diwan.core.UNKNOWN: SQL: select 1 (Connection: main, SQL state unknown, vendor code 7)"
                 + " [DWN-UNK-0000]", error.getMessage());
     }
 
@@ -139,5 +147,131 @@ class QueryExceptionTest {
 
         assertFalse(copy.databaseMessage().isPresent());
         assertFalse(new String(bytes.toByteArray(), java.nio.charset.StandardCharsets.ISO_8859_1).contains("ana@"));
+    }
+
+    @Test
+    void errorAndCodeComeFromTheDriverFailure() {
+        DriverException cause = failure("23505", DriverFailureKind.UNIQUE_VIOLATION);
+
+        QueryException error = new QueryException("main", "insert into t values (?)", Arrays.<Object>asList(1),
+                cause, false);
+
+        assertEquals(cause.error(), error.error());
+        assertEquals(DiwanDatabaseDriverErrorCode.UNIQUE_VIOLATION, error.errorCode());
+        assertTrue(error.context().isEmpty());
+    }
+
+    @Test
+    void anUnknownFailureCopiesTheCauseTypeFromTheDriverFailure() {
+        DriverException cause = failure("42P01");
+
+        QueryException error = new QueryException("main", "select 1", Arrays.asList(), cause, false);
+
+        assertEquals(org.aristonis.diwan.contracts.error.DiwanCoreErrorCode.UNKNOWN, error.errorCode());
+        assertEquals(cause.context().get("causeType"), error.context().get("causeType"));
+    }
+
+    @Test
+    void serializationKeepsTheErrorAndTheCode() throws Exception {
+        QueryException original = new QueryException("main", "insert into t values (?)",
+                Arrays.<Object>asList(1), failure("23505", DriverFailureKind.UNIQUE_VIOLATION), false);
+        java.io.ByteArrayOutputStream bytes = new java.io.ByteArrayOutputStream();
+        try (java.io.ObjectOutputStream out = new java.io.ObjectOutputStream(bytes)) {
+            out.writeObject(original);
+        }
+
+        QueryException copy;
+        try (java.io.ObjectInputStream in = new java.io.ObjectInputStream(
+                new java.io.ByteArrayInputStream(bytes.toByteArray()))) {
+            copy = (QueryException) in.readObject();
+        }
+
+        assertEquals(original.error(), copy.error());
+        assertEquals(original.errorCode(), copy.errorCode());
+        assertEquals(original.getMessage(), copy.getMessage());
+    }
+
+    @Test
+    void multipleColumnsSelectedCarriesItsCodeAndNoContext() {
+        MultipleColumnsSelectedException error = new MultipleColumnsSelectedException("select a, b from t");
+
+        assertEquals(DiwanDatabaseErrorCode.MULTIPLE_COLUMNS_SELECTED, error.errorCode());
+        assertTrue(error.context().isEmpty());
+        assertTrue(error.getMessage().startsWith("diwan.database.MULTIPLE_COLUMNS_SELECTED: "));
+    }
+
+    @Test
+    void listenerFailedNamesTheCauseType() {
+        ListenerFailedException error = new ListenerFailedException("x", new IllegalStateException("y"));
+
+        assertEquals(DiwanDatabaseErrorCode.LISTENER_FAILED, error.errorCode());
+        assertEquals("java.lang.IllegalStateException", error.context().get("causeType"));
+    }
+
+    @Test
+    void listenerFailedWithoutACauseNamesItsOwnClass() {
+        ListenerFailedException error = new ListenerFailedException("x", null);
+
+        assertEquals(ListenerFailedException.class.getName(), error.context().get("causeType"));
+    }
+
+    private static QueryException queryOver(DriverException cause, boolean showBindings) {
+        return new QueryException("main", "insert into t values (?)", Arrays.<Object>asList("x"), cause, showBindings);
+    }
+
+    @Test
+    void hasNoDataReasonWhenTheDriverFailureHasNone() {
+        assertFalse(queryOver(failure("22001"), false).dataReason().isPresent());
+    }
+
+    @Test
+    void forwardsTheDataReasonOfTheDriverFailure() {
+        DriverException cause = failure("22001").withDataReason(DataReason.VALUE_TOO_LONG);
+
+        assertEquals(DataReason.VALUE_TOO_LONG, queryOver(cause, false).dataReason().orElseThrow());
+    }
+
+    @Test
+    void keepsTheDataReasonWhenTheCauseIsReplaced() {
+        DriverException cause = failure("22001").withDataReason(DataReason.INVALID_VALUE)
+                .withCause(new Exception("copy"));
+
+        assertEquals(DataReason.INVALID_VALUE, queryOver(cause, false).dataReason().orElseThrow());
+    }
+
+    @Test
+    void dataReasonSurvivesSerializationWithHiddenAndShownBindings() throws Exception {
+        for (boolean showBindings : new boolean[] {false, true}) {
+            QueryException original = queryOver(
+                    failure("22003").withDataReason(DataReason.NUMERIC_OVERFLOW), showBindings);
+            ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+            try (ObjectOutputStream out = new ObjectOutputStream(bytes)) {
+                out.writeObject(original);
+            }
+
+            QueryException copy;
+            try (ObjectInputStream in = new ObjectInputStream(new ByteArrayInputStream(bytes.toByteArray()))) {
+                copy = (QueryException) in.readObject();
+            }
+
+            assertEquals(DataReason.NUMERIC_OVERFLOW, copy.dataReason().orElseThrow());
+        }
+    }
+
+    @Test
+    void appendsTheHintOfTheDriverFailureToTheMessage() {
+        QueryException error = new QueryException(
+                "main", "create index concurrently i on t (c)", Arrays.<Object>asList(),
+                failure("25001").withHint(" Run it outside a transaction."), false);
+
+        assertTrue(error.getMessage().contains("vendor code 7) Run it outside a transaction."), error.getMessage());
+    }
+
+    @Test
+    void addsNothingWhenTheDriverFailureHasNoHint() {
+        QueryException error = new QueryException(
+                "main", "select 1", Arrays.<Object>asList(), failure("25001"), false);
+
+        assertFalse(error.getMessage().contains("transaction"), error.getMessage());
     }
 }

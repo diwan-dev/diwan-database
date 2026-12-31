@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests that get returns the rows without the processor's own lists leaking in.
+// --- about end ---
 package org.aristonis.diwan.database.query;
 
 import static org.aristonis.diwan.database.query.RecordingConnection.row;

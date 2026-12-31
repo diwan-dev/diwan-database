@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Supplies the JDBC connections a JdbcDriver works on and takes them back.
+// outline: acquire, release
+// --- about end ---
 package org.aristonis.diwan.database.jdbc;
 
 import java.sql.Connection;

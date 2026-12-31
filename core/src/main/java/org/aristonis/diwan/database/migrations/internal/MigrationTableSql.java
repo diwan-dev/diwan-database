@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Builds the SQL for one migrations table, seen from one group.
+// outline: isReadable, ran, latest, log, group, checksums, setChecksum, delete
+// --- about end ---
 package org.aristonis.diwan.database.migrations.internal;
 
 import java.util.Arrays;
@@ -25,16 +29,6 @@ public final class MigrationTableSql {
     private final String table;
     private final String group;
     private final boolean hasGroupColumn;
-
-    /**
-     * Creates the SQL for a table without groups, as it was before groups existed.
-     *
-     * @param table the full table name, already passed through {@link MigrationNames#checkTable}
-     */
-    @Internal
-    public MigrationTableSql(String table) {
-        this(table, null, false);
-    }
 
     /**
      * Creates the SQL for a table seen from one group.
@@ -250,10 +244,5 @@ public final class MigrationTableSql {
     @Internal
     public String namesWithGroups() {
         return "select migration, " + GROUP_COLUMN + " from " + table;
-    }
-
-    @Internal
-    public String table() {
-        return table;
     }
 }

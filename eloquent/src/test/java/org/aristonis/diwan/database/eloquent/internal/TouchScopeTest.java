@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests the touch scope: which classes are ignored inside it and how nesting restores.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.internal;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

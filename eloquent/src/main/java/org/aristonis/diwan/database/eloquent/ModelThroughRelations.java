@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Provides the protected hasManyThrough and hasOneThrough builders for through relations.
+// outline: hasManyThrough, hasOneThrough
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import java.util.Objects;
@@ -39,7 +43,7 @@ abstract class ModelThroughRelations extends ModelManyRelations {
      *     {@link ModelQuery} entry
      * @return a new, unconstrained relation, never {@code null}
      * @throws NullPointerException if {@code related} or {@code through} is {@code null}
-     * @throws IllegalStateException if a class has no {@link ModelQuery} entry; the message names
+     * @throws org.aristonis.diwan.database.eloquent.exception.UnregisteredModelException with code {@code MODEL_NOT_REGISTERED} if a class has no {@link ModelQuery} entry; the message names
      *     the class
      */
     protected <R extends Model> HasManyThrough<R> hasManyThrough(Class<R> related,
@@ -58,7 +62,7 @@ abstract class ModelThroughRelations extends ModelManyRelations {
      * @param firstKey the through table's column holding this model's key, never {@code null}
      * @return a new, unconstrained relation, never {@code null}
      * @throws NullPointerException if an argument is {@code null}
-     * @throws IllegalStateException if a class has no {@link ModelQuery} entry; the message names
+     * @throws org.aristonis.diwan.database.eloquent.exception.UnregisteredModelException with code {@code MODEL_NOT_REGISTERED} if a class has no {@link ModelQuery} entry; the message names
      *     the class
      */
     protected <R extends Model> HasManyThrough<R> hasManyThrough(Class<R> related,
@@ -80,7 +84,7 @@ abstract class ModelThroughRelations extends ModelManyRelations {
      *     {@code null}
      * @return a new, unconstrained relation, never {@code null}
      * @throws NullPointerException if an argument is {@code null}
-     * @throws IllegalStateException if a class has no {@link ModelQuery} entry; the message names
+     * @throws org.aristonis.diwan.database.eloquent.exception.UnregisteredModelException with code {@code MODEL_NOT_REGISTERED} if a class has no {@link ModelQuery} entry; the message names
      *     the class
      */
     protected <R extends Model> HasManyThrough<R> hasManyThrough(Class<R> related,
@@ -103,7 +107,7 @@ abstract class ModelThroughRelations extends ModelManyRelations {
      * @param localKey this model's column the first key points at, never {@code null}
      * @return a new, unconstrained relation, never {@code null}
      * @throws NullPointerException if an argument is {@code null}
-     * @throws IllegalStateException if a class has no {@link ModelQuery} entry; the message names
+     * @throws org.aristonis.diwan.database.eloquent.exception.UnregisteredModelException with code {@code MODEL_NOT_REGISTERED} if a class has no {@link ModelQuery} entry; the message names
      *     the class
      */
     protected <R extends Model> HasManyThrough<R> hasManyThrough(Class<R> related,
@@ -127,7 +131,7 @@ abstract class ModelThroughRelations extends ModelManyRelations {
      *     {@code null}
      * @return a new, unconstrained relation, never {@code null}
      * @throws NullPointerException if an argument is {@code null}
-     * @throws IllegalStateException if a class has no {@link ModelQuery} entry; the message names
+     * @throws org.aristonis.diwan.database.eloquent.exception.UnregisteredModelException with code {@code MODEL_NOT_REGISTERED} if a class has no {@link ModelQuery} entry; the message names
      *     the class
      */
     protected <R extends Model> HasManyThrough<R> hasManyThrough(Class<R> related,
@@ -146,7 +150,7 @@ abstract class ModelThroughRelations extends ModelManyRelations {
      *     {@link ModelQuery} entry
      * @return a new, unconstrained relation, never {@code null}
      * @throws NullPointerException if {@code related} or {@code through} is {@code null}
-     * @throws IllegalStateException if a class has no {@link ModelQuery} entry; the message names
+     * @throws org.aristonis.diwan.database.eloquent.exception.UnregisteredModelException with code {@code MODEL_NOT_REGISTERED} if a class has no {@link ModelQuery} entry; the message names
      *     the class
      */
     protected <R extends Model> HasOneThrough<R> hasOneThrough(Class<R> related,
@@ -165,7 +169,7 @@ abstract class ModelThroughRelations extends ModelManyRelations {
      * @param firstKey the through table's column holding this model's key, never {@code null}
      * @return a new, unconstrained relation, never {@code null}
      * @throws NullPointerException if an argument is {@code null}
-     * @throws IllegalStateException if a class has no {@link ModelQuery} entry; the message names
+     * @throws org.aristonis.diwan.database.eloquent.exception.UnregisteredModelException with code {@code MODEL_NOT_REGISTERED} if a class has no {@link ModelQuery} entry; the message names
      *     the class
      */
     protected <R extends Model> HasOneThrough<R> hasOneThrough(Class<R> related,
@@ -187,7 +191,7 @@ abstract class ModelThroughRelations extends ModelManyRelations {
      *     {@code null}
      * @return a new, unconstrained relation, never {@code null}
      * @throws NullPointerException if an argument is {@code null}
-     * @throws IllegalStateException if a class has no {@link ModelQuery} entry; the message names
+     * @throws org.aristonis.diwan.database.eloquent.exception.UnregisteredModelException with code {@code MODEL_NOT_REGISTERED} if a class has no {@link ModelQuery} entry; the message names
      *     the class
      */
     protected <R extends Model> HasOneThrough<R> hasOneThrough(Class<R> related,
@@ -210,7 +214,7 @@ abstract class ModelThroughRelations extends ModelManyRelations {
      * @param localKey this model's column the first key points at, never {@code null}
      * @return a new, unconstrained relation, never {@code null}
      * @throws NullPointerException if an argument is {@code null}
-     * @throws IllegalStateException if a class has no {@link ModelQuery} entry; the message names
+     * @throws org.aristonis.diwan.database.eloquent.exception.UnregisteredModelException with code {@code MODEL_NOT_REGISTERED} if a class has no {@link ModelQuery} entry; the message names
      *     the class
      */
     protected <R extends Model> HasOneThrough<R> hasOneThrough(Class<R> related,
@@ -234,7 +238,7 @@ abstract class ModelThroughRelations extends ModelManyRelations {
      *     {@code null}
      * @return a new, unconstrained relation, never {@code null}
      * @throws NullPointerException if an argument is {@code null}
-     * @throws IllegalStateException if a class has no {@link ModelQuery} entry; the message names
+     * @throws org.aristonis.diwan.database.eloquent.exception.UnregisteredModelException with code {@code MODEL_NOT_REGISTERED} if a class has no {@link ModelQuery} entry; the message names
      *     the class
      */
     protected <R extends Model> HasOneThrough<R> hasOneThrough(Class<R> related,

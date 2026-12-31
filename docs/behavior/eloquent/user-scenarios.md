@@ -95,7 +95,7 @@ With many-to-many relations:
 | E33 | Save after reading a cached accessor | The cached object is not written back | `AccessorTest#saveDoesNotWriteStaleObjectBack` |
 | E34 | `visible` and `hidden` both set | Visible filters first, hidden then removes | `ModelSerializationTest#visibleThenHidden` |
 | E35 | An appended key without an accessor | `IllegalStateException` at `toMap` | `ModelSerializationTest#appendWithoutAccessorFails` |
-| E36 | NaN in a value given to `toJson` | `JsonException` | `ModelSerializationTest#nanBreaksToJson` |
+| E36 | NaN in a value given to `toJson` | `DiwanContractsJsonNotFiniteException` | `ModelSerializationTest#nanBreaksToJson` |
 | E37 | A JSON number larger than `Long.MAX_VALUE` or with a fraction | Kept exact through read and write | `JsonCastTest#bigIntegerSurvivesRoundTrip`, `JsonCodecTest#reencodeNeverRounds` |
 | E38 | Non-strict JSON (comments, trailing commas, trailing text) | Refused; the message gives the position, not the input | `JsonCodecTest#rejectsNonStrictInput`, `JsonCodecTest#decodeMessagesNeverEchoInput` |
 | E39 | A model that overrides `jsonCodec()` | Its codec is used | `JsonCastTest#customCodecIsUsed` |
@@ -237,3 +237,35 @@ With many-to-many relations:
 | E166 | `firstOrCreate` where a racing attach hits the unique index | The violation is absorbed when the link exists, rethrown when it does not | `BelongsToManyRelatedWritesTest#firstOrCreateSwallowsRacingAttachViolation`, `BelongsToManyRelatedWritesTest#firstOrCreateRethrowsViolationWhenLinkIsAbsent` |
 | E167 | A write with `touch` off, a change of nothing, or a differently named inverse | No owner is touched | `BelongsToManyTouchTest#attachWithTouchOffTouchesNothing`, `BelongsToManyTouchTest#syncWithNoChangeDoesNotTouch`, `BelongsToManyTouchTest#differentlyNamedInverseDoesNotTouchParent` |
 | E168 | A touch that fails after a write | The link change stays committed | `BelongsToManyTouchTest#touchFailureLeavesLinkChangesCommitted` |
+| E169 | Switch on; a read of a relation on one model of a multi-row `get()` | One query loads it for every model; reads on the other models run none | `AutoloadTest#firstReadLoadsTheRelationForTheWholeResult` |
+| E170 | Switch on; a nested read on a model that a group load returned | One query loads it for every model of that load | `AutoloadTest#nestedReadsBatchOverTheLoadedModels` |
+| E171 | Switch off (the default); the same reads | One query per model, as before | `AutoloadTest#offByDefault` |
+| E172 | A single-row `get()` or `first()` | No group; one lazy query for each such model | `AutoloadTest#singleModelResultIsNotGrouped` |
+| E173 | `get().withRelationshipAutoloading()` with the switch off | Reads batch; the same collection is returned | `AutoloadTest#perCollectionCallBatches` |
+| E174 | `withRelationshipAutoloading()` on a collection of one model | Its nested reads batch | `AutoloadTest#oneModelCollectionBatchesNestedReads` |
+| E175 | A grouped read with `preventLazyLoading(true)`; the same read with the switch off | The grouped read loads with no exception; the ungrouped read still throws | `AutoloadTest#groupedReadNeverTripsTheGuard` |
+| E176 | A `morphTo` relation over two target types | Each type is loaded once; a later read on the children batches per class | `AutoloadTest#morphToGroupsLoadPerClass` |
+| E177 | A later group load on children of two parents that share one matched list | The shared list keeps its object, size and read-only state | `AutoloadTest#autoloadNeverChangesASharedRelationList` |
+| E178 | A group load whose table is dropped | The read throws; no model reports the relation loaded; the next read succeeds | `AutoloadTest#failedGroupLoadLeavesNothingLoaded` |
+| E179 | Reads on models streamed by `cursor()` | No group; one query per model | `AutoloadTest#cursorReadsAreNotGrouped` |
+| E180 | A read on page 1 of `lazy(2)` | Only page 1's models load | `AutoloadTest#lazyPagesGroupPerPage` |
+| E181 | A model copied by `withoutRelations()` or `replicate()` | No group | `AutoloadTest#copiesAreNotGrouped` |
+| E182 | A relation already set, set to null, or loaded empty | Not queried again | `AutoloadTest#loadedValuesAreKept` |
+| E183 | An unknown relation name with the switch on | `RelationNotFoundException`; no query runs | `AutoloadTest#unknownRelationRunsNoQuery` |
+| E184 | `chunk` and the paginators | Models are grouped per page | `AutoloadTest#chunkAndPagesGroupPerPage` |
+| E185 | A child linked to its parent by a group load, with a chaperone relation | Reading the parent runs no query | `AutoloadTest#inverseLinkedByAGroupLoadNeedsNoQuery` |
+| E186 | `findMany` over composite keys | One group; a read on the first model batches over all of them | `AutoloadTest#compositeFindManyIsOneGroup` |
+| E187 | A relation whose own query sets a limit | Reads lazily per model; no exception | `AutoloadTest#limitedRelationStaysLazy` |
+| E188 | A model returned by a nested load, read after its old result was bound again | The read batches with the models of the new load | `AutoloadTest#laterBindWins` |
+| E189 | `value`, `pluck` and a direct `hydrate` of several rows | No group | `AutoloadTest#internalAndDirectHydrateAreNotGrouped` |
+| E190 | The switch turned off after a grouped read | Reads on that result still batch; a new result is not grouped | `AutoloadTest#groupOutlivesTheSwitch` |
+| E191 | A lazy relation read that returns several rows, switch on | Those rows form a group; one nested read loads for all of them | `AutoloadTest#lazyRelationResultOfManyRowsIsGrouped` |
+| E192 | A group load whose second key chunk fails | The read throws; no model reports the relation loaded; the next read loads them | `AutoloadTest#failureInALaterKeyChunkLeavesNothingLoaded` |
+| E193 | A model loaded inside `usingConnection` and saved after the block | It is written to the connection it was loaded from | `KeptConnectionTest#aModelLoadedInTheBlockIsSavedThereAfterTheBlock` |
+| E194 | A resolver installed later without the kept connection name | `UNKNOWN_CONNECTION`; nothing is written | `KeptConnectionTest#aDefaultResolverWithoutTheKeptNameRefusesInsteadOfWritingElsewhere` |
+| E195 | A new child saved through a relation of a bound parent | It is written to the parent's connection | `KeptConnectionChildrenTest#plainChildrenSavedByAParentBoundToAFactoryGoToThatFactory` |
+| E196 | Two models with one key loaded from two databases | `is` is `false` | `RowIdentityTest#rowsOfTwoDatabasesLoadedInBlocksDiffer` |
+| E197 | A model put in a set before its insert | It is still found after the insert | `RowIdentityTest#aModelPutInASetBeforeTheSaveIsStillFoundAfterIt` |
+| E198 | `unique()` on a list that holds two loads of one row | The first copy stays | `ModelCollectionRowTest#uniqueKeepsTheFirstCopyOfEachRow` |
+| E199 | A key passed to `diff` or `intersection` | It matches no model | `ModelCollectionRowTest#aKeyInTheOtherListMatchesNoModel` |
+| E200 | `fresh()` on models of two classes | `MODEL_CLASS_MISMATCH` before any query | `ModelCollectionRowTest#freshRefusesModelsOfTwoClassesBeforeAnyQuery` |

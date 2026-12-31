@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests truncate mode on PostgreSQL with a table prefix.
+// --- about end ---
 package org.aristonis.diwan.database.testing;
 
 import org.aristonis.diwan.database.Connection;

@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests eager loading of a composite-key hasMany over more parents than one chunk holds.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

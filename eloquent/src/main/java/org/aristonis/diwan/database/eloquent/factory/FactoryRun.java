@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Holds the per-call context of one terminal factory call, shared across nested creation
+//   levels, and puts each new model on the connection of the models it is created for.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.factory;
 
 import java.util.HashMap;
@@ -5,11 +9,16 @@ import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Random;
+import java.util.function.BooleanSupplier;
 import java.util.function.Supplier;
 import org.aristonis.diwan.database.eloquent.Model;
+import org.aristonis.diwan.database.eloquent.internal.Access;
+import org.aristonis.diwan.database.eloquent.exception.internal.ModelErrors;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 
 /**
  * The context of one terminal call: one frame per level of nested creation, all sharing one recycle
@@ -28,12 +37,15 @@ final class FactoryRun {
     private final Shared shared;
     private final int depth;
     private final Model parent;
+    // The models a new one takes its connection from, nearest first.
+    private final List<Model> origins;
     private final Map<ForLink, Model> owners = new IdentityHashMap<>();
 
-    private FactoryRun(Shared shared, int depth, Model parent) {
+    private FactoryRun(Shared shared, int depth, Model parent, List<Model> origins) {
         this.shared = shared;
         this.depth = depth;
         this.parent = parent;
+        this.origins = origins;
     }
 
     /**
@@ -45,23 +57,59 @@ final class FactoryRun {
      * @throws NullPointerException if {@code top} is {@code null}
      */
     static FactoryRun start(FactoryRelations top, boolean databaseFree) {
-        return new FactoryRun(new Shared(Objects.requireNonNull(top, "relations"), databaseFree), 0, null);
+        return new FactoryRun(new Shared(Objects.requireNonNull(top, "relations"), databaseFree), 0, null,
+                Collections.emptyList());
     }
 
     /**
-     * Returns a frame one level deeper, with its own owner cache.
+     * Returns a frame one level deeper, with its own owner cache. A parent replaces the origins,
+     * as it was saved on the connection it took from them.
      *
      * @param newParent the model the nested models are created under, or {@code null} for none
      * @param modelClassName the class name of the models about to be created, for the error message
      * @return the frame, never {@code null}
-     * @throws IllegalStateException if the new depth is above {@link #MAX_DEPTH}
+     * @throws DiwanDatabaseException if the new depth is above {@link #MAX_DEPTH}
      */
     FactoryRun nested(Model newParent, String modelClassName) {
         if (depth + 1 > MAX_DEPTH) {
-            throw new IllegalStateException("Creating [" + modelClassName + "] is nested more than " + MAX_DEPTH
-                    + " levels deep; the factories create each other");
+            throw FactoryErrors.factoryRecursionLimit("Creating [" + modelClassName + "] is nested more than " + MAX_DEPTH
+                    + " levels deep; the factories create each other", MAX_DEPTH);
         }
-        return new FactoryRun(shared, depth + 1, newParent);
+        return new FactoryRun(shared, depth + 1, newParent,
+                newParent == null ? origins : Collections.singletonList(newParent));
+    }
+
+    /**
+     * Returns a frame at the same level whose models take their connection from a model first,
+     * then from the origins of this frame. It is for the parents a model needs before it exists.
+     *
+     * @param origin an unsaved model of the factory that needs the parent, never {@code null}
+     * @return the frame, never {@code null}
+     */
+    FactoryRun under(Model origin) {
+        List<Model> nearestFirst = new ArrayList<>();
+        nearestFirst.add(origin);
+        nearestFirst.addAll(origins);
+        return new FactoryRun(shared, depth, parent, nearestFirst);
+    }
+
+    /**
+     * Runs work on a new model while it is on the connection of the nearest origin that has one,
+     * as a save through a relation puts it. A model the work leaves unsaved is then unbound again.
+     *
+     * @param model the model, never {@code null}
+     * @param work the work, such as a save, never {@code null}
+     * @return what the work returned
+     */
+    boolean through(Model model, BooleanSupplier work) {
+        BooleanSupplier wrapped = work;
+        // Wrapped farthest first, so the nearest origin is applied first and wins.
+        for (int i = origins.size() - 1; i >= 0; i--) {
+            Model origin = origins.get(i);
+            BooleanSupplier inner = wrapped;
+            wrapped = () -> Access.eloquent().saveThrough(origin, model, inner);
+        }
+        return wrapped.getAsBoolean();
     }
 
     /**
@@ -71,15 +119,6 @@ final class FactoryRun {
      */
     Model parent() {
         return parent;
-    }
-
-    /**
-     * Returns the level of this frame.
-     *
-     * @return the depth, zero for the top frame
-     */
-    int depth() {
-        return depth;
     }
 
     /**
@@ -96,7 +135,7 @@ final class FactoryRun {
      *
      * @param modelClass the exact class wanted, never {@code null}
      * @return the model, or {@code null} when the pool has none of that class
-     * @throws IllegalStateException if the picked model is not saved
+     * @throws DiwanDatabaseException if the picked model is not saved
      */
     Model recycled(Class<?> modelClass) {
         List<Model> list = shared.pool.get(modelClass);
@@ -105,7 +144,8 @@ final class FactoryRun {
         }
         Model picked = shared.pick(modelClass, list);
         if (!picked.exists()) {
-            throw new IllegalStateException("A recycled model [" + modelClass.getName() + "] is not saved");
+            throw ModelErrors.modelNotPersisted(
+                    "A recycled model [" + modelClass.getName() + "] is not saved", modelClass.getName());
         }
         return picked;
     }

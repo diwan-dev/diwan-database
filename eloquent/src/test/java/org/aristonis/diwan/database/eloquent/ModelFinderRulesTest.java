@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests finders and creators with enum values, withCasts, unique-id keys and date casts.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import org.aristonis.diwan.database.eloquent.exception.ModelNotFoundException;
@@ -229,6 +232,17 @@ class ModelFinderRulesTest {
                 () -> accounts.query().createOrFirst(row("name", "Mine"), row("email", "dup@x")));
 
         assertEquals(1L, ((Number) database.scalar("select count(*) from accounts")).longValue());
+    }
+
+    @Test
+    void createOrFirstRereadsOnlyARowWithTheAttributesUnderAnOr() {
+        database.sql("insert into accounts (name, email)"
+                + " values ('First', 'first@x'), ('Second', 'dup@x')");
+
+        Account found = accounts.query().where("name", "First").orWhere("name", "Second")
+                .createOrFirst(row("email", "dup@x"), row("name", "Mine"));
+
+        assertEquals(2L, ((Number) found.getKey()).longValue());
     }
 
     @Test

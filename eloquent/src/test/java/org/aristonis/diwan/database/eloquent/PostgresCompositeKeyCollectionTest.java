@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests composite-key collections on PostgreSQL, including one query over 1,000 keys.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import org.aristonis.diwan.database.Connection;

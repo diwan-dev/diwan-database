@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests the lazy hasMany read: parent key filtering, null keys and constrained queries.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

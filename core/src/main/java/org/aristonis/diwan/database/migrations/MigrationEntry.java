@@ -1,5 +1,11 @@
+// --- about start ---
+// desc: Holds one row of the migrations table: a migration that ran, its batch and its checksum.
+// outline: name, batch, checksum
+// --- about end ---
 package org.aristonis.diwan.database.migrations;
 
+import org.aristonis.diwan.database.migrations.internal.MigrationErrors;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.aristonis.diwan.database.migrations.internal.MigrationNames;
 import java.util.Objects;
 import java.util.Optional;
@@ -23,7 +29,8 @@ public final class MigrationEntry {
      *     without control characters
      * @param batch the batch number, at least 1
      * @throws NullPointerException if {@code name} is {@code null}
-     * @throws IllegalArgumentException if the name is invalid or {@code batch} is below 1
+     * @throws DiwanDatabaseException with code {@code INVALID_MIGRATION_NAME} if the name is invalid, or
+     *     {@code INVALID_BATCH} if {@code batch} is below 1
      */
     public MigrationEntry(String name, int batch) {
         this(name, batch, Optional.empty());
@@ -38,12 +45,13 @@ public final class MigrationEntry {
      * @param checksum the checksum recorded for the migration, never {@code null}; empty when none
      *     was recorded
      * @throws NullPointerException if {@code name} or {@code checksum} is {@code null}
-     * @throws IllegalArgumentException if the name is invalid or {@code batch} is below 1
+     * @throws DiwanDatabaseException with code {@code INVALID_MIGRATION_NAME} if the name is invalid, or
+     *     {@code INVALID_BATCH} if {@code batch} is below 1
      */
     public MigrationEntry(String name, int batch, Optional<String> checksum) {
         this.name = MigrationNames.checkName(name);
         if (batch < 1) {
-            throw new IllegalArgumentException("Batch must be at least 1");
+            throw MigrationErrors.invalidBatch("Batch must be at least 1");
         }
         this.batch = batch;
         this.checksum = Objects.requireNonNull(checksum, "checksum").orElse(null);

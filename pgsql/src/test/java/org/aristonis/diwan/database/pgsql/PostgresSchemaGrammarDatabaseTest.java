@@ -1,14 +1,19 @@
+// --- about start ---
+// desc: Tests the SQL compiled for creating and dropping databases and the version refusals.
+// --- about end ---
 package org.aristonis.diwan.database.pgsql;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.lang.reflect.Proxy;
 import java.util.Optional;
 import org.aristonis.diwan.database.Connection;
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.aristonis.diwan.database.schema.CopyStrategy;
+import org.aristonis.diwan.database.schema.StandardCopyStrategy;
 import org.aristonis.diwan.database.schema.grammar.SchemaQuery;
 import org.junit.jupiter.api.Test;
 
@@ -61,22 +66,26 @@ class PostgresSchemaGrammarDatabaseTest {
         Connection connection = serverVersion("15.0");
 
         assertEquals("create database \"a\" template \"t\" strategy file_copy",
-                grammar.compileCreateDatabase(connection, "a", "t", CopyStrategy.FILE_COPY));
+                grammar.compileCreateDatabase(connection, "a", "t", StandardCopyStrategy.FILE_COPY));
         assertEquals("create database \"a\" template \"t\" strategy wal_log",
-                grammar.compileCreateDatabase(connection, "a", "t", CopyStrategy.WAL_LOG));
+                grammar.compileCreateDatabase(connection, "a", "t", PostgresCopyStrategy.WAL_LOG));
     }
 
     @Test
-    void defaultStrategyIsFileCopy() {
-        assertTrue(grammar.supportsCopyStrategy(serverVersion("15.4")));
-        assertTrue(grammar.supportsCopyStrategy(serverVersion("17.0 (Debian 17.0-1)")));
-        assertFalse(grammar.supportsCopyStrategy(serverVersion("14.11")));
+    void anUnknownStrategyIsRefused() {
+        CopyStrategy unknown = () -> "SNAPSHOT";
+
+        DiwanDatabaseException e = assertThrows(DiwanDatabaseException.class,
+                () -> grammar.compileCreateDatabase(serverVersion("16.2"), "a", "t", unknown));
+        assertEquals(DiwanDatabaseErrorCode.UNSUPPORTED_BY_DRIVER, e.errorCode());
+        assertTrue(e.getMessage().contains("SNAPSHOT"), e.getMessage());
     }
 
     @Test
     void strategyBelow15IsRefused() {
-        UnsupportedOperationException e = assertThrows(UnsupportedOperationException.class,
-                () -> grammar.compileCreateDatabase(serverVersion("14.11"), "a", "t", CopyStrategy.WAL_LOG));
+        DiwanDatabaseException e = assertThrows(DiwanDatabaseException.class,
+                () -> grammar.compileCreateDatabase(serverVersion("14.11"), "a", "t", PostgresCopyStrategy.WAL_LOG));
+        assertEquals(DiwanDatabaseErrorCode.UNSUPPORTED_SERVER_VERSION, e.errorCode());
 
         assertTrue(e.getMessage().contains("14.11"), e.getMessage());
     }
@@ -106,8 +115,9 @@ class PostgresSchemaGrammarDatabaseTest {
 
     @Test
     void forceBelow13IsRefused() {
-        UnsupportedOperationException e = assertThrows(UnsupportedOperationException.class,
+        DiwanDatabaseException e = assertThrows(DiwanDatabaseException.class,
                 () -> grammar.compileDropDatabaseIfExists(serverVersion("12.18"), "a", true));
+        assertEquals(DiwanDatabaseErrorCode.UNSUPPORTED_SERVER_VERSION, e.errorCode());
 
         assertTrue(e.getMessage().contains("12.18"), e.getMessage());
     }

@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Builds one query fluently, one clause method at a time.
+// outline: newInstance, clone, copyOn, newQuery
+// --- about end ---
 package org.aristonis.diwan.database.query;
 
 import org.aristonis.diwan.database.Expression;
@@ -16,11 +20,11 @@ import org.aristonis.diwan.database.Connection;
  * two-argument {@code where(column, value)} compares with {@code =}, a nested group is a
  * {@code Consumer<Builder>}, and a map of conditions is a {@code Map}. Also:
  * <ul>
- *   <li>a {@code null} value with {@code =} or {@code <=>} becomes {@code is null}, and with
- *       {@code !=} or {@code <>} becomes {@code is not null}; with any other known operator it is
- *       rejected;</li>
- *   <li>an operator the builder and grammar do not know is taken as the value, compared with
- *       {@code =}, so an operator never reaches the SQL unchecked;</li>
+ *   <li>a {@code null} value with {@code =} becomes {@code is null}, and with
+ *       {@code !=} or {@code <>} becomes {@code is not null}; with any other supported operator it is
+ *       refused;</li>
+ *   <li>an operator the database grammar does not support is refused with
+ *       {@code INVALID_WHERE_OPERATOR}, so an operator never reaches the SQL unchecked;</li>
  *   <li>a negative limit is ignored and a negative offset becomes zero.</li>
  * </ul>
  *
@@ -37,6 +41,12 @@ import org.aristonis.diwan.database.Connection;
  * <p>A builder is mutable and not safe to share between threads. Every method that returns
  * {@code Builder} changes this builder and returns it. {@link #clone()} gives an independent copy.
  * Lists returned by the getters are unmodifiable views of a snapshot.
+ *
+ * <p>When a row change hook watches the table, a write runs in its own transaction, or a savepoint
+ * inside one: the key columns are read from the database, the write reports the keys of the rows it
+ * changed, and the hooks run on that transaction, so a failure of a hook undoes the write. Such a
+ * write is refused when the table has no usable key or the write sets a key column. A write with no
+ * hook watching sends its own statements only.
  */
 public class Builder extends PageQueries {
 
@@ -78,7 +88,15 @@ public class Builder extends PageQueries {
      */
     @Override
     public Builder clone() {
-        Builder copy = newInstance();
+        return copyStateTo(newInstance());
+    }
+
+    // A plain builder, also for a subclass: a write needs the clauses only.
+    Builder copyOn(Connection other) {
+        return copyStateTo(new Builder(other, grammar, processor));
+    }
+
+    private Builder copyStateTo(Builder copy) {
         for (BindingType type : BindingType.values()) {
             copy.bindings.get(type).addAll(bindings.get(type));
         }

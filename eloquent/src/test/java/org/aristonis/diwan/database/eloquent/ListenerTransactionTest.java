@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests that a write from a save listener commits or rolls back with the save.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -9,6 +12,8 @@ import java.sql.SQLException;
 import java.util.Map;
 import org.aristonis.diwan.database.eloquent.EventFixtures.Article;
 import org.aristonis.diwan.database.eloquent.EventFixtures.AuditLog;
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.aristonis.diwan.database.query.QueryFactory;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -87,8 +92,9 @@ class ListenerTransactionTest {
         Article fresh = Article.QUERY.on(unbound).withClock(ModelClock.fixed(EventFixtures.NOW))
                 .make(Map.of("title", "Strict"));
 
-        assertThrows(IllegalStateException.class, fresh::saveOrFail);
+        DiwanDatabaseException refused = assertThrows(DiwanDatabaseException.class, fresh::saveOrFail);
 
+        assertEquals(DiwanDatabaseErrorCode.ROOT_CONNECTION_IN_TRANSACTION, refused.errorCode());
         assertEquals(0, fx.count("articles", "\"title\" = 'Strict'"));
         assertEquals(0, fx.count("audit_logs", "1 = 1"));
     }

@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Tests that removing global scopes from a through relation never exposes trashed through
+//   parents.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

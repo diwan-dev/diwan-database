@@ -32,7 +32,7 @@ dependencies {
     testImplementation(platform("org.junit:junit-bom:6.1.3"))
     testImplementation("org.junit.jupiter:junit-jupiter")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
-    testImplementation("org.xerial:sqlite-jdbc:3.54.1.0")
+    testImplementation("org.xerial:sqlite-jdbc:${property("xerialSqliteJdbcVersion")}")
 
     // Android 9 (API 28) lacks JDK methods such as List.of and Stream.toList; the check fails
     // the build on any of them in main code.
@@ -61,7 +61,9 @@ tasks.javadoc {
         // The doc check skips the internal packages read through the source path.
         addBooleanOption("Xdoclint/package:-org.aristonis.diwan.database.internal,"
             + "-org.aristonis.diwan.database.query.internal,-org.aristonis.diwan.database.schema.internal,"
-            + "-org.aristonis.diwan.database.migrations.internal,-org.aristonis.diwan.database.eloquent.internal", true)
+            + "-org.aristonis.diwan.database.migrations.internal,-org.aristonis.diwan.database.eloquent.internal,"
+            + "-org.aristonis.diwan.database.exception.internal,"
+            + "-org.aristonis.diwan.database.eloquent.exception.internal", true)
         addBooleanOption("Werror", true)
         // The JDK's own contract tags; the documentation standard relies on all three.
         tags("apiNote:a:API Note:", "implSpec:a:Implementation Requirements:", "implNote:a:Implementation Note:")
@@ -119,6 +121,8 @@ tasks.jacocoTestCoverageVerification {
 
 tasks.check {
     dependsOn(perJdk, tasks.jacocoTestCoverageVerification, tasks.javadoc)
+    // Root tasks by path: every module's check also verifies the about headers.
+    dependsOn(":aboutHeaders", ":aboutHeadersSelfTest")
 }
 
 // Maven Central through the Central Portal. The upload stops at "validated"; a person publishes it

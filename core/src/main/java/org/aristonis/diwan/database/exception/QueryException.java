@@ -1,3 +1,8 @@
+// --- about start ---
+// desc: Reports a statement the database refused, with the connection name, SQL and bindings.
+// outline: getConnectionName, getSql, getBindings, sqlState, vendorCode, isConcurrencyFailure,
+//   dataReason
+// --- about end ---
 package org.aristonis.diwan.database.exception;
 
 import org.aristonis.diwan.database.Connection;
@@ -12,10 +17,14 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import org.aristonis.diwan.database.driver.DataReason;
 import org.aristonis.diwan.database.driver.DriverFailureMessages;
 
 /**
  * Reports a statement the database refused, with the connection name, SQL and bindings.
+ *
+ * <p>The code and the {@link #error()} are those of the driver failure, such as
+ * {@code diwan.database.UNIQUE_VIOLATION} (kind DATA) or {@code diwan.core.UNKNOWN}.
  *
  * <p>The message is {@code SQL: <sql> (Connection: <name>, SQL state <state>, vendor code <code>)},
  * where the state is {@code unknown} when the database gave none. The binding values and the
@@ -42,9 +51,9 @@ import org.aristonis.diwan.database.driver.DriverFailureMessages;
  *
  * <p>Instances are immutable after construction and safe to share between threads.
  */
-public class QueryException extends DatabaseException {
+public class QueryException extends DiwanDatabaseDriverException {
 
-    private static final long serialVersionUID = 2L;
+    private static final long serialVersionUID = 3L;
 
     /** The name of the connection the statement ran on, never {@code null}. */
     private final String connectionName;
@@ -60,6 +69,8 @@ public class QueryException extends DatabaseException {
     private final int vendorCode;
     /** Whether the driver classified the failure as a concurrency failure. */
     private final boolean concurrencyFailure;
+    /** Why the database refused a value, or {@code null} when the driver gave no reason. */
+    private final DataReason dataReason;
 
     /**
      * Creates a query failure from the driver failure that caused it.
@@ -74,7 +85,8 @@ public class QueryException extends DatabaseException {
      */
     public QueryException(
             String connectionName, String sql, List<?> bindings, DriverException cause, boolean showBindings) {
-        super(message(connectionName, sql, bindings, cause, showBindings), cause);
+        super(errorOf(cause), message(connectionName, sql, bindings, cause, showBindings), cause,
+                causeTypeOf(cause));
         this.connectionName = connectionName;
         this.sql = sql;
         this.bindings = Bindings.copyArrays(bindings);
@@ -82,14 +94,16 @@ public class QueryException extends DatabaseException {
         this.sqlState = cause.sqlState().orElse(null);
         this.vendorCode = cause.vendorCode();
         this.concurrencyFailure = cause.isConcurrencyFailure();
+        this.dataReason = cause.dataReason().orElse(null);
     }
 
-    // PostgreSQL refuses CREATE INDEX CONCURRENTLY, VACUUM and the like inside a transaction.
-    private static String hint(DriverException cause) {
-        return "25001".equals(cause.sqlState().orElse(""))
-                ? " The statement cannot run inside a transaction; in a migration, make withinTransaction()"
-                        + " return false."
-                : "";
+    private static DiwanError errorOf(DriverException cause) {
+        return Objects.requireNonNull(cause, "cause").error();
+    }
+
+    private static String causeTypeOf(DriverException cause) {
+        Object causeType = cause.context().get("causeType");
+        return causeType != null ? causeType.toString() : null;
     }
 
     private static String message(
@@ -100,7 +114,7 @@ public class QueryException extends DatabaseException {
         Objects.requireNonNull(cause, "cause");
         String base = "SQL: " + MessageText.sql(sql) + " (Connection: " + MessageText.name(connectionName)
                 + ", SQL state " + MessageText.name(cause.sqlState().orElse("unknown"))
-                + ", vendor code " + cause.vendorCode() + ")" + hint(cause)
+                + ", vendor code " + cause.vendorCode() + ")" + cause.hint().orElse("")
                 + DriverFailureMessages.suffix(cause.error());
         if (!showBindings) {
             return base;
@@ -204,5 +218,15 @@ public class QueryException extends DatabaseException {
      */
     public boolean isConcurrencyFailure() {
         return concurrencyFailure;
+    }
+
+    /**
+     * Returns why the database refused a value, as the driver failure reported it.
+     *
+     * @return the reason, or an empty optional when this is not a data exception or the driver
+     *     found no reason
+     */
+    public Optional<DataReason> dataReason() {
+        return Optional.ofNullable(dataReason);
     }
 }

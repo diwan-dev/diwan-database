@@ -1,3 +1,8 @@
+// --- about start ---
+// desc: Provides the protected belongsToMany builders that a model many-to-many relation methods
+//   call.
+// outline: belongsToMany
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import java.util.Arrays;
@@ -39,7 +44,7 @@ abstract class ModelManyRelations extends ModelRelations {
      *     entry
      * @return a new, unconstrained relation, never {@code null}
      * @throws NullPointerException if {@code related} is {@code null}
-     * @throws IllegalStateException if the related class has no {@link ModelQuery} entry; the message
+     * @throws org.aristonis.diwan.database.eloquent.exception.UnregisteredModelException with code {@code MODEL_NOT_REGISTERED} if the related class has no {@link ModelQuery} entry; the message
      *     names the class
      */
     protected <R extends Model> BelongsToMany<R> belongsToMany(Class<R> related) {
@@ -54,7 +59,7 @@ abstract class ModelManyRelations extends ModelRelations {
      * @param table the pivot table name, or {@code null} for the joining table of the two models
      * @return a new, unconstrained relation, never {@code null}
      * @throws NullPointerException if {@code related} is {@code null}
-     * @throws IllegalStateException if the related class has no {@link ModelQuery} entry
+     * @throws org.aristonis.diwan.database.eloquent.exception.UnregisteredModelException with code {@code MODEL_NOT_REGISTERED} if the related class has no {@link ModelQuery} entry
      */
     protected <R extends Model> BelongsToMany<R> belongsToMany(Class<R> related, String table) {
         return belongsToMany(related, table, null, null, null, null, null);
@@ -71,7 +76,7 @@ abstract class ModelManyRelations extends ModelRelations {
      *     parent's {@code getForeignKey()}, such as {@code user_id}
      * @return a new, unconstrained relation, never {@code null}
      * @throws NullPointerException if {@code related} is {@code null}
-     * @throws IllegalStateException if the related class has no {@link ModelQuery} entry
+     * @throws org.aristonis.diwan.database.eloquent.exception.UnregisteredModelException with code {@code MODEL_NOT_REGISTERED} if the related class has no {@link ModelQuery} entry
      */
     protected <R extends Model> BelongsToMany<R> belongsToMany(Class<R> related, String table,
             String foreignPivotKey) {
@@ -91,7 +96,7 @@ abstract class ModelManyRelations extends ModelRelations {
      *     the related model's {@code getForeignKey()}
      * @return a new, unconstrained relation, never {@code null}
      * @throws NullPointerException if {@code related} is {@code null}
-     * @throws IllegalStateException if the related class has no {@link ModelQuery} entry
+     * @throws org.aristonis.diwan.database.eloquent.exception.UnregisteredModelException with code {@code MODEL_NOT_REGISTERED} if the related class has no {@link ModelQuery} entry
      */
     protected <R extends Model> BelongsToMany<R> belongsToMany(Class<R> related, String table,
             String foreignPivotKey, String relatedPivotKey) {
@@ -115,7 +120,7 @@ abstract class ModelManyRelations extends ModelRelations {
      *     related model's {@code getKeyName()}
      * @return a new, unconstrained relation, never {@code null}
      * @throws NullPointerException if {@code related} is {@code null}
-     * @throws IllegalStateException if the related class has no {@link ModelQuery} entry
+     * @throws org.aristonis.diwan.database.eloquent.exception.UnregisteredModelException with code {@code MODEL_NOT_REGISTERED} if the related class has no {@link ModelQuery} entry
      */
     protected <R extends Model> BelongsToMany<R> belongsToMany(Class<R> related, String table,
             String foreignPivotKey, String relatedPivotKey, String parentKey, String relatedKey) {
@@ -142,7 +147,7 @@ abstract class ModelManyRelations extends ModelRelations {
      * @param relation the relation name, or {@code null} to take it from {@link #relations()}
      * @return a new, unconstrained relation, never {@code null}
      * @throws NullPointerException if {@code related} is {@code null}
-     * @throws IllegalStateException if the related class has no {@link ModelQuery} entry
+     * @throws org.aristonis.diwan.database.eloquent.exception.UnregisteredModelException with code {@code MODEL_NOT_REGISTERED} if the related class has no {@link ModelQuery} entry
      */
     protected <R extends Model> BelongsToMany<R> belongsToMany(Class<R> related, String table,
             String foreignPivotKey, String relatedPivotKey, String parentKey, String relatedKey, String relation) {
@@ -172,7 +177,7 @@ abstract class ModelManyRelations extends ModelRelations {
      *     {@link Pivot} subclass, the relation builds its pivots as that class
      * @return a new, unconstrained relation, never {@code null}
      * @throws NullPointerException if {@code related} or {@code table} is {@code null}
-     * @throws IllegalStateException if a class has no {@link ModelQuery} entry; the message names the
+     * @throws org.aristonis.diwan.database.eloquent.exception.UnregisteredModelException with code {@code MODEL_NOT_REGISTERED} if a class has no {@link ModelQuery} entry; the message names the
      *     class
      */
     protected <R extends Model> BelongsToMany<R> belongsToMany(Class<R> related, Class<? extends Model> table) {
@@ -194,7 +199,7 @@ abstract class ModelManyRelations extends ModelRelations {
      *     parent's {@code getForeignKey()}
      * @return a new, unconstrained relation, never {@code null}
      * @throws NullPointerException if {@code related} or {@code table} is {@code null}
-     * @throws IllegalStateException if a class has no {@link ModelQuery} entry; the message names the
+     * @throws org.aristonis.diwan.database.eloquent.exception.UnregisteredModelException with code {@code MODEL_NOT_REGISTERED} if a class has no {@link ModelQuery} entry; the message names the
      *     class
      */
     protected <R extends Model> BelongsToMany<R> belongsToMany(Class<R> related, Class<? extends Model> table,
@@ -219,7 +224,7 @@ abstract class ModelManyRelations extends ModelRelations {
      *     the related model's {@code getForeignKey()}
      * @return a new, unconstrained relation, never {@code null}
      * @throws NullPointerException if {@code related} or {@code table} is {@code null}
-     * @throws IllegalStateException if a class has no {@link ModelQuery} entry; the message names the
+     * @throws org.aristonis.diwan.database.eloquent.exception.UnregisteredModelException with code {@code MODEL_NOT_REGISTERED} if a class has no {@link ModelQuery} entry; the message names the
      *     class
      */
     protected <R extends Model> BelongsToMany<R> belongsToMany(Class<R> related, Class<? extends Model> table,
@@ -248,7 +253,7 @@ abstract class ModelManyRelations extends ModelRelations {
      *     related model's {@code getKeyName()}
      * @return a new, unconstrained relation, never {@code null}
      * @throws NullPointerException if {@code related} or {@code table} is {@code null}
-     * @throws IllegalStateException if a class has no {@link ModelQuery} entry; the message names the
+     * @throws org.aristonis.diwan.database.eloquent.exception.UnregisteredModelException with code {@code MODEL_NOT_REGISTERED} if a class has no {@link ModelQuery} entry; the message names the
      *     class
      */
     protected <R extends Model> BelongsToMany<R> belongsToMany(Class<R> related, Class<? extends Model> table,
@@ -281,7 +286,7 @@ abstract class ModelManyRelations extends ModelRelations {
      * @param relation the relation name, or {@code null} to take it from {@link #relations()}
      * @return a new, unconstrained relation, never {@code null}
      * @throws NullPointerException if {@code related} or {@code table} is {@code null}
-     * @throws IllegalStateException if a class has no {@link ModelQuery} entry; the message names the
+     * @throws org.aristonis.diwan.database.eloquent.exception.UnregisteredModelException with code {@code MODEL_NOT_REGISTERED} if a class has no {@link ModelQuery} entry; the message names the
      *     class
      */
     protected <R extends Model> BelongsToMany<R> belongsToMany(Class<R> related, Class<? extends Model> table,

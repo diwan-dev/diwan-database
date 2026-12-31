@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Holds the immutable relation settings of one factory: links, recycle pool, mode, seed
+//   and exclusions.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.factory;
 
 import java.util.ArrayList;
@@ -98,15 +102,6 @@ final class FactoryRelations {
      */
     Long seed() {
         return seed;
-    }
-
-    /**
-     * Returns whether every nested factory value of the model is replaced by {@code null}.
-     *
-     * @return {@code true} when no parent is created from an attribute value
-     */
-    boolean excludesAll() {
-        return excludesAll;
     }
 
     /**

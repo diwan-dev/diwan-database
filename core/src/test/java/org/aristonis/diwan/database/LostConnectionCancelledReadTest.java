@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Tests that a cancelled read after a lost connection is never retried and its
+//   session closed.
+// --- about end ---
 package org.aristonis.diwan.database;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

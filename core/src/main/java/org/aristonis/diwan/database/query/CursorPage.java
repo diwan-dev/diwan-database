@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Holds one page of cursor-paginated rows and the cursors of the pages around it.
+// outline: items, perPage, nextCursor, previousCursor
+// --- about end ---
 package org.aristonis.diwan.database.query;
 
 import java.util.Optional;

@@ -1,6 +1,10 @@
+// --- about start ---
+// desc: Tests the SQL and bindings of upsert and updateOrInsert over the shared upsert form.
+// --- about end ---
 package org.aristonis.diwan.database.query;
 
 import org.aristonis.diwan.database.Expression;
+import static org.aristonis.diwan.database.query.ErrorAsserts.assertCode;
 import static org.aristonis.diwan.database.query.RecordingConnection.row;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -11,6 +15,7 @@ import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
 import org.junit.jupiter.api.Test;
 
 /** The SQL and bindings of upsert and updateOrInsert, over a grammar that writes the shared form. */
@@ -82,9 +87,9 @@ class UpsertTest {
 
     @Test
     void noUniqueColumnsIsRefusedBeforeAnythingElse() {
-        assertThrows(IllegalArgumentException.class,
+        assertCode(DiwanDatabaseErrorCode.INVALID_UPSERT,
                 () -> factory.table("users").upsert(Collections.emptyList(), Collections.emptyList()));
-        assertThrows(IllegalArgumentException.class,
+        assertCode(DiwanDatabaseErrorCode.INVALID_UPSERT,
                 () -> factory.table("users").upsert(twoRows(), Collections.emptyList(), List.of("name")));
         assertTrue(db.calls.isEmpty());
     }
@@ -97,21 +102,21 @@ class UpsertTest {
 
     @Test
     void aRowWithoutColumnsIsRefused() {
-        assertThrows(IllegalArgumentException.class,
+        assertCode(DiwanDatabaseErrorCode.INVALID_UPSERT,
                 () -> factory.table("users").upsert(List.of(Collections.<String, Object>emptyMap()), List.of("email")));
         assertTrue(db.calls.isEmpty());
     }
 
     @Test
     void rowsWithDifferentColumnsAreRefused() {
-        assertThrows(IllegalArgumentException.class, () -> factory.table("users")
+        assertCode(DiwanDatabaseErrorCode.INVALID_INSERT_ROWS, () -> factory.table("users")
                 .upsert(Arrays.asList(row("email", "a"), row("name", "b")), List.of("email")));
         assertTrue(db.calls.isEmpty());
     }
 
     @Test
     void theBaseGrammarRefusesAnUpsertBeforeAnySql() {
-        assertThrows(UnsupportedOperationException.class,
+        assertCode(DiwanDatabaseErrorCode.UNSUPPORTED_BY_DRIVER,
                 () -> db.db().table("users").upsert(twoRows(), List.of("email")));
         assertTrue(db.calls.isEmpty());
     }

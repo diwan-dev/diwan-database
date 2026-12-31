@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Tests creating, altering, dropping and renaming tables and their column types and
+//   defaults.
+// --- about end ---
 package org.aristonis.diwan.database.sqlite;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

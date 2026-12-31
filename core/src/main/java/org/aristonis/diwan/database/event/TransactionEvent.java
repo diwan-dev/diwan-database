@@ -1,5 +1,11 @@
+// --- about start ---
+// desc: Describes one transaction level that began, is committing, committed or rolled back.
+// outline: connectionName, level, isSavepoint
+// --- about end ---
 package org.aristonis.diwan.database.event;
 
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
+import org.aristonis.diwan.database.exception.internal.ConnectionErrors;
 import org.aristonis.diwan.database.Internal;
 import java.util.Objects;
 
@@ -20,12 +26,13 @@ public final class TransactionEvent {
      * @param connectionName the connection's name, never {@code null}
      * @param level the transaction depth, at least 1
      * @param isSavepoint whether the step is on a savepoint
+     * @throws DiwanDatabaseException with code {@code INVALID_TRANSACTION_LEVEL} if {@code level} is below 1
      */
     @Internal
     public TransactionEvent(String connectionName, int level, boolean isSavepoint) {
         this.connectionName = Objects.requireNonNull(connectionName, "connectionName");
         if (level < 1) {
-            throw new IllegalArgumentException("level must be at least 1");
+            throw ConnectionErrors.invalidTransactionLevel("level must be at least 1");
         }
         this.level = level;
         this.isSavepoint = isSavepoint;

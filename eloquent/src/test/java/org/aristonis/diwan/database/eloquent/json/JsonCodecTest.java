@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests the standard JSON codec: accepted input, failures, depth limit and escapes.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.json;
 
 import org.aristonis.diwan.database.eloquent.exception.JsonException;
@@ -5,6 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -13,15 +17,17 @@ import java.math.BigInteger;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
-import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import org.aristonis.diwan.contracts.support.JsonEncoder;
 import org.junit.jupiter.api.Test;
+import org.aristonis.diwan.database.eloquent.exception.EloquentErrorCode;
 
 class JsonCodecTest {
 
     private final JsonCodec codec = JsonCodec.standard();
+    private final JsonEncoder encoder = codec.encoder();
 
     @Test
     void acceptsStrictInput() {
@@ -50,6 +56,17 @@ class JsonCodecTest {
     @Test
     void rejectsNullText() {
         assertThrows(JsonException.class, () -> codec.decode(null));
+    }
+
+    @Test
+    void decodeFailuresCarryTheDecodeCode() {
+        JsonException nullText = assertThrows(JsonException.class, () -> codec.decode(null));
+        JsonException badText = assertThrows(JsonException.class, () -> codec.decode("{\"a\" x}"));
+
+        assertSame(EloquentErrorCode.JSON_DECODE_FAILED, nullText.errorCode());
+        assertSame(EloquentErrorCode.JSON_DECODE_FAILED, badText.errorCode());
+        assertTrue(badText.context().isEmpty());
+        assertTrue(badText.getMessage().startsWith("diwan.database.JSON_DECODE_FAILED: "), badText.getMessage());
     }
 
     @Test
@@ -96,7 +113,7 @@ class JsonCodecTest {
                 "{\"id\":98765432109876543210123}");
 
         for (String text : texts) {
-            assertEquals(text, codec.encode(codec.decode(text)));
+            assertEquals(text, encoder.encode(codec.decode(text)));
         }
     }
 
@@ -111,23 +128,6 @@ class JsonCodecTest {
     }
 
     @Test
-    void writerEscapes() {
-        assertEquals("\"a/b\"", codec.encode("a/b"));
-        assertEquals("\"\\\"\\\\\"", codec.encode("\"\\"));
-        assertEquals("\"\\b\\f\\n\\r\\t\\u0000\\u001f\"", codec.encode("\b\f\n\r\t\u0000\u001f"));
-        assertEquals("\"\\u00e9\\u20ac\\ud83d\\ude00\"", codec.encode("\u00e9\u20ac\uD83D\uDE00"));
-        assertEquals("\"\\u2028\\u2029\"", codec.encode("\u2028\u2029"));
-        assertEquals("\"\u007f\"", codec.encode("\u007f"));
-        assertEquals("\"\\u0080\"", codec.encode("\u0080"));
-    }
-
-    @Test
-    void encodeUnescapedKeepsUtf8() {
-        assertEquals("\"\u00e9\u20ac\uD83D\uDE00\"", codec.encodeUnescaped("\u00e9\u20ac\uD83D\uDE00"));
-        assertEquals("\"\\u2028\\u2029\\n\\\"\"", codec.encodeUnescaped("\u2028\u2029\n\""));
-    }
-
-    @Test
     void writerValueTypes() {
         Map<String, Object> map = new LinkedHashMap<>();
         map.put("s", "x");
@@ -139,34 +139,8 @@ class JsonCodecTest {
         map.put("e", Collections.emptyMap());
 
         assertEquals("{\"s\":\"x\",\"t\":true,\"n\":null,\"i\":[1,2,3,4,10,1.50],\"d\":1.5,\"f\":0.5,\"e\":{}}",
-                codec.encode(map));
-        assertEquals("null", codec.encode(null));
-    }
-
-    @Test
-    void nonFiniteRejected() {
-        assertThrows(JsonException.class, () -> codec.encode(Double.NaN));
-        assertThrows(JsonException.class, () -> codec.encode(Double.POSITIVE_INFINITY));
-        assertThrows(JsonException.class, () -> codec.encode(Float.NEGATIVE_INFINITY));
-        assertThrows(JsonException.class, () -> codec.encode(Collections.singletonList(Double.NaN)));
-    }
-
-    @Test
-    void unsupportedTypeNamesClassOnly() {
-        Object secret = new Object() {
-            @Override
-            public String toString() {
-                return "SECRET-VALUE";
-            }
-        };
-
-        JsonException e = assertThrows(JsonException.class, () -> codec.encode(Collections.singletonMap("k", secret)));
-        assertFalse(e.getMessage().contains("SECRET-VALUE"), e.getMessage());
-        assertTrue(e.getMessage().contains(secret.getClass().getName()), e.getMessage());
-
-        Map<Object, Object> badKey = new HashMap<>();
-        badKey.put(1, "v");
-        assertThrows(JsonException.class, () -> codec.encode(badKey));
+                encoder.encode(map));
+        assertEquals("null", encoder.encode(null));
     }
 
     @Test
@@ -178,25 +152,40 @@ class JsonCodecTest {
     }
 
     @Test
-    void cyclicStructureFailsCleanly() {
-        List<Object> list = new ArrayList<>();
-        list.add(list);
-        Map<String, Object> map = new HashMap<>();
-        map.put("self", map);
-
-        assertThrows(JsonException.class, () -> codec.encode(list));
-        assertThrows(JsonException.class, () -> codec.encode(map));
-    }
-
-    @Test
     void roundTrip() {
         String text = "{\"a\":[1,-2,3.25,true,false,null,\"x\\\"y\\u00e9\"],\"b\":{\"c\":{}},\"d\":[]}";
 
         Object decoded = codec.decode(text);
 
-        assertEquals(text, codec.encode(decoded));
-        assertEquals(decoded, codec.decode(codec.encode(decoded)));
+        assertEquals(text.replace("\\u00e9", "\u00e9"), encoder.encode(decoded));
+        assertEquals(decoded, codec.decode(encoder.encode(decoded)));
         assertNull(codec.decode("null"));
+    }
+
+    @Test
+    void readsANumberLiteralAtTheLengthLimit() {
+        String integer = "1".repeat(10_000);
+        String decimal = "1." + "1".repeat(9_998);
+        String exponent = "1".repeat(9_997) + "e10";
+
+        assertEquals(new BigInteger(integer), codec.decode(integer));
+        assertEquals(new BigDecimal(decimal), codec.decode(decimal));
+        assertEquals(new BigDecimal(exponent), codec.decode(exponent));
+    }
+
+    @Test
+    void refusesANumberLiteralOverTheLengthLimit() {
+        List<String> tooLong = Arrays.asList(
+                "1".repeat(10_001), "-" + "1".repeat(10_000), "1." + "1".repeat(9_999),
+                "1".repeat(9_998) + "e10", "[1e" + "0".repeat(10_000) + "]");
+
+        for (String text : tooLong) {
+            JsonException e = assertThrows(JsonException.class, () -> codec.decode(text));
+
+            assertEquals(EloquentErrorCode.JSON_DECODE_FAILED, e.errorCode());
+            assertTrue(e.getMessage().length() < 200, "the message must not echo the number");
+            assertFalse(e.getMessage().contains("11111"), e.getMessage());
+        }
     }
 
     private static String nested(int depth) {

@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests that a lost connection never re-runs a write or a read that is not a plain SELECT.
+// --- about end ---
 package org.aristonis.diwan.database;
 
 import static org.aristonis.diwan.database.FakeDriver.failure;

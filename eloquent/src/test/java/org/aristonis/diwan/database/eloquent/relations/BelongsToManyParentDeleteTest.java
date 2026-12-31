@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Tests that deleting the parent of a belongsToMany relation leaves its pivot rows in
+//   place.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

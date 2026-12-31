@@ -1,9 +1,14 @@
+// --- about start ---
+// desc: Tests the map and JSON forms of a model: hidden, visible and appended keys.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
+import static org.aristonis.diwan.database.eloquent.ErrorAsserts.assertCode;
 import static org.aristonis.diwan.database.eloquent.FakeDb.row;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -15,13 +20,18 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import org.aristonis.diwan.contracts.support.exception.DiwanContractsJsonNotFiniteException;
+import org.aristonis.diwan.contracts.support.exception.DiwanContractsJsonUnsupportedTypeException;
 import org.aristonis.diwan.database.eloquent.casts.Attribute;
 import org.aristonis.diwan.database.eloquent.casts.BackedValue;
 import org.aristonis.diwan.database.eloquent.casts.Cast;
+import org.aristonis.diwan.database.eloquent.casts.CastSerializer;
 import org.aristonis.diwan.database.eloquent.casts.Casts;
 import org.aristonis.diwan.database.eloquent.exception.InvalidCastException;
 import org.aristonis.diwan.database.eloquent.exception.JsonException;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.junit.jupiter.api.Test;
+import org.aristonis.diwan.database.eloquent.exception.EloquentErrorCode;
 
 /** The map and JSON forms: hidden, visible and appended keys, and the serialized value forms. */
 class ModelSerializationTest {
@@ -97,6 +107,68 @@ class ModelSerializationTest {
         }
     }
 
+    /** A cast whose serializer fails the way a JSON codec does, or with another Diwan error. */
+    static final class FailingSerializer implements Cast<Object>, CastSerializer<Object> {
+        private final RuntimeException failure;
+
+        FailingSerializer(RuntimeException failure) {
+            this.failure = failure;
+        }
+
+        @Override
+        public Object get(Model model, String key, Object raw, Map<String, Object> attributes) {
+            return raw;
+        }
+
+        @Override
+        public Object set(Model model, String key, Object value, Map<String, Object> attributes) {
+            return value;
+        }
+
+        @Override
+        public Object serialize(Model model, String key, Object value, Map<String, Object> attributes) {
+            throw failure;
+        }
+    }
+
+    /** A model whose {@code payload} cast fails while serializing. */
+    static final class Failing extends Model {
+        private final RuntimeException failure;
+
+        Failing(RuntimeException failure) {
+            this.failure = failure;
+        }
+
+        @Override
+        protected Map<String, Cast<?>> casts() {
+            return Collections.<String, Cast<?>>singletonMap("payload", new FailingSerializer(failure));
+        }
+
+        @Override
+        protected boolean timestamps() {
+            return false;
+        }
+    }
+
+    /** Same as {@link Failing}; its own class, because resolved casts are cached per model class. */
+    static final class FailingOther extends Model {
+        private final RuntimeException failure;
+
+        FailingOther(RuntimeException failure) {
+            this.failure = failure;
+        }
+
+        @Override
+        protected Map<String, Cast<?>> casts() {
+            return Collections.<String, Cast<?>>singletonMap("payload", new FailingSerializer(failure));
+        }
+
+        @Override
+        protected boolean timestamps() {
+            return false;
+        }
+    }
+
     private final FakeDb fake = new FakeDb();
 
     private Invoice stored(Map<String, Object> row) {
@@ -151,7 +223,8 @@ class ModelSerializationTest {
     void appendWithoutAccessorFails() {
         Broken broken = new Broken();
 
-        IllegalStateException e = assertThrows(IllegalStateException.class, broken::toMap);
+        DiwanDatabaseException e = assertThrows(DiwanDatabaseException.class, broken::toMap);
+        assertEquals(EloquentErrorCode.APPEND_ACCESSOR_MISSING, e.errorCode());
 
         assertTrue(e.getMessage().contains("[missing]"), e.getMessage());
     }
@@ -256,12 +329,37 @@ class ModelSerializationTest {
     }
 
     @Test
+    void jsonFailureInsideASerializingCastIsWrappedLikeGetAndSet() {
+        JsonException failure =
+                new JsonException(EloquentErrorCode.JSON_DECODE_FAILED, "bad value");
+        Failing model = new Failing(failure);
+        model.setRawAttributes(row("payload", "x"));
+
+        InvalidCastException e = assertThrows(InvalidCastException.class, model::toMap);
+
+        assertEquals(EloquentErrorCode.CAST_FAILED, e.errorCode());
+        assertSame(failure, e.getCause());
+    }
+
+    @Test
+    void otherDiwanErrorInsideASerializingCastPassesThrough() {
+        DiwanDatabaseException failure = DiwanDatabaseException.of(
+                EloquentErrorCode.INVALID_CAST_DEFINITION, "bad definition", Collections.<String, Object>emptyMap());
+        FailingOther model = new FailingOther(failure);
+        model.setRawAttributes(row("payload", "x"));
+
+        DiwanDatabaseException e = assertCode(EloquentErrorCode.INVALID_CAST_DEFINITION, model::toMap);
+
+        assertSame(failure, e);
+    }
+
+    @Test
     void nanBreaksToJson() {
         Invoice invoice = new Invoice();
         invoice.setRawAttributes(row("ratio", Double.NaN));
 
         assertTrue(Double.isNaN((Double) invoice.toMap().get("ratio")));
-        assertThrows(JsonException.class, invoice::toJson);
+        assertThrows(DiwanContractsJsonNotFiniteException.class, invoice::toJson);
     }
 
     @Test
@@ -269,7 +367,7 @@ class ModelSerializationTest {
         Invoice invoice = new Invoice();
         invoice.setRawAttributes(row("blob", new byte[] {1, 2}));
 
-        assertThrows(JsonException.class, invoice::toJson);
+        assertThrows(DiwanContractsJsonUnsupportedTypeException.class, invoice::toJson);
     }
 
     @Test

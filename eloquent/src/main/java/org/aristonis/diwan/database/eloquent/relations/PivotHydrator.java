@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Moves the pivot attributes of each related row into a Pivot and links it to its parent.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
 import java.util.Map;

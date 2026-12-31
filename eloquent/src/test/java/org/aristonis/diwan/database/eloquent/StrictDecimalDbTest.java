@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests the strict decimal cast against a real in-memory SQLite database.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import static org.aristonis.diwan.database.eloquent.FakeDb.row;

@@ -1,10 +1,11 @@
+// --- about start ---
+// desc: Tests the keys global scopes are registered under: lambdas need a name and the soft-delete
+//   key is fixed.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import org.aristonis.diwan.database.eloquent.scope.Scope;
 import org.aristonis.diwan.database.eloquent.scope.SoftDeletingScope;
-import org.aristonis.diwan.database.eloquent.EloquentBuilder;
-import org.aristonis.diwan.database.eloquent.Model;
-import org.aristonis.diwan.database.eloquent.ScopeFixtures;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -16,9 +17,11 @@ import java.util.Collections;
 import java.util.function.Consumer;
 import org.aristonis.diwan.database.eloquent.ScopeFixtures.Post;
 import org.aristonis.diwan.database.eloquent.ScopeFixtures.Tag;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.aristonis.diwan.database.eloquent.exception.EloquentErrorCode;
 
 /** The keys global scopes are registered under: lambdas need a name, the soft-delete key is fixed. */
 class ScopeKeyTest {
@@ -53,8 +56,9 @@ class ScopeKeyTest {
     void lambdaWithoutNameIsRefusedAndRegistryUnchanged() {
         Scope lambda = (builder, model) -> builder.where("name", "php");
 
-        IllegalArgumentException refused = assertThrows(IllegalArgumentException.class,
+        DiwanDatabaseException refused = assertThrows(DiwanDatabaseException.class,
                 () -> Tag.QUERY.addGlobalScope(lambda));
+        assertEquals(EloquentErrorCode.INVALID_GLOBAL_SCOPE, refused.errorCode());
 
         assertTrue(refused.getMessage().contains(NAME_HINT), refused.getMessage());
         assertTrue(Tag.QUERY.getGlobalScopes().isEmpty());
@@ -69,8 +73,9 @@ class ScopeKeyTest {
             }
         };
 
-        IllegalArgumentException refused = assertThrows(IllegalArgumentException.class,
+        DiwanDatabaseException refused = assertThrows(DiwanDatabaseException.class,
                 () -> Tag.QUERY.addGlobalScope(anonymous));
+        assertEquals(EloquentErrorCode.INVALID_GLOBAL_SCOPE, refused.errorCode());
 
         assertTrue(refused.getMessage().contains(NAME_HINT), refused.getMessage());
         assertTrue(Tag.QUERY.getGlobalScopes().isEmpty());

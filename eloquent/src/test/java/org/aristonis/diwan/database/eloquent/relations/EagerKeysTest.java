@@ -1,5 +1,10 @@
+// --- about start ---
+// desc: Tests eager key normalisation, collection, inline checks and chunking, and the queries
+//   built.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
+import static org.aristonis.diwan.database.eloquent.ErrorAsserts.assertCode;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
@@ -23,12 +28,17 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.OffsetDateTime;
+import java.time.ZoneId;
 import java.time.ZoneOffset;
+import org.aristonis.diwan.database.eloquent.CompositeKey;
 import org.aristonis.diwan.database.eloquent.EloquentBuilder;
 import org.aristonis.diwan.database.eloquent.Model;
 import org.aristonis.diwan.database.eloquent.relations.RelationModels.Post;
 import org.aristonis.diwan.database.eloquent.relations.RelationModels.User;
 import org.junit.jupiter.api.Test;
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
+import org.aristonis.diwan.database.eloquent.exception.EloquentErrorCode;
 
 /** Eager key handling: normalise, collect, inline check and chunking, then the queries they give. */
 class EagerKeysTest {
@@ -190,6 +200,91 @@ class EagerKeysTest {
         assertNotEquals(EagerKeys.normalise("2024-01-01 10:00:00"), EagerKeys.normalise("2024-01-01 10:00:01"));
     }
 
+    // ---- normalise with a model time zone ----
+
+    private static final ZoneId DUBAI = ZoneId.of("Asia/Dubai");
+    private static final Instant DUBAI_NOON_ISH = Instant.parse("2026-12-09T10:30:00Z");
+
+    @Test
+    void zoneLessLocalDateTimeIsReadInTheZone() {
+        Object moment = EagerKeys.normalise(DUBAI_NOON_ISH, DUBAI);
+
+        assertEquals(moment, EagerKeys.normalise(LocalDateTime.of(2026, 12, 9, 14, 30), DUBAI));
+        assertEquals(EagerKeys.normalise(DUBAI_NOON_ISH), moment);
+        assertEquals("2026-12-09 10:30:00", moment);
+    }
+
+    @Test
+    void zoneLessTextIsReadInTheZone() {
+        Object moment = EagerKeys.normalise(DUBAI_NOON_ISH, DUBAI);
+
+        assertEquals(moment, EagerKeys.normalise("2026-12-09 14:30:00", DUBAI));
+        assertEquals(moment, EagerKeys.normalise("2026-12-09T14:30:00", DUBAI));
+    }
+
+    @Test
+    void textWithAnOffsetIgnoresTheZone() {
+        assertEquals(EagerKeys.normalise(DUBAI_NOON_ISH, DUBAI),
+                EagerKeys.normalise("2026-12-09 10:30:00+00:00", DUBAI));
+    }
+
+    @Test
+    void momentTypesIgnoreTheZone() {
+        OffsetDateTime offset = OffsetDateTime.of(2026, 12, 9, 13, 30, 0, 0, ZoneOffset.ofHours(3));
+
+        assertEquals(EagerKeys.normalise(DUBAI_NOON_ISH), EagerKeys.normalise(DUBAI_NOON_ISH, DUBAI));
+        assertEquals(EagerKeys.normalise(offset), EagerKeys.normalise(offset, DUBAI));
+        assertEquals(EagerKeys.normalise(java.sql.Timestamp.from(DUBAI_NOON_ISH)),
+                EagerKeys.normalise(java.sql.Timestamp.from(DUBAI_NOON_ISH), DUBAI));
+    }
+
+    @Test
+    void timeOnlyKeysAreNotShiftedByTheZone() {
+        assertEquals(EagerKeys.normalise("10:00"), EagerKeys.normalise("10:00", DUBAI));
+        assertEquals("10:00:00", EagerKeys.normalise("10:00", DUBAI));
+        assertEquals("10:00:00", EagerKeys.normalise(LocalTime.of(10, 0), DUBAI));
+    }
+
+    @Test
+    void integersAreNotChangedByTheZone() {
+        assertEquals(42L, EagerKeys.normalise("42", DUBAI));
+        assertEquals(1L, EagerKeys.normalise(1, DUBAI));
+        assertNull(EagerKeys.normalise(null, DUBAI));
+    }
+
+    @Test
+    void oneArgumentFormStillReadsZoneLessTextAsUtc() {
+        assertEquals(EagerKeys.normalise(Instant.parse("2026-12-09T14:30:00Z")),
+                EagerKeys.normalise("2026-12-09 14:30:00"));
+        assertEquals(EagerKeys.normalise(Instant.parse("2026-12-09T14:30:00Z")),
+                EagerKeys.normalise(LocalDateTime.of(2026, 12, 9, 14, 30)));
+    }
+
+    @Test
+    void partsOfACompositeKeyUseTheZone() {
+        List<Object> local = EagerKeys.normaliseParts(List.of(1, LocalDateTime.of(2026, 12, 9, 14, 30)), DUBAI);
+        List<Object> moment = EagerKeys.normaliseParts(List.of(1L, DUBAI_NOON_ISH), DUBAI);
+
+        assertEquals(moment, local);
+        assertEquals(Arrays.<Object>asList(1L, "2026-12-09 10:30:00"), local);
+    }
+
+    @Test
+    void partsWithANullPartGiveNullInTheZoneForm() {
+        assertNull(EagerKeys.normaliseParts(Arrays.asList(1, null), DUBAI));
+        assertNull(EagerKeys.normaliseParts(null, DUBAI));
+    }
+
+    @Test
+    void compositeKeyTupleUsesTheZone() {
+        List<Object> local = EagerKeys.normaliseTuple(
+                CompositeKey.of(1, LocalDateTime.of(2026, 12, 9, 14, 30)), DUBAI);
+        List<Object> moment = EagerKeys.normaliseTuple(CompositeKey.of(1L, DUBAI_NOON_ISH), DUBAI);
+
+        assertEquals(moment, local);
+        assertNull(EagerKeys.normaliseTuple(null, DUBAI));
+    }
+
     // ---- collect ----
 
     @Test
@@ -284,16 +379,17 @@ class EagerKeysTest {
 
     @Test
     void nonIntegralKeyRejected() {
-        IllegalArgumentException e = assertThrows(IllegalArgumentException.class,
+        DiwanDatabaseException e = assertThrows(DiwanDatabaseException.class,
                 () -> EagerKeys.exactLong(1.5d, String.class, "comments"));
 
-        assertEquals("Key of [java.lang.String] for relation [comments] is not an integer: java.lang.Double",
-                e.getMessage());
+        assertEquals(EloquentErrorCode.INVALID_RELATION_KEY_TYPE, e.errorCode());
+        assertEquals("diwan.database.INVALID_RELATION_KEY_TYPE: Key of [java.lang.String] for relation [comments]"
+                + " is not an integer: java.lang.Double", e.getMessage());
     }
 
     @Test
     void messageHasTypeNotValue() {
-        IllegalArgumentException e = assertThrows(IllegalArgumentException.class,
+        DiwanDatabaseException e = assertCode(EloquentErrorCode.INVALID_RELATION_KEY_TYPE,
                 () -> EagerKeys.exactLong("secret-key-text", String.class, "comments"));
 
         assertTrue(e.getMessage().endsWith("java.lang.String"));
@@ -302,7 +398,7 @@ class EagerKeysTest {
 
     @Test
     void nullKeyIsRejectedForInlining() {
-        IllegalArgumentException e = assertThrows(IllegalArgumentException.class,
+        DiwanDatabaseException e = assertCode(EloquentErrorCode.INVALID_RELATION_KEY_TYPE,
                 () -> EagerKeys.exactLong(null, String.class, "comments"));
 
         assertTrue(e.getMessage().endsWith("is not an integer: null"));
@@ -340,7 +436,7 @@ class EagerKeysTest {
 
     @Test
     void chunkSizeBelowOneIsRefused() {
-        assertThrows(IllegalArgumentException.class, () -> EagerKeys.chunks(keys(1), 0));
+        assertCode(DiwanDatabaseErrorCode.INVALID_CHUNK_SIZE, () -> EagerKeys.chunks(keys(1), 0));
     }
 
     @Test

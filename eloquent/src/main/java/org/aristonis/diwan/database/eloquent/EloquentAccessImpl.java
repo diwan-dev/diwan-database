@@ -1,3 +1,8 @@
+// --- about start ---
+// desc: Gives the relation package access to the model package members that are not public.
+// outline: newCollection, copy, touches, autoload, compositeKeyOf, markExisting, newQueryOn,
+//   relationMap, runLent, liveLoan, lend, newRelated, rememberState, saveThrough, writeThrough
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import java.util.List;
@@ -5,12 +10,15 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
+import java.util.function.Supplier;
 import org.aristonis.diwan.database.eloquent.casts.Cast;
+import org.aristonis.diwan.database.eloquent.exception.UnregisteredModelException;
 import org.aristonis.diwan.database.eloquent.internal.AliasCounter;
 import org.aristonis.diwan.database.eloquent.internal.EloquentAccess;
+import org.aristonis.diwan.database.eloquent.internal.FactoryLoan;
 import org.aristonis.diwan.database.eloquent.relations.RelationMap;
-import org.aristonis.diwan.database.query.QueryFactory;
 
 /**
  * Gives the relation package the model package's package-private members, without reflection.
@@ -38,6 +46,12 @@ final class EloquentAccessImpl implements EloquentAccess {
     }
 
     @Override
+    public <T extends Model> EloquentBuilder<T> limiting(EloquentBuilder<T> builder,
+            Consumer<EloquentBuilder<T>> conditions) {
+        return builder.limiting(conditions);
+    }
+
+    @Override
     public <T extends Model> EloquentBuilder<T> withoutEagerLoads(EloquentBuilder<T> builder) {
         EloquentBuilder<T> copied = Objects.requireNonNull(builder, "builder").copy();
         copied.clearEagerLoads();
@@ -58,11 +72,6 @@ final class EloquentAccessImpl implements EloquentAccess {
     @Override
     public void useTableAlias(Model model, String alias) {
         Objects.requireNonNull(model, "model").useTableAlias(Objects.requireNonNull(alias, "alias"));
-    }
-
-    @Override
-    public boolean isLazyLoadingPrevented(Model model) {
-        return Objects.requireNonNull(model, "model").isLazyLoadingPrevented();
     }
 
     @Override
@@ -91,9 +100,13 @@ final class EloquentAccessImpl implements EloquentAccess {
         @SuppressWarnings("unchecked")
         ModelQuery<T> entry = (ModelQuery<T>) entryOf(model);
         if (model.isBound()) {
-            entry = entry.on(model.getQueryFactory());
+            entry = entry.following(model);
         }
-        return new EloquentBuilder<>(entry, entry.newModel());
+        T template = entry.newModel();
+        if (!model.isBound()) {
+            KeptConnection.passOn(model, template);
+        }
+        return new EloquentBuilder<>(entry, template);
     }
 
     @Override
@@ -112,8 +125,70 @@ final class EloquentAccessImpl implements EloquentAccess {
     }
 
     @Override
-    public QueryFactory swapFactory(Model model, QueryFactory next) {
-        return Objects.requireNonNull(model, "model").swapFactory(next);
+    public <R> R runLent(Model model, FactoryLoan loan, Supplier<R> work) {
+        Objects.requireNonNull(work, "work");
+        return Objects.requireNonNull(model, "model").kept.runLent(loan, work);
+    }
+
+    @Override
+    public FactoryLoan liveLoan(Model model) {
+        return Objects.requireNonNull(model, "model").kept.liveLoan();
+    }
+
+    @Override
+    public void lend(Model model, FactoryLoan loan) {
+        Objects.requireNonNull(model, "model").kept.borrow(Objects.requireNonNull(loan, "loan"));
+    }
+
+    @Override
+    public <M extends Model> M newRelated(M template, Model parent) {
+        M instance = Objects.requireNonNull(template, "template").newInstance();
+        Model related = instance;
+        // The template's name is the default of when the relation was built.
+        related.kept.dropName();
+        KeptConnection.passOn(Objects.requireNonNull(parent, "parent"), related);
+        return instance;
+    }
+
+    @Override
+    public void forgetName(Model model) {
+        if (!Objects.requireNonNull(model, "model").exists()) {
+            model.kept.dropName();
+        }
+    }
+
+    @Override
+    public Runnable rememberState(Model model) {
+        return RememberedState.of(Objects.requireNonNull(model, "model"));
+    }
+
+    @Override
+    public boolean saveThrough(Model parent, Model child, BooleanSupplier save) {
+        return writeThrough(parent, child, () -> {
+            Runnable putBack = child.kept.remember();
+            KeptConnection.adopt(parent, child);
+            try {
+                return save.getAsBoolean();
+            } finally {
+                // Only an inserted model stays on a connection.
+                if (!child.exists()) {
+                    putBack.run();
+                }
+            }
+        });
+    }
+
+    @Override
+    public <T> T writeThrough(Model parent, Model child, Supplier<T> work) {
+        Objects.requireNonNull(parent, "parent");
+        Objects.requireNonNull(work, "work");
+        // The level is that of the connection the child takes from the parent, while the state is
+        // read before it takes it.
+        Runnable putBack = Objects.requireNonNull(child, "child").kept.remember();
+        KeptConnection.adopt(parent, child);
+        int level = ModelUndo.levelOf(child);
+        putBack.run();
+        return child.asWrite(level, work);
     }
 
     @Override
@@ -141,10 +216,17 @@ final class EloquentAccessImpl implements EloquentAccess {
     public <M extends Model> M newRegistered(Class<M> type, Model connectionOf) {
         ModelQuery<?> entry = ModelQuery.registeredOrLoad(Objects.requireNonNull(type, "type"));
         Model model = entry.newModel();
-        // A model with no connection of its own runs on the parent's.
-        // A registered entry is never bound, so its connection name decides.
-        if (!model.isBound() && model.getConnectionName() == null && connectionOf != null && connectionOf.isBound()) {
-            model = entry.on(connectionOf.getQueryFactory()).newModel();
+        // A model with no connection of its own runs on the parent's; one that names a
+        // connection is looked up in the parent's resolver. A registered entry is never bound,
+        // so its connection name decides.
+        if (!model.isBound() && connectionOf != null && connectionOf.isBound()) {
+            if (model.getConnectionName() == null) {
+                model = entry.following(connectionOf).newModel();
+            } else if (connectionOf.kept.resolver != null) {
+                model = entry.using(connectionOf.kept.resolver).newModel();
+            }
+        } else if (connectionOf != null && !connectionOf.isBound()) {
+            KeptConnection.passOn(connectionOf, model);
         }
         return type.cast(model);
     }
@@ -170,9 +252,23 @@ final class EloquentAccessImpl implements EloquentAccess {
         Class<?> type = Objects.requireNonNull(model, "model").getClass();
         ModelQuery<?> entry = ModelQuery.registered(type);
         if (entry == null) {
-            throw new IllegalStateException("Model [" + type.getName()
-                    + "] has no ModelQuery.of(...) entry to create instances with");
+            throw new UnregisteredModelException(type);
         }
         return entry;
+    }
+
+    @Override
+    public boolean isAutoloading(List<? extends Model> models) {
+        for (Model model : Objects.requireNonNull(models, "models")) {
+            if (model.isAutoloading()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    @Override
+    public void autoload(List<? extends Model> models) {
+        AutoloadGroup.bind(Objects.requireNonNull(models, "models"));
     }
 }

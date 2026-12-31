@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Test helper that builds query factories over a stub connection with a name and prefix.
+// --- about end ---
 package org.aristonis.diwan.database.query;
 
 import java.lang.reflect.Proxy;
@@ -41,6 +44,16 @@ final class TestQueries {
     static final class TestGrammar extends QueryGrammar {
         TestGrammar(String tablePrefix) {
             super(tablePrefix);
+        }
+
+        @Override
+        public int eagerKeyChunkSize() {
+            return 900;
+        }
+
+        @Override
+        public int inlineKeyChunkSize() {
+            return 20_000;
         }
     }
 }

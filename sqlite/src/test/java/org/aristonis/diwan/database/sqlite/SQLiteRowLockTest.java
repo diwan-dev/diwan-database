@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests that row lock queries run without a transaction and that lock waits are refused.
+// --- about end ---
 package org.aristonis.diwan.database.sqlite;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -16,6 +19,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.sqlite.SQLiteDataSource;
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 
 /** Row locks on SQLite, which has none: the strengths write nothing, the waits that change rows are refused. */
 class SQLiteRowLockTest {
@@ -67,8 +72,10 @@ class SQLiteRowLockTest {
     @Test
     void lockWaitsAreStillRefused() {
         for (LockWait wait : List.of(LockWait.NOWAIT, LockWait.SKIP_LOCKED)) {
-            assertThrows(UnsupportedOperationException.class,
+            DiwanDatabaseException error = assertThrows(DiwanDatabaseException.class,
                     () -> db.table("items").lock(LockStrength.UPDATE, wait).get());
+
+            assertEquals(DiwanDatabaseErrorCode.UNSUPPORTED_BY_DRIVER, error.errorCode());
         }
     }
 }

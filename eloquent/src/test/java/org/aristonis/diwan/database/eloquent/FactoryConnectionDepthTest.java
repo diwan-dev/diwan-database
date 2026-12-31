@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests which connection nested factory writes use, and the depth limit for cycles.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import static org.aristonis.diwan.database.eloquent.FakeDb.row;
@@ -13,8 +16,10 @@ import org.aristonis.diwan.database.eloquent.relations.BelongsTo;
 import org.aristonis.diwan.database.eloquent.relations.BelongsToMany;
 import org.aristonis.diwan.database.eloquent.relations.HasMany;
 import org.aristonis.diwan.database.eloquent.relations.RelationMap;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.aristonis.diwan.database.eloquent.exception.EloquentErrorCode;
 
 /**
  * Nested factories write to the connection of the outer factory unless they have their own, and a
@@ -241,8 +246,9 @@ class FactoryConnectionDepthTest {
 
     @Test
     void twoFactoriesWhoseValuesCreateEachOtherThrowAtTheDepthLimit() {
-        IllegalStateException thrown = assertThrows(IllegalStateException.class,
+        DiwanDatabaseException thrown = assertThrows(DiwanDatabaseException.class,
                 () -> pingsThroughValues(outer).create());
+        assertEquals(EloquentErrorCode.FACTORY_RECURSION_LIMIT, thrown.errorCode());
 
         String message = thrown.getMessage();
         assertTrue(message.contains(Ping.class.getName()) || message.contains(Pong.class.getName()), message);
@@ -253,8 +259,9 @@ class FactoryConnectionDepthTest {
 
     @Test
     void aCycleThroughHasWritesOneRowPerSavedLevelBeforeTheException() {
-        IllegalStateException thrown = assertThrows(IllegalStateException.class,
+        DiwanDatabaseException thrown = assertThrows(DiwanDatabaseException.class,
                 () -> pingsThroughHas(outer).create());
+        assertEquals(EloquentErrorCode.FACTORY_RECURSION_LIMIT, thrown.errorCode());
 
         String message = thrown.getMessage();
         assertTrue(message.contains(Ping.class.getName()) || message.contains(Pong.class.getName()), message);
@@ -265,7 +272,8 @@ class FactoryConnectionDepthTest {
 
     @Test
     void rowsAlreadyWrittenStay() {
-        assertThrows(IllegalStateException.class, () -> pingsThroughHas(outer).create());
+        assertEquals(EloquentErrorCode.FACTORY_RECURSION_LIMIT,
+                assertThrows(DiwanDatabaseException.class, () -> pingsThroughHas(outer).create()).errorCode());
 
         assertEquals(PINGS_BEFORE_THE_LIMIT, inserts(outer));
         assertTrue(outer.sql().stream().noneMatch(sql -> sql.startsWith("delete") || sql.contains("rollback")),

@@ -1,43 +1,46 @@
+// --- about start ---
+// desc: Implements the json, array and json:unicode casts, which store values as JSON text.
+// outline: get, set, serialize, compare
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.casts;
 
-import org.aristonis.diwan.database.eloquent.exception.InvalidCastException;
 import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import org.aristonis.diwan.contracts.support.JsonEncoder;
 import org.aristonis.diwan.database.eloquent.Model;
-import org.aristonis.diwan.database.eloquent.json.JsonCodec;
+import org.aristonis.diwan.database.eloquent.exception.InvalidCastException;
 import org.aristonis.diwan.database.eloquent.exception.JsonException;
+import org.aristonis.diwan.database.eloquent.exception.internal.CastErrors;
+import org.aristonis.diwan.database.eloquent.json.JsonCodec;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
+import org.aristonis.diwan.database.eloquent.exception.EloquentErrorCode;
 
 /**
- * The {@code json}, {@code array} and {@code json:unicode} casts.
+ * The {@code json}, {@code array} and {@code json:unicode} casts; {@code json:unicode} writes the
+ * same text as {@code json}.
  *
  * <p>Reads decode stored text (or UTF-8 bytes) through the model's codec; an empty string reads
  * as null and broken JSON throws {@link InvalidCastException}. Writes encode the value, so
- * a {@code String} is stored as a JSON string, not as raw JSON text. Dirty checks compare
+ * a {@code String} is stored as a JSON string, not as raw JSON text. A {@code Jsonable} is stored
+ * as the text it returns, unchecked. Dirty checks compare
  * structurally: key order is ignored and numbers compare by value, so {@code 1} equals
  * {@code 1.0}. Stateless and safe to share.
  */
 final class JsonCasts implements Cast<Object>, CastComparator, CastSerializer<Object> {
 
-    /** Deepest nesting the structural compare follows, matching the codec's own limit. */
-    static final int MAX_DEPTH = 512;
-
     private final String castName;
-
-    private final boolean isUnicode;
 
     /**
      * Creates a JSON cast.
      *
      * @param castName the cast name used in error messages, such as {@code json}
-     * @param isUnicode whether writes keep non-ASCII characters unescaped ({@code json:unicode})
      */
-    JsonCasts(String castName, boolean isUnicode) {
+    JsonCasts(String castName) {
         this.castName = Objects.requireNonNull(castName, "castName");
-        this.isUnicode = isUnicode;
     }
 
     /**
@@ -56,8 +59,12 @@ final class JsonCasts implements Cast<Object>, CastComparator, CastSerializer<Ob
         String text;
         try {
             text = textOf(raw);
-        } catch (IllegalArgumentException e) {
-            throw new InvalidCastException(modelClass(model), key, castName, e);
+        } catch (DiwanDatabaseException e) {
+            if (e.errorCode() != EloquentErrorCode.VALUE_NOT_CONVERTIBLE) {
+                throw e;
+            }
+            throw new InvalidCastException(EloquentErrorCode.CAST_DATA_UNREADABLE, modelClass(model), key,
+                    castName, e);
         }
         if (text == null || text.isEmpty()) {
             return null;
@@ -65,7 +72,8 @@ final class JsonCasts implements Cast<Object>, CastComparator, CastSerializer<Ob
         try {
             return codecOf(model).decode(text);
         } catch (JsonException e) {
-            throw new InvalidCastException(modelClass(model), key, castName, e);
+            throw new InvalidCastException(EloquentErrorCode.CAST_DATA_UNREADABLE, modelClass(model), key,
+                    castName, e);
         }
     }
 
@@ -74,8 +82,7 @@ final class JsonCasts implements Cast<Object>, CastComparator, CastSerializer<Ob
         if (value == null) {
             return null;
         }
-        JsonCodec codec = codecOf(model);
-        return isUnicode ? codec.encodeUnescaped(value) : codec.encode(value);
+        return codecOf(model).encoder().encode(value);
     }
 
     @Override
@@ -99,14 +106,19 @@ final class JsonCasts implements Cast<Object>, CastComparator, CastSerializer<Ob
             }
             JsonCodec codec = codecOf(model);
             return structurallyEqual(codec.decode(original), codec.decode(current), 0);
-        } catch (IllegalArgumentException | JsonException e) {
+        } catch (JsonException e) {
             return false;
+        } catch (DiwanDatabaseException e) {
+            if (e.errorCode() == EloquentErrorCode.VALUE_NOT_CONVERTIBLE) {
+                return false;
+            }
+            throw e;
         }
     }
 
     /**
      * Compares two decoded JSON values: maps by key set and values, lists by position, numbers by
-     * numeric value. Nesting past {@link #MAX_DEPTH} counts as different.
+     * numeric value. Nesting past {@link JsonEncoder#DEFAULT_MAX_DEPTH} counts as different.
      *
      * @param left one decoded value
      * @param right the other decoded value
@@ -114,7 +126,7 @@ final class JsonCasts implements Cast<Object>, CastComparator, CastSerializer<Ob
      * @return true when the values are structurally equal
      */
     static boolean structurallyEqual(Object left, Object right, int depth) {
-        if (depth > MAX_DEPTH) {
+        if (depth > JsonEncoder.DEFAULT_MAX_DEPTH) {
             return false;
         }
         if (left instanceof Map && right instanceof Map) {
@@ -193,7 +205,7 @@ final class JsonCasts implements Cast<Object>, CastComparator, CastSerializer<Ob
         if (raw instanceof byte[]) {
             return new String((byte[]) raw, StandardCharsets.UTF_8);
         }
-        throw new IllegalArgumentException("column holds unsupported type " + raw.getClass().getSimpleName());
+        throw CastErrors.valueNotConvertible("column holds unsupported type " + raw.getClass().getSimpleName());
     }
 
     static Class<?> modelClass(Model model) {

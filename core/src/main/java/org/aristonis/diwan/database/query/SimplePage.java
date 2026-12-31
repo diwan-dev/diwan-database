@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Holds one page of rows and whether more follow, without a total count.
+// outline: items, perPage, currentPage, hasMorePages
+// --- about end ---
 package org.aristonis.diwan.database.query;
 
 import org.aristonis.diwan.database.Rows;

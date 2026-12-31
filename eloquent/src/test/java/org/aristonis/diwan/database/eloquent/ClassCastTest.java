@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests class casts and the per-instance object cache of the cast layer.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import static org.aristonis.diwan.database.eloquent.FakeDb.row;
@@ -14,13 +17,14 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import org.aristonis.diwan.database.eloquent.casts.Cast;
 import org.aristonis.diwan.database.eloquent.casts.CastColumns;
 import org.aristonis.diwan.database.eloquent.casts.CastComparator;
 import org.aristonis.diwan.database.eloquent.casts.Casts;
 import org.aristonis.diwan.database.eloquent.exception.InvalidCastException;
-import org.aristonis.diwan.database.eloquent.exception.JsonException;
 import org.aristonis.diwan.database.eloquent.json.JsonCodec;
+import org.aristonis.diwan.contracts.support.exception.DiwanContractsJsonUnsupportedTypeException;
 import org.junit.jupiter.api.Test;
 
 /** Class casts and the per-instance object cache of the cast layer. */
@@ -66,7 +70,7 @@ class ClassCastTest {
 
         @Override
         public Object set(Model model, String key, Object value, Map<String, Object> attributes) {
-            return JsonCodec.standard().encode(value);
+            return JsonCodec.standard().encoder().encode(value);
         }
     }
 
@@ -133,6 +137,47 @@ class ClassCastTest {
             casts.put("password", Casts.of("hashed"));
             casts.put("ref", Casts.of("binary:ulid"));
             return casts;
+        }
+    }
+
+    /** A mutable value object with value equality. */
+    static final class City {
+        String name;
+
+        City(String name) {
+            this.name = name;
+        }
+
+        @Override
+        public boolean equals(Object other) {
+            return other instanceof City && Objects.equals(name, ((City) other).name);
+        }
+
+        @Override
+        public int hashCode() {
+            return Objects.hashCode(name);
+        }
+    }
+
+    /** Stores a {@link City} as JSON text; no comparator. */
+    static final class CityCast implements Cast<City> {
+        @Override
+        public City get(Model model, String key, Object raw, Map<String, Object> attributes) {
+            Map<?, ?> decoded = (Map<?, ?>) JsonCodec.standard().decode(raw.toString());
+            return new City((String) decoded.get("name"));
+        }
+
+        @Override
+        public Object set(Model model, String key, City value, Map<String, Object> attributes) {
+            return JsonCodec.standard().encoder().encode(Map.of("name", value.name));
+        }
+    }
+
+    /** A model with a value object cast. */
+    static final class Address extends Model {
+        @Override
+        protected Map<String, Cast<?>> casts() {
+            return Map.of("city", new CityCast());
         }
     }
 
@@ -276,7 +321,7 @@ class ClassCastTest {
     }
 
     @Test
-    void unencodableElementIsWrappedWithJsonExceptionCause() {
+    void unencodableElementIsWrappedWithContractsCause() {
         Wallet wallet = stored("tags", "[1]");
         List<Object> bad = new ArrayList<>();
         bad.add(new Object());
@@ -285,7 +330,7 @@ class ClassCastTest {
                 () -> wallet.setAttribute("tags", bad));
 
         assertEquals("collection", e.getCastName());
-        assertTrue(e.getCause() instanceof JsonException);
+        assertTrue(e.getCause() instanceof DiwanContractsJsonUnsupportedTypeException);
     }
 
     @Test
@@ -345,7 +390,7 @@ class ClassCastTest {
         Map<String, Object> restored = metaOf(wallet);
         assertEquals(Map.of("a", 1L), restored);
         assertNotSame(other, restored);
-        // Review fix 3: the caller may still hold the snapshot's object, so it stays tracked.
+        // The caller may still hold the snapshot's object, so it stays tracked.
         assertSame(first, restored);
     }
 
@@ -443,6 +488,16 @@ class ClassCastTest {
         assertTrue(wallet.hasCast("ref", "BINARY:ulid"));
         assertFalse(wallet.hasCast("ref", "string"));
         assertFalse(wallet.hasCast("missing"));
+    }
+
+    @Test
+    void readingAnEscapedRowThroughAUserCastStaysClean() {
+        Address address = new Address();
+        address.setRawAttributes(row("city", "{\"name\":\"caf\\u00e9\"}"), true);
+
+        assertEquals(new City("café"), address.getAttribute("city"));
+
+        assertFalse(address.isDirty());
     }
 
     @Test

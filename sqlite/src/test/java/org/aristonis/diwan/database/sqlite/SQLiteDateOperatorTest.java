@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests that date where-clauses with an unknown operator are refused before any SQL runs.
+// --- about end ---
 package org.aristonis.diwan.database.sqlite;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -10,10 +13,13 @@ import org.aristonis.diwan.database.Connection;
 import org.aristonis.diwan.database.query.QueryFactory;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.function.Executable;
 import org.junit.jupiter.api.io.TempDir;
 import org.sqlite.SQLiteDataSource;
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 
-/** An unknown operator on a date-based where matches nothing and cannot widen the query. */
+/** An unknown operator on a date-based where is refused before any SQL runs, so it cannot widen the query. */
 class SQLiteDateOperatorTest {
 
     private static final String INJECTION = "? OR 1=1";
@@ -38,26 +44,34 @@ class SQLiteDateOperatorTest {
     }
 
     @Test
-    void whereDateWithAnUnknownOperatorMatchesNoRow() {
-        assertEquals(0L, db.table("posts").whereDate("created_at", INJECTION, "2018-01-02").count());
+    void whereDateWithAnUnknownOperatorIsRefusedBeforeAnyRowIsRead() {
+        assertRefused(() -> db.table("posts").whereDate("created_at", INJECTION, "2018-01-02").count());
     }
 
     @Test
-    void orWhereDateWithAnUnknownOperatorLeavesOnlyTheFirstCondition() {
-        assertEquals(1L, db.table("posts").where("id", 1).orWhereDate("created_at", INJECTION, "2018-01-02").count());
+    void orWhereDateWithAnUnknownOperatorIsRefusedBeforeAnyRowIsRead() {
+        assertRefused(() -> db.table("posts").where("id", 1).orWhereDate("created_at", INJECTION, "2018-01-02")
+                .count());
     }
 
     @Test
-    void whereTimeAndWhereYearWithAnUnknownOperatorMatchNoRow() {
-        assertEquals(0L, db.table("posts").whereTime("created_at", INJECTION, "10:00:00").count());
-        assertEquals(0L, db.table("posts").whereYear("created_at", INJECTION, 2018).count());
-        assertEquals(1L, db.table("posts").where("id", 2).orWhereTime("created_at", INJECTION, "10:00:00").count());
-        assertEquals(1L, db.table("posts").where("id", 2).orWhereYear("created_at", INJECTION, 2018).count());
+    void whereTimeAndWhereYearWithAnUnknownOperatorAreRefused() {
+        assertRefused(() -> db.table("posts").whereTime("created_at", INJECTION, "10:00:00").count());
+        assertRefused(() -> db.table("posts").whereYear("created_at", INJECTION, 2018).count());
+        assertRefused(() -> db.table("posts").where("id", 2).orWhereTime("created_at", INJECTION, "10:00:00")
+                .count());
+        assertRefused(() -> db.table("posts").where("id", 2).orWhereYear("created_at", INJECTION, 2018).count());
     }
 
     @Test
     void whereDayAndWhereMonthWithAnUnknownOperatorAreRefused() {
-        assertThrows(IllegalArgumentException.class, () -> db.table("posts").whereDay("created_at", INJECTION, 2));
-        assertThrows(IllegalArgumentException.class, () -> db.table("posts").whereMonth("created_at", INJECTION, 1));
+        assertRefused(() -> db.table("posts").whereDay("created_at", INJECTION, 2));
+        assertRefused(() -> db.table("posts").whereMonth("created_at", INJECTION, 1));
+    }
+
+    private static void assertRefused(Executable action) {
+        DiwanDatabaseException refused = assertThrows(DiwanDatabaseException.class, action);
+
+        assertEquals(DiwanDatabaseErrorCode.INVALID_WHERE_OPERATOR, refused.errorCode());
     }
 }

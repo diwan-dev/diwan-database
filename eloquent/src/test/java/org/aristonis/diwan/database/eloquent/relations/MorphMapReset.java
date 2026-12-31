@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Test helper that restores the global morph map after each test.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
 import org.junit.jupiter.api.extension.AfterEachCallback;

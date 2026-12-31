@@ -13,9 +13,10 @@ Skills:
 | Skill | Use it when |
 |---|---|
 | `diwan-usage` | Setting up a connection, running SQL, using transactions. |
+| `diwan-change-events` | Reacting to data changes: refreshing a screen, keeping a change log or outbox. |
 | `diwan-query-builder` | Reading or writing rows with `table(...)`. |
 | `diwan-migrations` | Writing or running a migration, changing the schema. |
-| `diwan-models-relations` | Defining models, relations or eager loading. |
+| `diwan-models-relations` | Defining models, relations, eager loading, comparing models or writing models to JSON. |
 | `diwan-android` | Running Diwan on Android. |
 | `diwan-report-issue` | Filing a bug against Diwan. |
 

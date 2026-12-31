@@ -1,11 +1,13 @@
+// --- about start ---
+// desc: Tests base grammar SQL for select, wheres, names, nesting and raw fragments.
+// --- about end ---
 package org.aristonis.diwan.database.query;
 
 import org.aristonis.diwan.database.Expression;
+import static org.aristonis.diwan.database.query.ErrorAsserts.assertCode;
 import static org.aristonis.diwan.database.query.TestQueries.db;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
@@ -13,6 +15,7 @@ import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
 import org.junit.jupiter.api.Test;
 
 class QueryGrammarTest {
@@ -110,7 +113,7 @@ class QueryGrammarTest {
     void caseSensitiveLikeIsUnsupportedByTheBaseGrammar() {
         Builder query = db().table("t").whereLike("a", "x", true);
 
-        assertThrows(UnsupportedOperationException.class, query::toSql);
+        assertCode(DiwanDatabaseErrorCode.UNSUPPORTED_BY_DRIVER, query::toSql);
     }
 
     @Test
@@ -197,11 +200,11 @@ class QueryGrammarTest {
     void insertRowsWithDifferentKeysAreRejected() {
         Builder query = db().table("t");
 
-        assertThrows(IllegalArgumentException.class,
+        assertCode(DiwanDatabaseErrorCode.INVALID_INSERT_ROWS,
                 () -> grammar.compileInsert(query, List.of(row("a", 1), row("b", 2))));
-        assertThrows(IllegalArgumentException.class,
+        assertCode(DiwanDatabaseErrorCode.INVALID_INSERT_ROWS,
                 () -> grammar.compileInsert(query, List.of(row("a", 1), row("a", 1, "b", 2))));
-        assertThrows(IllegalArgumentException.class, () -> grammar.compileInsert(query, List.of(row(), row())));
+        assertCode(DiwanDatabaseErrorCode.INVALID_INSERT_ROWS, () -> grammar.compileInsert(query, List.of(row(), row())));
     }
 
     @Test
@@ -213,14 +216,14 @@ class QueryGrammarTest {
         assertEquals("delete from \"t\" where \"id\" = ?", grammar.compileDelete(query));
         assertEquals("delete from \"t\"", grammar.compileDelete(db().table("t")));
         assertEquals(Map.of("truncate table \"t\"", List.of()), grammar.compileTruncate(query));
-        assertThrows(IllegalArgumentException.class, () -> grammar.compileUpdate(query, row()));
+        assertCode(DiwanDatabaseErrorCode.EMPTY_UPDATE, () -> grammar.compileUpdate(query, row()));
     }
 
     @Test
     void truncateManyWritesOneStatementPerTableAndRefusesCascade() {
         assertEquals(List.of("truncate table \"a\"", "truncate table \"b\""),
                 new ArrayList<>(grammar.compileTruncateMany(List.of("a", "b"), false).keySet()));
-        assertThrows(UnsupportedOperationException.class, () -> grammar.compileTruncateMany(List.of("a"), true));
+        assertCode(DiwanDatabaseErrorCode.UNSUPPORTED_BY_DRIVER, () -> grammar.compileTruncateMany(List.of("a"), true));
     }
 
     @Test
@@ -284,9 +287,9 @@ class QueryGrammarTest {
 
     @Test
     void rawSqlRefusesStringsWithNulBytesAndBinaryInTheBaseGrammar() {
-        assertThrows(IllegalArgumentException.class,
+        assertCode(DiwanDatabaseErrorCode.NUL_IN_STRING,
                 () -> grammar.substituteBindingsIntoRawSql("?", List.of("a\0b")));
-        assertThrows(UnsupportedOperationException.class,
+        assertCode(DiwanDatabaseErrorCode.UNSUPPORTED_BY_DRIVER,
                 () -> grammar.substituteBindingsIntoRawSql("?", List.of((Object) new byte[] {1})));
     }
 
@@ -298,21 +301,22 @@ class QueryGrammarTest {
     }
 
     @Test
-    void theBaseGrammarAddsNoOperatorsAndUsesRandom() {
-        assertTrue(grammar.getOperators().isEmpty());
+    void theBaseGrammarListsTheStandardOperatorsAndUsesRandom() {
+        assertEquals(List.of("=", "<", ">", "<=", ">=", "<>", "!=", "like", "not like", "is", "is not", "&", "|",
+                "^", "<<", ">>"), List.copyOf(grammar.getOperators()));
         assertEquals("RANDOM()", grammar.compileRandom(""));
     }
 
     @Test
     void jsonSelectorsAreRefused() {
-        assertThrows(UnsupportedOperationException.class, () -> db().table("t").where("a->b", 1).toSql());
+        assertCode(DiwanDatabaseErrorCode.UNSUPPORTED_BY_DRIVER, () -> db().table("t").where("a->b", 1).toSql());
     }
 
     @Test
     void malformedAliasesAreRejected() {
-        assertThrows(IllegalArgumentException.class, () -> db().table("t").select("a as ").toSql());
-        assertThrows(IllegalArgumentException.class, () -> db().table("t").select("x as y as z").toSql());
-        assertThrows(IllegalArgumentException.class, () -> db().table("t as u as v").toSql());
+        assertCode(DiwanDatabaseErrorCode.INVALID_ALIAS, () -> db().table("t").select("a as ").toSql());
+        assertCode(DiwanDatabaseErrorCode.INVALID_ALIAS, () -> db().table("t").select("x as y as z").toSql());
+        assertCode(DiwanDatabaseErrorCode.INVALID_ALIAS, () -> db().table("t as u as v").toSql());
     }
 
     @Test
@@ -382,11 +386,5 @@ class QueryGrammarTest {
     void rawSqlOfAQuotedNameWithAQuestionMarkThroughTheBuilder() {
         assertEquals("select \"a?b\" from \"t\" where \"x\" = 1",
                 db().table("t").select("a?b").where("x", 1).toRawSql());
-    }
-
-    @Test
-    void eagerChunkDefaults() {
-        assertEquals(900, grammar.eagerKeyChunkSize());
-        assertEquals(20_000, grammar.inlineKeyChunkSize());
     }
 }

@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests eager key chunking for belongsToMany on SQLite, with bound and inline keys.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -7,6 +10,7 @@ import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import org.aristonis.diwan.database.eloquent.ModelCollection;
@@ -27,6 +31,9 @@ class BelongsToManyEagerKeysTest {
 
     /** The countries {@link BtmDb} already seeds, which count toward {@link #STRING_KEY_COUNT}. */
     private static final int SEEDED_COUNTRY_COUNT = 2;
+
+    /** A generated country past the first chunk, given one language so the multi-chunk load has a match. */
+    private static final String LATE_COUNTRY_CODE = "C1997";
 
     private static final int INTEGER_KEY_COUNT = 2000;
 
@@ -70,6 +77,44 @@ class BelongsToManyEagerKeysTest {
         for (int i = 0; i < db.queries().size(); i++) {
             assertEquals(chunk + CONSTRAINT_BINDINGS, db.queries().get(i).bindings().size());
         }
+    }
+
+    @Test
+    void multiChunkLoadMatchesLikeOneChunk() {
+        seedCountries(STRING_KEY_COUNT - SEEDED_COUNTRY_COUNT);
+        db.seed("country_language", Map.of("country_code", LATE_COUNTRY_CODE, "language_iso", "en"));
+        ModelCollection<BtmModels.Country> countries = BtmModels.Country.QUERY.on(db.db).all();
+        db.clearLog();
+
+        countries.load("languages");
+
+        assertEquals(3, db.queries().size());
+        ModelCollection<BtmModels.Country> few = BtmModels.Country.QUERY.on(db.db).query()
+                .whereIn("code", Arrays.asList("US", "FR", LATE_COUNTRY_CODE)).get();
+        db.clearLog();
+
+        few.load("languages");
+
+        assertEquals(1, db.queries().size());
+        Map<String, List<Object>> oneChunk = languageKeysByCode(few);
+        Map<String, List<Object>> multiChunk = languageKeysByCode(countries);
+        assertEquals(Collections.singletonList("en"), multiChunk.get(LATE_COUNTRY_CODE));
+        assertEquals(3, oneChunk.size());
+        for (String code : oneChunk.keySet()) {
+            assertEquals(multiChunk.get(code), oneChunk.get(code));
+        }
+    }
+
+    private static Map<String, List<Object>> languageKeysByCode(ModelCollection<BtmModels.Country> countries) {
+        Map<String, List<Object>> keys = new LinkedHashMap<>();
+        for (BtmModels.Country country : countries) {
+            List<Object> languageKeys = new ArrayList<>();
+            for (BtmModels.Language language : country.<BtmModels.Language>relatedMany("languages")) {
+                languageKeys.add(language.getKey());
+            }
+            keys.put(String.valueOf(country.getKey()), languageKeys);
+        }
+        return keys;
     }
 
     @Test

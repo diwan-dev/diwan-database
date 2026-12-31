@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests the SQL, bindings and query counts of composite-key finders on two grammars.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -10,10 +13,12 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.function.Consumer;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.aristonis.diwan.database.pgsql.PostgresQuery;
 import org.aristonis.diwan.database.query.QueryFactory;
 import org.aristonis.diwan.database.sqlite.SQLiteQuery;
 import org.junit.jupiter.api.Test;
+import org.aristonis.diwan.database.eloquent.exception.EloquentErrorCode;
 
 /** The SQL text, bindings and query counts of composite-key finders on the SQLite and PostgreSQL grammars. */
 class CompositeKeySqlTest {
@@ -217,10 +222,11 @@ class CompositeKeySqlTest {
         Env env = new Env(false);
         EloquentBuilder<ProductLevelPrice> query = env.query();
 
-        IllegalArgumentException refused = assertThrows(IllegalArgumentException.class,
+        DiwanDatabaseException refused = assertThrows(DiwanDatabaseException.class,
                 () -> query.whereKey(keys(451)));
+        assertEquals(EloquentErrorCode.QUERY_BINDING_LIMIT_EXCEEDED, refused.errorCode());
 
-        assertEquals("whereKey needs 902 bindings, over the limit of 900 per query;"
+        assertEquals("diwan.database.QUERY_BINDING_LIMIT_EXCEEDED: whereKey needs 902 bindings, over the limit of 900 per query;"
                 + " use findMany or destroy, which split the keys", refused.getMessage());
         assertTrue(query.getBindings().isEmpty());
     }

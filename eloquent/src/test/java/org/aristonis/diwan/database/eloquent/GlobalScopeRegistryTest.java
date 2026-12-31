@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests the global scope registry: naming, replacement and refusal of null arguments.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import org.aristonis.diwan.database.eloquent.scope.Scope;
@@ -21,9 +24,11 @@ import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
 import org.aristonis.diwan.database.eloquent.ScopeFixtures.Post;
 import org.aristonis.diwan.database.eloquent.ScopeFixtures.Tag;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.aristonis.diwan.database.eloquent.exception.EloquentErrorCode;
 
 /**
  * The class-level registry of global scopes: keys, replacement, refusals, sharing between entries,
@@ -120,8 +125,10 @@ class GlobalScopeRegistryTest {
     void blankNameIsRefusedAndRegistryUnchanged() {
         Tag.QUERY.addGlobalScope("kept", noop());
 
-        assertThrows(IllegalArgumentException.class, () -> Tag.QUERY.addGlobalScope("   ", noopConsumer()));
-        assertThrows(IllegalArgumentException.class, () -> Tag.QUERY.addGlobalScope("", noop()));
+        assertEquals(EloquentErrorCode.INVALID_GLOBAL_SCOPE,
+                assertThrows(DiwanDatabaseException.class, () -> Tag.QUERY.addGlobalScope("   ", noopConsumer())).errorCode());
+        assertEquals(EloquentErrorCode.INVALID_GLOBAL_SCOPE,
+                assertThrows(DiwanDatabaseException.class, () -> Tag.QUERY.addGlobalScope("", noop())).errorCode());
 
         assertEquals(Collections.singletonList("kept"), keysOf(Tag.QUERY));
     }

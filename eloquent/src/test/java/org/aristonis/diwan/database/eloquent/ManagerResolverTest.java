@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests that a manager-backed resolver builds each connection when a model first reaches it.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import static org.aristonis.diwan.database.eloquent.FakeDb.row;
@@ -6,23 +9,27 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicInteger;
 import javax.sql.DataSource;
 import org.aristonis.diwan.database.Connection;
 import org.aristonis.diwan.database.eloquent.TestModels.Person;
 import org.aristonis.diwan.database.eloquent.TestModels.User;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
+import org.aristonis.diwan.database.fixtures.TestConfigs;
 import org.aristonis.diwan.database.manager.ConnectionConfig;
 import org.aristonis.diwan.database.manager.Connector;
 import org.aristonis.diwan.database.manager.DatabaseConfig;
 import org.aristonis.diwan.database.manager.DatabaseManager;
-import org.aristonis.diwan.database.migrations.MigrationLock;
+import org.aristonis.diwan.database.manager.MigrationLock;
 import org.aristonis.diwan.database.query.QueryFactory;
 import org.aristonis.diwan.database.schema.Schema;
-import org.aristonis.diwan.database.sqlite.SQLiteConnector;
+import org.aristonis.diwan.database.sqlite.jdbc.SQLiteConnector;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.aristonis.diwan.database.eloquent.exception.EloquentErrorCode;
 
 /** A resolver backed by a manager builds each connection when a model first reaches it. */
 class ManagerResolverTest {
@@ -69,10 +76,9 @@ class ManagerResolverTest {
 
     @BeforeEach
     void open() {
-        DatabaseConfig config = DatabaseConfig.builder().defaultConnection("main")
-                .connection(ConnectionConfig.builder("main").driver("sqlite").database(":memory:").build())
-                .connection(ConnectionConfig.builder("crm").driver("sqlite").database(":memory:").build())
-                .build();
+        DatabaseConfig config = TestConfigs.connections("main", Map.of(
+                "main", TestConfigs.map("driver", "sqlite", "database", ":memory:"),
+                "crm", TestConfigs.map("driver", "sqlite", "database", ":memory:")));
         manager = DatabaseManager.builder().config(config).connector(connector).build();
     }
 
@@ -140,10 +146,12 @@ class ManagerResolverTest {
     void registerAndSetDefaultConnectionAreRefusedNamingTheManager() {
         ConnectionResolver resolver = ConnectionResolver.of(manager);
 
-        UnsupportedOperationException register = assertThrows(UnsupportedOperationException.class,
+        DiwanDatabaseException register = assertThrows(DiwanDatabaseException.class,
                 () -> resolver.register("x", manager.query("main")));
-        UnsupportedOperationException setDefault = assertThrows(UnsupportedOperationException.class,
+        assertEquals(EloquentErrorCode.RESOLVER_READ_ONLY, register.errorCode());
+        DiwanDatabaseException setDefault = assertThrows(DiwanDatabaseException.class,
                 () -> resolver.setDefaultConnection("x"));
+        assertEquals(EloquentErrorCode.RESOLVER_READ_ONLY, setDefault.errorCode());
 
         assertTrue(register.getMessage().contains("DatabaseManager"), register.getMessage());
         assertTrue(setDefault.getMessage().contains("DatabaseManager"), setDefault.getMessage());

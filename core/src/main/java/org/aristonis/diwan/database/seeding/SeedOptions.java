@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Holds the connection, transaction and listener settings of one seed run.
+// outline: defaults, connection, inTransaction, listener
+// --- about end ---
 package org.aristonis.diwan.database.seeding;
 
 import java.util.Objects;

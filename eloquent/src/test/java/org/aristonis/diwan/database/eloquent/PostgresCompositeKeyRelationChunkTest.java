@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests composite-key relation chunks on PostgreSQL, loading 452 parents in one query.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

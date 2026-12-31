@@ -1,5 +1,10 @@
+// --- about start ---
+// desc: Tests the events of a transaction the caller owns, where Diwan only has a savepoint.
+// --- about end ---
 package org.aristonis.diwan.database;
 
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
 import org.aristonis.diwan.database.event.TransactionEvent;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -45,12 +50,13 @@ class ExternalTransactionEventsTest {
     void refusesAfterCommitBecauseTheCallerOwnsTheCommit() {
         List<String> ran = new ArrayList<>();
 
-        IllegalStateException error = assertThrows(IllegalStateException.class, () ->
+        DiwanDatabaseException error = assertThrows(DiwanDatabaseException.class, () ->
                 connection().transaction(tx -> {
                     tx.afterCommit(() -> ran.add("never"));
                     return null;
                 }));
 
+        assertEquals(DiwanDatabaseErrorCode.AFTER_COMMIT_IN_EXTERNAL_TRANSACTION, error.errorCode());
         assertTrue(error.getMessage().contains("caller"), error.getMessage());
         assertTrue(ran.isEmpty());
     }
@@ -58,7 +64,8 @@ class ExternalTransactionEventsTest {
     @Test
     void refusesAfterCommitInsideTheScopePathToo() {
         try (TransactionScope tx = connection().beginTransaction()) {
-            assertThrows(IllegalStateException.class, () -> tx.afterCommit(() -> { }));
+            assertEquals(DiwanDatabaseErrorCode.AFTER_COMMIT_IN_EXTERNAL_TRANSACTION,
+                assertThrows(DiwanDatabaseException.class, () -> tx.afterCommit(() -> { })).errorCode());
         }
 
         assertEquals(0, driver.openSessions());

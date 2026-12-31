@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Implements the query cursor by reading driver rows through a mapper.
+// outline: iterator, stream, map, close, isClosed
+// --- about end ---
 package org.aristonis.diwan.database.query.internal;
 
 import java.util.Iterator;
@@ -11,6 +15,7 @@ import java.util.stream.Stream;
 import java.util.stream.StreamSupport;
 import org.aristonis.diwan.database.Internal;
 import org.aristonis.diwan.database.driver.RowCursor;
+import org.aristonis.diwan.database.exception.internal.ConnectionErrors;
 import org.aristonis.diwan.database.query.QueryCursor;
 
 /**
@@ -50,7 +55,7 @@ public final class MappingCursor<T> implements QueryCursor<T> {
     @Override
     public Iterator<T> iterator() {
         if (state.isConsumed) {
-            throw new IllegalStateException("The cursor was already iterated");
+            throw ConnectionErrors.cursorAlreadyIterated("The cursor was already iterated");
         }
         state.isConsumed = true;
         return new RowIterator();
@@ -101,7 +106,7 @@ public final class MappingCursor<T> implements QueryCursor<T> {
             }
             try {
                 return mapper.apply(rows.next());
-            } catch (RuntimeException | Error failure) {
+            } catch (Throwable failure) {
                 // A failed row ends the read, so the session is given back now rather than left to
                 // a caller that may not reach close().
                 try {

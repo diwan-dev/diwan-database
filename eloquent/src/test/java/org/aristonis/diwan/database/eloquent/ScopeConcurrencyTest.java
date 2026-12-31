@@ -1,7 +1,9 @@
+// --- about start ---
+// desc: Tests scopes registered by several threads while others build queries: none fail and every
+//   scope is kept.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
-import org.aristonis.diwan.database.eloquent.EloquentBuilder;
-import org.aristonis.diwan.database.eloquent.ScopeFixtures;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 

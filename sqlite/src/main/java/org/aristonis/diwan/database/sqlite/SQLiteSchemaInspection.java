@@ -1,3 +1,8 @@
+// --- about start ---
+// desc: Reads SQLite's catalog for the schema grammar: indexes, foreign keys, tables and views.
+// outline: columns, indexes, foreignKeys, compileTableExists, compileColumnNames,
+//   compileTables, compileViews, isInternalTable
+// --- about end ---
 package org.aristonis.diwan.database.sqlite;
 
 import java.util.ArrayList;

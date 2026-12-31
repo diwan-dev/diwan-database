@@ -1,9 +1,17 @@
+// --- about start ---
+// desc: Runs a model protected event hooks, then its registered listeners, for each lifecycle
+//   event.
+// outline: saving, creating, updating, deleting, retrieved, withoutEvents, saveQuietly,
+//   deleteQuietly
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import java.util.Map;
 import java.util.Objects;
 import java.util.function.Supplier;
-import org.aristonis.diwan.database.query.QueryFactory;
+import org.aristonis.diwan.database.Connection;
+import org.aristonis.diwan.database.eloquent.exception.internal.ModelErrors;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 
 /**
  * The event layer of {@link Model}: the protected hooks a model class overrides, and the dispatch
@@ -78,19 +86,34 @@ abstract class ModelEventHooks extends ModelGuards {
      * the model has no connection to ask: that write fails on its own, so there is nothing to
      * refuse first.
      *
-     * @throws IllegalStateException if the class has after-commit listeners and the model's
-     *     connection runs inside a transaction opened outside this library
+     * @throws DiwanDatabaseException with code {@code AFTER_COMMIT_UNAVAILABLE} if the class has
+     *     after-commit listeners and the model's connection cannot wait for a commit: it runs inside
+     *     a transaction opened outside this library, it is a session connection whose own
+     *     transaction is running, or it is a root connection that strict mode refuses on this
+     *     thread. The message carries the connection's own reason
      */
     final void requireDeferrable() {
         if (EventMute.isMuted() || !listeners().hasDeferred() || !hasConnection()) {
             return;
         }
-        if (!getQueryFactory().connection().canDeferUntilCommit()) {
-            throw new IllegalStateException("Model [" + getClass().getName() + "] has after-commit listeners,"
-                    + " but its connection runs inside a transaction opened outside this library, so the"
-                    + " commit is not known; nothing was written. Bind the model to a connection that owns"
-                    + " its transaction, or remove the after-commit listeners");
+        Connection connection = getQueryFactory().connection();
+        if (!connection.canDeferUntilCommit()) {
+            throw ModelErrors.afterCommitUnavailable("Model [" + getClass().getName() + "] has after-commit listeners,"
+                    + " but its connection cannot wait for the commit, so nothing was written. Bind the model to"
+                    + " the connection that owns the transaction, or remove the after-commit listeners. Reason: "
+                    + refusalReason(connection), getClass().getName());
         }
+    }
+
+    // Only the connection knows why it cannot defer, and it says so when it refuses a callback. It
+    // queues nothing when it refuses, and the empty callback does nothing when it does not.
+    private static String refusalReason(Connection connection) {
+        try {
+            connection.afterCommit(() -> { });
+        } catch (DiwanDatabaseException refused) {
+            return refused.getMessage();
+        }
+        return "the connection does not say";
     }
 
     private boolean runOwnHalting(ModelEvent event) {
@@ -356,16 +379,6 @@ abstract class ModelEventHooks extends ModelGuards {
      * @return the entry, or {@code null} when the model was built by hand
      */
     abstract ModelQuery<?> eventSource();
-
-    abstract boolean hasConnection();
-
-    /**
-     * Returns the query factory this model uses, as {@code Model.getQueryFactory()}.
-     *
-     * @return the factory, never {@code null}
-     * @throws IllegalStateException if the model has no connection
-     */
-    public abstract QueryFactory getQueryFactory();
 
     /**
      * Saves the model, as {@code Model.save()}.

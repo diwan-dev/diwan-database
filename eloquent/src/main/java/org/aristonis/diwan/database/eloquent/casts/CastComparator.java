@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Defines the contract that decides whether a cast attribute changed, for dirty detection.
+// outline: compare
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.casts;
 
 import org.aristonis.diwan.database.eloquent.Model;

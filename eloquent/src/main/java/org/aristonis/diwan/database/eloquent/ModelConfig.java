@@ -1,5 +1,12 @@
+// --- about start ---
+// desc: Declares the configuration methods a model overrides, and the getters that read them.
+// outline: table, timeZone, getTimeZone, primaryKey, compositeKey, fillable, guarded, casts,
+//   accessors, softDeletes
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
+import java.time.ZoneId;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -12,6 +19,8 @@ import org.aristonis.diwan.database.eloquent.casts.AttributeHasher;
 import org.aristonis.diwan.database.eloquent.casts.Cast;
 import org.aristonis.diwan.database.eloquent.json.JsonCodec;
 import org.aristonis.diwan.database.eloquent.relations.RelationMap;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
+import org.aristonis.diwan.database.query.QueryFactory;
 import org.aristonis.diwan.database.support.Inflector;
 
 /**
@@ -82,8 +91,8 @@ abstract class ModelConfig {
      *
      * @return the key columns in declared order, unmodifiable; one name for a single-key model,
      *     none for a model without a key
-     * @throws IllegalArgumentException if the composite declaration is invalid
-     * @throws IllegalStateException if the model also overrides {@code primaryKey()}
+     * @throws DiwanDatabaseException with code {@code INVALID_KEY_DECLARATION} if the composite declaration
+     *     is invalid or the model also overrides {@code primaryKey()}
      */
     public final List<String> getKeyNames() {
         return keyColumns();
@@ -93,8 +102,8 @@ abstract class ModelConfig {
      * Returns the key columns: none, the single key, or the validated composite declaration.
      *
      * @return the key columns, unmodifiable
-     * @throws IllegalArgumentException if the composite declaration is invalid
-     * @throws IllegalStateException if the model also overrides {@code primaryKey()}
+     * @throws DiwanDatabaseException with code {@code INVALID_KEY_DECLARATION} if the composite declaration
+     *     is invalid or the model also overrides {@code primaryKey()}
      */
     final List<String> keyColumns() {
         if (compositeKey().isEmpty()) {
@@ -191,10 +200,35 @@ abstract class ModelConfig {
      * Returns the {@link java.time.format.DateTimeFormatter} pattern of text timestamps;
      * {@code yyyy-MM-dd HH:mm:ss} by default.
      *
+     * <p>A pattern that stores the zone uses offset letters such as {@code xxx}. Zone names, letter
+     * {@code z}, are written and read differently by different Java versions.
+     *
      * @return the pattern, never {@code null}
      */
     protected String dateFormat() {
         return "yyyy-MM-dd HH:mm:ss";
+    }
+
+    /**
+     * Returns the zone stored wall-time values are in: the connection's {@code timezone}, else UTC.
+     * Overriding it pins a model, for example a table filled in UTC on a non-UTC connection.
+     *
+     * <p>A model that was loaded or saved keeps the zone it was read or written with, also after
+     * the database manager is closed or the default resolver is reset. {@code setConnection} drops
+     * it, and {@code refresh()} takes it again from the connection it reads.
+     *
+     * @return the zone, never {@code null}
+     */
+    protected ZoneId timeZone() {
+        ZoneId noted = rememberedZone();
+        if (noted != null) {
+            return noted;
+        }
+        // A model with nothing to resolve from uses UTC; an unknown connection name throws here.
+        if (!hasConnection()) {
+            return ZoneOffset.UTC;
+        }
+        return getQueryFactory().connection().getTimeZone().orElse(ZoneOffset.UTC);
     }
 
     /**
@@ -270,7 +304,8 @@ abstract class ModelConfig {
 
     /**
      * Returns the codec the JSON casts and the JSON form use; {@link JsonCodec#standard()} by
-     * default.
+     * default. The encoder of a custom codec follows the rules of
+     * {@link org.aristonis.diwan.contracts.support.JsonEncoder}.
      *
      * @return the codec, never {@code null}
      */
@@ -422,7 +457,8 @@ abstract class ModelConfig {
      * Returns the primary key column.
      *
      * @return the key column, or {@code null} for a model without a primary key
-     * @throws IllegalStateException if the model has a composite key
+     * @throws DiwanDatabaseException with code {@code MODEL_HAS_COMPOSITE_KEY} if the model has a composite
+     *     key
      */
     public String getKeyName() {
         if (isCompositeKey()) {
@@ -527,6 +563,16 @@ abstract class ModelConfig {
     }
 
     /**
+     * Returns the zone stored wall-time values are in.
+     *
+     * @return the zone, never {@code null}
+     * @throws NullPointerException if {@code timeZone()} returns {@code null}
+     */
+    public ZoneId getTimeZone() {
+        return Objects.requireNonNull(timeZone(), "timeZone() must not return null");
+    }
+
+    /**
      * Returns how timestamps are written.
      *
      * @return the format, never {@code null}
@@ -599,4 +645,21 @@ abstract class ModelConfig {
     final void useTableAlias(String alias) {
         tableAlias = Objects.requireNonNull(alias, "alias");
     }
+
+    // ---- implemented by Model ----
+
+    // Whether getQueryFactory() has something to resolve from.
+    abstract boolean hasConnection();
+
+    // The zone noted when the model was read or written, or null.
+    abstract ZoneId rememberedZone();
+
+    /**
+     * Returns the query factory this model uses, as {@code Model.getQueryFactory()}.
+     *
+     * @return the factory, never {@code null}
+     * @throws DiwanDatabaseException with code {@code NO_CONNECTION_FOR_MODEL} if the model has no
+     *     connection
+     */
+    public abstract QueryFactory getQueryFactory();
 }

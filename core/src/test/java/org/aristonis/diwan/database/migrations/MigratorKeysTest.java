@@ -1,6 +1,8 @@
+// --- about start ---
+// desc: Tests a foreign-key-enforced SQLite schema run the way a real application runs it.
+// --- about end ---
 package org.aristonis.diwan.database.migrations;
 
-import org.aristonis.diwan.database.exception.MigrationFailedException;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertThrows;

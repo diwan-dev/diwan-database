@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: A row backed by a map that nobody changes after it is wrapped.
+// outline: get, getString, getInt, getBigDecimal, has, columns, toMap
+// --- about end ---
 package org.aristonis.diwan.database.internal;
 
 import java.math.BigDecimal;
@@ -22,6 +26,7 @@ final class MapRow implements Row {
 
     @Override
     public Object get(String column) {
+        Objects.requireNonNull(column, "column");
         Object value = values.get(column);
         if (value == null && !values.containsKey(column)) {
             throw RowValues.missing(column, values.keySet());

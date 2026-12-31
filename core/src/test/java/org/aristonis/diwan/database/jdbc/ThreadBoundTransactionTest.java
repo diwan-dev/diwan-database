@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Tests thread-bound transactions: root writes join and commit, failures roll back, and
+//   levels are tracked.
+// --- about end ---
 package org.aristonis.diwan.database.jdbc;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -18,6 +22,8 @@ import java.util.stream.IntStream;
 import org.aristonis.diwan.database.Row;
 import org.aristonis.diwan.database.Connection;
 import org.aristonis.diwan.database.TransactionScope;
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.aristonis.diwan.database.query.QueryCursor;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -80,7 +86,8 @@ class ThreadBoundTransactionTest {
     @Test
     void anOutermostBeginTransactionDoesNotBindTheThread() {
         try (TransactionScope scope = root.beginTransaction()) {
-            assertThrows(IllegalStateException.class, () -> root.insert(INSERT_ONE));
+            assertEquals(DiwanDatabaseErrorCode.ROOT_CONNECTION_IN_TRANSACTION,
+                    assertThrows(DiwanDatabaseException.class, () -> root.insert(INSERT_ONE)).errorCode());
             scope.insert(INSERT_ONE);
             scope.commit();
         }
@@ -178,7 +185,8 @@ class ThreadBoundTransactionTest {
             try (TransactionScope first = root.beginTransaction()) {
                 assertNotNull(first);
 
-                assertThrows(IllegalStateException.class, root::beginTransaction);
+                assertEquals(DiwanDatabaseErrorCode.INNER_SCOPE_STILL_OPEN,
+                        assertThrows(DiwanDatabaseException.class, root::beginTransaction).errorCode());
             }
 
             assertEquals(1, root.transactionLevel());
@@ -330,7 +338,8 @@ class ThreadBoundTransactionTest {
             try (TransactionScope inner = tx.beginTransaction()) {
                 assertNotNull(inner);
 
-                assertThrows(IllegalStateException.class, root::beginTransaction);
+                assertEquals(DiwanDatabaseErrorCode.INNER_SCOPE_STILL_OPEN,
+                        assertThrows(DiwanDatabaseException.class, root::beginTransaction).errorCode());
             }
             return null;
         });

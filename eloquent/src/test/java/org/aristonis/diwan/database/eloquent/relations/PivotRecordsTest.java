@@ -1,10 +1,15 @@
+// --- about start ---
+// desc: Tests id parsing and join table row building for pivot writes, without a database.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
+import static org.aristonis.diwan.database.eloquent.ErrorAsserts.assertCode;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.time.ZoneOffset;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.LinkedHashMap;
@@ -12,6 +17,7 @@ import java.util.List;
 import java.util.Map;
 import org.aristonis.diwan.database.eloquent.Model;
 import org.junit.jupiter.api.Test;
+import org.aristonis.diwan.database.eloquent.exception.EloquentErrorCode;
 
 /** Id parsing and join table row building for pivot writes. No database. */
 class PivotRecordsTest {
@@ -36,7 +42,7 @@ class PivotRecordsTest {
 
     @Test
     void parseIdsRefusesNullEntry() {
-        assertThrows(IllegalArgumentException.class,
+        assertCode(EloquentErrorCode.INVALID_PIVOT_ID,
                 () -> PivotRecords.parseIds(Arrays.asList(1, null), "code"));
         assertThrows(NullPointerException.class, () -> PivotRecords.parseIds(null, "code"));
     }
@@ -51,7 +57,7 @@ class PivotRecordsTest {
         List<Object> mixed = Arrays.asList(1, Tag.of(9, 2), "1", 3);
         assertEquals(Arrays.<Object>asList(1, 2, "1", 3), PivotRecords.parseIds(mixed, "code"));
 
-        PivotRecords.IdSet set = PivotRecords.parse(mixed, "code");
+        PivotRecords.IdSet set = PivotRecords.parse(mixed, "code", ZoneOffset.UTC);
         assertEquals(Arrays.<Object>asList(1, 2, 3), set.ids());
         assertTrue(set.contains(1L));
         assertTrue(set.contains("2"));
@@ -60,12 +66,12 @@ class PivotRecordsTest {
 
     @Test
     void parseAcceptsArrayOfIds() {
-        assertEquals(Arrays.<Object>asList(4, 5), PivotRecords.parse(new Object[] {4, 5}, "code").ids());
+        assertEquals(Arrays.<Object>asList(4, 5), PivotRecords.parse(new Object[] {4, 5}, "code", ZoneOffset.UTC).ids());
     }
 
     @Test
     void parseRefusesModelWithoutKey() {
-        assertThrows(IllegalArgumentException.class, () -> PivotRecords.parse(Tag.of(1, null), "code"));
+        assertCode(EloquentErrorCode.MODEL_KEY_MISSING, () -> PivotRecords.parse(Tag.of(1, null), "code", ZoneOffset.UTC));
     }
 
     @Test
@@ -73,7 +79,7 @@ class PivotRecordsTest {
         Map<Object, Object> ids = new LinkedHashMap<>();
         ids.put(5, map("weight", 2));
         ids.put(6, null);
-        PivotRecords.IdSet set = PivotRecords.parse(ids, "code");
+        PivotRecords.IdSet set = PivotRecords.parse(ids, "code", ZoneOffset.UTC);
 
         assertEquals(Arrays.<Object>asList(5, 6), set.ids());
         assertEquals(map("weight", 2), set.attributesOf("5"));
@@ -85,7 +91,7 @@ class PivotRecordsTest {
     void withSharedAttributesLetsSharedWin() {
         Map<Object, Object> ids = new LinkedHashMap<>();
         ids.put(5, map("weight", 2, "status", "new"));
-        PivotRecords.IdSet set = PivotRecords.withSharedAttributes(PivotRecords.parse(ids, "code"),
+        PivotRecords.IdSet set = PivotRecords.withSharedAttributes(PivotRecords.parse(ids, "code", ZoneOffset.UTC),
                 map("weight", 9));
 
         assertEquals(map("weight", 9, "status", "new"), set.attributesOf(5));
@@ -102,7 +108,7 @@ class PivotRecordsTest {
     void requireSameColumnsRefusesDifferentSets() {
         List<Map<String, Object>> rows = Arrays.asList(map("a", 1, "b", 2), map("a", 1));
 
-        assertThrows(IllegalArgumentException.class, () -> PivotRecords.requireSameColumns(rows));
+        assertCode(EloquentErrorCode.INVALID_PIVOT_ATTRIBUTES, () -> PivotRecords.requireSameColumns(rows));
         PivotRecords.requireSameColumns(Arrays.asList(map("a", 1), map("a", 2)));
         PivotRecords.requireSameColumns(Collections.<Map<String, Object>>emptyList());
     }
@@ -115,10 +121,10 @@ class PivotRecordsTest {
 
     @Test
     void castKeyReturnsLongOrString() {
-        assertEquals(7L, PivotRecords.castKey("7", true));
-        assertEquals(7L, PivotRecords.castKey(7, true));
-        assertEquals("07", PivotRecords.castKey("07", true));
-        assertEquals("7", PivotRecords.castKey(7, false));
+        assertEquals(7L, PivotRecords.castKey("7", true, ZoneOffset.UTC));
+        assertEquals(7L, PivotRecords.castKey(7, true, ZoneOffset.UTC));
+        assertEquals("07", PivotRecords.castKey("07", true, ZoneOffset.UTC));
+        assertEquals("7", PivotRecords.castKey(7, false, ZoneOffset.UTC));
     }
 
     @Test

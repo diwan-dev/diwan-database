@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests that an insert returning an id is not retried after a lost connection.
+// --- about end ---
 package org.aristonis.diwan.database.pgsql;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

@@ -53,12 +53,20 @@ run on Android, where R8 removes annotations and reflective lookups.
    on save.
 10. `toMap()` and `toJson()` apply `visible`, then `hidden`, then `appends`. Moments serialize as
     `uuuu-MM-dd'T'HH:mm:ss.SSSSSS'Z'` UTC, a `date:F` or `datetime:F` cast uses F, decimals as plain
-    text, enums as their stored value. NaN or Infinity makes `toJson` throw.
-11. JSON goes through the `JsonCodec` interface, chosen per model by `jsonCodec()`. The built-in
-    codec is strict RFC 8259 with a nesting limit of 512, reads integers as `Long` or `BigInteger`
-    and fractions as `BigDecimal` (never `Double`, so re-encoding never rounds), and writes compact
-    text with non-ASCII escaped. Jackson or Gson can be plugged in by implementing the interface.
-    PostgreSQL `json` and `jsonb` reach the cast as text.
+    text, enums as their stored value. NaN or Infinity makes `toJson` throw
+    `DiwanContractsJsonNotFiniteException`. A map or list that holds itself makes `toMap` and
+    `toJson` throw `DiwanContractsJsonTooDeepException`, not a `StackOverflowError`.
+11. JSON goes through the `JsonCodec` interface, chosen per model by `jsonCodec()`. It returns
+    the contracts `JsonEncoder` that writes from `encoder()` and reads with `decode`. It holds the
+    encoder instead of being one, because an encoder hands itself to nested `Jsonable` values, so a
+    wrapper around the built-in writer would break that rule. A custom encoder follows the
+    `JsonEncoder` rules, including the failure codes and the refusal of lone surrogates. The
+    built-in codec is strict RFC 8259 with a nesting limit of 512, reads integers as `Long` or
+    `BigInteger` and fractions as `BigDecimal` (never `Double`, so re-encoding never rounds), and
+    writes compact text with non-ASCII text as it is, not escaped. The text is not HTML-safe.
+    Jackson or Gson can be plugged in by implementing the interface. PostgreSQL `json` and `jsonb`
+    reach the cast as text. `json:unicode` is kept and behaves as `json`. A `json` cast accepts a
+    `Jsonable` or `Arrayable` value.
 12. Date formats are Java `DateTimeFormatter` patterns, with no translation from other letter systems.
 
 ## Consequences

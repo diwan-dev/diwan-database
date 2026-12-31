@@ -1,5 +1,10 @@
+// --- about start ---
+// desc: Tests the connection builder: defaults, required name and driver, and thread binding.
+// --- about end ---
 package org.aristonis.diwan.database;
 
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -48,21 +53,21 @@ class ConnectionBuilderTest {
     void refusesToBuildWithoutAName() {
         ConnectionBuilder builder = Connection.builder().driver(NO_SESSIONS);
 
-        assertThrows(IllegalStateException.class, builder::build);
+        assertEquals(DiwanDatabaseErrorCode.CONNECTION_NAME_REQUIRED, assertThrows(DiwanDatabaseException.class, builder::build).errorCode());
     }
 
     @Test
     void refusesToBuildWithoutADriver() {
         ConnectionBuilder builder = Connection.builder().name("main");
 
-        assertThrows(IllegalStateException.class, builder::build);
+        assertEquals(DiwanDatabaseErrorCode.DRIVER_SOURCE_REQUIRED, assertThrows(DiwanDatabaseException.class, builder::build).errorCode());
     }
 
     @Test
     void refusesASecondDriverSource() {
         ConnectionBuilder builder = Connection.builder().name("main").driver(NO_SESSIONS);
 
-        assertThrows(IllegalStateException.class, () -> builder.driver(NO_SESSIONS));
+        assertEquals(DiwanDatabaseErrorCode.DRIVER_SOURCE_ALREADY_SET, assertThrows(DiwanDatabaseException.class, () -> builder.driver(NO_SESSIONS)).errorCode());
     }
 
     @Test
@@ -77,7 +82,7 @@ class ConnectionBuilderTest {
 
     @Test
     void refusesABlankName() {
-        assertThrows(IllegalArgumentException.class, () -> Connection.builder().name(" "));
+        assertEquals(DiwanDatabaseErrorCode.INVALID_CONNECTION_NAME, assertThrows(DiwanDatabaseException.class, () -> Connection.builder().name(" ")).errorCode());
     }
 
     @Test
@@ -105,8 +110,9 @@ class ConnectionBuilderTest {
         Connection connection = Connection.builder().name("main").driver(driver)
                 .threadBoundTransactions(false).build();
 
-        assertThrows(IllegalStateException.class,
-                () -> connection.transaction(tx -> connection.insert("insert into audit values (1)")));
+        assertEquals(DiwanDatabaseErrorCode.ROOT_CONNECTION_IN_TRANSACTION,
+                assertThrows(DiwanDatabaseException.class, 
+                () -> connection.transaction(tx -> connection.insert("insert into audit values (1)"))).errorCode());
         assertEquals(0, driver.openSessions());
     }
 
@@ -114,26 +120,31 @@ class ConnectionBuilderTest {
     void refusesASecondReadDriverSource() {
         ConnectionBuilder builder = Connection.builder().name("main").readDriver(new FakeDriver());
 
-        IllegalStateException failure = assertThrows(IllegalStateException.class,
+        DiwanDatabaseException failure = assertThrows(DiwanDatabaseException.class,
                 () -> builder.readDriver(new FakeDriver()));
-        assertEquals("a read driver source is already set", failure.getMessage());
+        assertEquals(DiwanDatabaseErrorCode.DRIVER_SOURCE_ALREADY_SET, failure.errorCode());
+        assertEquals("diwan.database.DRIVER_SOURCE_ALREADY_SET: a read driver source is already set",
+                failure.getMessage());
     }
 
     @Test
     void refusesAReadDataSourceAfterAReadDriver() {
         ConnectionBuilder builder = Connection.builder().name("main").readDriver(new FakeDriver());
 
-        IllegalStateException failure = assertThrows(IllegalStateException.class,
+        DiwanDatabaseException failure = assertThrows(DiwanDatabaseException.class,
                 () -> builder.readDataSource(unusedDataSource()));
-        assertEquals("a read driver source is already set", failure.getMessage());
+        assertEquals(DiwanDatabaseErrorCode.DRIVER_SOURCE_ALREADY_SET, failure.errorCode());
+        assertEquals("diwan.database.DRIVER_SOURCE_ALREADY_SET: a read driver source is already set",
+                failure.getMessage());
     }
 
     @Test
     void refusesToBuildWithOnlyAReadDriver() {
         ConnectionBuilder builder = Connection.builder().name("main").readDriver(new FakeDriver());
 
-        IllegalStateException failure = assertThrows(IllegalStateException.class, builder::build);
-        assertEquals("a driver source is required", failure.getMessage());
+        DiwanDatabaseException failure = assertThrows(DiwanDatabaseException.class, builder::build);
+        assertEquals(DiwanDatabaseErrorCode.DRIVER_SOURCE_REQUIRED, failure.errorCode());
+        assertEquals("diwan.database.DRIVER_SOURCE_REQUIRED: a driver source is required", failure.getMessage());
     }
 
     @Test

@@ -1,14 +1,21 @@
+// --- about start ---
+// desc: Tests the UUID v7 and ULID generators and the refusal of a model that generates no unique
+//   id.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.Random;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.junit.jupiter.api.Test;
+import org.aristonis.diwan.database.eloquent.exception.EloquentErrorCode;
 
 class UniqueIdsTest {
 
@@ -52,6 +59,20 @@ class UniqueIdsTest {
         assertTrue(ulid.matches("[0-9a-hjkmnp-tv-z]{26}"), ulid);
         assertNotEquals(uuid, ids.uuid7());
         assertNotEquals(ulid, ids.ulid());
+    }
+
+    @Test
+    void aModelThatGeneratesNoUniqueIdsRefusesToMakeOne() {
+        Model plain = new Model() {
+            @Override
+            protected String table() {
+                return "things";
+            }
+        };
+
+        DiwanDatabaseException refused = assertThrows(DiwanDatabaseException.class, plain::newUniqueId);
+
+        assertEquals(EloquentErrorCode.UNIQUE_ID_NOT_ENABLED, refused.errorCode());
     }
 
     @Test

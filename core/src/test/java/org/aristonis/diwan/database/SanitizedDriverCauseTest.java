@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests the sanitizeDriverCause option: whether the raw driver exception stays in the chain.
+// --- about end ---
 package org.aristonis.diwan.database;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -21,6 +24,7 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.List;
+import org.aristonis.diwan.database.driver.DataReason;
 import org.aristonis.diwan.database.driver.DriverFailureKind;
 import org.aristonis.diwan.database.exception.DriverException;
 import org.aristonis.diwan.database.exception.QueryException;
@@ -80,6 +84,20 @@ class SanitizedDriverCauseTest {
                 assertNoRawDriverException(suppressed);
             }
         }
+    }
+
+    @Test
+    void anUnmappedFailureKeepsTheOriginalCauseTypeWhenSanitized() {
+        DriverException unmapped = new DriverException("driver failure", STATE, VENDOR_CODE, DATABASE_TEXT, raw,
+                EnumSet.noneOf(DriverFailureKind.class));
+        FakeDriver driver = new FakeDriver().failsOn(SQL, unmapped);
+        QueryException plain = assertThrows(QueryException.class, () -> connection(driver, false).insert(SQL, SECRET));
+        QueryException sanitized = assertThrows(QueryException.class,
+                () -> connection(driver, true).insert(SQL, SECRET));
+
+        assertEquals(SQLException.class.getName(), sanitized.context().get("causeType"));
+        assertEquals(plain.errorCode(), sanitized.errorCode());
+        assertEquals(plain.context().get("causeType"), sanitized.context().get("causeType"));
     }
 
     @Test
@@ -157,6 +175,24 @@ class SanitizedDriverCauseTest {
 
         assertFalse(printed(error).contains(SECRET));
         assertNoRawDriverException(error);
+    }
+
+    @Test
+    void copiesAPlainRuntimeCauseUnderADriverFailureKeepingOnlyItsClassName() {
+        RuntimeException plain = new RuntimeException("select secret");
+        FakeDriver driver = new FakeDriver().failsOn(SQL, driverFailure(plain));
+
+        QueryException error = assertThrows(QueryException.class,
+                () -> connection(driver, true).insert(SQL, SECRET));
+
+        Throwable copy = error.getCause().getCause();
+        assertNotNull(copy);
+        assertInstanceOf(SQLException.class, copy);
+        assertEquals(RuntimeException.class.getName(), copy.getMessage());
+        for (Throwable link = error; link != null; link = link.getCause()) {
+            assertFalse(String.valueOf(link.getMessage()).contains("select secret"));
+        }
+        assertFalse(printed(error).contains("select secret"));
     }
 
     @Test
@@ -346,5 +382,28 @@ class SanitizedDriverCauseTest {
                 () -> assertThrows(QueryException.class, () -> connection(driver, true).insert(SQL, SECRET)));
 
         assertFalse(printed(error).contains(SECRET));
+    }
+
+    @Test
+    void sanitizingKeepsTheDriverFailureMessageWithoutASecondCodePrefix() {
+        String before = failInsert(false).getCause().getMessage();
+
+        String after = failInsert(true).getCause().getMessage();
+
+        assertEquals(before, after);
+        assertEquals("diwan.database.UNIQUE_VIOLATION: driver failure 23505", after);
+        assertEquals(after.indexOf("diwan.database."), after.lastIndexOf("diwan.database."));
+    }
+
+    @Test
+    void keepsTheDataReasonWhenSanitized() {
+        DriverException withReason = driverFailure(raw).withDataReason(DataReason.VALUE_TOO_LONG);
+        FakeDriver driver = new FakeDriver().failsOn(SQL, withReason);
+
+        QueryException error = assertThrows(QueryException.class,
+                () -> connection(driver, true).insert(SQL, SECRET));
+
+        assertEquals(DataReason.VALUE_TOO_LONG, error.dataReason().orElseThrow());
+        assertEquals(DataReason.VALUE_TOO_LONG, ((DriverException) error.getCause()).dataReason().orElseThrow());
     }
 }

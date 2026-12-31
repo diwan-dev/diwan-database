@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Test helper that counts checkouts and closes on a data source and hands out no connection.
+// --- about end ---
 package org.aristonis.diwan.database.manager;
 
 import java.io.PrintWriter;

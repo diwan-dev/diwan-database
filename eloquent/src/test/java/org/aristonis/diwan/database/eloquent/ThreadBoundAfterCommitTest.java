@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Tests after-commit listeners with a thread-bound transaction on SQLite, including the
+//   refused root save.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -17,10 +21,12 @@ import org.aristonis.diwan.database.Connection;
 import org.aristonis.diwan.database.TransactionScope;
 import org.aristonis.diwan.database.eloquent.EventFixtures.Article;
 import org.aristonis.diwan.database.eloquent.ModelAfterCommitTest.FileProvider;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.aristonis.diwan.database.eloquent.exception.EloquentErrorCode;
 
 /**
  * After-commit listeners with a thread-bound transaction on SQLite: the shared flows, and the refusal
@@ -91,9 +97,10 @@ class ThreadBoundAfterCommitTest {
 
         TransactionScope scope = root.beginJoinedTransaction();
         try {
-            IllegalStateException error = assertThrows(IllegalStateException.class,
+            DiwanDatabaseException error = assertThrows(DiwanDatabaseException.class,
                     () -> titled(root, "Refused").save());
 
+            assertEquals(EloquentErrorCode.AFTER_COMMIT_UNAVAILABLE, error.errorCode());
             assertTrue(error.getMessage().contains(Article.class.getName()), error.getMessage());
         } finally {
             scope.close();

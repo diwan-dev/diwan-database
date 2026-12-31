@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests that a model read after a rolled-back savepoint matches the database.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

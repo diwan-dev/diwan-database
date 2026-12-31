@@ -20,7 +20,7 @@ the agreed coverage.
 | Connection name | required | Shown in errors |
 | Table prefix | empty | Kept for later grammars; raw SQL is never changed; only letters, digits and underscores |
 | Show values in error messages | off | Values can hold personal data; switch on for development |
-| Strict transactions | on | Matters when thread binding is off: the outer connection refuses calls from inside its own transaction. With binding on (the default), a root call from the transaction's own thread joins the transaction. Another thread uses its own session |
+| Strict transactions | on | The outer connection refuses calls from inside a transaction of it that the thread is not bound to: a session transaction, a `beginTransaction()` scope, or binding off. With binding on (the default), a root call from the transaction's own thread joins the transaction. Another thread uses its own session |
 | Cleanup-failure handler | warning through `java.util.logging` | Receives a failure to give a connection back after the work succeeded |
 | Retry attempts for a transaction | 1 (no retry) | Set per call |
 
@@ -71,7 +71,7 @@ the agreed coverage.
 | E6 | A duplicate key is inserted | `UniqueConstraintViolationException`, without the value in the message | `JdbcSqliteTest#reportsADuplicateKeyAsAUniqueViolationWithoutTheValueInTheMessage` |
 | E7 | `scalar` selects two columns | `MultipleColumnsSelectedException` instead of a silent first value | `RootConnectionTest#scalarRefusesARowWithSeveralColumns` |
 | E8 | The caller tries to change a returned row | Refused; rows are read-only | `RootConnectionTest#selectsRowsInOrderAsReadOnlyRows` |
-| E9 | A read returns two columns with the same label (a join) | `QueryException` naming the label; an alias fixes it | `JdbcSqliteTest#refusesTwoColumnsWithTheSameLabel` |
+| E9 | A read returns two columns with the same label (a join) | `DiwanDatabaseException` with `DUPLICATE_COLUMN_LABEL`, naming the label; an alias fixes it | `JdbcSqliteTest#refusesTwoColumnsWithTheSameLabel` |
 | E10 | A read returns a large text, binary, XML or array value, or an old date type | Comes back as `String`, `byte[]`, `List` or `java.time`, usable after the call | `JdbcValuesTest#readsLargeObjectsAndOldDateTypesAsPlainJavaValues` |
 | E11 | Values are passed as a list | Works like varargs | `RootConnectionTest#acceptsBindingsAsAList` |
 | E12 | A null bindings array is passed | Refused clearly | `RootConnectionTest#refusesANullBindingsArray` |
@@ -81,6 +81,7 @@ the agreed coverage.
 | E16 | The statement succeeded but giving the connection back fails | The result is returned; the failure goes to the cleanup-failure handler | `RootConnectionTest#returnsTheResultWhenGivingTheSessionBackFails` |
 | E17 | The cleanup-failure handler itself throws | The result is still returned | `ErrorPrivacyTest#keepsTheResultWhenTheCleanupHandlerItselfFails` |
 | E18 | A table prefix holds characters other than letters, digits and underscores | Refused when the connection is built | `ErrorPrivacyTest#refusesATablePrefixThatIsNotAPlainIdentifier` |
+| E19 | A statement gets more or fewer values than it has placeholders (SQLite) | `DiwanDatabaseException` with `BINDING_COUNT_MISMATCH` and both counts; nothing runs. On PostgreSQL the driver refuses it, as a `QueryException` | `JdbcSqliteTest#refusesEveryKindOfCallWithAWrongNumberOfValues` |
 
 ### S2 edge cases
 

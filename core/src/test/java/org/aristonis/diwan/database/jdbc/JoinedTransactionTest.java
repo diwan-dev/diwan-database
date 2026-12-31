@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Tests transactions joined across threads: root calls see joined work, and other threads
+//   stay isolated.
+// --- about end ---
 package org.aristonis.diwan.database.jdbc;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -14,6 +18,8 @@ import java.util.concurrent.atomic.AtomicReference;
 import org.aristonis.diwan.database.Connection;
 import org.aristonis.diwan.database.TransactionOptions;
 import org.aristonis.diwan.database.TransactionScope;
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -97,8 +103,9 @@ class JoinedTransactionTest {
     void rootTransactionWithALockWaitIsRefusedAsANestedOne() {
         try (TransactionScope joined = db.beginJoinedTransaction()) {
             assertNotNull(joined);
-            assertThrows(IllegalStateException.class,
-                    () -> db.transaction(tx -> null, TransactionOptions.lockWait(Duration.ofMillis(100))));
+            assertEquals(DiwanDatabaseErrorCode.TRANSACTION_SETTINGS_NOT_OUTERMOST,
+                    assertThrows(DiwanDatabaseException.class,
+                    () -> db.transaction(tx -> null, TransactionOptions.lockWait(Duration.ofMillis(100)))).errorCode());
         }
     }
 
@@ -161,7 +168,8 @@ class JoinedTransactionTest {
     void aSecondJoinOnTheSameThreadIsRefused() {
         try (TransactionScope joined = db.beginJoinedTransaction()) {
             assertNotNull(joined);
-            IllegalStateException error = assertThrows(IllegalStateException.class, db::beginJoinedTransaction);
+            DiwanDatabaseException error = assertThrows(DiwanDatabaseException.class, db::beginJoinedTransaction);
+            assertEquals(DiwanDatabaseErrorCode.TRANSACTION_ALREADY_BOUND, error.errorCode());
 
             assertTrue(error.getMessage().contains("already has a transaction bound to it"));
         }
@@ -190,8 +198,9 @@ class JoinedTransactionTest {
     @Test
     void strictModeStillRefusesRootCallsInsideAnOrdinaryTransaction() {
         Connection strict = openWithoutThreadBinding();
-        IllegalStateException error = assertThrows(IllegalStateException.class,
+        DiwanDatabaseException error = assertThrows(DiwanDatabaseException.class,
                 () -> strict.transaction(tx -> strict.select(COUNT)));
+        assertEquals(DiwanDatabaseErrorCode.ROOT_CONNECTION_IN_TRANSACTION, error.errorCode());
 
         assertTrue(error.getMessage().contains("transaction"));
     }
@@ -214,7 +223,8 @@ class JoinedTransactionTest {
         Connection unbound = openWithoutThreadBinding();
         try (TransactionScope joined = unbound.beginJoinedTransaction()) {
             assertNotNull(joined);
-            assertThrows(IllegalStateException.class, unbound::beginJoinedTransaction);
+            assertEquals(DiwanDatabaseErrorCode.TRANSACTION_ALREADY_BOUND,
+                    assertThrows(DiwanDatabaseException.class, unbound::beginJoinedTransaction).errorCode());
         }
 
         try (TransactionScope again = unbound.beginJoinedTransaction()) {
@@ -226,7 +236,8 @@ class JoinedTransactionTest {
     @Test
     void joinFromInsideARootTransactionOnTheSameThreadIsRefused() {
         db.transaction(tx -> {
-            assertThrows(IllegalStateException.class, db::beginJoinedTransaction);
+            assertEquals(DiwanDatabaseErrorCode.TRANSACTION_ALREADY_BOUND,
+                    assertThrows(DiwanDatabaseException.class, db::beginJoinedTransaction).errorCode());
             return null;
         });
     }
@@ -234,7 +245,8 @@ class JoinedTransactionTest {
     @Test
     void connectionsInsideATransactionDoNotSupportJoining() {
         db.transaction(tx -> {
-            assertThrows(UnsupportedOperationException.class, tx::beginJoinedTransaction);
+            assertEquals(DiwanDatabaseErrorCode.JOINED_TRANSACTION_UNSUPPORTED,
+                    assertThrows(DiwanDatabaseException.class, tx::beginJoinedTransaction).errorCode());
             return null;
         });
     }

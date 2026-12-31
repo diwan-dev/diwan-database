@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests accessors and mutators: precedence over casts, many-column writes and caching.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import static org.aristonis.diwan.database.eloquent.FakeDb.row;

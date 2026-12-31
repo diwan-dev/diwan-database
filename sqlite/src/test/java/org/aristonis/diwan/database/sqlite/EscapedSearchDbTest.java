@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Tests that search patterns escape LIKE wildcards and honour the case and boolean
+//   options.
+// --- about end ---
 package org.aristonis.diwan.database.sqlite;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

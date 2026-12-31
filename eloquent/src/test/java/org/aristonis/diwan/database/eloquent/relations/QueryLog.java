@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Test helper that wraps a connection to record each select and each write apart, with
+//   counts and SQL.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
 import java.lang.reflect.InvocationTargetException;

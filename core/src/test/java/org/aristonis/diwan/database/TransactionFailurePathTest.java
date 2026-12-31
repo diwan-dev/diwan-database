@@ -1,6 +1,12 @@
+// --- about start ---
+// desc: Tests that failures while a transaction starts or ends leave the connection
+//   clean or drop the session.
+// --- about end ---
 package org.aristonis.diwan.database;
 
 import org.aristonis.diwan.database.driver.DriverFailureKind;
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.aristonis.diwan.database.exception.DriverException;
 import org.aristonis.diwan.database.exception.QueryException;
 import static org.aristonis.diwan.database.FakeDriver.failure;
@@ -75,12 +81,13 @@ class TransactionFailurePathTest {
     void aStatementAfterACaughtFailureIsRefusedWithTheFirstFailureAsCause() {
         driver.abortsTransactionsOnError().failsOn(BAD, failure("23505"));
 
-        IllegalStateException refused = assertThrows(IllegalStateException.class,
+        DiwanDatabaseException refused = assertThrows(DiwanDatabaseException.class,
                 () -> connection().transaction(tx -> {
                     catchingFailure(() -> tx.insert(BAD));
                     return tx.insert(GOOD);
                 }));
 
+        assertEquals(DiwanDatabaseErrorCode.TRANSACTION_ABORTED, refused.errorCode());
         assertTrue(refused.getMessage().contains(ABORTED), refused.getMessage());
         assertTrue(refused.getCause() instanceof QueryException);
         assertFalse(driver.calls().contains("execute " + GOOD + " []"), driver.calls().toString());
@@ -92,12 +99,13 @@ class TransactionFailurePathTest {
     void theRollbackOnlyMessageWinsOverTheAbortedOne() {
         driver.abortsTransactionsOnError().failsWithConcurrency(BAD, 1);
 
-        IllegalStateException refused = assertThrows(IllegalStateException.class,
+        DiwanDatabaseException refused = assertThrows(DiwanDatabaseException.class,
                 () -> connection().transaction(tx -> {
                     catchingFailure(() -> tx.insert(BAD));
                     return tx.insert(GOOD);
                 }));
 
+        assertEquals(DiwanDatabaseErrorCode.TRANSACTION_ROLLBACK_ONLY, refused.errorCode());
         assertTrue(refused.getMessage().contains("rollback-only"), refused.getMessage());
     }
 
@@ -105,12 +113,13 @@ class TransactionFailurePathTest {
     void aCommitOnAnAbortedTransactionIsRefusedBeforeCommitIsSent() {
         driver.abortsTransactionsOnError().failsOn(BAD, failure("23505"));
 
-        IllegalStateException refused = assertThrows(IllegalStateException.class,
+        DiwanDatabaseException refused = assertThrows(DiwanDatabaseException.class,
                 () -> connection().transaction(tx -> {
                     catchingFailure(() -> tx.insert(BAD));
                     return null;
                 }));
 
+        assertEquals(DiwanDatabaseErrorCode.TRANSACTION_ABORTED, refused.errorCode());
         assertTrue(refused.getMessage().contains(ABORTED), refused.getMessage());
         assertFalse(driver.calls().contains("commit"), driver.calls().toString());
         assertTrue(driver.calls().contains("rollback"), driver.calls().toString());
@@ -120,12 +129,13 @@ class TransactionFailurePathTest {
     void aLevelTwoClosureThatCatchesAFailureAndReturnsIsRefusedAtItsRelease() {
         driver.abortsTransactionsOnError().failsOn(BAD, failure("23505"));
 
-        IllegalStateException refused = assertThrows(IllegalStateException.class,
+        DiwanDatabaseException refused = assertThrows(DiwanDatabaseException.class,
                 () -> connection().transaction(tx -> tx.transaction(inner -> {
                     catchingFailure(() -> inner.insert(BAD));
                     return null;
                 })));
 
+        assertEquals(DiwanDatabaseErrorCode.TRANSACTION_ABORTED, refused.errorCode());
         assertTrue(refused.getMessage().contains(ABORTED), refused.getMessage());
         assertFalse(driver.calls().contains("releaseSavepoint diwan_2"), driver.calls().toString());
         assertTrue(driver.calls().contains("rollbackToSavepoint diwan_2"), driver.calls().toString());
@@ -135,10 +145,11 @@ class TransactionFailurePathTest {
     void anAbortAtLevelOneRefusesASavepointAtLevelTwo() {
         driver.abortsTransactionsOnError().failsOn(BAD, failure("23505"));
 
-        assertThrows(IllegalStateException.class, () -> connection().transaction(tx -> {
-            catchingFailure(() -> tx.insert(BAD));
-            return tx.transaction(inner -> inner.insert(GOOD));
-        }));
+        assertEquals(DiwanDatabaseErrorCode.TRANSACTION_ABORTED,
+                assertThrows(DiwanDatabaseException.class, () -> connection().transaction(tx -> {
+                    catchingFailure(() -> tx.insert(BAD));
+                    return tx.transaction(inner -> inner.insert(GOOD));
+                })).errorCode());
 
         assertFalse(driver.calls().contains("savepoint diwan_2"), driver.calls().toString());
     }
@@ -147,12 +158,13 @@ class TransactionFailurePathTest {
     void aFailedSavepointCommandIsRecordedAtTheLevelAboveIt() {
         driver.abortsTransactionsOnError().failsToSavepoint("diwan_2", failure("42601"));
 
-        IllegalStateException refused = assertThrows(IllegalStateException.class,
+        DiwanDatabaseException refused = assertThrows(DiwanDatabaseException.class,
                 () -> connection().transaction(tx -> {
                     catchingFailure(() -> tx.transaction(inner -> inner.insert(GOOD)));
                     return null;
                 }));
 
+        assertEquals(DiwanDatabaseErrorCode.TRANSACTION_ABORTED, refused.errorCode());
         assertTrue(refused.getMessage().contains(ABORTED), refused.getMessage());
         assertFalse(driver.calls().contains("commit"), driver.calls().toString());
     }
@@ -161,10 +173,11 @@ class TransactionFailurePathTest {
     void anAbortInsideAnExternalTransactionRollsBackToItsSavepoint() {
         driver.abortsTransactionsOnError().insideExternalTransaction().failsOn(BAD, failure("23505"));
 
-        assertThrows(IllegalStateException.class, () -> connection().transaction(tx -> {
-            catchingFailure(() -> tx.insert(BAD));
-            return null;
-        }));
+        assertEquals(DiwanDatabaseErrorCode.TRANSACTION_ABORTED,
+                assertThrows(DiwanDatabaseException.class, () -> connection().transaction(tx -> {
+                    catchingFailure(() -> tx.insert(BAD));
+                    return null;
+                })).errorCode());
 
         assertTrue(driver.calls().contains("rollbackToSavepoint diwan_1"), driver.calls().toString());
         assertFalse(driver.calls().contains("releaseSavepoint diwan_1"), driver.calls().toString());
@@ -194,13 +207,14 @@ class TransactionFailurePathTest {
     void anAbortCausedByACursorFailureShowsTheAbortMessageBeforeTheCursorGuard() {
         driver.abortsTransactionsOnError().cursorFailsAtRow(0, failure("57014"));
 
-        IllegalStateException refused = assertThrows(IllegalStateException.class,
+        DiwanDatabaseException refused = assertThrows(DiwanDatabaseException.class,
                 () -> connection().transaction(tx -> {
                     Iterator<Row> rows = tx.cursor("select 1").iterator();
                     assertThrows(QueryException.class, rows::hasNext);
                     return tx.select("select 2");
                 }));
 
+        assertEquals(DiwanDatabaseErrorCode.TRANSACTION_ABORTED, refused.errorCode());
         assertTrue(refused.getMessage().contains(ABORTED), refused.getMessage());
     }
 

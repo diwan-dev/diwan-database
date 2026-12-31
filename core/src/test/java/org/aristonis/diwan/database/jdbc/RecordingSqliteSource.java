@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests helper: a SQLite connection source that records the SQL statements sent through it.
+// --- about end ---
 package org.aristonis.diwan.database.jdbc;
 
 import java.io.PrintWriter;
@@ -148,11 +151,6 @@ final class RecordingSqliteSource implements DataSource, AutoCloseable {
         return (int) statements().stream().filter(sent -> normalise(sent).equals(wanted)).count();
     }
 
-    /** Forgets every recorded event; planned failures stay. */
-    void clearEvents() {
-        events.clear();
-    }
-
     /**
      * Returns the number of connections borrowed and not yet closed.
      *
@@ -160,15 +158,6 @@ final class RecordingSqliteSource implements DataSource, AutoCloseable {
      */
     int openBorrows() {
         return borrowed.get() - returned.get();
-    }
-
-    /**
-     * Returns how many times a connection was borrowed.
-     *
-     * @return the borrow count
-     */
-    int borrowCount() {
-        return borrowed.get();
     }
 
     /**

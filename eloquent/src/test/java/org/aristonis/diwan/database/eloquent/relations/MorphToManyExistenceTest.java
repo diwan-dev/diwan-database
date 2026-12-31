@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests that existence and count queries on morph-to-many count only the parent type.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
 import static org.aristonis.diwan.database.eloquent.relations.MorphToManyModels.ids;

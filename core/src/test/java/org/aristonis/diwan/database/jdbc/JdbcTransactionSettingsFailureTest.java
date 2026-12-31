@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests that query-only mode is switched off after a failed callback, begin or on statement.
+// --- about end ---
 package org.aristonis.diwan.database.jdbc;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
@@ -15,7 +18,8 @@ import org.aristonis.diwan.database.Connection;
 import org.aristonis.diwan.database.TransactionOptions;
 import org.aristonis.diwan.database.driver.DriverSession;
 import org.aristonis.diwan.database.driver.LockWaitGuard;
-import org.aristonis.diwan.database.exception.DatabaseException;
+import org.aristonis.diwan.contracts.error.DiwanException;
+import org.aristonis.diwan.database.exception.DiwanDatabaseDriverException;
 import org.aristonis.diwan.database.exception.DriverException;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -102,7 +106,7 @@ class JdbcTransactionSettingsFailureTest {
         holder.setAutoCommit(false);
         holder.createStatement().execute("insert into t values (9)");
         try {
-            assertThrows(DatabaseException.class,
+            assertThrows(DiwanDatabaseDriverException.class,
                     () -> db().transaction(tx -> tx.select("select 1"), TransactionOptions.readOnly()));
 
             assertEquals(0, queryOnly());
@@ -118,7 +122,7 @@ class JdbcTransactionSettingsFailureTest {
     void queryOnlyIsOffAfterAnOnThatFailed() throws SQLException {
         failOn(ON);
 
-        assertThrows(DatabaseException.class,
+        assertThrows(DiwanDatabaseDriverException.class,
                 () -> db().transaction(tx -> tx.select("select 1"), TransactionOptions.readOnly()));
 
         assertEquals(0, queryOnly());
@@ -212,7 +216,7 @@ class JdbcTransactionSettingsFailureTest {
                 }, TransactionOptions.readOnly()));
 
         assertSame(boom, thrown);
-        assertTrue(Arrays.stream(thrown.getSuppressed()).anyMatch(DatabaseException.class::isInstance));
+        assertTrue(Arrays.stream(thrown.getSuppressed()).anyMatch(DiwanException.class::isInstance));
         // Three attempts in total: one before the rollback, one when the transaction's settings are
         // restored (the failed OFF keeps the mark), and one when the failed session is discarded.
         assertEquals(3, count(OFF));
@@ -222,7 +226,7 @@ class JdbcTransactionSettingsFailureTest {
     void aFailingOffAfterASuccessfulCallbackIsThrown() {
         failOn(OFF);
 
-        assertThrows(DatabaseException.class,
+        assertThrows(DiwanDatabaseDriverException.class,
                 () -> db().transaction(tx -> tx.select("select 1"), TransactionOptions.readOnly()));
 
         // Two attempts in total: one at the end of the transaction, one when the failed session is discarded.

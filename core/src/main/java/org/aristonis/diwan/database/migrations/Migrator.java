@@ -1,8 +1,14 @@
+// --- about start ---
+// desc: Runs migrations and rolls them back in batches.
+// outline: builder, of, run, fresh, rollback, rollbackSteps, rollbackBatch, reset, status
+// --- about end ---
 package org.aristonis.diwan.database.migrations;
 
-import org.aristonis.diwan.database.exception.MigrationChecksumException;
-import org.aristonis.diwan.database.exception.MigrationFailedException;
-import org.aristonis.diwan.database.exception.MissingMigrationsException;
+import org.aristonis.diwan.database.manager.DatabaseManager;
+import org.aristonis.diwan.database.manager.MigrationLock;
+import org.aristonis.diwan.database.exception.internal.ConnectionErrors;
+import org.aristonis.diwan.database.migrations.internal.MigrationErrors;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.aristonis.diwan.database.migrations.event.MigrationEvent;
 import org.aristonis.diwan.database.migrations.event.MigrationListener;
 import org.aristonis.diwan.database.migrations.event.MigrationsEvent;
@@ -21,9 +27,8 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.Supplier;
-import org.aristonis.diwan.database.Connection;
 import org.aristonis.diwan.database.LoggedQuery;
-import org.aristonis.diwan.database.exception.MigrationFailedException.Direction;
+import org.aristonis.diwan.database.migrations.MigrationFailedException.Direction;
 import org.aristonis.diwan.database.migrations.MigrationResult.Outcome;
 import org.aristonis.diwan.database.schema.Schema;
 
@@ -38,7 +43,7 @@ import org.aristonis.diwan.database.schema.Schema;
  * migrator.run();
  * }</pre>
  *
- * <p>Pending migrations run in name order. Each one runs in its own transaction when it asks for one
+ * <p>Pending migrations run in name order, compared with {@code String.compareTo} (UTF-16 code units). Each one runs in its own transaction when it asks for one
  * and the database can undo schema changes; when it runs on the connection that holds the
  * migrations table, its record is written in that same transaction, so the change and its record
  * are kept or undone together. Otherwise the record is written right after the migration; a crash
@@ -101,6 +106,30 @@ public final class Migrator {
     }
 
     /**
+     * Starts building a migrator on a named connection of a manager, with that connector's lock
+     * when it has one.
+     *
+     * <p>The connection is also added under its own name, so a migration that names it through
+     * {@code Migration.connection()} runs there. The builder carries no listeners; add them with
+     * {@link Builder#listener(MigrationListener)}.
+     *
+     * @param manager the manager that builds the connection, never {@code null}
+     * @param name the connection name, never {@code null}
+     * @return the builder to add migrations to, never {@code null}
+     * @throws NullPointerException if an argument is {@code null}
+     * @throws DiwanDatabaseException with code {@code UNKNOWN_CONNECTION} if no connection has that name,
+     *     {@code NO_CONNECTOR_REGISTERED} if no connector matches its driver, or {@code MANAGER_CLOSED} if the
+     *     manager is closed
+     */
+    public static Builder of(DatabaseManager manager, String name) {
+        Objects.requireNonNull(manager, "manager");
+        Schema schema = manager.schema(Objects.requireNonNull(name, "name"));
+        Builder builder = builder(schema).connection(name, schema);
+        Optional<MigrationLock> lock = manager.migrationLock(name);
+        return lock.isPresent() ? builder.lock(lock.get()) : builder;
+    }
+
+    /**
      * Returns the repository of the migrations table on the default connection.
      *
      * @return the repository, never {@code null}
@@ -122,7 +151,8 @@ public final class Migrator {
      * Runs every pending migration in one new batch, creating the migrations table if needed.
      *
      * @return one result per pending migration, in order; empty when nothing is pending
-     * @throws IllegalStateException if a connection is inside a transaction
+     * @throws DiwanDatabaseException with code {@code MIGRATION_IN_TRANSACTION} if a connection is inside a
+     *     transaction
      * @throws MigrationChecksumException if a migration that ran declares a different checksum than
      *     the one recorded; nothing runs then
      * @throws MigrationFailedException if a migration fails
@@ -139,7 +169,8 @@ public final class Migrator {
      * @param step {@code true} to give each migration its own batch, skipped ones included, so
      *     each can be rolled back alone
      * @return one result per pending migration, in order; empty when nothing is pending
-     * @throws IllegalStateException if a connection is inside a transaction
+     * @throws DiwanDatabaseException with code {@code MIGRATION_IN_TRANSACTION} if a connection is inside a
+     *     transaction
      * @throws MigrationChecksumException if a migration that ran declares a different checksum than
      *     the one recorded; nothing runs then
      * @throws MigrationFailedException if a migration fails
@@ -197,14 +228,16 @@ public final class Migrator {
      * touched until they run.
      *
      * @return what {@link #run()} returns
-     * @throws IllegalStateException if the migrator has a group, or a connection is inside a transaction
-     * @throws UnsupportedOperationException if the grammar cannot list or drop tables
+     * @throws DiwanDatabaseException with code {@code FRESH_REFUSED_WITH_GROUP} if the migrator has a group,
+     *     {@code MIGRATION_IN_TRANSACTION} if a connection is inside a transaction, or
+     *     {@code UNSUPPORTED_BY_DRIVER} if the grammar cannot list or drop tables
      * @throws MigrationFailedException if a migration fails
      * @throws org.aristonis.diwan.database.exception.QueryException if a statement outside a migration fails
      */
     public List<MigrationResult> fresh() {
         if (repository.group().isPresent()) {
-            throw new IllegalStateException("fresh() drops every table of the connection, other groups' tables "
+            throw MigrationErrors.freshRefusedWithGroup(
+                    "fresh() drops every table of the connection, other groups' tables "
                     + "included, so a migrator with a group refuses it");
         }
         ensureNoOpenTransaction();
@@ -219,7 +252,8 @@ public final class Migrator {
      * @return one result per entry of the batch, newest first; empty when nothing ran
      * @throws MissingMigrationsException if a record to undo has no migration in this migrator,
      *     unless {@link Builder#allowMissingOnRollback()} was set; nothing is undone then
-     * @throws IllegalStateException if a connection is inside a transaction
+     * @throws DiwanDatabaseException with code {@code MIGRATION_IN_TRANSACTION} if a connection is inside a
+     *     transaction
      * @throws MigrationFailedException if a migration fails
      * @throws org.aristonis.diwan.database.exception.QueryException if reading the migrations table fails
      */
@@ -236,16 +270,17 @@ public final class Migrator {
      *
      * @param steps how many migrations to roll back, at least 1
      * @return one result per entry, newest first; empty when nothing ran
-     * @throws IllegalArgumentException if {@code steps} is below 1
+     * @throws DiwanDatabaseException with code {@code INVALID_STEPS} if {@code steps} is below 1
      * @throws MissingMigrationsException if a record to undo has no migration in this migrator,
      *     unless {@link Builder#allowMissingOnRollback()} was set; nothing is undone then
-     * @throws IllegalStateException if a connection is inside a transaction
+     * @throws DiwanDatabaseException with code {@code MIGRATION_IN_TRANSACTION} if a connection is inside a
+     *     transaction
      * @throws MigrationFailedException if a migration fails
      * @throws org.aristonis.diwan.database.exception.QueryException if reading the migrations table fails
      */
     public List<MigrationResult> rollbackSteps(int steps) {
         if (steps < 1) {
-            throw new IllegalArgumentException("Steps must be at least 1");
+            throw MigrationErrors.invalidSteps("Steps must be at least 1");
         }
         ensureNoOpenTransaction();
         return locked(() -> {
@@ -261,7 +296,8 @@ public final class Migrator {
      * @return one result per entry of the batch, newest first; empty when there is no such batch
      * @throws MissingMigrationsException if a record to undo has no migration in this migrator,
      *     unless {@link Builder#allowMissingOnRollback()} was set; nothing is undone then
-     * @throws IllegalStateException if a connection is inside a transaction
+     * @throws DiwanDatabaseException with code {@code MIGRATION_IN_TRANSACTION} if a connection is inside a
+     *     transaction
      * @throws MigrationFailedException if a migration fails
      * @throws org.aristonis.diwan.database.exception.QueryException if reading the migrations table fails
      */
@@ -279,7 +315,8 @@ public final class Migrator {
      * @return one result per entry; empty when nothing ran
      * @throws MissingMigrationsException if a record to undo has no migration in this migrator,
      *     unless {@link Builder#allowMissingOnRollback()} was set; nothing is undone then
-     * @throws IllegalStateException if a connection is inside a transaction
+     * @throws DiwanDatabaseException with code {@code MIGRATION_IN_TRANSACTION} if a connection is inside a
+     *     transaction
      * @throws MigrationFailedException if a migration fails
      * @throws org.aristonis.diwan.database.exception.QueryException if reading the migrations table fails
      */
@@ -296,7 +333,8 @@ public final class Migrator {
      *
      * @return the given migrations in name order, then entries of the migrations table that the
      *     migrator was not given; unmodifiable, never {@code null}
-     * @throws IllegalStateException if the migrations table exists without a {@code checksum} column
+     * @throws DiwanDatabaseException with code {@code MIGRATIONS_TABLE_OUTDATED} if the migrations table
+     *     exists without a {@code checksum} column
      * @throws org.aristonis.diwan.database.exception.QueryException if reading the migrations table fails
      */
     public List<MigrationStatus> status() {
@@ -327,10 +365,12 @@ public final class Migrator {
      *
      * @return one result per pending migration, in order: {@link Outcome#PRETENDED} with its SQL,
      *     or {@link Outcome#SKIPPED}
-     * @throws IllegalStateException if a connection is inside a transaction
+     * @throws DiwanDatabaseException with code {@code MIGRATION_IN_TRANSACTION} if a connection is inside a
+     *     transaction
      * @throws MigrationChecksumException if a migration that ran declares a different checksum than
      *     the one recorded
-     * @throws IllegalStateException if a pending migration name is already recorded in another group
+     * @throws DiwanDatabaseException with code {@code MIGRATION_ALREADY_RECORDED} if a pending migration name
+     *     is already recorded in another group
      * @throws MigrationFailedException if a migration throws while its SQL is collected
      * @throws org.aristonis.diwan.database.exception.QueryException if reading the migrations table fails
      */
@@ -361,7 +401,8 @@ public final class Migrator {
      * Collects the SQL that {@link #rollback()} would execute, without changing anything.
      *
      * @return one result per entry of the last batch, newest first
-     * @throws IllegalStateException if a connection is inside a transaction
+     * @throws DiwanDatabaseException with code {@code MIGRATION_IN_TRANSACTION} if a connection is inside a
+     *     transaction
      * @throws MigrationFailedException if a migration throws while its SQL is collected
      * @throws org.aristonis.diwan.database.exception.QueryException if reading the migrations table fails
      */
@@ -374,7 +415,8 @@ public final class Migrator {
      * Collects the SQL that {@link #reset()} would execute, without changing anything.
      *
      * @return one result per entry, newest first
-     * @throws IllegalStateException if a connection is inside a transaction
+     * @throws DiwanDatabaseException with code {@code MIGRATION_IN_TRANSACTION} if a connection is inside a
+     *     transaction
      * @throws MigrationFailedException if a migration throws while its SQL is collected
      * @throws org.aristonis.diwan.database.exception.QueryException if reading the migrations table fails
      */
@@ -423,8 +465,9 @@ public final class Migrator {
      * @param migrations the migrations to repair, never {@code null}; usually {@link #migrations()}
      * @return how many records were rewritten, 0 when the migrations table does not exist
      * @throws NullPointerException if the list or an element is {@code null}
-     * @throws IllegalStateException if a connection is inside a transaction, or the migrations
-     *     table has no {@code checksum} column
+     * @throws DiwanDatabaseException with code {@code MIGRATION_IN_TRANSACTION} if a connection is inside a
+     *     transaction, or {@code MIGRATIONS_TABLE_OUTDATED} if the migrations table has no {@code checksum}
+     *     column
      * @throws org.aristonis.diwan.database.exception.QueryException if reading or writing the migrations table
      *     fails
      */
@@ -450,8 +493,9 @@ public final class Migrator {
      * <p>No migration event fires, and the call runs under the migration lock.
      *
      * @return how many records held a checksum, 0 when the migrations table does not exist
-     * @throws IllegalStateException if a connection is inside a transaction, or the migrations
-     *     table has no {@code checksum} column
+     * @throws DiwanDatabaseException with code {@code MIGRATION_IN_TRANSACTION} if a connection is inside a
+     *     transaction, or {@code MIGRATIONS_TABLE_OUTDATED} if the migrations table has no {@code checksum}
+     *     column
      * @throws org.aristonis.diwan.database.exception.QueryException if reading or writing the migrations table
      *     fails
      */
@@ -540,7 +584,7 @@ public final class Migrator {
             isOpen = isOpen || schema.connection().transactionLevel() > 0;
         }
         if (isOpen) {
-            throw new IllegalStateException("Migrations cannot run inside an open transaction");
+            throw MigrationErrors.migrationInTransaction("Migrations cannot run inside an open transaction");
         }
     }
 
@@ -580,16 +624,17 @@ public final class Migrator {
          * @param schema the schema builder of that connection, never {@code null}
          * @return this builder
          * @throws NullPointerException if an argument is {@code null}
-         * @throws IllegalArgumentException if the name is blank or already added
+         * @throws DiwanDatabaseException with code {@code INVALID_CONNECTION_NAME} if the name is blank, or
+         *     {@code DUPLICATE_CONNECTION_NAME} if it was already added
          */
         public Builder connection(String name, Schema schema) {
             Objects.requireNonNull(name, "name");
             Objects.requireNonNull(schema, "schema");
             if (name.trim().isEmpty()) {
-                throw new IllegalArgumentException("A connection name is blank");
+                throw ConnectionErrors.invalidConnectionName("A connection name is blank");
             }
             if (connections.containsKey(name)) {
-                throw new IllegalArgumentException("The connection " + name + " is added twice");
+                throw MigrationErrors.duplicateConnectionName("The connection " + name + " is added twice", name);
             }
             connections.put(name, schema);
             return this;
@@ -641,7 +686,7 @@ public final class Migrator {
          * rollback, reset, status, the pretend calls, the checksum tools and the check for missing
          * migrations. Batch numbers count per group. Without a group the migrator sees only the rows
          * that have none. A migration name stays unique across all groups; a run that would record a
-         * name held by another group stops with an {@link IllegalStateException} before any migration
+         * name held by another group stops with a {@link DiwanDatabaseException} before any migration
          * runs. There is still one lock per database, shared by every group. {@link Migrator#fresh()} is
          * refused on a grouped migrator, because it would drop the tables of other groups.
          *
@@ -654,7 +699,8 @@ public final class Migrator {
          *     1 to 63 characters
          * @return this builder
          * @throws NullPointerException if {@code group} is {@code null}
-         * @throws IllegalArgumentException if the name is blank or breaks the rule above
+         * @throws DiwanDatabaseException with code {@code INVALID_MIGRATION_GROUP_NAME} if the name is blank or
+         *     breaks the rule above
          */
         public Builder group(String group) {
             this.group = MigrationNames.checkGroup(group);
@@ -706,20 +752,22 @@ public final class Migrator {
          * <p>Each migration's name is read once, here; {@link Migration#name()} must not change.
          *
          * @return the migrator, never {@code null}
-         * @throws IllegalArgumentException if a migration name is invalid or used twice, a migration
-         *     names a connection that was not added, or the table name is invalid
+         * @throws DiwanDatabaseException with code {@code INVALID_MIGRATION_NAME} if a migration name is
+         *     invalid, {@code DUPLICATE_MIGRATION_NAME} if it is used twice,
+         *     {@code UNKNOWN_MIGRATION_CONNECTION} if a migration names a connection that was not added, or
+         *     {@code INVALID_MIGRATIONS_TABLE_NAME} if the table name is invalid
          */
         public Migrator build() {
             Map<String, Migration> named = new LinkedHashMap<>();
             for (Migration migration : migrations) {
                 String name = MigrationNames.checkName(migration.name());
                 if (named.put(name, migration) != null) {
-                    throw new IllegalArgumentException("Two migrations are named " + name);
+                    throw MigrationErrors.duplicateMigrationName("Two migrations are named " + name, name);
                 }
                 String connection = migration.connection().orElse(null);
                 if (connection != null && !connections.containsKey(connection)) {
-                    throw new IllegalArgumentException(
-                            "Migration " + name + " names a connection the migrator was not given");
+                    throw MigrationErrors.unknownMigrationConnection(
+                            "Migration " + name + " names a connection the migrator was not given", name, connection);
                 }
             }
             return new Migrator(this, named);

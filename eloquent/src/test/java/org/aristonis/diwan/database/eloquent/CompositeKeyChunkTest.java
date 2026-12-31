@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests finding many composite keys over SQLite, split over several queries.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

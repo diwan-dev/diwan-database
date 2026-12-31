@@ -1,4 +1,11 @@
+// --- about start ---
+// desc: Test helper that builds configs and managers for the manager and seeding tests.
+// --- about end ---
 package org.aristonis.diwan.database.manager;
+
+import java.util.LinkedHashMap;
+import java.util.Map;
+import org.aristonis.diwan.database.fixtures.TestConfigs;
 
 /** Builds configs and managers for the manager and seeding tests. */
 public final class ManagerFixtures {
@@ -11,11 +18,11 @@ public final class ManagerFixtures {
 
     /** Builds a config whose first name is the default, every connection on the fake driver. */
     public static DatabaseConfig config(String... names) {
-        DatabaseConfig.Builder builder = DatabaseConfig.builder().defaultConnection(names[0]);
+        Map<String, Map<String, String>> byName = new LinkedHashMap<>();
         for (String name : names) {
-            builder.connection(ConnectionConfig.builder(name).driver(DRIVER).build());
+            byName.put(name, TestConfigs.map("driver", DRIVER));
         }
-        return builder.build();
+        return TestConfigs.connections(names[0], byName);
     }
 
     /** Builds a manager over the named connections and one connector. */

@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests raw attribute maps, which build no model or row, and the after-making hooks.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import static org.aristonis.diwan.database.eloquent.FakeDb.row;

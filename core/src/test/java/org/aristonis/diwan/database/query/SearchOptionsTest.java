@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests search options: defaults, the case-sensitive factory and value equality.
+// --- about end ---
 package org.aristonis.diwan.database.query;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

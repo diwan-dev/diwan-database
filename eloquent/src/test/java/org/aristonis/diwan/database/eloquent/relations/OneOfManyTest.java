@@ -1,9 +1,12 @@
+// --- about start ---
+// desc: Tests lazy reads of one-of-many relations on SQLite, with ties and scopes.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
+import static org.aristonis.diwan.database.eloquent.ErrorAsserts.assertCode;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.sql.SQLException;
@@ -23,6 +26,8 @@ import org.aristonis.diwan.database.eloquent.relations.OneOfManyModels.User;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
+import org.aristonis.diwan.database.eloquent.exception.EloquentErrorCode;
 
 /**
  * The lazy read of a one-of-many relation on SQLite: which row is picked on ties, with several
@@ -217,7 +222,7 @@ class OneOfManyTest {
         User ann = user(1);
 
         // Act
-        IllegalArgumentException error = assertThrows(IllegalArgumentException.class,
+        DiwanDatabaseException error = assertCode(EloquentErrorCode.INVALID_OFMANY_AGGREGATE,
                 () -> ann.ofManyOrder("price", "avg").getResults());
 
         // Assert
@@ -235,11 +240,39 @@ class OneOfManyTest {
         columns.put("created_at", "sum");
 
         // Act
-        IllegalArgumentException error = assertThrows(IllegalArgumentException.class,
+        DiwanDatabaseException error = assertCode(EloquentErrorCode.INVALID_OFMANY_AGGREGATE,
                 () -> ann.ofManyOrder(columns).getResults());
 
         // Assert
         assertTrue(error.getMessage().contains("sum"), error.getMessage());
+    }
+
+    @Test
+    void emptyColumnMapRefused() {
+        // Arrange
+        db.user(1L, null, "Ann");
+        User ann = user(1);
+
+        // Act
+        DiwanDatabaseException error = assertCode(EloquentErrorCode.INVALID_OFMANY_COLUMNS,
+                () -> ann.ofManyOrder(new LinkedHashMap<String, String>()).getResults());
+
+        // Assert
+        assertTrue(error.getMessage().contains("at least one column"), error.getMessage());
+    }
+
+    @Test
+    void blankAliasRefused() {
+        // Arrange
+        db.user(1L, null, "Ann");
+        User ann = user(1);
+
+        // Act
+        DiwanDatabaseException error = assertCode(EloquentErrorCode.INVALID_OFMANY_ALIAS,
+                () -> ann.latestOrder().ofManyAs("  "));
+
+        // Assert
+        assertTrue(error.getMessage().contains("alias"), error.getMessage());
     }
 
     @Test

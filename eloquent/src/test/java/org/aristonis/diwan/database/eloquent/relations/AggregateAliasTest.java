@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests the default alias of a relation aggregate: name, function and column, snake-cased.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

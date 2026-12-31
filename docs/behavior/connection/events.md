@@ -164,6 +164,8 @@ not change the event.
   reached the database.
 - A failed statement fires `queryFailed`, not `queryExecuted`. It carries the exception and the time
   spent. The listeners run before the exception reaches you.
+- A call that Diwan refuses itself, with a `DiwanDatabaseException` such as
+  `BINDING_COUNT_MISMATCH` or `DUPLICATE_COLUMN_LABEL`, fires neither event.
 
 ## Failed statements
 
@@ -192,11 +194,19 @@ Each level fires its own events, with `level()` (1 is the outermost transaction)
 | A held `session` with a `transaction` inside it | The same events as on the root. |
 | A transaction a caller opened outside the library (for example Spring) | The outermost level is only a savepoint, so its events have `isSavepoint()` true. The library never commits or rolls back the caller's transaction, and fires no event for it. |
 
-A transaction opened on a `session(cb)` connection does not bind the thread, so root calls made inside
-it still run on their own sessions.
+A transaction opened on a `session(cb)` connection does not bind the thread. It counts for strict
+transactions, so with them on (the default) root calls made inside it, reads included, are refused
+with `ROOT_CONNECTION_IN_TRANSACTION`; with them off they run on their own sessions. While it runs,
+`afterCommit` and `afterRollback` on the session connection are refused with
+`CALLBACK_ON_WRONG_CONNECTION`, and a table change reported there waits for the commit.
+`tablesChanged` on the root is refused inside your own transaction like any other root call, so a
+report cannot fire for work that may still roll back.
+While it runs, another transaction started on the `session(cb)` connection is refused with
+`TRANSACTION_ALREADY_ACTIVE`; nest with the connection the transaction callback receives.
 
 A rollback of a level fires `transactionRolledBack` once for that level, after the rollback
-succeeded. A deadlock retry from `transaction(callback, attempts)` fires a rolled-back event for
+succeeded. The [models written in that level](../eloquent/README.md#when-a-transaction-rolls-back)
+are put back before the event and before any `afterRollback` callback. A deadlock retry from `transaction(callback, attempts)` fires a rolled-back event for
 the failed attempt and a new beginning event for the next one.
 
 ## afterCommit and afterRollback
@@ -228,7 +238,8 @@ Both are on `Connection`. They take a `Runnable`, reject `null`, and keep regist
    callbacks still run and no rolled-back event fires.
    If the connection drops while `COMMIT` runs, the outcome is unknown and the commit may have
    landed. The `afterRollback` callbacks run anyway, so undo logic such as a refund must check the
-   database first and not assume the work is gone.
+   database first and not assume the work is gone. The `tablesChanged` event of the transaction
+   still fires, so a cache is not left holding stale data.
 7. Callbacks run after the transaction has fully ended: after the commit or rollback, the end of
    the attempt, the release of its database connection and the thread leaving the transaction. A
    callback that throws never rolls anything back.
@@ -242,11 +253,24 @@ Both are on `Connection`. They take a `Runnable`, reject `null`, and keep regist
 10. A callback that throws does not stop the others. The first failure is rethrown to the caller of
     the outermost transaction, or added as a suppressed exception to the failure that caused the
     rollback. Later failures are suppressed onto it.
-11. Inside a transaction a caller opened outside the library, `afterCommit` throws
-    `IllegalStateException`, because the library cannot know when the caller commits.
+11. When `COMMIT` succeeds but the connection cannot be restored afterwards, the transaction counts
+    as committed: the call returns, the committed event fires and the `afterCommit` callbacks run.
+    The failure goes to the cleanup failure handler, and the database connection is discarded. A
+    held session that ran the transaction refuses further statements with `SESSION_CLOSED`.
+12. Inside a transaction a caller opened outside the library, `afterCommit` throws
+    `AFTER_COMMIT_IN_EXTERNAL_TRANSACTION`, because the library cannot know when the caller commits.
     `afterRollback` is accepted and runs when the library rolls back its own savepoint.
-12. Registering on a connection whose transaction or scope has already ended throws
-    `IllegalStateException`.
+13. Registering on a connection whose transaction or scope has already ended throws
+    `CALLBACK_CONNECTION_ENDED`.
+14. On a session connection while its own transaction runs, both methods throw
+    `CALLBACK_ON_WRONG_CONNECTION`. In strict mode, on the root inside a transaction the thread is
+    not bound to, both throw `ROOT_CONNECTION_IN_TRANSACTION`; with strict mode off the root treats
+    the call as outside a transaction. `canDeferUntilCommit()` is `false` wherever `afterCommit`
+    refuses.
+
+Rules 2 to 4 also hold for a nested `transaction(...)` opened from a `beginTransaction()` scope or a
+joined one: its callback gets a connection of the nested level, so an undone part keeps no
+`afterCommit` callback and no table change, and a cursor opened in it closes when it ends.
 
 Callbacks of one transaction are only used by the thread that owns it, so they need no locking.
 
@@ -319,7 +343,10 @@ while something listens, logs or has a handler are counted. A negative threshold
 A `QueryExecuted` or `QueryFailed` event carries the values you passed: passwords, tokens, names.
 Do not send the raw event to a log service, a metrics tag or a crash report. Call `redacted()`
 first. It returns a copy with every binding replaced by `?`, so the SQL, time, kind and level stay
-and the values are gone.
+and the values are gone. On `QueryFailed` the copy's exception is masked too: no values and no
+database text in its message, causes or suppressed exceptions. The SQL text is not masked,
+constraint, table and column names are kept, and the
+message of the driver failure is kept.
 
 ## Design choices
 
@@ -354,6 +381,7 @@ and the values are gone.
 ## More
 
 - [Connection](README.md)
+- [Row change hooks](../query/row-changes.md)
 - [Database manager and configuration](database-manager.md)
 - Decision: [0025 Connection events](../../adr/0025-connection-events.md)
 - Decision: [0026 Model after-commit listeners, migration events and manager wiring](../../adr/0026-model-after-commit-migration-and-manager-events.md)

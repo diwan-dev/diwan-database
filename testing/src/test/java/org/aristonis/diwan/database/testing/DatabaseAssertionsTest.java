@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests the table and model assertions against a SQLite file, without the extension.
+// --- about end ---
 package org.aristonis.diwan.database.testing;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
@@ -14,6 +17,8 @@ import java.util.concurrent.atomic.AtomicInteger;
 import org.aristonis.diwan.database.Connection;
 import org.aristonis.diwan.database.eloquent.Model;
 import org.aristonis.diwan.database.eloquent.ModelQuery;
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.aristonis.diwan.database.migrations.Migrator;
 import org.aristonis.diwan.database.query.QueryFactory;
 import org.aristonis.diwan.database.sqlite.SQLiteQuery;
@@ -23,6 +28,7 @@ import org.aristonis.diwan.database.testing.Fixtures.User;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.function.Executable;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
 /** The table and model assertions, standalone on a SQLite file, with no extension. */
 class DatabaseAssertionsTest {
@@ -151,8 +157,11 @@ class DatabaseAssertionsTest {
     @Test
     void assertHasRejectsBadArguments() {
         assertThrows(NullPointerException.class, () -> assertions.assertHas(null, Map.of("a", 1)));
-        assertThrows(IllegalArgumentException.class, () -> assertions.assertHas(" ", Map.of("a", 1)));
-        assertThrows(IllegalArgumentException.class, () -> assertions.assertHas("users", Collections.emptyMap()));
+        assertEquals(DiwanDatabaseErrorCode.INVALID_TABLE_NAME,
+                assertThrows(DiwanDatabaseException.class, () -> assertions.assertHas(" ", Map.of("a", 1))).errorCode());
+        assertEquals(TestingErrorCode.EMPTY_COMPARISON_VALUES,
+                assertThrows(DiwanDatabaseException.class,
+                        () -> assertions.assertHas("users", Collections.emptyMap())).errorCode());
         assertThrows(NullPointerException.class, () -> assertions.assertHas("users", null));
         assertThrows(NullPointerException.class, () -> DatabaseAssertions.of(null));
     }

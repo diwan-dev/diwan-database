@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Tests that a retried transaction rebinds the thread to each attempt and releases
+//   it between.
+// --- about end ---
 package org.aristonis.diwan.database;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

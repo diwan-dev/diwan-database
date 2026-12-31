@@ -1,11 +1,10 @@
+// --- about start ---
+// desc: Tests the event a failed statement reports, and that a broken listener keeps the error.
+// --- about end ---
 package org.aristonis.diwan.database;
 
 import org.aristonis.diwan.database.event.ConnectionListener;
 import org.aristonis.diwan.database.event.QueryFailed;
-import org.aristonis.diwan.database.Connection;
-import org.aristonis.diwan.database.FakeDriver;
-import org.aristonis.diwan.database.QueryKind;
-import org.aristonis.diwan.database.RecordingListener;
 import org.aristonis.diwan.database.exception.QueryException;
 import static org.aristonis.diwan.database.FakeDriver.failure;
 import static org.junit.jupiter.api.Assertions.assertEquals;

@@ -1,3 +1,8 @@
+// --- about start ---
+// desc: Implements the inverse of a morph relation, where a type column and an id column name the
+//   owner.
+// outline: associate, dissociate, getMorphType, getResults, touch, withDefault
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
 import java.util.ArrayList;
@@ -12,8 +17,10 @@ import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import org.aristonis.diwan.database.eloquent.EloquentBuilder;
 import org.aristonis.diwan.database.eloquent.Model;
+import org.aristonis.diwan.database.eloquent.exception.internal.RelationErrors;
 import org.aristonis.diwan.database.eloquent.internal.Access;
 import org.aristonis.diwan.database.eloquent.internal.AliasCounter;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 
 /**
  * The inverse of a morph-one or morph-many relation: the model this relation is built on, the
@@ -22,9 +29,9 @@ import org.aristonis.diwan.database.eloquent.internal.AliasCounter;
  *
  * <p>The type column holds a morph alias or a class name, resolved through {@code MorphMap}. The
  * lazy query is {@code where owner.ownerKey = ?} on the resolved class, read with
- * {@code first()}. A child with no type or no id runs no query: it gets the default or
- * {@code null}. For such a child the relation is built over a placeholder query on the child's
- * own class, which is never run.
+ * {@code first()}. For a child with no type or no id, {@code getResults()} runs no query and
+ * gives the default or {@code null}, and every other read or write through the relation matches no
+ * row. A child with no type has its relation built over a query on the child's own class.
  *
  * <p>Eager loading groups the children by type and runs one chunked query per resolved class.
  * Every type is resolved before the first query, so an unknown type throws with nothing run.
@@ -172,7 +179,7 @@ public final class MorphTo<R extends Model> extends Relation<R, MorphTo<R>> {
      * @param model the owner, never {@code null}
      * @return the child
      * @throws NullPointerException if {@code model} is {@code null}
-     * @throws IllegalStateException if the owner has no key value, such as before it is saved
+     * @throws DiwanDatabaseException if the owner has no key value, such as before it is saved
      * @throws org.aristonis.diwan.database.eloquent.exception.ClassMorphViolationException if the owner's
      *     class has no alias and the morph map is required
      */
@@ -180,9 +187,9 @@ public final class MorphTo<R extends Model> extends Relation<R, MorphTo<R>> {
         Objects.requireNonNull(model, "model");
         Object ownerValue = model.getAttribute(ownerKeyFor(model));
         if (ownerValue == null) {
-            throw new IllegalStateException("Cannot associate [" + model.getClass().getName() + "] with ["
+            throw RelationErrors.modelKeyMissing("Cannot associate [" + model.getClass().getName() + "] with ["
                     + getChild().getClass().getName() + "]: the owner has no [" + ownerKeyFor(model)
-                    + "] value; save the owner first");
+                    + "] value; save the owner first", model.getClass().getName());
         }
         Model child = getChild();
         child.setAttribute(foreignKey, ownerValue);
@@ -243,6 +250,7 @@ public final class MorphTo<R extends Model> extends Relation<R, MorphTo<R>> {
     @Override
     void addConstraints() {
         if (!hasOwnerReference(getChild())) {
+            RelationWheres.matchNoRow(baseQuery(), foreignKey);
             return;
         }
         baseQuery().where(getRelated().qualifyColumn(ownerKeyFor(getRelated())), "=",
@@ -316,7 +324,7 @@ public final class MorphTo<R extends Model> extends Relation<R, MorphTo<R>> {
                 idsByClass.put(type, ids);
             }
             for (Object id : entry.getValue()) {
-                Object normal = EagerKeys.normalise(id);
+                Object normal = EagerKeys.normalise(id, getChild().getTimeZone());
                 if (!ids.containsKey(normal)) {
                     ids.put(normal, id);
                 }
@@ -393,7 +401,7 @@ public final class MorphTo<R extends Model> extends Relation<R, MorphTo<R>> {
     void match(List<? extends Model> parents, List<R> results, String name) {
         Map<Class<?>, Map<Object, Model>> dictionary = new HashMap<>();
         for (R result : results) {
-            Object key = EagerKeys.normalise(result.getAttribute(ownerKeyFor(result)));
+            Object key = EagerKeys.normalise(result.getAttribute(ownerKeyFor(result)), result.getTimeZone());
             if (key == null) {
                 continue;
             }
@@ -408,7 +416,7 @@ public final class MorphTo<R extends Model> extends Relation<R, MorphTo<R>> {
         Map<String, Class<? extends Model>> resolved = new HashMap<>();
         for (Model child : parents) {
             String type = typeOf(child);
-            Object key = EagerKeys.normalise(child.getAttribute(foreignKey));
+            Object key = EagerKeys.normalise(child.getAttribute(foreignKey), child.getTimeZone());
             if (type == null || key == null) {
                 continue;
             }
@@ -427,7 +435,7 @@ public final class MorphTo<R extends Model> extends Relation<R, MorphTo<R>> {
 
     @Override
     EloquentBuilder<R> existenceQuery(EloquentBuilder<?> parentQuery, AliasCounter aliases) {
-        throw new UnsupportedOperationException("A morphTo relation [" + getRelationName()
+        throw RelationErrors.unsupportedMorphToExistence("A morphTo relation [" + getRelationName()
                 + "] has no single owner table to test for existence; use whereHasMorph instead");
     }
 
@@ -450,6 +458,7 @@ public final class MorphTo<R extends Model> extends Relation<R, MorphTo<R>> {
     }
 
     private R defaultFor(Model child) {
-        return defaultModel.createFor(child, ignored -> getRelated().newInstance());
+        return defaultModel.createFor(child,
+                of -> Access.eloquent().newRelated(getRelated(), of));
     }
 }

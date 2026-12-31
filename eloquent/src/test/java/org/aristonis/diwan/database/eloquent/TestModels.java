@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Test helper that defines the small models the unit tests share.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import java.util.Arrays;

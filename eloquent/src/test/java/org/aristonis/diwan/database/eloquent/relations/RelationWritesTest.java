@@ -1,5 +1,10 @@
+// --- about start ---
+// desc: Tests the write methods of relations: associate, dissociate, create, save and the parent
+//   key rules.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
+import static org.aristonis.diwan.database.eloquent.ErrorAsserts.assertCode;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -20,6 +25,8 @@ import org.aristonis.diwan.database.eloquent.relations.RelationModels.User;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
+import org.aristonis.diwan.database.eloquent.exception.EloquentErrorCode;
 
 class RelationWritesTest {
 
@@ -89,7 +96,7 @@ class RelationWritesTest {
         Post post = post(1);
         Object ann = user(1);
 
-        assertThrows(IllegalArgumentException.class, () -> post.author().associate(ann));
+        assertCode(EloquentErrorCode.ASSOCIATE_KEY_EXPECTED, () -> post.author().associate(ann));
     }
 
     @Test
@@ -97,7 +104,7 @@ class RelationWritesTest {
         Post post = post(1);
         User unsaved = User.QUERY.on(db.db).newModel();
 
-        IllegalStateException e = assertThrows(IllegalStateException.class, () -> post.author().associate(unsaved));
+        DiwanDatabaseException e = assertCode(EloquentErrorCode.MODEL_KEY_MISSING, () -> post.author().associate(unsaved));
 
         assertTrue(e.getMessage().contains("[id]"), e.getMessage());
         assertNull(post.getAttribute("user_id"));
@@ -108,7 +115,7 @@ class RelationWritesTest {
     void nullParentKeyRefused() {
         User unsaved = User.QUERY.on(db.db).newModel();
 
-        IllegalStateException e = assertThrows(IllegalStateException.class,
+        DiwanDatabaseException e = assertCode(EloquentErrorCode.MODEL_KEY_MISSING,
                 () -> unsaved.posts().create(Map.of("title", "x")));
 
         assertTrue(e.getMessage().contains(User.class.getName()), e.getMessage());

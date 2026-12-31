@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Adds relation existence conditions such as has and whereHas to a query.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
 import org.aristonis.diwan.database.eloquent.exception.RelationNotFoundException;
@@ -12,6 +15,8 @@ import org.aristonis.diwan.database.eloquent.EloquentBuilder;
 import org.aristonis.diwan.database.eloquent.internal.Access;
 import org.aristonis.diwan.database.eloquent.internal.AliasCounter;
 import org.aristonis.diwan.database.query.Builder;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
+import org.aristonis.diwan.database.exception.internal.QueryErrors;
 
 /**
  * Adds relation existence conditions ({@code has}, {@code whereHas} and their forms) to a
@@ -48,7 +53,7 @@ final class RelationExistence {
      * @param count the count compared with
      * @param or {@code true} to join the condition with {@code or}
      * @param constraint the constraint on the related query, or {@code null} for none
-     * @throws IllegalArgumentException if the operator is not one of the seven
+     * @throws DiwanDatabaseException if the operator is not one of the seven
      * @throws RelationNotFoundException if the path names an unknown relation
      */
     static void add(EloquentBuilder<?> outer, String relation, String operator, long count, boolean or,
@@ -72,7 +77,7 @@ final class RelationExistence {
      * @param count the count compared with
      * @param or {@code true} to join the condition with {@code or}
      * @param constraint the constraint on the related query, or {@code null} for none
-     * @throws IllegalArgumentException if the operator is not one of the seven, or if the constraint of a
+     * @throws DiwanDatabaseException if the operator is not one of the seven, or if the constraint of a
      *     count comparison adds a group by or a having
      */
     static void addResolved(EloquentBuilder<?> outer, Relation<?, ?> resolved, String name, String operator,
@@ -110,11 +115,11 @@ final class RelationExistence {
      *
      * @param relation the relation name, used in the message, never {@code null}
      * @param operator the operator, never {@code null}
-     * @throws IllegalArgumentException if the operator is not one of the seven
+     * @throws DiwanDatabaseException if the operator is not one of the seven
      */
     static void checkOperator(String relation, String operator) {
         if (!OPERATORS.contains(operator)) {
-            throw new IllegalArgumentException("Unknown operator [" + operator + "] for relation [" + relation
+            throw QueryErrors.invalidWhereOperator("Unknown operator [" + operator + "] for relation [" + relation
                     + "]; use one of " + new TreeSet<>(OPERATORS));
         }
     }

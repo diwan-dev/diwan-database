@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Tests truncating several tables at once, including foreign keys, cascades and ids
+//   restarting.
+// --- about end ---
 package org.aristonis.diwan.database.sqlite;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -8,12 +12,14 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import org.aristonis.diwan.database.Connection;
-import org.aristonis.diwan.database.exception.DatabaseException;
+import org.aristonis.diwan.database.exception.DiwanDatabaseDriverException;
 import org.aristonis.diwan.database.query.QueryFactory;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.sqlite.SQLiteDataSource;
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 
 class SQLiteTruncateManyTest {
 
@@ -62,12 +68,12 @@ class SQLiteTruncateManyTest {
     void foreignKeysStayEnforcedAfterwards() {
         db.truncate(List.of("invoices", "lines", "notes"));
 
-        assertThrows(DatabaseException.class, () -> db.table("lines").insert(Map.of("invoice_id", 99, "cents", 1)));
+        assertThrows(DiwanDatabaseDriverException.class, () -> db.table("lines").insert(Map.of("invoice_id", 99, "cents", 1)));
     }
 
     @Test
     void aTableOutsideTheListThatStillRefersFailsAndRollsBack() {
-        assertThrows(DatabaseException.class, () -> db.truncate(List.of("invoices", "lines")));
+        assertThrows(DiwanDatabaseDriverException.class, () -> db.truncate(List.of("invoices", "lines")));
 
         assertEquals(1L, db.table("invoices").count());
         assertEquals(1L, db.table("lines").count());
@@ -105,8 +111,12 @@ class SQLiteTruncateManyTest {
     @Test
     void aNullListOrABadNameIsRefused() {
         assertThrows(NullPointerException.class, () -> db.truncate(null));
-        assertThrows(IllegalArgumentException.class, () -> db.truncate(Arrays.asList("lines", null)));
-        assertThrows(IllegalArgumentException.class, () -> db.truncate(List.of("lines", "  ")));
+        DiwanDatabaseException nullName = assertThrows(DiwanDatabaseException.class,
+                () -> db.truncate(Arrays.asList("lines", null)));
+        DiwanDatabaseException blankName = assertThrows(DiwanDatabaseException.class,
+                () -> db.truncate(List.of("lines", "  ")));
+        assertEquals(DiwanDatabaseErrorCode.INVALID_TABLE_NAME, nullName.errorCode());
+        assertEquals(DiwanDatabaseErrorCode.INVALID_TABLE_NAME, blankName.errorCode());
         assertEquals(1L, db.table("lines").count());
     }
 
@@ -128,7 +138,7 @@ class SQLiteTruncateManyTest {
 
     @Test
     void withoutCascadeOnlyTheListedTablesAreEmptied() {
-        assertThrows(DatabaseException.class, () -> db.truncate(List.of("invoices"), false));
+        assertThrows(DiwanDatabaseDriverException.class, () -> db.truncate(List.of("invoices"), false));
 
         assertEquals(1L, db.table("invoices").count());
         assertEquals(1L, db.table("lines").count());

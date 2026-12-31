@@ -1,5 +1,9 @@
+// --- about start ---
+// desc: Tests the pivot, timestamp, table and key column getters of a belongsToMany relation.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
+import static org.aristonis.diwan.database.eloquent.ErrorAsserts.assertCode;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -16,6 +20,8 @@ import org.aristonis.diwan.database.eloquent.relations.BtmModels.User;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
+import org.aristonis.diwan.database.eloquent.exception.EloquentErrorCode;
 
 /**
  * The pivot columns, the timestamp columns and the table and key getters of a belongsToMany
@@ -205,7 +211,7 @@ class PivotColumnsTest {
     void dottedPivotColumnRefusedWithoutRecording() {
         BelongsToMany<User> friends = user.friends();
 
-        IllegalArgumentException error = assertThrows(IllegalArgumentException.class,
+        DiwanDatabaseException error = assertCode(EloquentErrorCode.INVALID_PIVOT_COLUMN,
                 () -> friends.withPivot("status", "user_user.weight"));
 
         assertTrue(error.getMessage().contains("[user_user.weight]"), error.getMessage());
@@ -217,7 +223,7 @@ class PivotColumnsTest {
     void dottedTimestampNameRefusedWithoutChangingTimestamps() {
         BelongsToMany<User> friends = user.friends();
 
-        assertThrows(IllegalArgumentException.class, () -> friends.withTimestamps("user_user.joined", null));
+        assertCode(EloquentErrorCode.INVALID_PIVOT_COLUMN, () -> friends.withTimestamps("user_user.joined", null));
 
         assertNull(friends.createdAt());
         assertNull(friends.updatedAt());

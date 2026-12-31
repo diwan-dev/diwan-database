@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Adds subquery sources and union clauses to the builder.
+// outline: fromSub, fromRaw, selectSub, union, unionAll
+// --- about end ---
 package org.aristonis.diwan.database.query;
 
 import org.aristonis.diwan.database.Expression;
@@ -6,6 +10,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.function.Consumer;
 import org.aristonis.diwan.database.Connection;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 
 /**
  * The subquery source and union layer of {@link Builder}: reading from or selecting a subquery,
@@ -54,7 +59,7 @@ abstract class SubqueryClauses extends JoinClauses {
      * @param as the alias, never {@code null}
      * @return this builder
      * @throws NullPointerException if an argument is {@code null}
-     * @throws IllegalArgumentException if {@code query} is blank
+     * @throws DiwanDatabaseException if {@code query} is blank
      */
     public final Builder fromSub(String query, String as) {
         return addFromSub(SubQuery.of(query), as);
@@ -92,7 +97,7 @@ abstract class SubqueryClauses extends JoinClauses {
      * @param sql the SQL after {@code from}, never {@code null} or blank, never user input
      * @return this builder
      * @throws NullPointerException if {@code sql} is {@code null}
-     * @throws IllegalArgumentException if {@code sql} is blank
+     * @throws DiwanDatabaseException if {@code sql} is blank
      */
     public final Builder fromRaw(String sql) {
         return fromRaw(sql, Collections.emptyList());
@@ -106,7 +111,7 @@ abstract class SubqueryClauses extends JoinClauses {
      * @param bindings the values for the SQL's {@code ?} marks, never {@code null}
      * @return this builder
      * @throws NullPointerException if an argument is {@code null}
-     * @throws IllegalArgumentException if {@code sql} is blank
+     * @throws DiwanDatabaseException if {@code sql} is blank
      */
     public final Builder fromRaw(String sql, List<?> bindings) {
         Expression expression = Expression.raw(sql);
@@ -150,7 +155,7 @@ abstract class SubqueryClauses extends JoinClauses {
      * @param as the alias, never {@code null}
      * @return this builder
      * @throws NullPointerException if an argument is {@code null}
-     * @throws IllegalArgumentException if {@code query} is blank
+     * @throws DiwanDatabaseException if {@code query} is blank
      */
     public final Builder selectSub(String query, String as) {
         return addSelectSub(SubQuery.of(query), as);

@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Tests relation serialisation: loaded relations in toJson and arrays, hidden and visible
+//   lists, and cycles.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

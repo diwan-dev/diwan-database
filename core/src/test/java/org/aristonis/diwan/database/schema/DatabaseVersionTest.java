@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests the comparison and parsing of database version strings.
+// --- about end ---
 package org.aristonis.diwan.database.schema;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;

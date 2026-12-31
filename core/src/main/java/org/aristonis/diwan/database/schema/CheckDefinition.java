@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: A named table check built from typed values, started by a blueprint's check call.
+// outline: column, greaterThan, in, notBlank, between, length
+// --- about end ---
 package org.aristonis.diwan.database.schema;
 
 import java.util.Collections;
@@ -5,6 +9,8 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
 import java.util.function.Consumer;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
+import org.aristonis.diwan.database.exception.internal.SchemaErrors;
 import org.aristonis.diwan.database.schema.grammar.CheckRule;
 import org.aristonis.diwan.database.schema.grammar.Command;
 import org.aristonis.diwan.database.schema.internal.SchemaNames;
@@ -34,12 +40,12 @@ public final class CheckDefinition {
      * @param column the column name, never {@code null} or blank
      * @return this step
      * @throws NullPointerException if {@code column} is {@code null}
-     * @throws IllegalArgumentException if the name is blank or has a control character
-     * @throws IllegalStateException if the column was already picked
+     * @throws DiwanDatabaseException if the name is blank or has a control character, or the column was
+     *     already picked
      */
     public CheckDefinition column(String column) {
         if (this.column != null) {
-            throw new IllegalStateException("The column of this check is already set");
+            throw SchemaErrors.invalidCheckDefinition("The column of this check is already set");
         }
         this.column = checked(column, "column");
         return this;
@@ -51,9 +57,9 @@ public final class CheckDefinition {
      * @param bound the number, never {@code null}; an integer type, {@code BigInteger},
      *     {@code BigDecimal}, {@code Float} or {@code Double}, and finite
      * @throws NullPointerException if {@code bound} is {@code null}
-     * @throws IllegalArgumentException if the number is not finite or its type is not supported
+     * @throws DiwanDatabaseException if the number is not finite or its type is not supported
      * @return this step, with its rule given
-     * @throws IllegalStateException if no column was picked or a rule was already given
+     * @throws DiwanDatabaseException if no column was picked or a rule was already given
      */
     public CheckDefinition greaterThan(Number bound) {
         ensureReady();
@@ -66,9 +72,9 @@ public final class CheckDefinition {
      *
      * @param values the allowed texts, never {@code null}, not empty, with no {@code null} element
      * @throws NullPointerException if {@code values} or an element is {@code null}
-     * @throws IllegalArgumentException if no value is given or a value holds a NUL character
+     * @throws DiwanDatabaseException if no value is given or a value holds a NUL character
      * @return this step, with its rule given
-     * @throws IllegalStateException if no column was picked or a rule was already given
+     * @throws DiwanDatabaseException if no column was picked or a rule was already given
      */
     public CheckDefinition in(String... values) {
         ensureReady();
@@ -82,7 +88,7 @@ public final class CheckDefinition {
      * when the table is created.
      *
      * @return this step, with its rule given
-     * @throws IllegalStateException if no column was picked or a rule was already given
+     * @throws DiwanDatabaseException if no column was picked or a rule was already given
      */
     public CheckDefinition notBlank() {
         ensureReady();
@@ -96,10 +102,10 @@ public final class CheckDefinition {
      * @param min the lower bound, never {@code null}; same types as {@link #greaterThan(Number)}
      * @param max the upper bound, never {@code null}, not below {@code min}
      * @throws NullPointerException if a bound is {@code null}
-     * @throws IllegalArgumentException if a bound is not finite, its type is not supported, or
-     *     {@code min} is greater than {@code max}
+     * @throws DiwanDatabaseException if a bound is not finite, its type is not supported, or {@code min} is
+     *     greater than {@code max}
      * @return this step, with its rule given
-     * @throws IllegalStateException if no column was picked or a rule was already given
+     * @throws DiwanDatabaseException if no column was picked or a rule was already given
      */
     public CheckDefinition between(Number min, Number max) {
         ensureReady();
@@ -113,9 +119,9 @@ public final class CheckDefinition {
      *
      * @param min the shortest length, at least zero
      * @param max the longest length, at least {@code min}
-     * @throws IllegalArgumentException if {@code min} is negative or greater than {@code max}
+     * @throws DiwanDatabaseException if {@code min} is negative or greater than {@code max}
      * @return this step, with its rule given
-     * @throws IllegalStateException if no column was picked or a rule was already given
+     * @throws DiwanDatabaseException if no column was picked or a rule was already given
      */
     public CheckDefinition length(int min, int max) {
         ensureReady();
@@ -125,10 +131,10 @@ public final class CheckDefinition {
 
     private void ensureReady() {
         if (column == null) {
-            throw new IllegalStateException("Pick the column of the check before its rule");
+            throw SchemaErrors.invalidCheckDefinition("Pick the column of the check before its rule");
         }
         if (isRuled) {
-            throw new IllegalStateException("A check takes one rule");
+            throw SchemaErrors.invalidCheckDefinition("A check takes one rule");
         }
     }
 
@@ -144,7 +150,7 @@ public final class CheckDefinition {
     static String checked(String value, String kind) {
         String text = SchemaNames.check(kind, Objects.requireNonNull(value, kind));
         if (text.trim().isEmpty()) {
-            throw new IllegalArgumentException("The " + kind + " name is blank");
+            throw SchemaErrors.invalidSchemaName("The " + kind + " name is blank");
         }
         return text;
     }

@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Tests helper: a SQLite data source that counts open connections and checks auto-commit on
+//   return.
+// --- about end ---
 package org.aristonis.diwan.database.jdbc;
 
 import java.io.PrintWriter;
@@ -33,6 +37,12 @@ final class CountingDataSource implements DataSource {
 
     CountingDataSource withoutBusyWait() {
         target.setBusyTimeout(0);
+        return this;
+    }
+
+    /** Commits without waiting for the disk, for a test of many small commits. */
+    CountingDataSource withoutDiskSync() {
+        target.setSynchronous("OFF");
         return this;
     }
 

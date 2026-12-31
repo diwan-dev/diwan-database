@@ -1,8 +1,16 @@
+// --- about start ---
+// desc: Holds the quoting, literal and column-type hooks of the schema grammar layers.
+// outline: driverName, maxIdentifierLength, identifierLength, column, type, wrap, wrapTable,
+//   literal, columnize
+// --- about end ---
 package org.aristonis.diwan.database.schema.grammar;
 
 import java.math.BigDecimal;
 import java.util.List;
 import org.aristonis.diwan.database.Expression;
+import org.aristonis.diwan.database.exception.internal.ConnectionErrors;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
+import org.aristonis.diwan.database.exception.internal.QueryErrors;
 import org.aristonis.diwan.database.query.Identifiers;
 import org.aristonis.diwan.database.schema.Blueprint;
 import org.aristonis.diwan.database.schema.Collation;
@@ -15,9 +23,6 @@ import org.aristonis.diwan.database.schema.ColumnDefinition;
  */
 abstract class SchemaTypes {
 
-    /** Longest identifier PostgreSQL keeps whole; a safe default for most databases. */
-    private static final int DEFAULT_MAX_IDENTIFIER_LENGTH = 63;
-
     /** Creates the base of a grammar. */
     protected SchemaTypes() {
     }
@@ -29,22 +34,28 @@ abstract class SchemaTypes {
      * @implSpec The base refuses; every grammar that ships with the library overrides it.
      *
      * @return the name, never {@code null}
-     * @throws UnsupportedOperationException if the grammar does not name its database
+     * @throws DiwanDatabaseException with code {@code UNSUPPORTED_BY_DRIVER} if the grammar does not name
+     *     its database
      */
     public String driverName() {
         throw unsupported("Naming the database");
     }
 
     /**
-     * Returns the longest identifier the database keeps whole.
+     * Returns the longest identifier the database keeps whole, in the unit {@code identifierLength}
+     * counts.
      *
-     * @implSpec The base returns 63, PostgreSQL's limit.
-     *
-     * @return the length in characters
+     * @return the longest length the database keeps whole
      */
-    public int maxIdentifierLength() {
-        return DEFAULT_MAX_IDENTIFIER_LENGTH;
-    }
+    public abstract int maxIdentifierLength();
+
+    /**
+     * Returns the length of a name as the database counts it.
+     *
+     * @param name the identifier, never {@code null}
+     * @return the length of the name in the database's unit
+     */
+    public abstract int identifierLength(String name);
 
     /**
      * Returns the SQL for a column: its quoted name, type and modifiers.
@@ -52,7 +63,8 @@ abstract class SchemaTypes {
      * @param blueprint the blueprint, never {@code null}
      * @param column the column, never {@code null}
      * @return the column SQL, never {@code null}
-     * @throws UnsupportedOperationException if the column type is not supported
+     * @throws DiwanDatabaseException with code {@code UNSUPPORTED_BY_DRIVER} if the column type is not
+     *     supported
      */
     protected String column(Blueprint blueprint, ColumnDefinition column) {
         return wrap(column.name()) + " " + type(column) + modifiers(blueprint, column);
@@ -65,7 +77,7 @@ abstract class SchemaTypes {
      *
      * @param column the column, never {@code null}
      * @return the type, never {@code null}
-     * @throws UnsupportedOperationException if the type is not supported
+     * @throws DiwanDatabaseException with code {@code UNSUPPORTED_BY_DRIVER} if the type is not supported
      */
     protected String type(ColumnDefinition column) {
         throw unsupported("The column type " + column.type());
@@ -92,11 +104,12 @@ abstract class SchemaTypes {
      *
      * @param collation the collation, never {@code null}
      * @return the database's collation name, never {@code null}
-     * @throws UnsupportedOperationException if the grammar has no name for a portable collation
+     * @throws DiwanDatabaseException with code {@code UNSUPPORTED_BY_DRIVER} if the grammar has no name for a
+     *     portable collation
      */
     protected String collationName(Collation collation) {
         if (collation.isPortable()) {
-            throw new UnsupportedOperationException(getClass().getSimpleName()
+            throw ConnectionErrors.unsupportedByDriver(getClass().getSimpleName()
                     + " has no name for the portable collation " + collation.name());
         }
         return collation.name();
@@ -139,7 +152,7 @@ abstract class SchemaTypes {
      * @param value the value, never {@code null}, of a type {@link ColumnDefinition#defaultValue(Object)}
      *     keeps
      * @return the SQL literal, never {@code null}
-     * @throws IllegalArgumentException if text holds a NUL character
+     * @throws DiwanDatabaseException if text holds a NUL character
      */
     protected String literal(Object value) {
         if (value instanceof Expression) {
@@ -150,7 +163,7 @@ abstract class SchemaTypes {
         }
         String text = value instanceof BigDecimal ? ((BigDecimal) value).toPlainString() : value.toString();
         if (text.indexOf('\0') >= 0) {
-            throw new IllegalArgumentException("Strings with NUL characters cannot be escaped");
+            throw QueryErrors.nulInString("Strings with NUL characters cannot be escaped");
         }
         return "'" + text.replace("'", "''") + "'";
     }
@@ -190,7 +203,7 @@ abstract class SchemaTypes {
      * @param what what is not supported, starting with a capital letter
      * @return the exception, never {@code null}
      */
-    protected UnsupportedOperationException unsupported(String what) {
-        return new UnsupportedOperationException(what + " is not supported by " + getClass().getSimpleName());
+    protected DiwanDatabaseException unsupported(String what) {
+        return ConnectionErrors.unsupportedByDriver(what + " is not supported by " + getClass().getSimpleName());
     }
 }

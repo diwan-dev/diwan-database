@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests that the withoutTouching scope is per thread and ends after each call.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;

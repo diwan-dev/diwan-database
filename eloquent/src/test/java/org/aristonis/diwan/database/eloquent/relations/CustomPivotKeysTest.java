@@ -1,8 +1,12 @@
+// --- about start ---
+// desc: Tests pivot writes that match rows by their two key columns, with or without a primary
+//   key.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
+import static org.aristonis.diwan.database.eloquent.ErrorAsserts.assertCode;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.lang.reflect.InvocationTargetException;
@@ -20,6 +24,8 @@ import org.aristonis.diwan.database.sqlite.SQLiteSchema;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
+import org.aristonis.diwan.database.eloquent.exception.EloquentErrorCode;
 
 /**
  * Pivots that write by their two pivot key columns: a join table with no primary key, and a keyed
@@ -130,7 +136,7 @@ class CustomPivotKeysTest {
         Pivot pivot = membership(Map.of("user_id", 1, "role_id", 1, "weight", 5));
 
         // Act
-        IllegalStateException thrown = assertThrows(IllegalStateException.class,
+        DiwanDatabaseException thrown = assertCode(EloquentErrorCode.MODEL_KEY_MISSING,
                 () -> pivot.increment("weight", 1, Collections.<String, Object>emptyMap()));
 
         // Assert

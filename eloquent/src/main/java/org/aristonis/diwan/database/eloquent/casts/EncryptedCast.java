@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Implements the encrypted casts, which store values as the text the encrypter returns.
+// outline: get, set, compare, serialize
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.casts;
 
 import java.util.Map;

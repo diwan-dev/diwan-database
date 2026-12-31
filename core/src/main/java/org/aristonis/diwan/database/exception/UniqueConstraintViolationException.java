@@ -1,7 +1,10 @@
+// --- about start ---
+// desc: Reports a statement that broke a unique or primary key constraint, as classified by the
+//   driver.
+// --- about end ---
 package org.aristonis.diwan.database.exception;
 
 import java.util.List;
-import org.aristonis.diwan.database.exception.DriverException;
 
 /**
  * Reports a statement that broke a unique or primary key constraint, as classified by the driver.
@@ -10,7 +13,7 @@ import org.aristonis.diwan.database.exception.DriverException;
  */
 public final class UniqueConstraintViolationException extends QueryException {
 
-    private static final long serialVersionUID = 1L;
+    private static final long serialVersionUID = 2L;
 
     /**
      * Creates a unique constraint failure from the driver failure that caused it.

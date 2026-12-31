@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests connection name resolution, the process default and the manager-backed resolver.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import static org.aristonis.diwan.database.eloquent.FakeDb.row;
@@ -7,10 +10,15 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.Map;
 import org.aristonis.diwan.database.eloquent.TestModels.Person;
 import org.aristonis.diwan.database.eloquent.TestModels.User;
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
+import org.aristonis.diwan.database.fixtures.TestConfigs;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
+import org.aristonis.diwan.database.eloquent.exception.EloquentErrorCode;
 
 class ConnectionResolverTest {
 
@@ -32,8 +40,9 @@ class ConnectionResolverTest {
         assertEquals("main", resolver.getDefaultConnection());
         assertTrue(resolver.hasConnection("crm"));
         assertFalse(resolver.hasConnection("other"));
-        IllegalStateException e = assertThrows(IllegalStateException.class, () -> resolver.resolve("other"));
-        assertEquals("No connection is registered as [other]", e.getMessage());
+        DiwanDatabaseException e = assertThrows(DiwanDatabaseException.class, () -> resolver.resolve("other"));
+        assertEquals(DiwanDatabaseErrorCode.UNKNOWN_CONNECTION, e.errorCode());
+        assertEquals("diwan.database.UNKNOWN_CONNECTION: No connection is registered as [other]", e.getMessage());
     }
 
     @Test
@@ -70,7 +79,8 @@ class ConnectionResolverTest {
         assertSame(first, ConnectionResolver.getDefault().get());
         outer.close();
         assertFalse(ConnectionResolver.getDefault().isPresent());
-        assertThrows(IllegalStateException.class, () -> new User().getQueryFactory());
+        assertEquals(EloquentErrorCode.NO_CONNECTION_FOR_MODEL,
+                assertThrows(DiwanDatabaseException.class, () -> new User().getQueryFactory()).errorCode());
     }
 
     @Test
@@ -84,14 +94,11 @@ class ConnectionResolverTest {
 
     @Test
     void aManagerBackedResolverKnowsConfiguredNamesBeforeTheyAreBuilt() {
-        org.aristonis.diwan.database.manager.DatabaseConfig config = org.aristonis.diwan.database.manager.DatabaseConfig
-                .builder().defaultConnection("a")
-                .connection(org.aristonis.diwan.database.manager.ConnectionConfig.builder("a").driver("sqlite")
-                        .database(":memory:").build())
-                .build();
+        org.aristonis.diwan.database.manager.DatabaseConfig config = TestConfigs.connections("a",
+                Map.of("a", TestConfigs.map("driver", "sqlite", "database", ":memory:")));
         try (org.aristonis.diwan.database.manager.DatabaseManager manager =
                 org.aristonis.diwan.database.manager.DatabaseManager.builder().config(config)
-                        .connector(new org.aristonis.diwan.database.sqlite.SQLiteConnector()).build()) {
+                        .connector(new org.aristonis.diwan.database.sqlite.jdbc.SQLiteConnector()).build()) {
             ConnectionResolver resolver = ConnectionResolver.of(manager);
 
             assertTrue(manager.getConnections().isEmpty());

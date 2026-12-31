@@ -1,5 +1,9 @@
+// --- about start ---
+// desc: Tests the value conversions used by the casts: numbers, booleans and moments.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.casts;
 
+import static org.aristonis.diwan.database.eloquent.ErrorAsserts.assertCode;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -11,8 +15,11 @@ import java.math.BigInteger;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
+import java.time.ZoneId;
 import java.time.ZoneOffset;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.junit.jupiter.api.Test;
+import org.aristonis.diwan.database.eloquent.exception.EloquentErrorCode;
 
 class CastValuesTest {
 
@@ -47,28 +54,29 @@ class CastValuesTest {
 
     @Test
     void toLongRejectsFractionsOverflowAndOtherTypes() {
-        assertThrows(IllegalArgumentException.class, () -> CastValues.toLong(1.5d));
-        assertThrows(IllegalArgumentException.class, () -> CastValues.toLong("x"));
-        assertThrows(IllegalArgumentException.class, () -> CastValues.toLong("99999999999999999999"));
-        assertThrows(IllegalArgumentException.class,
+        assertCode(EloquentErrorCode.VALUE_NOT_CONVERTIBLE, () -> CastValues.toLong(1.5d));
+        assertCode(EloquentErrorCode.VALUE_NOT_CONVERTIBLE, () -> CastValues.toLong("x"));
+        assertCode(EloquentErrorCode.VALUE_NOT_CONVERTIBLE, () -> CastValues.toLong("99999999999999999999"));
+        assertCode(EloquentErrorCode.VALUE_NOT_CONVERTIBLE,
                 () -> CastValues.toLong(BigInteger.valueOf(Long.MAX_VALUE).add(BigInteger.ONE)));
-        assertThrows(IllegalArgumentException.class, () -> CastValues.toLong(Boolean.TRUE));
+        assertCode(EloquentErrorCode.VALUE_NOT_CONVERTIBLE, () -> CastValues.toLong(Boolean.TRUE));
     }
 
     @Test
     void toLongMessageNamesOnlyTheType() {
-        IllegalArgumentException e = assertThrows(IllegalArgumentException.class, () -> CastValues.toLong("secret"));
+        DiwanDatabaseException e = assertThrows(DiwanDatabaseException.class, () -> CastValues.toLong("secret"));
 
-        assertEquals("Not a whole number: a String", e.getMessage());
+        assertEquals(EloquentErrorCode.VALUE_NOT_CONVERTIBLE, e.errorCode());
+        assertEquals("diwan.database.VALUE_NOT_CONVERTIBLE: Not a whole number: a String", e.getMessage());
     }
 
     @Test
     void toBigDecimalReadsNumbersAndRejectsTheRest() {
         assertEquals(new BigDecimal("2.5"), CastValues.toBigDecimal("2.5"));
         assertEquals(new BigDecimal("3"), CastValues.toBigDecimal(3L));
-        assertThrows(IllegalArgumentException.class, () -> CastValues.toBigDecimal(Double.NaN));
-        assertThrows(IllegalArgumentException.class, () -> CastValues.toBigDecimal("x"));
-        assertThrows(IllegalArgumentException.class, () -> CastValues.toBigDecimal(Boolean.TRUE));
+        assertCode(EloquentErrorCode.VALUE_NOT_CONVERTIBLE, () -> CastValues.toBigDecimal(Double.NaN));
+        assertCode(EloquentErrorCode.VALUE_NOT_CONVERTIBLE, () -> CastValues.toBigDecimal("x"));
+        assertCode(EloquentErrorCode.VALUE_NOT_CONVERTIBLE, () -> CastValues.toBigDecimal(Boolean.TRUE));
     }
 
     @Test
@@ -85,7 +93,7 @@ class CastValuesTest {
 
     @Test
     void toBooleanRejectsOtherText() {
-        assertThrows(IllegalArgumentException.class, () -> CastValues.toBoolean("yes"));
+        assertCode(EloquentErrorCode.VALUE_NOT_CONVERTIBLE, () -> CastValues.toBoolean("yes"));
     }
 
     @Test
@@ -100,7 +108,7 @@ class CastValuesTest {
 
     @Test
     void toInstantRejectsOtherTypes() {
-        assertThrows(IllegalArgumentException.class, () -> CastValues.toInstant(1.5d, FORMAT));
+        assertCode(EloquentErrorCode.VALUE_NOT_CONVERTIBLE, () -> CastValues.toInstant(1.5d, FORMAT));
     }
 
     @Test
@@ -112,6 +120,68 @@ class CastValuesTest {
 
     @Test
     void parseInstantRejectsText() {
-        assertThrows(IllegalArgumentException.class, () -> CastValues.parseInstant("tomorrow", FORMAT));
+        assertCode(EloquentErrorCode.VALUE_NOT_CONVERTIBLE, () -> CastValues.parseInstant("tomorrow", FORMAT));
+    }
+
+    @Test
+    void toInstantReadsZoneLessValuesInTheGivenZone() {
+        ZoneId dubai = ZoneId.of("Asia/Dubai");
+        Instant expected = Instant.parse("2026-12-09T10:30:00Z");
+
+        assertEquals(expected, CastValues.toInstant(LocalDateTime.of(2026, 12, 9, 14, 30), FORMAT, dubai));
+        assertEquals(expected, CastValues.toInstant("2026-12-09 14:30:00", FORMAT, dubai));
+        assertEquals(expected, CastValues.toInstant("2026-12-09T14:30:00", FORMAT, dubai));
+    }
+
+    @Test
+    void toInstantKeepsMomentsWhateverTheZone() {
+        ZoneId dubai = ZoneId.of("Asia/Dubai");
+
+        assertEquals(NOON, CastValues.toInstant(NOON, FORMAT, dubai));
+        assertEquals(Instant.parse("2026-12-09T12:30:00Z"),
+                CastValues.toInstant("2026-12-09T14:30:00+02:00", FORMAT, dubai));
+    }
+
+    @Test
+    void parseInstantKeepsAnOffsetTheDateFormatHolds() {
+        String format = "uuuu-MM-dd HH:mm:ssxxx";
+
+        assertEquals(NOON, CastValues.parseInstant("2026-01-02 15:00:00+03:00", format));
+        assertEquals(NOON, CastValues.parseInstant("2026-01-02 15:00:00+03:00", format, ZoneId.of("Asia/Tokyo")));
+    }
+
+    @Test
+    void parseInstantKeepsARegionTheDateFormatHolds() {
+        assertEquals(NOON, CastValues.parseInstant("2026-01-02 21:00:00 Asia/Tokyo", "uuuu-MM-dd HH:mm:ss VV"));
+    }
+
+    @Test
+    void parseInstantKeepsTheOffsetOfAnHourThatHappensTwice() {
+        String format = "uuuu-MM-dd HH:mm:ssxxx";
+        ZoneId berlin = ZoneId.of("Europe/Berlin");
+
+        assertEquals(Instant.parse("2026-10-25T00:30:00Z"),
+                CastValues.parseInstant("2026-10-25 02:30:00+02:00", format, berlin));
+        assertEquals(Instant.parse("2026-10-25T01:30:00Z"),
+                CastValues.parseInstant("2026-10-25 02:30:00+01:00", format, berlin));
+    }
+
+    @Test
+    void parseInstantReadsTextInTheGivenZoneAndOffsetWins() {
+        ZoneId dubai = ZoneId.of("Asia/Dubai");
+        Instant expected = Instant.parse("2026-12-09T10:30:00Z");
+
+        assertEquals(expected, CastValues.parseInstant("2026-12-09 14:30:00", FORMAT, dubai));
+        assertEquals(expected, CastValues.parseInstant("2026-12-09T14:30:00", FORMAT, dubai));
+        assertEquals(Instant.parse("2026-12-09T12:30:00Z"),
+                CastValues.parseInstant("2026-12-09T14:30:00+02:00", FORMAT, dubai));
+    }
+
+    @Test
+    void twoArgumentFormsStillReadAsUtc() {
+        assertEquals(Instant.parse("2026-12-09T14:30:00Z"),
+                CastValues.toInstant(LocalDateTime.of(2026, 12, 9, 14, 30), FORMAT));
+        assertEquals(Instant.parse("2026-12-09T14:30:00Z"),
+                CastValues.parseInstant("2026-12-09 14:30:00", FORMAT));
     }
 }

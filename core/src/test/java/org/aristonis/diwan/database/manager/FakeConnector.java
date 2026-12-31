@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Test helper that counts what the manager asks of a connector and runs no SQL.
+// outline: beforeConnect, connectionFactory, withLock, connects, closed, sources, lastConfig
+// --- about end ---
 package org.aristonis.diwan.database.manager;
 
 import java.util.List;
@@ -8,7 +12,7 @@ import java.util.function.Consumer;
 import java.util.function.Function;
 import javax.sql.DataSource;
 import org.aristonis.diwan.database.Connection;
-import org.aristonis.diwan.database.migrations.MigrationLock;
+import org.aristonis.diwan.database.ConnectionBuilder;
 import org.aristonis.diwan.database.query.Processor;
 import org.aristonis.diwan.database.query.QueryFactory;
 import org.aristonis.diwan.database.query.QueryGrammar;
@@ -88,12 +92,32 @@ public final class FakeConnector implements Connector {
 
     @Override
     public QueryFactory query(Connection connection) {
-        return QueryFactory.of(connection, new QueryGrammar(connection.getTablePrefix()) { }, new Processor());
+        return QueryFactory.of(connection, new QueryGrammar(connection.getTablePrefix()) {
+            @Override
+            public int eagerKeyChunkSize() {
+                return 900;
+            }
+
+            @Override
+            public int inlineKeyChunkSize() {
+                return 20_000;
+            }
+        }, new Processor());
     }
 
     @Override
     public Schema schema(Connection connection) {
-        return Schema.of(connection, new SchemaGrammar() { });
+        return Schema.of(connection, new SchemaGrammar() {
+            @Override
+            public int maxIdentifierLength() {
+                return 63;
+            }
+
+            @Override
+            public int identifierLength(String name) {
+                return name.length();
+            }
+        });
     }
 
     @Override
@@ -107,10 +131,12 @@ public final class FakeConnector implements Connector {
     }
 
     private static Connection plainConnection(ConnectionConfig config) {
-        return Connection.builder()
+        ConnectionBuilder builder = Connection.builder()
                 .name(config.name())
-                .tablePrefix(config.prefix())
-                .dataSource(new CountingDataSource())
-                .build();
+                .dataSource(new CountingDataSource());
+        config.prefix().ifPresent(builder::tablePrefix);
+        config.strictTransactions().ifPresent(builder::strictTransactions);
+        config.threadBoundTransactions().ifPresent(builder::threadBoundTransactions);
+        return builder.build();
     }
 }

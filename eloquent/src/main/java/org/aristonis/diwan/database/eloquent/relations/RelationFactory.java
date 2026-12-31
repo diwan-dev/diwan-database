@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Builds one relation of a model, usually from a method reference to the relation method.
+// outline: create
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
 import org.aristonis.diwan.database.eloquent.Model;

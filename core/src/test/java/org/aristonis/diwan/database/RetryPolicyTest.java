@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Tests the default retry policy: which lost-connection states and concurrency
+//   failures retry.
+// --- about end ---
 package org.aristonis.diwan.database;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;

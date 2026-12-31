@@ -1,5 +1,9 @@
+// --- about start ---
+// desc: Tests keyset paging SQL, descending forms, offsets, caps and by-id iteration.
+// --- about end ---
 package org.aristonis.diwan.database.query;
 
+import static org.aristonis.diwan.database.query.ErrorAsserts.assertCode;
 import static org.aristonis.diwan.database.query.RecordingConnection.row;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -15,6 +19,8 @@ import java.util.Map;
 import java.util.function.Predicate;
 import org.aristonis.diwan.database.Row;
 import org.aristonis.diwan.database.Rows;
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.junit.jupiter.api.Test;
 
 class KeysetPagerTest {
@@ -30,7 +36,7 @@ class KeysetPagerTest {
             + " order by \"a\" desc, \"b\" desc limit 2";
     private static final String NEXT_AB_DESC = "select * from \"levels\" where \"a\" <= ? and (\"a\" < ? or (\"a\" = ? and (\"b\" < ?)))"
             + " order by \"a\" desc, \"b\" desc limit 2";
-    private static final String NULL_PART_CHUNK = "The chunkById operation on [levels] was aborted because the [b]"
+    private static final String NULL_PART_CHUNK = "diwan.database.KEY_COLUMN_MISSING: The chunkById operation on [levels] was aborted because the [b]"
             + " column is not present in the query result.";
     private static final String QUALIFIED_FIRST_AB = "select * from \"t\" where \"t\".\"a\" is not null"
             + " and \"t\".\"b\" is not null order by \"t\".\"a\" asc, \"t\".\"b\" asc limit 2";
@@ -237,10 +243,10 @@ class KeysetPagerTest {
         String first = "select * from \"users\" where \"id\" is not null order by \"id\" asc limit 2";
         db.returns(first, List.of(row("id", null)));
 
-        IllegalStateException error = assertThrows(IllegalStateException.class,
+        DiwanDatabaseException error = assertCode(DiwanDatabaseErrorCode.KEY_COLUMN_MISSING,
                 () -> db.db().table("users").chunkById(2, keepGoing(), Collections.singletonList("id")));
 
-        assertEquals("The chunkById operation was aborted because the [id] column is not present in the query result.",
+        assertEquals("diwan.database.KEY_COLUMN_MISSING: The chunkById operation was aborted because the [id] column is not present in the query result.",
                 error.getMessage());
     }
 
@@ -269,16 +275,16 @@ class KeysetPagerTest {
         assertThrows(NullPointerException.class, () -> levels().lazyByIdDesc(2, (List<String>) null));
         for (int i = 0; i < bad.size(); i++) {
             List<String> columns = bad.get(i);
-            String message = messages.get(i);
-            assertEquals(message, assertThrows(IllegalArgumentException.class,
+            String message = "diwan.database.INVALID_COLUMN_LIST: " + messages.get(i);
+            assertEquals(message, assertCode(DiwanDatabaseErrorCode.INVALID_COLUMN_LIST,
                     () -> levels().chunkById(2, keepGoing(), columns)).getMessage());
-            assertEquals(message, assertThrows(IllegalArgumentException.class,
+            assertEquals(message, assertCode(DiwanDatabaseErrorCode.INVALID_COLUMN_LIST,
                     () -> levels().chunkByIdDesc(2, keepGoing(), columns)).getMessage());
-            assertEquals(message, assertThrows(IllegalArgumentException.class,
+            assertEquals(message, assertCode(DiwanDatabaseErrorCode.INVALID_COLUMN_LIST,
                     () -> levels().eachById(each -> true, 2, columns)).getMessage());
-            assertEquals(message, assertThrows(IllegalArgumentException.class,
+            assertEquals(message, assertCode(DiwanDatabaseErrorCode.INVALID_COLUMN_LIST,
                     () -> levels().lazyById(2, columns)).getMessage());
-            assertEquals(message, assertThrows(IllegalArgumentException.class,
+            assertEquals(message, assertCode(DiwanDatabaseErrorCode.INVALID_COLUMN_LIST,
                     () -> levels().lazyByIdDesc(2, columns)).getMessage());
         }
         assertTrue(db.calls.isEmpty());
@@ -286,11 +292,11 @@ class KeysetPagerTest {
 
     @Test
     void countBelowOneIsRefused() {
-        assertThrows(IllegalArgumentException.class, () -> levels().chunkById(0, keepGoing(), AB));
-        assertThrows(IllegalArgumentException.class, () -> levels().chunkByIdDesc(0, keepGoing(), AB));
-        assertThrows(IllegalArgumentException.class, () -> levels().eachById(each -> true, 0, AB));
-        assertThrows(IllegalArgumentException.class, () -> levels().lazyById(0, AB));
-        assertThrows(IllegalArgumentException.class, () -> levels().lazyByIdDesc(0, AB));
+        assertCode(DiwanDatabaseErrorCode.INVALID_CHUNK_SIZE, () -> levels().chunkById(0, keepGoing(), AB));
+        assertCode(DiwanDatabaseErrorCode.INVALID_CHUNK_SIZE, () -> levels().chunkByIdDesc(0, keepGoing(), AB));
+        assertCode(DiwanDatabaseErrorCode.INVALID_CHUNK_SIZE, () -> levels().eachById(each -> true, 0, AB));
+        assertCode(DiwanDatabaseErrorCode.INVALID_CHUNK_SIZE, () -> levels().lazyById(0, AB));
+        assertCode(DiwanDatabaseErrorCode.INVALID_CHUNK_SIZE, () -> levels().lazyByIdDesc(0, AB));
         assertTrue(db.calls.isEmpty());
     }
 
@@ -298,7 +304,7 @@ class KeysetPagerTest {
     void nullKeyPartInLastRowThrowsNamingTableAndColumn() {
         db.returns(FIRST_AB, List.of(ab(1L, 1L), ab(9876L, null)));
 
-        IllegalStateException error = assertThrows(IllegalStateException.class,
+        DiwanDatabaseException error = assertCode(DiwanDatabaseErrorCode.KEY_COLUMN_MISSING,
                 () -> levels().chunkById(2, keepGoing(), AB));
 
         assertEquals(NULL_PART_CHUNK, error.getMessage());
@@ -310,7 +316,7 @@ class KeysetPagerTest {
     void absentKeyColumnInLastRowThrows() {
         db.returns(FIRST_AB, List.of(ab(1L, 1L), row("a", 2L)));
 
-        IllegalStateException error = assertThrows(IllegalStateException.class,
+        DiwanDatabaseException error = assertCode(DiwanDatabaseErrorCode.KEY_COLUMN_MISSING,
                 () -> levels().chunkById(2, keepGoing(), AB));
 
         assertEquals(NULL_PART_CHUNK, error.getMessage());
@@ -323,10 +329,10 @@ class KeysetPagerTest {
         String first = query.clone().whereNotNull("a").whereNotNull("b").orderBy("a").orderBy("b").limit(2).toSql();
         db.returns(first, List.of(ab(1L, 1L), ab(2L, null)));
 
-        IllegalStateException error = assertThrows(IllegalStateException.class,
+        DiwanDatabaseException error = assertCode(DiwanDatabaseErrorCode.KEY_COLUMN_MISSING,
                 () -> query.chunkById(2, keepGoing(), AB));
 
-        assertEquals("The chunkById operation was aborted because the [b] column is not present in the query result.",
+        assertEquals("diwan.database.KEY_COLUMN_MISSING: The chunkById operation was aborted because the [b] column is not present in the query result.",
                 error.getMessage());
         assertEquals(List.of(first), selects());
     }
@@ -336,7 +342,7 @@ class KeysetPagerTest {
         db.returns(FIRST_AB, List.of(ab(1L, null)));
         List<Integer> calls = new ArrayList<>();
 
-        assertThrows(IllegalStateException.class, () -> levels().chunkById(2, rows -> calls.add(rows.size()), AB));
+        assertCode(DiwanDatabaseErrorCode.KEY_COLUMN_MISSING, () -> levels().chunkById(2, rows -> calls.add(rows.size()), AB));
 
         assertEquals(List.of(1), calls);
     }
@@ -348,9 +354,9 @@ class KeysetPagerTest {
 
         assertEquals(1L, rows.next().get("a"));
         assertEquals(2L, rows.next().get("a"));
-        IllegalStateException error = assertThrows(IllegalStateException.class, rows::hasNext);
+        DiwanDatabaseException error = assertCode(DiwanDatabaseErrorCode.KEY_COLUMN_MISSING, rows::hasNext);
 
-        assertEquals("The lazyById operation on [levels] was aborted because the [b] column is not present in the"
+        assertEquals("diwan.database.KEY_COLUMN_MISSING: The lazyById operation on [levels] was aborted because the [b] column is not present in the"
                 + " query result.", error.getMessage());
         assertEquals(1, db.calls.size());
     }
@@ -359,10 +365,10 @@ class KeysetPagerTest {
     void firstColumnNullIsNamedBeforeSecond() {
         db.returns(FIRST_AB, List.of(ab(1L, 1L), ab(null, null)));
 
-        IllegalStateException error = assertThrows(IllegalStateException.class,
+        DiwanDatabaseException error = assertCode(DiwanDatabaseErrorCode.KEY_COLUMN_MISSING,
                 () -> levels().chunkById(2, keepGoing(), AB));
 
-        assertEquals("The chunkById operation on [levels] was aborted because the [a] column is not present in the"
+        assertEquals("diwan.database.KEY_COLUMN_MISSING: The chunkById operation on [levels] was aborted because the [a] column is not present in the"
                 + " query result.", error.getMessage());
     }
 
@@ -383,10 +389,10 @@ class KeysetPagerTest {
     void qualifiedKeyColumnMissingUnderBothNamesThrowsNamingTheGivenColumn() {
         db.returns(QUALIFIED_FIRST_A, List.of(row("b", 1L), row("b", 2L)));
 
-        IllegalStateException error = assertThrows(IllegalStateException.class,
+        DiwanDatabaseException error = assertCode(DiwanDatabaseErrorCode.KEY_COLUMN_MISSING,
                 () -> db.db().table("t").chunkById(2, keepGoing(), List.of("t.a")));
 
-        assertEquals("The chunkById operation was aborted because the [t.a] column is not present in the"
+        assertEquals("diwan.database.KEY_COLUMN_MISSING: The chunkById operation was aborted because the [t.a] column is not present in the"
                 + " query result.", error.getMessage());
         assertEquals(1, db.calls.size());
     }

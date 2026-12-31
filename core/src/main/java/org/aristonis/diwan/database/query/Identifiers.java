@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Quotes SQL identifiers for both the query grammar and the schema grammar.
+// outline: quote
+// --- about end ---
 package org.aristonis.diwan.database.query;
 
 import java.util.Objects;

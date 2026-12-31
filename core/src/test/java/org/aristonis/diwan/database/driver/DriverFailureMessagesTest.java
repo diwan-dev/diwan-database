@@ -1,14 +1,14 @@
+// --- about start ---
+// desc: Tests the wording of driver failure messages, including the code, key and column suffixes.
+// --- about end ---
 package org.aristonis.diwan.database.driver;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.EnumSet;
 import java.util.LinkedHashSet;
-import java.util.Optional;
 import java.util.Set;
 import org.aristonis.diwan.database.exception.DiwanError;
 import org.junit.jupiter.api.Test;
@@ -41,11 +41,24 @@ class DriverFailureMessagesTest {
     }
 
     @Test
-    void extendedCodeFallsBackToPrimaryName() {
-        assertEquals(Optional.of("SQLITE_BUSY"), DriverFailureMessages.sqliteCodeName(517));
-        assertEquals(Optional.of("SQLITE_CONSTRAINT_UNIQUE"), DriverFailureMessages.sqliteCodeName(2067));
-        assertFalse(DriverFailureMessages.sqliteCodeName(999999).isPresent());
-        assertTrue(DriverFailureMessages.sqliteCodeName(19).isPresent());
+    void theNewKindsAreListedInDeclarationOrderAfterTheOldOnes() {
+        Set<DriverFailureKind> kinds = new LinkedHashSet<>(Arrays.asList(DriverFailureKind.DATA_EXCEPTION,
+                DriverFailureKind.READ_ONLY, DriverFailureKind.INSUFFICIENT_RESOURCES,
+                DriverFailureKind.CANCELLED));
+
+        assertEquals("Database failure (SQL state unknown, vendor code 8): cancelled, data exception, "
+                + "read only, insufficient resources, SQLITE_READONLY",
+                DriverFailureMessages.message(kinds, null, 8, "SQLITE_READONLY"));
+    }
+
+    @Test
+    void theNewSuffixesNameTheirCodeAndKind() {
+        assertEquals(" [DWN-DAT-0001 data exception]", DriverFailureMessages.suffix(DiwanError.of(
+                EnumSet.of(DriverFailureKind.DATA_EXCEPTION), null, Collections.<String>emptyList())));
+        assertEquals(" [DWN-ACC-0001 read only]", DriverFailureMessages.suffix(DiwanError.of(
+                EnumSet.of(DriverFailureKind.READ_ONLY), null, Collections.<String>emptyList())));
+        assertEquals(" [DWN-RES-0001 insufficient resources]", DriverFailureMessages.suffix(DiwanError.of(
+                EnumSet.of(DriverFailureKind.INSUFFICIENT_RESOURCES), null, Collections.<String>emptyList())));
     }
 
     @Test
@@ -78,11 +91,5 @@ class DriverFailureMessagesTest {
 
         assertEquals(OLD_TEXT + ": concurrency [DWN-TXN-0001 concurrency]", DriverFailureMessages.message(
                 EnumSet.of(DriverFailureKind.CONCURRENCY), null, 5, null, error));
-    }
-
-    @Test
-    void checkAndNotNullCodesHaveNames() {
-        assertEquals(Optional.of("SQLITE_CONSTRAINT_CHECK"), DriverFailureMessages.sqliteCodeName(275));
-        assertEquals(Optional.of("SQLITE_CONSTRAINT_NOTNULL"), DriverFailureMessages.sqliteCodeName(1299));
     }
 }

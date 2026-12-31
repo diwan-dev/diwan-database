@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Tests thread-bound transactions on Android: root writes join the owner thread's
+//   transaction.
+// --- about end ---
 package org.aristonis.diwan.database.android;
 
 import static org.junit.Assert.assertEquals;
@@ -9,6 +13,7 @@ import android.database.sqlite.SQLiteDatabase;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.aristonis.diwan.database.Connection;
 import org.aristonis.diwan.database.TransactionScope;
 import org.junit.After;
@@ -17,6 +22,7 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.annotation.Config;
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
 
 /**
  * With thread binding on, a root write on the owner thread joins its {@code transaction(...)}; a
@@ -72,7 +78,8 @@ public class ThreadBoundTransactionAndroidTest {
     public void aBeginTransactionScopeDoesNotBindTheThread() {
         TransactionScope scope = db.beginTransaction();
         try {
-            assertThrows(IllegalStateException.class, () -> db.insert(INSERT));
+            DiwanDatabaseException error = assertThrows(DiwanDatabaseException.class, () -> db.insert(INSERT));
+            assertEquals(DiwanDatabaseErrorCode.ROOT_CONNECTION_IN_TRANSACTION, error.errorCode());
         } finally {
             scope.close();
         }
@@ -132,7 +139,7 @@ public class ThreadBoundTransactionAndroidTest {
             scope.close();
         }
 
-        assertTrue(refusal.get() instanceof IllegalStateException);
+        assertTrue(refusal.get() instanceof DiwanDatabaseException);
         assertTrue(refusal.get().getMessage().contains("belongs to thread"));
         assertEquals(0L, count());
     }

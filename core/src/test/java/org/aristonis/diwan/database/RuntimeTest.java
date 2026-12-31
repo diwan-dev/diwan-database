@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests that the runtime is the supported Java baseline or newer.
+// --- about end ---
 package org.aristonis.diwan.database;
 
 import static org.junit.jupiter.api.Assertions.assertTrue;

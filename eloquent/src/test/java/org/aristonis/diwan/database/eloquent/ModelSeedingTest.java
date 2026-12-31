@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests that model listeners stay silent while a wrapped seeder runs, and only then.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import static org.aristonis.diwan.database.eloquent.FakeDb.row;
@@ -6,15 +9,17 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.Map;
 import java.util.function.Supplier;
 import org.aristonis.diwan.database.eloquent.EventFixtures.Recorder;
 import org.aristonis.diwan.database.eloquent.TestModels.User;
-import org.aristonis.diwan.database.manager.ConnectionConfig;
+import org.aristonis.diwan.database.fixtures.TestConfigs;
 import org.aristonis.diwan.database.manager.DatabaseConfig;
 import org.aristonis.diwan.database.manager.DatabaseManager;
+import org.aristonis.diwan.database.seeding.Seeding;
 import org.aristonis.diwan.database.seeding.SeedContext;
 import org.aristonis.diwan.database.seeding.Seeder;
-import org.aristonis.diwan.database.sqlite.SQLiteConnector;
+import org.aristonis.diwan.database.sqlite.jdbc.SQLiteConnector;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -28,9 +33,8 @@ class ModelSeedingTest {
 
     @BeforeEach
     void open() {
-        DatabaseConfig config = DatabaseConfig.builder().defaultConnection("main")
-                .connection(ConnectionConfig.builder("main").driver("sqlite").database(":memory:").build())
-                .build();
+        DatabaseConfig config = TestConfigs.connections("main", Map.of(
+                "main", TestConfigs.map("driver", "sqlite", "database", ":memory:")));
         manager = DatabaseManager.builder().config(config).connector(new SQLiteConnector()).build();
         manager.connection().statement("create table users (id integer primary key autoincrement, name text,"
                 + " email text, created_at text, updated_at text)");
@@ -57,14 +61,14 @@ class ModelSeedingTest {
 
     @Test
     void anUnwrappedSeederFiresModelEvents() {
-        manager.seed(this::userSeeder);
+        Seeding.run(manager, this::userSeeder);
 
         assertTrue(recorder.events().stream().anyMatch(e -> e.startsWith("saved")), recorder.events().toString());
     }
 
     @Test
     void aWrappedSeederFiresNoModelEventButStillWritesTheRow() {
-        manager.seed(ModelSeeding.withoutModelEvents(this::userSeeder));
+        Seeding.run(manager, ModelSeeding.withoutModelEvents(this::userSeeder));
 
         assertEquals(java.util.Collections.emptyList(), recorder.events());
         assertEquals(1, manager.query().table("users").count());
@@ -72,7 +76,7 @@ class ModelSeedingTest {
 
     @Test
     void eventsFireAgainAfterAWrappedSeeder() {
-        manager.seed(ModelSeeding.withoutModelEvents(this::userSeeder));
+        Seeding.run(manager, ModelSeeding.withoutModelEvents(this::userSeeder));
 
         User.QUERY.using(resolver).make(row("name", "Bob", "email", "b@x")).save();
 
@@ -88,7 +92,7 @@ class ModelSeedingTest {
             }
         });
 
-        assertThrows(IllegalStateException.class, () -> manager.seed(failing));
+        assertThrows(IllegalStateException.class, () -> Seeding.run(manager, failing));
         // The mute check runs in close().
     }
 

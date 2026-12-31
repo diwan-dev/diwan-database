@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests template mode end to end with a fake copy engine over SQLite files.
+// --- about end ---
 package org.aristonis.diwan.database.testing;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -164,7 +167,8 @@ class TemplateModeFakeTest {
         EngineExecutionResults results = KitRun.run(Sequential.class, OtherOptions.class);
 
         List<String> messages = failureMessages(results);
-        assertTrue(messages.stream().anyMatch(m -> m.contains("with other options")), messages.toString());
+        assertTrue(messages.stream().anyMatch(m -> m.startsWith("diwan.database.TEMPLATE_OPTIONS_CONFLICT: ")
+                && m.contains("with other options")), messages.toString());
     }
 
     @Test
@@ -189,7 +193,7 @@ class TemplateModeFakeTest {
     }
 
     private static RefreshDatabase extension() {
-        return RefreshDatabase.template(ROOT, FakeCopies::manager, SQLiteSchema::of, Fixtures.base())
+        return RefreshDatabase.template(ROOT, Fixtures::fileManager, SQLiteSchema::of, Fixtures.base())
                 .withCopies((settings, run) -> copies);
     }
 
@@ -263,7 +267,7 @@ class TemplateModeFakeTest {
     static class OtherOptions {
         @RegisterExtension
         static final RefreshDatabase DB = extension()
-                .strategy(org.aristonis.diwan.database.schema.CopyStrategy.WAL_LOG);
+                .strategy(org.aristonis.diwan.database.pgsql.PostgresCopyStrategy.WAL_LOG);
 
         @Test
         void neverRuns() {

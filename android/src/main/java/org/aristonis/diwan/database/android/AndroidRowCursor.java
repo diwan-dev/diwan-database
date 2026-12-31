@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Streams the rows of one Android cursor, reading one row ahead, without a transaction.
+// outline: iterator, hasNext, next, close, isClosed
+// --- about end ---
 package org.aristonis.diwan.database.android;
 
 import android.database.Cursor;
@@ -6,6 +10,8 @@ import java.util.Iterator;
 import java.util.Map;
 import java.util.NoSuchElementException;
 import org.aristonis.diwan.database.driver.RowCursor;
+import org.aristonis.diwan.database.exception.internal.ConnectionErrors;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 
 /**
  * Streams the rows of one Android {@link Cursor}, reading one row ahead, without a transaction.
@@ -16,7 +22,8 @@ import org.aristonis.diwan.database.driver.RowCursor;
  * that change while they are read, use {@code lazyById} or {@code chunkById}, which page by key.
  *
  * <p>The cursor belongs to the thread that opened it: {@link #hasNext()}, {@link #next()} and
- * {@link #close()} from any other thread throw {@link IllegalStateException}.
+ * {@link #close()} from any other thread throw a {@link DiwanDatabaseException} with code
+ * {@code CURSOR_WRONG_THREAD}.
  */
 final class AndroidRowCursor implements RowCursor {
 
@@ -38,7 +45,7 @@ final class AndroidRowCursor implements RowCursor {
     @Override
     public Iterator<Map<String, Object>> iterator() {
         if (isIterated) {
-            throw new IllegalStateException("A cursor can be iterated only once");
+            throw ConnectionErrors.cursorAlreadyIterated("A cursor can be iterated only once");
         }
         isIterated = true;
         return this;
@@ -73,7 +80,7 @@ final class AndroidRowCursor implements RowCursor {
     public Map<String, Object> next() {
         requireOwner();
         if (state == State.CLOSED) {
-            throw new IllegalStateException("The cursor is closed");
+            throw ConnectionErrors.cursorClosed("The cursor is closed");
         }
         if (!hasNext()) {
             throw new NoSuchElementException("The cursor has no more rows");
@@ -99,6 +106,13 @@ final class AndroidRowCursor implements RowCursor {
         return state != State.OPEN;
     }
 
+    // A cursor also refuses any thread but its owner.
+    @Override
+    public boolean isRefusal(DiwanDatabaseException failure) {
+        return RowCursor.super.isRefusal(failure)
+                || failure.errorCode() == AndroidErrorCode.CURSOR_WRONG_THREAD;
+    }
+
     private void release() {
         try {
             cursor.close();
@@ -109,7 +123,7 @@ final class AndroidRowCursor implements RowCursor {
 
     private void requireOwner() {
         if (owner != Thread.currentThread()) {
-            throw new IllegalStateException("The cursor belongs to thread " + owner.getName()
+            throw AndroidErrors.cursorWrongThread("The cursor belongs to thread " + owner.getName()
                     + "; use it only on that thread");
         }
     }

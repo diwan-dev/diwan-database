@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Loads and counts relations per owner class on models already in memory.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
 import org.aristonis.diwan.database.eloquent.exception.RelationNotFoundException;
@@ -14,6 +17,7 @@ import java.util.function.Consumer;
 import org.aristonis.diwan.database.eloquent.EloquentBuilder;
 import org.aristonis.diwan.database.eloquent.Model;
 import org.aristonis.diwan.database.eloquent.internal.Access;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 
 /**
  * Loads and counts relations per owner class on models already in memory: the
@@ -47,8 +51,8 @@ final class MorphLoads {
      * @throws NullPointerException if an argument, a class key or a list entry is {@code null}
      * @throws RelationNotFoundException if a path names no relation of its owner class; checked
      *     before the class's first query
-     * @throws IllegalArgumentException if the models are not all of one class
-     * @throws IllegalStateException if the bridge is not initialised
+     * @throws DiwanDatabaseException if the models are not all of one class
+     * @throws DiwanDatabaseException if the bridge is not initialised
      */
     static void loadMorph(Collection<? extends Model> models, String relation,
             Map<Class<? extends Model>, List<String>> relations, boolean isCount) {

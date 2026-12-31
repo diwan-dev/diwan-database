@@ -1,5 +1,9 @@
+// --- about start ---
+// desc: Tests sync on a belongsToMany relation: which ids are detached, attached and updated.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
+import static org.aristonis.diwan.database.eloquent.ErrorAsserts.assertCode;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -30,6 +34,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.aristonis.diwan.database.eloquent.exception.EloquentErrorCode;
 
 /**
  * The sync family of a belongsToMany relation: which ids are detached, attached and updated, how
@@ -213,7 +218,7 @@ class BelongsToManySyncTest {
         BelongsToMany<TsRole> roles = rolesOf(RACER_USER);
 
         // Act and Assert
-        assertThrows(IllegalArgumentException.class, () -> roles.sync(ids));
+        assertCode(EloquentErrorCode.INVALID_PIVOT_COLUMN, () -> roles.sync(ids));
         assertTrue(linkedRoles(db.real, RACER_USER).isEmpty());
     }
 

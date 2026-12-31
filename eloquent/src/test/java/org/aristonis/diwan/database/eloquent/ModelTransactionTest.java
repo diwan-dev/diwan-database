@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests saveOrFail and binding a model query to a transaction's connection.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import static org.aristonis.diwan.database.eloquent.FakeDb.row;
@@ -12,7 +15,9 @@ import java.util.Collections;
 import java.util.List;
 import org.aristonis.diwan.database.Connection;
 import org.aristonis.diwan.database.eloquent.TestModels.User;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.junit.jupiter.api.Test;
+import org.aristonis.diwan.database.eloquent.exception.EloquentErrorCode;
 
 /** saveOrFail and binding a model query to a transaction's connection. */
 class ModelTransactionTest {
@@ -83,9 +88,10 @@ class ModelTransactionTest {
     void saveOrFailThrowsWhenANonIncrementingInsertHasNothingToInsert() {
         Tag tag = Tag.QUERY.on(fake.db).newModel();
 
-        IllegalStateException e = assertThrows(IllegalStateException.class, tag::saveOrFail);
+        DiwanDatabaseException e = assertThrows(DiwanDatabaseException.class, tag::saveOrFail);
 
-        assertEquals("Cannot insert model [" + Tag.class.getName() + "]: it has no attributes and no key",
+        assertEquals(EloquentErrorCode.EMPTY_INSERT, e.errorCode());
+        assertEquals("diwan.database.EMPTY_INSERT: Cannot insert model [" + Tag.class.getName() + "]: it has no attributes and no key",
                 e.getMessage());
         assertFalse(tag.exists());
         assertTrue(fake.calls.isEmpty());
@@ -155,6 +161,7 @@ class ModelTransactionTest {
         FakeDb other = new FakeDb();
         ConnectionResolver.resetDefault();
 
-        assertThrows(IllegalStateException.class, () -> User.QUERY.on(other.connection));
+        assertEquals(EloquentErrorCode.NO_CONNECTION_FOR_MODEL,
+                assertThrows(DiwanDatabaseException.class, () -> User.QUERY.on(other.connection)).errorCode());
     }
 }

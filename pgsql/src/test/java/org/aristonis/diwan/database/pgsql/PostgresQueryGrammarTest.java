@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests the SQL the PostgreSQL query grammar compiles for operators, identities and updates.
+// --- about end ---
 package org.aristonis.diwan.database.pgsql;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -10,12 +13,13 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
-import java.util.Locale;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import org.aristonis.diwan.database.Connection;
 import org.aristonis.diwan.database.Rows;
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.aristonis.diwan.database.query.Builder;
 import org.aristonis.diwan.database.query.LockStrength;
 import org.aristonis.diwan.database.query.LockWait;
@@ -107,10 +111,12 @@ class PostgresQueryGrammarTest {
     void restartIdentitiesBelowVersion10IsRefusedBeforeAnyCatalogQuery() {
         List<String> log = new ArrayList<>();
 
-        UnsupportedOperationException error = assertThrows(UnsupportedOperationException.class,
+        DiwanDatabaseException error = assertThrows(DiwanDatabaseException.class,
                 () -> PostgresQuery.of(recording("", "9.6.24", log)).restartIdentities(List.of("users")));
+        assertEquals(DiwanDatabaseErrorCode.UNSUPPORTED_SERVER_VERSION, error.errorCode());
 
-        assertEquals("restartIdentities needs PostgreSQL 10 or later, found 9.6.24", error.getMessage());
+        assertEquals("diwan.database.UNSUPPORTED_SERVER_VERSION: restartIdentities needs PostgreSQL 10 or later,"
+                + " found 9.6.24", error.getMessage());
         assertEquals(List.of("show server_version"), log);
     }
 
@@ -139,18 +145,86 @@ class PostgresQueryGrammarTest {
     void operatorsWithAQuestionMarkAreNotOffered() {
         for (String operator : PostgresQuery.of(stub("")).grammar().getOperators()) {
             assertTrue(operator.indexOf('?') < 0, operator);
-            assertEquals(operator.toLowerCase(Locale.ROOT), operator);
         }
-        Builder query = db().table("t").where("a", "?|", "x");
-        assertEquals("select * from \"t\" where \"a\" = ?", query.toSql());
-        assertEquals(List.of("?|"), query.getBindings());
+    }
+
+    @Test
+    void theOperatorListIsExactlyThePostgresList() {
+        assertEquals(List.of("=", "<", ">", "<=", ">=", "<>", "!=", "like", "not like", "&", "|", "<<", ">>",
+                "between", "ilike", "not ilike", "~", "~*", "!~", "!~*", "similar to", "not similar to", "~~*",
+                "!~~*", "&&", "@>", "<@", "||", "-", "@@", "#-", "is distinct from", "is not distinct from"),
+                new ArrayList<>(PostgresQuery.of(stub("")).grammar().getOperators()));
+    }
+
+    @Test
+    void operatorsOfThePostgresListAreAccepted() {
+        assertEquals("select * from \"t\" where \"a\" ~* ?", db().table("t").where("a", "~*", "x").toSql());
+        assertEquals("select * from \"t\" where \"a\" !~ ?", db().table("t").where("a", "!~", "x").toSql());
+        assertEquals("select * from \"t\" where \"a\" similar to ?",
+                db().table("t").where("a", "SIMILAR TO", "x").toSql());
+    }
+
+    @Test
+    void operatorsWithAQuestionMarkAreRefusedBeforeAnythingIsAdded() {
+        Builder query = db().table("t");
+
+        DiwanDatabaseException error = assertThrows(DiwanDatabaseException.class, () -> query.where("a", "?|", "x"));
+
+        assertEquals(DiwanDatabaseErrorCode.INVALID_WHERE_OPERATOR, error.errorCode());
+        assertEquals("select * from \"t\"", query.toSql());
+        assertEquals(List.of(), query.getBindings());
+    }
+
+    @Test
+    void operatorsOfOtherDatabasesAreRefused() {
+        for (String operator : List.of("^", "is", "is not", "<=>")) {
+            Builder query = db().table("t");
+
+            DiwanDatabaseException error = assertThrows(DiwanDatabaseException.class,
+                    () -> query.where("a", operator, 1));
+
+            assertEquals(DiwanDatabaseErrorCode.INVALID_WHERE_OPERATOR, error.errorCode(), operator);
+            assertEquals(List.of(), query.getBindings(), operator);
+        }
     }
 
     @Test
     void anUnknownOperatorIsNeverWrittenIntoTheSql() {
-        Builder query = db().table("t").where("a", "; drop table t; --", 1);
-        assertEquals("select * from \"t\" where \"a\" = ?", query.toSql());
-        assertEquals(List.of("; drop table t; --"), query.getBindings());
+        Builder query = db().table("t");
+
+        DiwanDatabaseException error = assertThrows(DiwanDatabaseException.class,
+                () -> query.where("a", "; drop table t; --", 1));
+
+        assertEquals(DiwanDatabaseErrorCode.INVALID_WHERE_OPERATOR, error.errorCode());
+        assertEquals("select * from \"t\"", query.toSql());
+        assertEquals(List.of(), query.getBindings());
+    }
+
+    @Test
+    void bitwiseAndOrIsWrittenAsANonZeroTest() {
+        for (String operator : List.of("&", "|")) {
+            Builder query = db().table("t").where("flags", operator, 4);
+
+            assertEquals("select * from \"t\" where (\"flags\" " + operator + " ?) <> 0", query.toSql(), operator);
+            assertEquals(List.of(4), query.getBindings(), operator);
+        }
+    }
+
+    @Test
+    void shiftOperatorsAreWrittenAsGivenForInetContainment() {
+        for (String operator : List.of("<<", ">>")) {
+            Builder query = db().table("t").where("net", operator, "10.0.0.0/8");
+
+            assertEquals("select * from \"t\" where \"net\" " + operator + " ?", query.toSql(), operator);
+        }
+    }
+
+    @Test
+    void bitwiseHavingIsWrittenAsANonZeroTest() {
+        Builder query = db().table("t").groupBy("a").having("flags", "&", 4);
+
+        assertEquals("select * from \"t\" group by \"a\" having (\"flags\" & ?) <> 0", query.toSql());
+        assertEquals(List.of(4), query.getBindings());
     }
 
     @Test
@@ -265,7 +339,16 @@ class PostgresQueryGrammarTest {
         String sql = db().grammar().compileInsertOrIgnoreUsing(db().table("table1"), List.of("foo"), select.toSql());
 
         assertEquals("insert into \"table1\" (\"foo\") select \"bar\" from \"table2\" where \"foreign_id\" = ?"
-                + " on conflict do nothing", sql);
+                + "\non conflict do nothing", sql);
+    }
+
+    @Test
+    void insertOrIgnoreUsingKeepsItsClauseOutOfACommentEndingTheSubquery() {
+        Builder select = db().table("table2").select("bar").whereRaw("\"bar\" > 0 -- kept");
+
+        String sql = db().grammar().compileInsertOrIgnoreUsing(db().table("table1"), List.of("foo"), select.toSql());
+
+        assertTrue(sql.endsWith("-- kept\non conflict do nothing"), sql);
     }
 
     @Test
@@ -368,9 +451,9 @@ class PostgresQueryGrammarTest {
 
     @Test
     void aUnionWithALockIsRefused() {
-        assertThrows(IllegalArgumentException.class,
-                () -> db().table("a").lockForUpdate().union(db().table("b")).toSql());
-        assertThrows(IllegalArgumentException.class,
-                () -> db().table("a").union(db().table("b").sharedLock()).toSql());
+        assertEquals(DiwanDatabaseErrorCode.ROW_LOCK_IN_UNION, assertThrows(DiwanDatabaseException.class,
+                () -> db().table("a").lockForUpdate().union(db().table("b")).toSql()).errorCode());
+        assertEquals(DiwanDatabaseErrorCode.ROW_LOCK_IN_UNION, assertThrows(DiwanDatabaseException.class,
+                () -> db().table("a").union(db().table("b").sharedLock()).toSql()).errorCode());
     }
 }

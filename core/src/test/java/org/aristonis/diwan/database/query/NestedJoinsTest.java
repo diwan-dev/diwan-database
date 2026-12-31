@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests a join whose table is itself a parenthesised join.
+// --- about end ---
 package org.aristonis.diwan.database.query;
 
 import static org.aristonis.diwan.database.query.TestQueries.db;

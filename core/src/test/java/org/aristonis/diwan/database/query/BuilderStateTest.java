@@ -1,6 +1,10 @@
+// --- about start ---
+// desc: Tests builder state: binding order, where operators, aliases and null handling.
+// --- about end ---
 package org.aristonis.diwan.database.query;
 
 import org.aristonis.diwan.database.Expression;
+import static org.aristonis.diwan.database.query.ErrorAsserts.assertCode;
 import static org.aristonis.diwan.database.query.TestQueries.db;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -14,6 +18,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.OptionalInt;
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
 import org.junit.jupiter.api.Test;
 
 class BuilderStateTest {
@@ -56,20 +61,22 @@ class BuilderStateTest {
     }
 
     @Test
-    void unknownOperatorBecomesTheValueWithEquals() {
-        Builder query = db().table("t").where("a", "badop", null);
+    void unknownOperatorIsRefusedAndNothingIsAdded() {
+        Builder query = db().table("t");
 
-        Where.Basic where = assertInstanceOf(Where.Basic.class, query.getWheres().get(0));
-        assertEquals("=", where.operator());
-        assertEquals(List.of("badop"), query.getBindings());
+        assertCode(DiwanDatabaseErrorCode.INVALID_WHERE_OPERATOR, () -> query.where("a", "badop", null));
+        assertCode(DiwanDatabaseErrorCode.INVALID_WHERE_OPERATOR, () -> query.where("a", "badop", 1));
+        assertTrue(query.getWheres().isEmpty());
+        assertTrue(query.getBindings().isEmpty());
     }
 
     @Test
-    void operatorInjectionIsBoundNotWritten() {
-        Builder query = db().table("t").where("a", "= 1 or 1 =", 1);
+    void operatorInjectionIsRefusedNotWritten() {
+        Builder query = db().table("t");
 
-        assertEquals("select * from \"t\" where \"a\" = ?", query.toSql());
-        assertEquals(List.of("= 1 or 1 ="), query.getBindings());
+        assertCode(DiwanDatabaseErrorCode.INVALID_WHERE_OPERATOR, () -> query.where("a", "= 1 or 1 =", 1));
+        assertTrue(query.getWheres().isEmpty());
+        assertTrue(query.getBindings().isEmpty());
     }
 
     @Test
@@ -83,13 +90,12 @@ class BuilderStateTest {
     @Test
     void nullValueBecomesIsNullAndNotEqualsBecomesIsNotNull() {
         Builder query = db().table("t").where("a", null).where("b", "=", null).where("c", "!=", null)
-                .where("d", "<>", null).where("e", "<=>", null);
+                .where("d", "<>", null);
 
         assertInstanceOf(Where.Null.class, query.getWheres().get(0));
         assertInstanceOf(Where.Null.class, query.getWheres().get(1));
         assertInstanceOf(Where.NotNull.class, query.getWheres().get(2));
         assertInstanceOf(Where.NotNull.class, query.getWheres().get(3));
-        assertInstanceOf(Where.Null.class, query.getWheres().get(4));
         assertTrue(query.getBindings().isEmpty());
     }
 
@@ -97,29 +103,30 @@ class BuilderStateTest {
     void nullWithAComparisonOperatorIsRejected() {
         Builder query = db().table("t");
 
-        assertThrows(IllegalArgumentException.class, () -> query.where("a", ">", null));
-        assertThrows(IllegalArgumentException.class, () -> query.having("a", "<", null));
-        assertThrows(IllegalArgumentException.class, () -> query.whereDate("a", ">", null));
+        assertCode(DiwanDatabaseErrorCode.INVALID_WHERE_OPERATOR, () -> query.where("a", ">", null));
+        assertCode(DiwanDatabaseErrorCode.INVALID_WHERE_OPERATOR, () -> query.having("a", "<", null));
+        assertCode(DiwanDatabaseErrorCode.INVALID_WHERE_OPERATOR, () -> query.whereDate("a", ">", null));
         assertTrue(query.getWheres().isEmpty());
     }
 
     @Test
-    void nullSafeOperatorMakesANullSafeWhere() {
-        Builder query = db().table("t").where("a", "<=>", 1);
+    void nullSafeOperatorIsNoBuilderOperator() {
+        Builder query = db().table("t");
 
-        assertInstanceOf(Where.NullSafeEquals.class, query.getWheres().get(0));
+        assertCode(DiwanDatabaseErrorCode.INVALID_WHERE_OPERATOR, () -> query.where("a", "<=>", 1));
+        assertTrue(query.getWheres().isEmpty());
+        assertInstanceOf(Where.NullSafeEquals.class, query.whereNullSafeEquals("a", 1).getWheres().get(0));
     }
 
     @Test
     void whereColumnAndHavingCheckOperatorsToo() {
-        Builder query = db().table("t").whereColumn("a", "; drop", "b").having("c", "x) or (1", 2);
+        Builder query = db().table("t");
 
-        Where.Column column = assertInstanceOf(Where.Column.class, query.getWheres().get(0));
-        assertEquals("=", column.operator());
-        assertEquals("; drop", column.second());
-        Having.Basic having = assertInstanceOf(Having.Basic.class, query.getHavings().get(0));
-        assertEquals("=", having.operator());
-        assertEquals("x) or (1", having.value());
+        assertCode(DiwanDatabaseErrorCode.INVALID_WHERE_OPERATOR, () -> query.whereColumn("a", "; drop", "b"));
+        assertCode(DiwanDatabaseErrorCode.INVALID_WHERE_OPERATOR, () -> query.having("c", "x) or (1", 2));
+        assertTrue(query.getWheres().isEmpty());
+        assertTrue(query.getHavings().isEmpty());
+        assertTrue(query.getBindings().isEmpty());
     }
 
     @Test
@@ -174,23 +181,23 @@ class BuilderStateTest {
 
     @Test
     void listValuesAreRejectedOutsideWhereIn() {
-        assertThrows(IllegalArgumentException.class, () -> db().table("t").where("a", List.of(1, 2)));
+        assertCode(DiwanDatabaseErrorCode.WHERE_VALUE_NOT_SCALAR, () -> db().table("t").where("a", List.of(1, 2)));
     }
 
     @Test
     void subqueryValuesAreRejectedWhereNoSubqueryIsTaken() {
         Builder other = db().table("o");
 
-        assertThrows(IllegalArgumentException.class, () -> db().table("t").having("a", other));
-        assertThrows(IllegalArgumentException.class, () -> db().table("t").whereIn("a", List.of(other)));
-        assertThrows(IllegalArgumentException.class, () -> db().table("t").whereBetween("a", List.of(other, 1)));
+        assertCode(DiwanDatabaseErrorCode.WHERE_VALUE_NOT_SCALAR, () -> db().table("t").having("a", other));
+        assertCode(DiwanDatabaseErrorCode.WHERE_VALUE_NOT_SCALAR, () -> db().table("t").whereIn("a", List.of(other)));
+        assertCode(DiwanDatabaseErrorCode.WHERE_VALUE_NOT_SCALAR, () -> db().table("t").whereBetween("a", List.of(other, 1)));
     }
 
     @Test
     void betweenNeedsExactlyTwoValues() {
-        assertThrows(IllegalArgumentException.class, () -> db().table("t").whereBetween("a", List.of(1)));
-        assertThrows(IllegalArgumentException.class, () -> db().table("t").whereBetween("a", List.of(1, 2, 3)));
-        assertThrows(IllegalArgumentException.class,
+        assertCode(DiwanDatabaseErrorCode.INVALID_BETWEEN_VALUES, () -> db().table("t").whereBetween("a", List.of(1)));
+        assertCode(DiwanDatabaseErrorCode.INVALID_BETWEEN_VALUES, () -> db().table("t").whereBetween("a", List.of(1, 2, 3)));
+        assertCode(DiwanDatabaseErrorCode.INVALID_BETWEEN_VALUES,
                 () -> db().table("t").whereBetweenColumns("a", List.of("b")));
     }
 
@@ -224,7 +231,7 @@ class BuilderStateTest {
 
     @Test
     void invalidSortDirectionIsRejected() {
-        assertThrows(IllegalArgumentException.class, () -> db().table("t").orderBy("a", "asc; drop table t"));
+        assertCode(DiwanDatabaseErrorCode.INVALID_ORDER_DIRECTION, () -> db().table("t").orderBy("a", "asc; drop table t"));
     }
 
     @Test
@@ -277,7 +284,7 @@ class BuilderStateTest {
 
     @Test
     void selectRejectsColumnsThatAreNeitherNamesNorExpressions() {
-        assertThrows(IllegalArgumentException.class, () -> db().table("t").select(1));
+        assertCode(DiwanDatabaseErrorCode.UNSUPPORTED_COLUMN_TYPE, () -> db().table("t").select(1));
     }
 
     @Test
@@ -326,7 +333,7 @@ class BuilderStateTest {
 
     @Test
     void factoryRefusesAGrammarWithAnotherPrefix() {
-        assertThrows(IllegalArgumentException.class, () -> QueryFactory.of(TestQueries.connection("app_"),
+        assertCode(DiwanDatabaseErrorCode.TABLE_PREFIX_MISMATCH, () -> QueryFactory.of(TestQueries.connection("app_"),
                 new TestQueries.TestGrammar(""), new Processor()));
     }
 
@@ -381,15 +388,23 @@ class BuilderStateTest {
 
     @Test
     void operatorIsWrittenInItsCanonicalForm() {
-        Builder query = db().table("t").where("a", "LI\u212AE", "x").having("b", "NOT LIKE", "y");
+        Builder query = db().table("t").where("a", "LIKE", "x").having("b", "NOT LIKE", "y");
 
         assertEquals("select * from \"t\" where \"a\" like ? having \"b\" not like ?", query.toSql());
     }
 
     @Test
+    void kelvinSignInAnOperatorIsRefused() {
+        Builder query = db().table("t");
+
+        assertCode(DiwanDatabaseErrorCode.INVALID_WHERE_OPERATOR, () -> query.where("a", "LI\u212AE", "x"));
+        assertTrue(query.getWheres().isEmpty());
+    }
+
+    @Test
     void forPageRejectsNonPositiveArgumentsAndOverflow() {
-        assertThrows(IllegalArgumentException.class, () -> db().table("t").forPage(0, 10));
-        assertThrows(IllegalArgumentException.class, () -> db().table("t").forPage(1, 0));
+        assertCode(DiwanDatabaseErrorCode.INVALID_PAGE, () -> db().table("t").forPage(0, 10));
+        assertCode(DiwanDatabaseErrorCode.INVALID_PAGE, () -> db().table("t").forPage(1, 0));
         assertThrows(ArithmeticException.class, () -> db().table("t").forPage(Integer.MAX_VALUE, 10));
     }
 

@@ -1,3 +1,8 @@
+// --- about start ---
+// desc: Holds what every connection of one transaction shares, such as the session and the
+//   rollback-only flag.
+// outline: combine
+// --- about end ---
 package org.aristonis.diwan.database.internal;
 
 import org.aristonis.diwan.database.event.TransactionPhase;
@@ -8,7 +13,9 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import org.aristonis.diwan.database.driver.DriverFailureKind;
 import org.aristonis.diwan.database.driver.DriverSession;
+import org.aristonis.diwan.database.exception.DriverException;
 
 /**
  * Holds what every connection of one transaction shares: the session, the current depth, the
@@ -38,6 +45,7 @@ public final class TransactionState {
     private volatile Throwable concurrencyFailure;
     private volatile Abort abort = Abort.NONE;
     private volatile boolean commitAttempted;
+    private volatile boolean commitOutcomeUnknown;
     private volatile boolean rolledBack;
     private final TransactionCallbacks callbacks = new TransactionCallbacks();
     private final Map<Integer, Integer> savepointsByLevel = new HashMap<>();
@@ -207,6 +215,12 @@ public final class TransactionState {
         recordConcurrencyFailure(error);
     }
 
+    /** Records whether a failed commit may still have landed. */
+    void noteCommitFailure(DriverException failure) {
+        commitOutcomeUnknown = failure.kinds().contains(DriverFailureKind.COMMIT_OUTCOME_UNKNOWN)
+                || failure.sqlState().filter("08007"::equals).isPresent();
+    }
+
     boolean isCommitAttempted() {
         return commitAttempted;
     }
@@ -259,6 +273,29 @@ public final class TransactionState {
     }
 
     /**
+     * Runs the work deferred to the end of a transaction call, then throws {@code failure} with a
+     * failure of that work attached, or else the failure of the work itself.
+     */
+    static void runDeferred(List<Runnable> deferred, Throwable failure) {
+        Throwable thrown = combine(failure, runAll(deferred));
+        if (thrown != null) {
+            Sessions.throwUnchanged(thrown);
+        }
+    }
+
+    // The work that runs once the call is over: the attempt's callbacks, and its end event unless
+    // it already fired; the first failure is rethrown.
+    static Runnable afterEnd(TransactionalConnection connection, boolean isCommitted,
+            boolean isFiring) {
+        return () -> {
+            Throwable failure = finishOutermost(connection, isCommitted, isFiring);
+            if (failure != null) {
+                Sessions.throwUnchanged(failure);
+            }
+        };
+    }
+
+    /**
      * Runs once the outermost level of {@code connection} ended and its session was given back: tells
      * the listeners (a rollback only when its command worked) and runs the after-commit or
      * after-rollback callbacks. Returns the first failure, or {@code null}.
@@ -273,35 +310,47 @@ public final class TransactionState {
             boolean isFiring) {
         Throwable failure = isFiring ? fireOutermostEnd(connection, isCommitted) : null;
         TransactionCallbacks callbacks = connection.state().callbacks();
-        if (!isCommitted) {
-            callbacks.rollbackLevel(1);
-        }
         List<Runnable> runners = new ArrayList<>();
+        // Taken before the rollback drops them: after an unknown outcome the rows may have
+        // changed, and an extra invalidation is harmless where a missed one leaves stale data.
+        if (isCommitted || connection.state().commitOutcomeUnknown) {
+            runners.add(callbacks.drainTables(connection.settings()));
+        }
         if (isCommitted) {
             runners.add(callbacks.drainCommitted());
+        } else {
+            callbacks.rollbackLevel(1);
         }
         runners.add(callbacks.drainRolledBack());
-        return combine(failure, runAll(runners));
+        // Callbacks run after the transaction, so a switch around the commit does not cover them.
+        ConnectionEvents events = connection.settings().events();
+        return combine(failure, events.withRowChangesOn(() -> runAll(runners)));
     }
 
     /**
-     * Tells the listeners how the outermost level of {@code connection} ended. A listener of the
-     * ROLLED_BACK phase on the root path runs before the thread leaves the transaction, so SQL it
-     * sends on the root connection is refused in strict mode.
+     * Runs the restore steps when the outermost level did not commit, then tells the listeners how
+     * it ended. A listener of the ROLLED_BACK phase on the root path runs before the thread leaves
+     * the transaction, so SQL it sends on the root connection is refused in strict mode.
      *
-     * @return the failure a listener threw, or {@code null}
+     * @return the first failure of a step or a listener with the later ones attached, or
+     *     {@code null}
      */
     static Throwable fireOutermostEnd(TransactionalConnection connection, boolean isCommitted) {
+        // Not only after a rollback that worked: without a commit the rows must count as not written.
+        Throwable failure = isCommitted ? null : connection.state().callbacks().undoLevel(1);
         try {
             if (isCommitted) {
-                connection.fire(TransactionPhase.COMMITTED, 1);
+                connection.settings().events().withRowChangesOn(() -> {
+                    connection.fire(TransactionPhase.COMMITTED, 1);
+                    return null;
+                });
             } else if (connection.state().isRolledBack()) {
                 connection.fire(TransactionPhase.ROLLED_BACK, 1);
             }
-            return null;
         } catch (Throwable listenerFailure) {
-            return listenerFailure;
+            failure = combine(failure, listenerFailure);
         }
+        return failure;
     }
 
     /**

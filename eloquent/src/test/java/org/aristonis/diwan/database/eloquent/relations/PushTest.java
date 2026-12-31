@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests Model.push(): self first, then every loaded relation, once per model per call.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

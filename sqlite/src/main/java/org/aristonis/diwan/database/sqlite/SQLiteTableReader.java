@@ -1,3 +1,8 @@
+// --- about start ---
+// desc: Reads the shape of a live SQLite table into a table state, from its pragma rows and
+//   create text.
+// outline: load, cannotCarry
+// --- about end ---
 package org.aristonis.diwan.database.sqlite;
 
 import java.util.ArrayList;
@@ -11,6 +16,7 @@ import java.util.regex.Pattern;
 import org.aristonis.diwan.database.Connection;
 import org.aristonis.diwan.database.Row;
 import org.aristonis.diwan.database.Rows;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.aristonis.diwan.database.sqlite.SQLiteTableState.Column;
 import org.aristonis.diwan.database.sqlite.SQLiteTableState.Index;
 import org.aristonis.diwan.database.sqlite.SQLiteTableState.Key;
@@ -42,8 +48,8 @@ final class SQLiteTableReader {
 
     static SQLiteTableState load(Connection connection, String table, SQLiteSchemaGrammar grammar) {
         Object sql = connection.scalar("select sql from sqlite_master where type = 'table' and name = ?", table)
-                .orElseThrow(() -> new IllegalArgumentException("Table " + table + " does not exist; in pretend"
-                        + " mode a table made earlier in the same run does not exist yet"));
+                .orElseThrow(() -> SqliteErrors.tableNotFound("Table " + table + " does not exist; in pretend"
+                        + " mode a table made earlier in the same run does not exist yet", table));
         String tableSql = sql.toString();
         refuseUnsupported(connection, table);
         List<SQLiteSqlTokens.Token> tokens = SQLiteSqlTokens.tokenize(tableSql);
@@ -81,7 +87,40 @@ final class SQLiteTableReader {
         }
         readKeys(state, connection);
         readIndexes(state, connection);
+        for (SQLiteUncarriedClauses.Clause clause
+                : SQLiteUncarriedClauses.find(SQLiteSqlTokens.parts(tokens))) {
+            tie(state, clause);
+        }
         return state;
+    }
+
+    // Marks the part of the state that holds the clause, so removing the part removes the clause.
+    // A part that cannot be found keeps the clause for good.
+    private static void tie(SQLiteTableState state, SQLiteUncarriedClauses.Clause clause) {
+        boolean isTied = false;
+        if (clause.part == SQLiteUncarriedClauses.Part.PRIMARY_KEY) {
+            state.primaryKeyClause = clause.description;
+            isTied = true;
+        } else if (clause.part == SQLiteUncarriedClauses.Part.NOT_NULL) {
+            for (Column column : state.columns) {
+                List<String> name = Collections.singletonList(column.name);
+                if (SQLiteTableState.sameNames(name, clause.columns)) {
+                    column.notNullClause = clause.description;
+                    isTied = true;
+                }
+            }
+        } else if (clause.part == SQLiteUncarriedClauses.Part.FOREIGN_KEY) {
+            // Keys on the same columns cannot be told apart, so each of them holds the clause.
+            for (Key key : state.keys) {
+                if (SQLiteTableState.sameNames(key.columns, clause.columns)) {
+                    key.clause = clause.description;
+                    isTied = true;
+                }
+            }
+        }
+        if (!isTied) {
+            state.fixedClause = clause.description;
+        }
     }
 
     private static void refuseUnsupported(Connection connection, String table) {
@@ -97,9 +136,9 @@ final class SQLiteTableReader {
         }
     }
 
-    private static UnsupportedOperationException cannotCarry(String table, String reason) {
-        return new UnsupportedOperationException("Table " + table + " has " + reason
-                + ", which a SQLite table rebuild cannot carry over");
+    static DiwanDatabaseException cannotCarry(String table, String reason) {
+        return SqliteErrors.unsupportedSchemaChange("Table " + table + " has " + reason
+                + ", which a SQLite table rebuild cannot carry over", table);
     }
 
     // Reads the table's own SQL, outside string literals. An enum check that belongs to its column and
@@ -249,7 +288,7 @@ final class SQLiteTableReader {
                 return i;
             }
         }
-        throw new IllegalArgumentException("The table definition has an unclosed parenthesis");
+        throw SqliteErrors.malformedTableDefinition("The table definition has an unclosed parenthesis");
     }
 
     // The index of the closing parenthesis of check (<column> in (...)), or -1 when the shape differs.
@@ -358,9 +397,9 @@ final class SQLiteTableReader {
             from.add(text(row.get("from")));
             Object target = row.get("to");
             if (target == null) {
-                throw new UnsupportedOperationException("A foreign key of table " + state.table
+                throw SqliteErrors.unsupportedSchemaChange("A foreign key of table " + state.table
                         + " references the other table's primary key without naming its columns, which a SQLite"
-                        + " table rebuild cannot carry over");
+                        + " table rebuild cannot carry over", state.table);
             }
             to.add(target.toString());
         }
@@ -376,8 +415,8 @@ final class SQLiteTableReader {
                 continue;
             }
             if (entry.hasExpression()) {
-                throw new UnsupportedOperationException("Index " + entry.name + " of table " + state.table
-                        + " is on an expression, which a SQLite table rebuild cannot carry over");
+                throw SqliteErrors.unsupportedSchemaChange("Index " + entry.name + " of table " + state.table
+                        + " is on an expression, which a SQLite table rebuild cannot carry over", state.table);
             }
             if ("u".equals(entry.origin)) {
                 state.uniqueConstraints.add(entry.columns);

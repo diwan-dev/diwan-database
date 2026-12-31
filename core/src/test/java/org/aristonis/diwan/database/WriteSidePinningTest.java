@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests that statements needing the newest data run on the write side of a root with reads.
+// --- about end ---
 package org.aristonis.diwan.database;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

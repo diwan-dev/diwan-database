@@ -1,16 +1,15 @@
+// --- about start ---
+// desc: Registers listeners for the events of one model class, with each registration chained.
+// outline: afterCommit, saving, creating, updating, deleting, observe, forget, hasListeners
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
-import org.aristonis.diwan.database.eloquent.ModelObserver;
-import org.aristonis.diwan.database.Internal;
-import org.aristonis.diwan.database.eloquent.EventEntry;
-import org.aristonis.diwan.database.eloquent.EventListeners;
-import org.aristonis.diwan.database.eloquent.Model;
-import org.aristonis.diwan.database.eloquent.ModelEvent;
-import org.aristonis.diwan.database.eloquent.ModelQuery;
 import java.util.Objects;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
+import org.aristonis.diwan.database.eloquent.exception.internal.ModelErrors;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 
 /**
  * The listener registrar of one model class, reached through {@link ModelQuery#events()}. Each
@@ -58,9 +57,9 @@ public final class ModelEvents<T extends Model> {
 
     private void refuseDeferred(ModelEvent event) {
         if (isAfterCommit) {
-            throw new UnsupportedOperationException("The after-commit view cannot register the "
+            throw ModelErrors.afterCommitEventUnsupported("The after-commit view cannot register the "
                     + event + " event: only saved, created, updated, deleted, softDeleted, restored and"
-                    + " forceDeleted can wait for the commit");
+                    + " forceDeleted can wait for the commit", event.name());
         }
     }
 
@@ -78,7 +77,7 @@ public final class ModelEvents<T extends Model> {
      * <p>A halting event cannot wait for the commit, because its result decides the write that is
      * still to run, and {@code retrieved} and {@code replicating} are not write events, so the
      * view refuses them. A save, delete, restore or force delete of a class that has such a listener
-     * fails with {@link IllegalStateException}, before it writes anything, when the model's
+     * fails with {@link DiwanDatabaseException}, before it writes anything, when the model's
      * connection runs in a transaction opened outside this library; bind the model to a connection
      * that owns its transaction instead. Events muted by {@code withoutEvents} queue nothing.
      *
@@ -100,8 +99,8 @@ public final class ModelEvents<T extends Model> {
      * @param listener the listener, never {@code null}
      * @return this registrar
      * @throws NullPointerException if {@code listener} is {@code null}
-     * @throws UnsupportedOperationException if this is the {@link #afterCommit()} view, which cannot
-     *     offer this event
+     * @throws DiwanDatabaseException with code {@code AFTER_COMMIT_EVENT_UNSUPPORTED} if this is the
+     *     {@link #afterCommit()} view, which cannot offer this event
      */
     public ModelEvents<T> saving(Predicate<? super T> listener) {
         refuseDeferred(ModelEvent.SAVING);
@@ -116,8 +115,8 @@ public final class ModelEvents<T extends Model> {
      * @param listener the listener, never {@code null}
      * @return this registrar
      * @throws NullPointerException if {@code listener} is {@code null}
-     * @throws UnsupportedOperationException if this is the {@link #afterCommit()} view, which cannot
-     *     offer this event
+     * @throws DiwanDatabaseException with code {@code AFTER_COMMIT_EVENT_UNSUPPORTED} if this is the
+     *     {@link #afterCommit()} view, which cannot offer this event
      */
     public ModelEvents<T> creating(Predicate<? super T> listener) {
         refuseDeferred(ModelEvent.CREATING);
@@ -132,8 +131,8 @@ public final class ModelEvents<T extends Model> {
      * @param listener the listener, never {@code null}
      * @return this registrar
      * @throws NullPointerException if {@code listener} is {@code null}
-     * @throws UnsupportedOperationException if this is the {@link #afterCommit()} view, which cannot
-     *     offer this event
+     * @throws DiwanDatabaseException with code {@code AFTER_COMMIT_EVENT_UNSUPPORTED} if this is the
+     *     {@link #afterCommit()} view, which cannot offer this event
      */
     public ModelEvents<T> updating(Predicate<? super T> listener) {
         refuseDeferred(ModelEvent.UPDATING);
@@ -148,8 +147,8 @@ public final class ModelEvents<T extends Model> {
      * @param listener the listener, never {@code null}
      * @return this registrar
      * @throws NullPointerException if {@code listener} is {@code null}
-     * @throws UnsupportedOperationException if this is the {@link #afterCommit()} view, which cannot
-     *     offer this event
+     * @throws DiwanDatabaseException with code {@code AFTER_COMMIT_EVENT_UNSUPPORTED} if this is the
+     *     {@link #afterCommit()} view, which cannot offer this event
      */
     public ModelEvents<T> deleting(Predicate<? super T> listener) {
         refuseDeferred(ModelEvent.DELETING);
@@ -164,8 +163,8 @@ public final class ModelEvents<T extends Model> {
      * @param listener the listener, never {@code null}
      * @return this registrar
      * @throws NullPointerException if {@code listener} is {@code null}
-     * @throws UnsupportedOperationException if this is the {@link #afterCommit()} view, which cannot
-     *     offer this event
+     * @throws DiwanDatabaseException with code {@code AFTER_COMMIT_EVENT_UNSUPPORTED} if this is the
+     *     {@link #afterCommit()} view, which cannot offer this event
      */
     public ModelEvents<T> restoring(Predicate<? super T> listener) {
         refuseDeferred(ModelEvent.RESTORING);
@@ -180,8 +179,8 @@ public final class ModelEvents<T extends Model> {
      * @param listener the listener, never {@code null}
      * @return this registrar
      * @throws NullPointerException if {@code listener} is {@code null}
-     * @throws UnsupportedOperationException if this is the {@link #afterCommit()} view, which cannot
-     *     offer this event
+     * @throws DiwanDatabaseException with code {@code AFTER_COMMIT_EVENT_UNSUPPORTED} if this is the
+     *     {@link #afterCommit()} view, which cannot offer this event
      */
     public ModelEvents<T> forceDeleting(Predicate<? super T> listener) {
         refuseDeferred(ModelEvent.FORCE_DELETING);
@@ -195,8 +194,8 @@ public final class ModelEvents<T extends Model> {
      * @param listener the listener, never {@code null}
      * @return this registrar
      * @throws NullPointerException if {@code listener} is {@code null}
-     * @throws UnsupportedOperationException if this is the {@link #afterCommit()} view, which cannot
-     *     offer this event
+     * @throws DiwanDatabaseException with code {@code AFTER_COMMIT_EVENT_UNSUPPORTED} if this is the
+     *     {@link #afterCommit()} view, which cannot offer this event
      */
     public ModelEvents<T> retrieved(Consumer<? super T> listener) {
         refuseDeferred(ModelEvent.RETRIEVED);
@@ -295,8 +294,8 @@ public final class ModelEvents<T extends Model> {
      * @param listener the listener, never {@code null}
      * @return this registrar
      * @throws NullPointerException if {@code listener} is {@code null}
-     * @throws UnsupportedOperationException if this is the {@link #afterCommit()} view, which cannot
-     *     offer this event
+     * @throws DiwanDatabaseException with code {@code AFTER_COMMIT_EVENT_UNSUPPORTED} if this is the
+     *     {@link #afterCommit()} view, which cannot offer this event
      */
     public ModelEvents<T> replicating(Consumer<? super T> listener) {
         refuseDeferred(ModelEvent.REPLICATING);

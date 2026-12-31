@@ -1,8 +1,12 @@
+// --- about start ---
+// desc: Reads models lazily, in chunks or through an open row cursor, for one Eloquent builder.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import org.aristonis.diwan.collection.Enumerable;
 import org.aristonis.diwan.database.Row;
 import org.aristonis.diwan.database.eloquent.casts.Cast;
+import org.aristonis.diwan.database.eloquent.exception.internal.ModelErrors;
 import org.aristonis.diwan.database.query.QueryCursor;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -43,8 +47,10 @@ final class EloquentLazyReads<T extends Model> {
     }
 
     private Enumerable<T> mapped(Enumerable<Row> rows, int count) {
-        // Lazy-load prevention marks per page, as the pages are hydrated as a whole.
-        if (builder.hasEagerLoads() || ModelQuery.preventsLazyLoading()) {
+        // Lazy-load prevention and automatic eager loading work per page, as the pages are
+        // hydrated as a whole.
+        if (builder.hasEagerLoads() || ModelQuery.preventsLazyLoading()
+                || ModelQuery.automaticallyEagerLoadsRelationships()) {
             Map<String, Consumer<EloquentBuilder<?>>> eager = builder.getEagerLoads();
             return () -> new EagerBuffer(rows.iterator(), count, eager);
         }
@@ -66,7 +72,7 @@ final class EloquentLazyReads<T extends Model> {
 
     QueryCursor<T> cursor() {
         if (builder.hasEagerLoads()) {
-            throw new IllegalStateException("Eager loading is not supported with cursor(); use lazy()");
+            throw ModelErrors.cursorEagerLoadUnsupported("Eager loading is not supported with cursor(); use lazy()");
         }
         Map<String, Cast<?>> casts = builder.castsToMerge();
         Consumer<? super T> hook = builder.rowHook();
@@ -97,6 +103,7 @@ final class EloquentLazyReads<T extends Model> {
                 if (page.size() > 1 && ModelQuery.preventsLazyLoading()) {
                     page.forEach(Model::markLazyLoadingPrevented);
                 }
+                AutoloadGroup.bindIfEnabled(page);
                 EloquentBuilder.eagerLoad(page, eager, false);
                 buffer = page.iterator();
             }

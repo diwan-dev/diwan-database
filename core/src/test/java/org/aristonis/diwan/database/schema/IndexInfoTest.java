@@ -1,11 +1,16 @@
+// --- about start ---
+// desc: Tests the IndexInfo value holder for its constructors, equality and column lists.
+// --- about end ---
 package org.aristonis.diwan.database.schema;
 
+import static org.aristonis.diwan.database.schema.ErrorAsserts.assertCode;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.Arrays;
 import java.util.List;
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
 import org.junit.jupiter.api.Test;
 
 class IndexInfoTest {
@@ -44,5 +49,11 @@ class IndexInfoTest {
         assertNotEquals(base, new IndexInfo("i", COLUMNS, false, false, Arrays.asList("asc", "asc"),
                 Arrays.asList("", ""), "x"));
         assertEquals(base.hashCode(), new IndexInfo("i", COLUMNS, false, false).hashCode());
+    }
+
+    @Test
+    void ordersAndCollationsNeedOneEntryPerColumn() {
+        assertCode(DiwanDatabaseErrorCode.INVALID_INDEX_DEFINITION,
+                () -> new IndexInfo("i", COLUMNS, false, false, Arrays.asList("asc"), Arrays.asList("", ""), null));
     }
 }

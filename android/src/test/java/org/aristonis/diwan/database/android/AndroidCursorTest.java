@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Tests cursor reads on Android: row order, lifetime, writes during iteration and thread
+//   use.
+// --- about end ---
 package org.aristonis.diwan.database.android;
 
 import static org.junit.Assert.assertEquals;
@@ -15,6 +19,8 @@ import org.aristonis.diwan.database.Connection;
 import org.aristonis.diwan.database.Row;
 import org.aristonis.diwan.database.driver.DriverSession;
 import org.aristonis.diwan.database.driver.RowCursor;
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.aristonis.diwan.database.query.QueryCursor;
 import org.aristonis.diwan.database.query.CursorPage;
 import org.aristonis.diwan.database.query.LengthAwarePage;
@@ -148,7 +154,7 @@ public class AndroidCursorTest {
     public void cursorRefusesUseFromAnotherThread() throws InterruptedException {
         try (QueryCursor<Row> rows = db.cursor("select * from items")) {
             Iterator<Row> it = rows.iterator();
-            assertTrue(onAnotherThread(it::next) instanceof IllegalStateException);
+            assertTrue(onAnotherThread(it::next) instanceof DiwanDatabaseException);
         }
     }
 
@@ -156,9 +162,9 @@ public class AndroidCursorTest {
     public void driverCursorRefusesOtherThreadsAndKeepsServingItsOwner() throws InterruptedException {
         DriverSession session = AndroidSqliteDriver.of(database).open();
         try (RowCursor rows = session.cursor("select name from items order by id", new ArrayList<>())) {
-            assertTrue(onAnotherThread(rows::next) instanceof IllegalStateException);
-            assertTrue(onAnotherThread(rows::hasNext) instanceof IllegalStateException);
-            assertTrue(onAnotherThread(rows::close) instanceof IllegalStateException);
+            assertTrue(onAnotherThread(rows::next) instanceof DiwanDatabaseException);
+            assertTrue(onAnotherThread(rows::hasNext) instanceof DiwanDatabaseException);
+            assertTrue(onAnotherThread(rows::close) instanceof DiwanDatabaseException);
 
             assertEquals("n1", rows.next().get("name"));
             assertFalse(rows.isClosed());
@@ -168,11 +174,29 @@ public class AndroidCursorTest {
     }
 
     @Test
+    public void driverCursorCountsItsOwnRefusalsOnly() {
+        DriverSession session = AndroidSqliteDriver.of(database).open();
+        try (RowCursor rows = session.cursor("select name from items", new ArrayList<>())) {
+            assertTrue(rows.isRefusal(AndroidErrors.cursorWrongThread("m")));
+            assertTrue(rows.isRefusal(DiwanDatabaseException.of(DiwanDatabaseErrorCode.CURSOR_CLOSED,
+                    "m", java.util.Collections.emptyMap())));
+            assertTrue(rows.isRefusal(DiwanDatabaseException.of(
+                    DiwanDatabaseErrorCode.CURSOR_ALREADY_ITERATED, "m", java.util.Collections.emptyMap())));
+            assertFalse(rows.isRefusal(DiwanDatabaseException.of(DiwanDatabaseErrorCode.NULL_BINDINGS,
+                    "m", java.util.Collections.emptyMap())));
+        } finally {
+            session.close();
+        }
+    }
+
+    @Test
     public void cursorIteratesOnlyOnceAndRefusesRemove() {
         try (QueryCursor<Row> rows = db.cursor("select * from items")) {
             Iterator<Row> it = rows.iterator();
-            assertThrows(IllegalStateException.class, rows::iterator);
-            assertThrows(IllegalStateException.class, rows::stream);
+            assertEquals(DiwanDatabaseErrorCode.CURSOR_ALREADY_ITERATED,
+                    assertThrows(DiwanDatabaseException.class, rows::iterator).errorCode());
+            assertEquals(DiwanDatabaseErrorCode.CURSOR_ALREADY_ITERATED,
+                    assertThrows(DiwanDatabaseException.class, rows::stream).errorCode());
             assertThrows(UnsupportedOperationException.class, it::remove);
         }
     }

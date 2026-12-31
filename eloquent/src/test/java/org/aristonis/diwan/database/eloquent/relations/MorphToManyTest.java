@@ -1,5 +1,9 @@
+// --- about start ---
+// desc: Tests reads, pivot access and pivot writes of morph-to-many relations.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
+import static org.aristonis.diwan.database.eloquent.ErrorAsserts.assertCode;
 import static org.aristonis.diwan.database.eloquent.relations.MorphToManyModels.ids;
 import static org.aristonis.diwan.database.eloquent.relations.MorphToManyModels.linkCount;
 import static org.aristonis.diwan.database.eloquent.relations.MorphToManyModels.sortedKeys;
@@ -30,6 +34,8 @@ import org.aristonis.diwan.database.eloquent.relations.MorphToManyModels.Video;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
+import org.aristonis.diwan.database.eloquent.exception.EloquentErrorCode;
 
 /**
  * Reads, pivot access and pivot writes of a morphToMany relation: the type filter on the lazy query,
@@ -254,7 +260,7 @@ class MorphToManyTest {
     void usingMustBeMorphPivot() {
         Post first = post(1);
 
-        IllegalStateException thrown = assertThrows(IllegalStateException.class,
+        DiwanDatabaseException thrown = assertCode(EloquentErrorCode.INVALID_PIVOT_CLASS,
                 () -> first.tags().using(PlainPivot.class));
         ModelCollection<Tag> viaMorphPivot = first.tags().using(TaggablePivot.class).get();
 

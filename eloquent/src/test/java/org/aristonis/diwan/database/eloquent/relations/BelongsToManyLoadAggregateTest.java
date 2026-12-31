@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests the load aggregate methods of a belongsToMany relation on collections and models.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

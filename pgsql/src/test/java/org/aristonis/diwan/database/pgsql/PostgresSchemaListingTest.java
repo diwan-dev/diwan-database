@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests listing and dropping tables and views on PostgreSQL.
+// --- about end ---
 package org.aristonis.diwan.database.pgsql;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

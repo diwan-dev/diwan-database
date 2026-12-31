@@ -1,6 +1,13 @@
+// --- about start ---
+// desc: Reports a failure raised by a driver, with the database's SQL state, vendor code and
+//   kind.
+// outline: withCause, withoutDatabaseMessage, withDataReason, withHint, hint, dataReason,
+//   sqlState, vendorCode, kinds, isUniqueViolation, isForeignKeyViolation
+// --- about end ---
 package org.aristonis.diwan.database.exception;
 
 import org.aristonis.diwan.database.Internal;
+import org.aristonis.diwan.database.driver.DataReason;
 import org.aristonis.diwan.database.driver.DriverFailureKind;
 import java.util.Collections;
 import java.util.EnumSet;
@@ -11,6 +18,10 @@ import java.util.Set;
 
 /**
  * Reports a failure raised by a driver, with the database's SQL state, vendor code and kind.
+ *
+ * <p>The code is the driver code of {@link #error()}, such as {@code diwan.database.UNIQUE_VIOLATION}
+ * (kind DATA), or {@code diwan.core.UNKNOWN} when the failure has no code of its own; the context
+ * is then {@code causeType}, the class name of the cause. {@link #getMessage()} starts with the code.
  *
  * <p>The message names the SQL state and vendor code, then the recognised kinds and, on SQLite, the
  * result code name, such as {@code SQLITE_BUSY}. It never holds bound values or the database's own
@@ -26,9 +37,11 @@ import java.util.Set;
  *     under the same opt-in. The database's own exception may be passed as the cause.
  *     {@code ConnectionBuilder.sanitizeDriverCause(true)} replaces that cause with a copy that has no text.
  */
-public final class DriverException extends DatabaseException {
+public final class DriverException extends DiwanDatabaseDriverException {
 
-    private static final long serialVersionUID = 1L;
+    private static final long serialVersionUID = 2L;
+
+    private static final String DEFAULT_MESSAGE = "Database failure";
 
     /** The SQL state the driver reported, or {@code null} when it reported none. */
     private final String sqlState;
@@ -48,16 +61,17 @@ public final class DriverException extends DatabaseException {
      * database's own exception, still carries the same text.
      */
     private final transient String databaseMessage;
-    /**
-     * The unified error, or {@code null} in a stream written before it existed; {@link #error()}
-     * then derives it from the kinds.
-     */
-    private final DiwanError error;
+    /** The description without the code prefix, never {@code null}. */
+    private final String detail;
     /**
      * Whether the driver raised this failure on the client side, before or without a server
      * answer. Stored inverted so that a stream written before it existed reads as from the server.
      */
     private final boolean isClientSide;
+    /** Why the database refused a value, or {@code null} when this is not a data exception. */
+    private final DataReason dataReason;
+    /** A short sentence the database adds to the failure's message, or {@code null} for none. */
+    private final String hint;
 
     /**
      * Creates a driver failure.
@@ -152,19 +166,101 @@ public final class DriverException extends DatabaseException {
     public DriverException(String message, String sqlState, int vendorCode, String databaseMessage,
             Throwable cause, Set<DriverFailureKind> kinds, String key, String table, List<String> columns,
             boolean isFromServer) {
-        super(message, cause);
+        super(errorOf(kinds, key, table, columns), detailOf(message), cause, causeTypeOf(cause));
+        this.detail = detailOf(message);
+        EnumSet<DriverFailureKind> copy = copyOf(kinds);
+        this.sqlState = sqlState;
+        this.vendorCode = vendorCode;
+        this.databaseMessage = databaseMessage;
+        this.kinds = copy;
+        this.isClientSide = !isFromServer;
+        this.dataReason = null;
+        this.hint = null;
+    }
+
+    private DriverException(DriverException origin, Throwable cause, String databaseMessage,
+            DataReason dataReason, String hint) {
+        super(origin.error(), origin.detail, cause, causeTypeOf(origin));
+        this.detail = origin.detail;
+        this.sqlState = origin.sqlState;
+        this.vendorCode = origin.vendorCode;
+        this.databaseMessage = databaseMessage;
+        this.kinds = origin.kinds.clone();
+        this.isClientSide = origin.isClientSide;
+        this.dataReason = dataReason;
+        this.hint = hint;
+    }
+
+    /**
+     * Returns a copy of this failure with another cause, keeping the code, detail and context.
+     *
+     * @param cause the cause of the copy, or {@code null} for none
+     * @return the copy, whose {@code causeType} context is the one of this failure
+     */
+    @Internal
+    public DriverException withCause(Throwable cause) {
+        return new DriverException(this, cause, databaseMessage, dataReason, hint);
+    }
+
+    /**
+     * Returns a copy of this failure that no longer holds the database's own error text.
+     *
+     * @return the copy, with the same cause, code, detail, context, data reason and hint as this
+     *     failure; the cause may still carry the text
+     */
+    @Internal
+    public DriverException withoutDatabaseMessage() {
+        return new DriverException(this, getCause(), null, dataReason, hint);
+    }
+
+    /**
+     * Returns a copy of this failure that carries the reason of a data exception.
+     *
+     * @param reason the reason, or {@code null} for none
+     * @return the copy, with the same cause, code, detail and context as this failure
+     */
+    @Internal
+    public DriverException withDataReason(DataReason reason) {
+        return new DriverException(this, getCause(), databaseMessage, reason, hint);
+    }
+
+    /**
+     * Returns a copy of this failure that carries a hint for the message.
+     *
+     * @param hint the hint, or {@code null} for none
+     * @return the copy, with the same cause, code, detail, context and data reason as this failure
+     */
+    @Internal
+    public DriverException withHint(String hint) {
+        return new DriverException(this, getCause(), databaseMessage, dataReason, hint);
+    }
+
+    private static String causeTypeOf(DriverException origin) {
+        Object causeType = origin.context().get("causeType");
+        return causeType != null ? causeType.toString() : null;
+    }
+
+    private static String detailOf(String message) {
+        return message != null ? message : DEFAULT_MESSAGE;
+    }
+
+    private static String causeTypeOf(Throwable cause) {
+        return cause != null ? cause.getClass().getName() : DriverException.class.getName();
+    }
+
+    private static EnumSet<DriverFailureKind> copyOf(Set<DriverFailureKind> kinds) {
         Objects.requireNonNull(kinds, "kinds");
         // EnumSet.copyOf(Collection) throws on an empty set that is not an EnumSet.
         EnumSet<DriverFailureKind> copy = EnumSet.noneOf(DriverFailureKind.class);
         for (DriverFailureKind kind : kinds) {
             copy.add(Objects.requireNonNull(kind, "kind"));
         }
-        this.sqlState = sqlState;
-        this.vendorCode = vendorCode;
-        this.databaseMessage = databaseMessage;
-        this.kinds = copy;
-        this.error = DiwanError.of(copy, key, table, columns);
-        this.isClientSide = !isFromServer;
+        return copy;
+    }
+
+    private static DiwanError errorOf(
+            Set<DriverFailureKind> kinds, String key, String table, List<String> columns) {
+        return DiwanError.of(copyOf(kinds), key, table, columns);
     }
 
     /**
@@ -208,13 +304,36 @@ public final class DriverException extends DatabaseException {
     }
 
     /**
-     * Returns the unified error: a stable code, and the constraint name and columns when known.
+     * Returns the description without the code prefix that {@link #getMessage()} adds.
      *
-     * @return the error, never {@code null}; for an exception read from a stream written by an older
-     *     version it is derived from the kinds and has no key and no columns
+     * @return the description, {@code Database failure} when the driver gave none; never {@code null}
      */
-    public DiwanError error() {
-        return error != null ? error : DiwanError.of(kinds, null, Collections.<String>emptyList());
+    @Internal
+    public String detail() {
+        return detail;
+    }
+
+    /**
+     * Returns why the database refused a value.
+     *
+     * <p>Only a failure that the driver classified as a data exception can have a reason, and only
+     * when the database's SQL state or result code names one; SQLite has no code for overflow or
+     * division by zero, so it reports none for them.
+     *
+     * @return the reason, or an empty optional when this is not a data exception or the driver
+     *     found no reason
+     */
+    public Optional<DataReason> dataReason() {
+        return Optional.ofNullable(dataReason);
+    }
+
+    /**
+     * Returns the hint the database adds to the message of this failure, such as how to avoid it.
+     *
+     * @return the hint, a short sentence that starts with a space; empty when the database gave none
+     */
+    public Optional<String> hint() {
+        return Optional.ofNullable(hint);
     }
 
     /**

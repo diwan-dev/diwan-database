@@ -1,3 +1,9 @@
+// --- about start ---
+// desc: Holds the current and original attribute values, the changes, the dirty checks and typed
+//   getters.
+// outline: getAttribute, setAttribute, getAttributes, getOriginal, syncOriginal, syncChanges,
+//   isDirty, getChanges, asWrite, beforeSql
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import java.math.BigDecimal;
@@ -7,7 +13,12 @@ import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
+import java.util.function.Supplier;
+import org.aristonis.diwan.database.Connection;
 import org.aristonis.diwan.database.eloquent.casts.CastValues;
+import org.aristonis.diwan.database.eloquent.exception.internal.ModelErrors;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
+import org.aristonis.diwan.database.query.Builder;
 
 /**
  * The attribute layer of {@link Model}: current values, the originals last read or saved, the
@@ -28,6 +39,8 @@ abstract class ModelAttributes extends ModelConfig {
     private Map<String, Object> original = new LinkedHashMap<>();
     private Map<String, Object> changes = new LinkedHashMap<>();
     private Map<String, Object> previous = new LinkedHashMap<>();
+    // Made on the first write inside a transaction; core holds it weakly.
+    private ModelUndo undo;
 
     ModelAttributes() {
     }
@@ -127,7 +140,7 @@ abstract class ModelAttributes extends ModelConfig {
      *
      * @param key the attribute
      * @return the value, or {@code null} when absent or {@code null}
-     * @throws IllegalArgumentException if the value is not a whole number in the {@code long} range
+     * @throws DiwanDatabaseException with code {@code VALUE_NOT_CONVERTIBLE} if the value is not a whole number in the {@code long} range
      */
     public Long getLong(String key) {
         Object value = getAttribute(key);
@@ -139,7 +152,8 @@ abstract class ModelAttributes extends ModelConfig {
      *
      * @param key the attribute
      * @return the value, or {@code null} when absent or {@code null}
-     * @throws IllegalArgumentException if the value is not a whole number in the {@code int} range
+     * @throws DiwanDatabaseException with code {@code ATTRIBUTE_OUT_OF_RANGE} if the value is outside
+     *     the {@code int} range
      */
     public Integer getInteger(String key) {
         Long value = getLong(key);
@@ -147,7 +161,7 @@ abstract class ModelAttributes extends ModelConfig {
             return null;
         }
         if (value < Integer.MIN_VALUE || value > Integer.MAX_VALUE) {
-            throw new IllegalArgumentException("The value of " + key + " is outside the int range");
+            throw ModelErrors.attributeOutOfRange("The value of " + key + " is outside the int range");
         }
         return value.intValue();
     }
@@ -157,7 +171,7 @@ abstract class ModelAttributes extends ModelConfig {
      *
      * @param key the attribute
      * @return the value, or {@code null} when absent or {@code null}
-     * @throws IllegalArgumentException if the value is not a number
+     * @throws DiwanDatabaseException with code {@code VALUE_NOT_CONVERTIBLE} if the value is not a number
      */
     public Double getDouble(String key) {
         Object value = getAttribute(key);
@@ -176,7 +190,7 @@ abstract class ModelAttributes extends ModelConfig {
      *
      * @param key the attribute
      * @return the value, or {@code null} when absent or {@code null}
-     * @throws IllegalArgumentException if the value is not a finite number
+     * @throws DiwanDatabaseException with code {@code VALUE_NOT_CONVERTIBLE} if the value is not a finite number
      */
     public BigDecimal getBigDecimal(String key) {
         Object value = getAttribute(key);
@@ -189,7 +203,7 @@ abstract class ModelAttributes extends ModelConfig {
      *
      * @param key the attribute
      * @return the value, or {@code null} when absent or {@code null}
-     * @throws IllegalArgumentException if the value is other text or another type
+     * @throws DiwanDatabaseException with code {@code VALUE_NOT_CONVERTIBLE} if the value is other text or another type
      */
     public Boolean getBoolean(String key) {
         Object value = getAttribute(key);
@@ -198,16 +212,17 @@ abstract class ModelAttributes extends ModelConfig {
 
     /**
      * Returns an attribute's value as an {@code Instant}. Reads an {@code Instant}, microseconds
-     * since the epoch, an {@code OffsetDateTime}, a {@code LocalDateTime} as UTC, text in the
-     * model's date format as UTC, or ISO-8601 text with or without an offset.
+     * since the epoch, an {@code OffsetDateTime}, a {@code LocalDateTime} in the model's time zone,
+     * text in the model's date format in the model's time zone, or ISO-8601 text with or without
+     * an offset.
      *
      * @param key the attribute
      * @return the moment, or {@code null} when absent or {@code null}
-     * @throws IllegalArgumentException if the value is not a moment in any of those forms
+     * @throws DiwanDatabaseException with code {@code VALUE_NOT_CONVERTIBLE} if the value is not a moment in any of those forms
      */
     public Instant getInstant(String key) {
         Object value = getAttribute(key);
-        return value == null ? null : CastValues.toInstant(value, getDateFormat());
+        return value == null ? null : CastValues.toInstant(value, getDateFormat(), getTimeZone());
     }
 
     /**
@@ -383,7 +398,8 @@ abstract class ModelAttributes extends ModelConfig {
         if (!original.containsKey(key)) {
             return false;
         }
-        return AttributeValues.equivalent(attributes.get(key), original.get(key), getDateFormat());
+        return AttributeValues.equivalent(
+                attributes.get(key), original.get(key), getDateFormat(), this::getTimeZone);
     }
 
     private Map<String, Object> dirty() {
@@ -409,6 +425,52 @@ abstract class ModelAttributes extends ModelConfig {
         return false;
     }
 
+    /**
+     * Runs one operation that may write this model's row, so that a rollback puts the model back.
+     *
+     * @param <T> the type of the result
+     * @param work the operation, never {@code null}
+     * @return the result of the operation
+     */
+    final <T> T asWrite(Supplier<T> work) {
+        return asWrite(ModelUndo.levelOf(self()), work);
+    }
+
+    /**
+     * Runs one operation as {@link #asWrite(Supplier)}, at a level the caller worked out.
+     *
+     * @param <T> the type of the result
+     * @param level the transaction level the operation begins at, 0 outside a transaction
+     * @param work the operation, never {@code null}
+     * @return the result of the operation
+     */
+    final <T> T asWrite(int level, Supplier<T> work) {
+        return level > 0 ? undo().around(level, work) : work.get();
+    }
+
+    /**
+     * Keeps the state to put back on a rollback, then returns the query. Every statement that
+     * writes this model's row goes through here.
+     *
+     * @param query the query about to write the row, never {@code null}
+     * @return the same query
+     */
+    final Builder beforeSql(Builder query) {
+        Connection connection = query.getConnection();
+        int level = ModelUndo.levelOf(connection);
+        if (level > 0) {
+            undo().beforeSql(connection, level);
+        }
+        return query;
+    }
+
+    private ModelUndo undo() {
+        if (undo == null) {
+            undo = new ModelUndo(self());
+        }
+        return undo;
+    }
+
     /** The attribute maps at one moment, so a failed save can put them back. */
     static final class Snapshot {
         private final Map<String, Object> attributes;
@@ -428,6 +490,16 @@ abstract class ModelAttributes extends ModelConfig {
 
     final Snapshot snapshotAttributes() {
         mergeObjectCasts();
+        return storedSnapshot();
+    }
+
+    /**
+     * Takes the attributes as stored now, running no cast. The restore tracks the same cast objects
+     * again, so the next read of the attributes writes what they hold back.
+     *
+     * @return the snapshot, never {@code null}
+     */
+    final Snapshot storedSnapshot() {
         return new Snapshot(this);
     }
 

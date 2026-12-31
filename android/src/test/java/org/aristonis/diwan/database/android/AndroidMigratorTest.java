@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests that the blog migrations run, roll back and run again through the Android driver.
+// --- about end ---
 package org.aristonis.diwan.database.android;
 
 import static org.junit.Assert.assertEquals;

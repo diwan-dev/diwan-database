@@ -1,10 +1,16 @@
+// --- about start ---
+// desc: Tests what ModelKeys reads from a model: names, table and the kind of key.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
+import static org.aristonis.diwan.database.eloquent.ErrorAsserts.assertCode;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.aristonis.diwan.database.schema.ForeignKeySource.KeyKind;
 import org.junit.jupiter.api.Test;
+import org.aristonis.diwan.database.eloquent.exception.EloquentErrorCode;
 
 /** What {@link ModelKeys} reads from a model: names, table and the kind of key. */
 class ModelKeysTest {
@@ -71,11 +77,12 @@ class ModelKeysTest {
 
     @Test
     void stringKeyRefused() {
-        IllegalArgumentException byClass =
-                assertThrows(IllegalArgumentException.class, () -> ModelKeys.of(Slug.class));
-        assertThrows(IllegalArgumentException.class, () -> ModelKeys.of(new Slug()));
+        DiwanDatabaseException byClass =
+                assertThrows(DiwanDatabaseException.class, () -> ModelKeys.of(Slug.class));
+        assertEquals(EloquentErrorCode.UNSUPPORTED_KEY_TYPE, byClass.errorCode());
+        assertCode(EloquentErrorCode.UNSUPPORTED_KEY_TYPE, () -> ModelKeys.of(new Slug()));
 
-        assertEquals("Model " + Slug.class.getName()
+        assertEquals("diwan.database.UNSUPPORTED_KEY_TYPE: Model " + Slug.class.getName()
                 + " has a string key; foreignIdFor supports integer, UUID and ULID keys", byClass.getMessage());
     }
 
@@ -126,11 +133,13 @@ class ModelKeysTest {
 
     @Test
     void modelWithoutPrimaryKeyIsRefused() {
-        IllegalArgumentException byClass =
-                assertThrows(IllegalArgumentException.class, () -> ModelKeys.of(Log.class));
-        assertThrows(IllegalArgumentException.class, () -> ModelKeys.of(new Log()));
+        DiwanDatabaseException byClass =
+                assertThrows(DiwanDatabaseException.class, () -> ModelKeys.of(Log.class));
+        assertEquals(EloquentErrorCode.NO_PRIMARY_KEY, byClass.errorCode());
+        assertCode(EloquentErrorCode.NO_PRIMARY_KEY, () -> ModelKeys.of(new Log()));
 
-        assertEquals("Model " + Log.class.getName() + " has no primary key", byClass.getMessage());
+        assertEquals("diwan.database.NO_PRIMARY_KEY: Model " + Log.class.getName() + " has no primary key",
+                byClass.getMessage());
     }
 
     @Test

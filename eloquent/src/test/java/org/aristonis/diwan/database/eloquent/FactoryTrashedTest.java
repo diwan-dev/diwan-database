@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests that trashed() stores a deleted-at timestamp for soft-deleting models.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -16,9 +19,11 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import org.aristonis.diwan.database.eloquent.factory.Factory;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.aristonis.diwan.database.eloquent.exception.EloquentErrorCode;
 
 /** Factory trashed: the deleted-at value on soft-delete models, and the failure on models without soft deletes. */
 class FactoryTrashedTest {
@@ -171,7 +176,8 @@ class FactoryTrashedTest {
         FakeDb fake = new FakeDb();
         Factory<Note> notes = Factory.of(Note.QUERY.on(fake.db), () -> map("title", "n")).trashed();
 
-        IllegalStateException failure = assertThrows(IllegalStateException.class, notes::make);
+        DiwanDatabaseException failure = assertThrows(DiwanDatabaseException.class, notes::make);
+        assertEquals(EloquentErrorCode.SOFT_DELETES_NOT_ENABLED, failure.errorCode());
 
         assertTrue(failure.getMessage().contains("Note"), failure.getMessage());
     }
@@ -181,7 +187,8 @@ class FactoryTrashedTest {
         FakeDb fake = new FakeDb();
         Factory<Note> notes = Factory.of(Note.QUERY.on(fake.db), () -> map("title", "n")).trashed();
 
-        IllegalStateException failure = assertThrows(IllegalStateException.class, notes::create);
+        DiwanDatabaseException failure = assertThrows(DiwanDatabaseException.class, notes::create);
+        assertEquals(EloquentErrorCode.SOFT_DELETES_NOT_ENABLED, failure.errorCode());
 
         assertTrue(failure.getMessage().contains("Note"), failure.getMessage());
         assertTrue(fake.calls.isEmpty());
@@ -192,7 +199,8 @@ class FactoryTrashedTest {
         FakeDb fake = new FakeDb();
         Factory<Note> notes = Factory.of(Note.QUERY.on(fake.db), () -> map("title", "n")).trashed(MOMENT);
 
-        IllegalStateException failure = assertThrows(IllegalStateException.class, notes::raw);
+        DiwanDatabaseException failure = assertThrows(DiwanDatabaseException.class, notes::raw);
+        assertEquals(EloquentErrorCode.SOFT_DELETES_NOT_ENABLED, failure.errorCode());
 
         assertTrue(failure.getMessage().contains("Note"), failure.getMessage());
     }
@@ -202,7 +210,8 @@ class FactoryTrashedTest {
         FakeDb fake = new FakeDb();
         Factory<Note> notes = Factory.of(Note.QUERY.on(fake.db), () -> map("title", "n")).trashed();
 
-        IllegalStateException failure = assertThrows(IllegalStateException.class, () -> notes.insert(2));
+        DiwanDatabaseException failure = assertThrows(DiwanDatabaseException.class, () -> notes.insert(2));
+        assertEquals(EloquentErrorCode.SOFT_DELETES_NOT_ENABLED, failure.errorCode());
 
         assertTrue(failure.getMessage().contains("Note"), failure.getMessage());
         assertTrue(fake.calls.isEmpty());

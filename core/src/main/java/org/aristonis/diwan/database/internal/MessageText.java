@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Shapes text for exception messages so that a message stays one log line.
+// outline: sql, name, values
+// --- about end ---
 package org.aristonis.diwan.database.internal;
 
 import org.aristonis.diwan.database.Internal;

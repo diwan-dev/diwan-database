@@ -1,12 +1,18 @@
+// --- about start ---
+// desc: Provides the factory methods that return each built-in cast.
+// outline: of, integer, string, decimal, date, datetime, json, enumOf
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.casts;
 
-import org.aristonis.diwan.database.eloquent.exception.InvalidCastException;
 import java.math.RoundingMode;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
 import org.aristonis.diwan.database.eloquent.Model;
+import org.aristonis.diwan.database.eloquent.exception.InvalidCastException;
+import org.aristonis.diwan.database.eloquent.exception.internal.CastErrors;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 
 /**
  * Factory for the built-in casts.
@@ -86,7 +92,8 @@ public final class Casts {
      *
      * @param scale the digits after the point, 0 to 30
      * @return a cast reading {@code BigDecimal}
-     * @throws IllegalArgumentException if {@code scale} is out of range
+     * @throws DiwanDatabaseException with code {@code INVALID_CAST_DEFINITION}
+     *     if {@code scale} is out of range
      */
     public static Cast<Object> decimal(int scale) {
         return new DecimalCast(scale);
@@ -103,7 +110,8 @@ public final class Casts {
      * @param precision the total number of digits, 1 to 1000
      * @param scale the digits after the point, 0 to the precision and at most 30
      * @return a cast reading {@code BigDecimal} at the given scale
-     * @throws IllegalArgumentException if {@code precision} or {@code scale} is out of range
+     * @throws DiwanDatabaseException with code {@code INVALID_CAST_DEFINITION}
+     *     if {@code precision} or {@code scale} is out of range
      */
     public static Cast<Object> decimal(int precision, int scale) {
         return new StrictDecimalCast(precision, scale, RoundingMode.UNNECESSARY);
@@ -119,7 +127,8 @@ public final class Casts {
      * @param scale the digits after the point, 0 to the precision and at most 30
      * @param mode how extra decimals are rounded; {@code UNNECESSARY} refuses them
      * @return a cast reading {@code BigDecimal} at the given scale
-     * @throws IllegalArgumentException if {@code precision} or {@code scale} is out of range, or
+     * @throws DiwanDatabaseException with code {@code INVALID_CAST_DEFINITION}
+     *     if {@code precision} or {@code scale} is out of range, or
      *     {@code mode} is null
      */
     public static Cast<Object> decimal(int precision, int scale, RoundingMode mode) {
@@ -137,7 +146,8 @@ public final class Casts {
      * @param precision the total number of digits, 1 to 1000
      * @param scale the digits after the point, 0 to the precision and at most 30
      * @return a cast reading {@code BigDecimal} at the given scale
-     * @throws IllegalArgumentException if {@code precision} or {@code scale} is out of range
+     * @throws DiwanDatabaseException with code {@code INVALID_CAST_DEFINITION}
+     *     if {@code precision} or {@code scale} is out of range
      */
     public static Cast<Object> decimalText(int precision, int scale) {
         return new StrictDecimalCast(precision, scale, RoundingMode.UNNECESSARY, true);
@@ -151,7 +161,8 @@ public final class Casts {
      * @param scale the digits after the point, 0 to the precision and at most 30
      * @param mode how extra decimals are rounded; {@code UNNECESSARY} refuses them
      * @return a cast reading {@code BigDecimal} at the given scale
-     * @throws IllegalArgumentException if {@code precision} or {@code scale} is out of range, or
+     * @throws DiwanDatabaseException with code {@code INVALID_CAST_DEFINITION}
+     *     if {@code precision} or {@code scale} is out of range, or
      *     {@code mode} is null
      */
     public static Cast<Object> decimalText(int precision, int scale, RoundingMode mode) {
@@ -173,7 +184,8 @@ public final class Casts {
      * @param pattern the {@link java.time.format.DateTimeFormatter} pattern for serialized output
      * @return a cast reading {@code LocalDate}
      * @throws NullPointerException if {@code pattern} is null
-     * @throws IllegalArgumentException if the pattern is empty, does not compile, or cannot format
+     * @throws DiwanDatabaseException with code {@code INVALID_CAST_DEFINITION}
+     *     if the pattern is empty, does not compile, or cannot format
      *     a date
      */
     public static Cast<Object> date(String pattern) {
@@ -196,7 +208,8 @@ public final class Casts {
      *     applied in UTC
      * @return a cast reading {@code Instant}
      * @throws NullPointerException if {@code pattern} is null
-     * @throws IllegalArgumentException if the pattern is empty, does not compile, or cannot format
+     * @throws DiwanDatabaseException with code {@code INVALID_CAST_DEFINITION}
+     *     if the pattern is empty, does not compile, or cannot format
      *     a moment
      */
     public static Cast<Object> datetime(String pattern) {
@@ -232,19 +245,30 @@ public final class Casts {
     /**
      * Returns the {@code json} cast.
      *
-     * @return a cast reading JSON values, writing non-ASCII escaped
+     * <p>Writes go through the model's JSON codec, so non-ASCII text is stored as it is. A value
+     * JSON cannot hold fails the write with an {@link InvalidCastException} whose cause is a
+     * {@link org.aristonis.diwan.contracts.support.DiwanContractsJsonEncodingException}.
+     * Storing a model writes a snapshot of its {@code toMap()}: hidden attributes are left out,
+     * encrypted attributes are written decrypted, and appended values and loaded
+     * relations are included. It reads back as a {@code Map}, and a later change to the model is
+     * not saved until it is set again. The same holds for any {@code Jsonable} or
+     * {@code Arrayable} held in the maps and lists of the value.
+     * The text of any other {@code Jsonable} is stored unchecked, so text that is not valid JSON
+     * fails the next read.
+     *
+     * @return a cast reading and writing JSON values
      */
     public static Cast<Object> json() {
-        return new JsonCasts("json", false);
+        return new JsonCasts("json");
     }
 
     /**
-     * Returns the {@code json:unicode} cast.
+     * Returns the {@code json:unicode} cast, which reads and writes like {@link #json()}.
      *
-     * @return a cast reading JSON values, writing non-ASCII unescaped
+     * @return a cast reading and writing JSON values
      */
     public static Cast<Object> jsonUnicode() {
-        return new JsonCasts("json:unicode", true);
+        return new JsonCasts("json:unicode");
     }
 
     /**
@@ -255,9 +279,10 @@ public final class Casts {
      * literal {@code null} read as null. A stored value of another shape, such as an object or a
      * scalar, throws {@link InvalidCastException} naming the key and {@code JSON array}, never
      * the value. Writes encode the list like {@link #json()}, a null value stores SQL NULL, and a
-     * value that is not a {@code List} throws {@link InvalidCastException}. An element the codec
+     * value that is not a {@code List} throws {@link InvalidCastException}. A list of models is
+     * stored as the snapshot {@link #json()} describes. An element the codec
      * cannot encode fails the write with a cause of
-     * {@link org.aristonis.diwan.database.eloquent.exception.JsonException}.
+     * {@link org.aristonis.diwan.contracts.support.DiwanContractsJsonEncodingException}.
      *
      * @return a cast reading and writing {@code List} values
      */
@@ -274,7 +299,8 @@ public final class Casts {
      * shape, such as an array or a scalar, throws {@link InvalidCastException} naming the key and
      * {@code JSON object}, never the value. Writes encode the map like {@link #json()}, a null
      * value stores SQL NULL, and a value that is not a {@code Map} throws
-     * {@link InvalidCastException}.
+     * {@link InvalidCastException}. A model held in the map is stored as the snapshot
+     * {@link #json()} describes.
      *
      * @return a cast reading and writing {@code Map} values keyed by {@code String}
      */
@@ -306,13 +332,15 @@ public final class Casts {
      * compares them through {@code inner}. Rules for null, the missing encrypter and failures are
      * those of {@link #encrypted()}: an exception thrown by the encrypter, and a model without an
      * encrypter, reach the caller as an {@link InvalidCastException} whose cause is the original
-     * exception (same instance).
+     * exception (same instance). A stored model is the snapshot {@link #json()} describes, so its
+     * decrypted attributes are inside this cast's encrypted text.
      *
      * @param inner the {@link #json()}, {@link #jsonUnicode()}, {@link #collection()} or
      *     {@link #object()} cast, or a cast string for one of them
      * @return a cast reading and writing encrypted values of the inner cast's type
      * @throws NullPointerException if {@code inner} is null
-     * @throws IllegalArgumentException if {@code inner} is not one of the four casts, or is an
+     * @throws DiwanDatabaseException with code {@code INVALID_CAST_DEFINITION}
+     *     if {@code inner} is not one of the four casts, or is an
      *     invalid cast string
      */
     public static Cast<Object> encrypted(Cast<?> inner) {
@@ -320,7 +348,7 @@ public final class Casts {
         Cast<?> resolved = resolve(inner);
         String name = typeName(resolved);
         if (!name.equals("json") && !name.equals("collection") && !name.equals("object")) {
-            throw new IllegalArgumentException(
+            throw CastErrors.invalidCastDefinition(
                     "Cast [" + name + "] cannot be encrypted; use json, array, collection or object");
         }
         return new EncryptedCast(resolved);
@@ -384,7 +412,8 @@ public final class Casts {
      * @param enumType the enum class
      * @return a cast reading constants by {@code name()} or {@link BackedValue#value()}
      * @throws NullPointerException if {@code enumType} is null
-     * @throws IllegalArgumentException if a backed value is null or two constants share one
+     * @throws DiwanDatabaseException with code {@code INVALID_CAST_DEFINITION}
+     *     if a backed value is null or two constants share one
      */
     public static <E extends Enum<E>> Cast<Object> enumOf(Class<E> enumType) {
         return new EnumCast(enumType);
@@ -402,7 +431,8 @@ public final class Casts {
      * @param cast the cast
      * @return the type name
      * @throws NullPointerException if {@code cast} is null
-     * @throws IllegalArgumentException if {@code cast} is an invalid cast string
+     * @throws DiwanDatabaseException with code {@code INVALID_CAST_DEFINITION}
+     *     if {@code cast} is an invalid cast string
      */
     public static String typeName(Cast<?> cast) {
         Cast<?> resolved = resolve(cast);
@@ -428,10 +458,15 @@ public final class Casts {
      * <p>Internal to the model layer, which calls it once per model class and wraps a failure in
      * an {@link InvalidCastException} naming the model and key. Application code does not need it.
      *
+     * <p>Only {@code INVALID_CAST_DEFINITION} is wrapped that way. Any other failure raised while a
+     * cast is resolved, including a plain {@link IllegalArgumentException} from a user-supplied
+     * cast, reaches the caller as it was thrown and is not turned into {@code CAST_FAILED}.
+     *
      * @param cast the cast
      * @return the resolved cast
      * @throws NullPointerException if {@code cast} is null
-     * @throws IllegalArgumentException if {@code cast} is an invalid cast string
+     * @throws DiwanDatabaseException with code {@code INVALID_CAST_DEFINITION}
+     *     if {@code cast} is an invalid cast string
      */
     public static Cast<?> resolve(Cast<?> cast) {
         Objects.requireNonNull(cast, "cast");

@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests a relation declared with lists of key columns on a fake connection.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import static org.aristonis.diwan.database.eloquent.FakeDb.row;
@@ -16,9 +19,11 @@ import org.aristonis.diwan.database.eloquent.CompositeRelationModels.ProductLeve
 import org.aristonis.diwan.database.eloquent.relations.BelongsTo;
 import org.aristonis.diwan.database.eloquent.relations.HasMany;
 import org.aristonis.diwan.database.eloquent.relations.HasOne;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.function.Executable;
+import org.aristonis.diwan.database.eloquent.exception.EloquentErrorCode;
 
 /** A relation declared with lists of key columns is unit tested on a fake connection, with no database. */
 class CompositeKeyRelationTest {
@@ -95,15 +100,17 @@ class CompositeKeyRelationTest {
     }
 
     private void assertRefused(Executable call) {
-        IllegalStateException thrown = assertThrows(IllegalStateException.class, call);
+        DiwanDatabaseException thrown = assertThrows(DiwanDatabaseException.class, call);
 
+        assertEquals(EloquentErrorCode.RELATION_USES_COMPOSITE_KEY, thrown.errorCode());
         assertTrue(thrown.getMessage().contains(REFUSED), thrown.getMessage());
         assertTrue(fake.calls.isEmpty(), fake.calls.toString());
     }
 
     private void assertDeclarationRefused(Executable call, Class<?> declaring) {
-        IllegalArgumentException thrown = assertThrows(IllegalArgumentException.class, call);
+        DiwanDatabaseException thrown = assertThrows(DiwanDatabaseException.class, call);
 
+        assertEquals(EloquentErrorCode.INVALID_KEY_DECLARATION, thrown.errorCode());
         assertTrue(thrown.getMessage().contains(declaring.getName()), thrown.getMessage());
     }
 
@@ -295,9 +302,10 @@ class CompositeKeyRelationTest {
         ProductLevel level = level(7, null);
         Map<String, String> attributes = Map.of("note", "x");
 
-        IllegalStateException thrown = assertThrows(IllegalStateException.class,
+        DiwanDatabaseException thrown = assertThrows(DiwanDatabaseException.class,
                 () -> level.notes().create(attributes));
 
+        assertEquals(EloquentErrorCode.MODEL_KEY_MISSING, thrown.errorCode());
         assertTrue(thrown.getMessage().contains(UNKNOWN_KEY), thrown.getMessage());
         assertTrue(thrown.getMessage().contains("save the parent first"), thrown.getMessage());
         assertTrue(fake.calls.isEmpty(), fake.calls.toString());
@@ -308,9 +316,10 @@ class CompositeKeyRelationTest {
         ProductLevel owner = level(7, null);
         PriceNote child = note();
 
-        IllegalStateException thrown = assertThrows(IllegalStateException.class,
+        DiwanDatabaseException thrown = assertThrows(DiwanDatabaseException.class,
                 () -> child.price().associate(owner));
 
+        assertEquals(EloquentErrorCode.MODEL_KEY_MISSING, thrown.errorCode());
         assertTrue(thrown.getMessage().contains(UNKNOWN_KEY), thrown.getMessage());
     }
 

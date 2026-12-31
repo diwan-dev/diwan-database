@@ -1,5 +1,9 @@
+// --- about start ---
+// desc: Tests search clauses built by a grammar that escapes the search text.
+// --- about end ---
 package org.aristonis.diwan.database.query;
 
+import static org.aristonis.diwan.database.query.ErrorAsserts.assertCode;
 import static org.aristonis.diwan.database.query.TestQueries.db;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -10,6 +14,8 @@ import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.regex.Pattern;
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.junit.jupiter.api.Test;
 
 class EscapedSearchGrammarTest {
@@ -24,6 +30,16 @@ class EscapedSearchGrammarTest {
     private static final class RefusingGrammar extends QueryGrammar {
         RefusingGrammar() {
             super("");
+        }
+
+        @Override
+        public int eagerKeyChunkSize() {
+            return 900;
+        }
+
+        @Override
+        public int inlineKeyChunkSize() {
+            return 20_000;
         }
 
         @Override
@@ -43,6 +59,16 @@ class EscapedSearchGrammarTest {
     private static final class OptionsOnlyGrammar extends QueryGrammar {
         OptionsOnlyGrammar() {
             super("");
+        }
+
+        @Override
+        public int eagerKeyChunkSize() {
+            return 900;
+        }
+
+        @Override
+        public int inlineKeyChunkSize() {
+            return 20_000;
         }
 
         @Override
@@ -116,14 +142,14 @@ class EscapedSearchGrammarTest {
 
     @Test
     void theBaseGrammarRefusesCaseSensitiveSearch() {
-        assertThrows(UnsupportedOperationException.class,
+        assertCode(DiwanDatabaseErrorCode.UNSUPPORTED_BY_DRIVER,
                 () -> db().table("t").whereContains("a", "x", SearchOptions.caseSensitive()).toSql());
     }
 
     @Test
     void nullAndEmpty() {
-        assertThrows(IllegalArgumentException.class, () -> db().table("t").whereContains("a", null));
-        assertThrows(IllegalArgumentException.class,
+        assertCode(DiwanDatabaseErrorCode.SEARCH_VALUE_REQUIRED, () -> db().table("t").whereContains("a", null));
+        assertCode(DiwanDatabaseErrorCode.SEARCH_VALUE_REQUIRED,
                 () -> db().table("t").orWhereNotEndsWith("a", null, SearchOptions.DEFAULT));
         assertThrows(NullPointerException.class, () -> db().table("t").whereStartsWith(null, "x"));
 
@@ -144,10 +170,10 @@ class EscapedSearchGrammarTest {
 
     @Test
     void theBaseGrammarRefusesCaseSensitiveOptions() {
-        UnsupportedOperationException error = assertThrows(UnsupportedOperationException.class,
+        DiwanDatabaseException error = assertCode(DiwanDatabaseErrorCode.UNSUPPORTED_BY_DRIVER,
                 () -> db().table("t").whereContains("a", "x", SearchOptions.caseSensitive()));
 
-        assertEquals(UnsupportedOperationException.class, error.getClass());
+        assertEquals(DiwanDatabaseErrorCode.UNSUPPORTED_BY_DRIVER, error.errorCode());
         assertTrue(error.getMessage().contains("TestGrammar"));
     }
 
@@ -158,23 +184,23 @@ class EscapedSearchGrammarTest {
 
     @Test
     void nullValueWithOptionsIsRefused() {
-        assertThrows(IllegalArgumentException.class,
+        assertCode(DiwanDatabaseErrorCode.SEARCH_VALUE_REQUIRED,
                 () -> db().table("t").whereContains("a", null, SearchOptions.DEFAULT));
     }
 
     @Test
     void aGrammarThatOverridesTheHookCanRefuseASetting() {
-        UnsupportedOperationException error = assertThrows(UnsupportedOperationException.class,
+        DiwanDatabaseException error = assertCode(DiwanDatabaseErrorCode.UNSUPPORTED_BY_DRIVER,
                 () -> table(new RefusingGrammar()).whereContains("a", "x", SearchOptions.caseSensitive()));
 
-        assertEquals(UnsupportedOperationException.class, error.getClass());
+        assertEquals(DiwanDatabaseErrorCode.UNSUPPORTED_BY_DRIVER, error.errorCode());
         assertTrue(error.getMessage().contains("Case-sensitive search"));
         assertTrue(error.getMessage().contains("RefusingGrammar"));
     }
 
     @Test
     void theHookRunsEvenWhenSearchPatternIsOverriddenWithoutSuper() {
-        assertThrows(UnsupportedOperationException.class,
+        assertCode(DiwanDatabaseErrorCode.UNSUPPORTED_BY_DRIVER,
                 () -> table(new RefusingGrammar()).orWhereNotEndsWith("a", "x", SearchOptions.caseSensitive()));
     }
 

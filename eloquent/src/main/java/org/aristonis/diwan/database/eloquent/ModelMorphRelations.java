@@ -1,3 +1,8 @@
+// --- about start ---
+// desc: Provides getMorphClass and the protected morph builders that a model polymorphic relation
+//   methods call.
+// outline: getMorphClass, morphOne, morphMany, morphTo, morphToMany, morphedByMany, loadMorph
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import org.aristonis.diwan.database.eloquent.exception.ClassMorphViolationException;
@@ -12,6 +17,7 @@ import org.aristonis.diwan.database.eloquent.relations.MorphOne;
 import org.aristonis.diwan.database.eloquent.relations.MorphToMany;
 import org.aristonis.diwan.database.eloquent.relations.MorphTo;
 import org.aristonis.diwan.database.eloquent.relations.Relation;
+import org.aristonis.diwan.database.eloquent.exception.internal.RelationErrors;
 
 /**
  * The polymorphic layer of {@link Model}: {@code getMorphClass} and the protected {@code morphOne},
@@ -67,7 +73,7 @@ abstract class ModelMorphRelations extends ModelThroughRelations {
      * @param name the morph name, never {@code null}
      * @return a new, unconstrained relation, never {@code null}
      * @throws NullPointerException if an argument is {@code null}
-     * @throws IllegalStateException if the related class has no {@link ModelQuery} entry
+     * @throws org.aristonis.diwan.database.eloquent.exception.UnregisteredModelException with code {@code MODEL_NOT_REGISTERED} if the related class has no {@link ModelQuery} entry
      */
     protected <R extends Model> MorphOne<R> morphOne(Class<R> related, String name) {
         Objects.requireNonNull(name, "name");
@@ -85,7 +91,7 @@ abstract class ModelMorphRelations extends ModelThroughRelations {
      * @param localKey this model's column the id column points at, never {@code null}
      * @return a new, unconstrained relation, never {@code null}
      * @throws NullPointerException if an argument is {@code null}
-     * @throws IllegalStateException if the related class has no {@link ModelQuery} entry
+     * @throws org.aristonis.diwan.database.eloquent.exception.UnregisteredModelException with code {@code MODEL_NOT_REGISTERED} if the related class has no {@link ModelQuery} entry
      */
     protected <R extends Model> MorphOne<R> morphOne(Class<R> related, String name, String type, String id,
             String localKey) {
@@ -107,7 +113,7 @@ abstract class ModelMorphRelations extends ModelThroughRelations {
      * @param name the morph name, never {@code null}
      * @return a new, unconstrained relation, never {@code null}
      * @throws NullPointerException if an argument is {@code null}
-     * @throws IllegalStateException if the related class has no {@link ModelQuery} entry
+     * @throws org.aristonis.diwan.database.eloquent.exception.UnregisteredModelException with code {@code MODEL_NOT_REGISTERED} if the related class has no {@link ModelQuery} entry
      */
     protected <R extends Model> MorphMany<R> morphMany(Class<R> related, String name) {
         Objects.requireNonNull(name, "name");
@@ -125,7 +131,7 @@ abstract class ModelMorphRelations extends ModelThroughRelations {
      * @param localKey this model's column the id column points at, never {@code null}
      * @return a new, unconstrained relation, never {@code null}
      * @throws NullPointerException if an argument is {@code null}
-     * @throws IllegalStateException if the related class has no {@link ModelQuery} entry
+     * @throws org.aristonis.diwan.database.eloquent.exception.UnregisteredModelException with code {@code MODEL_NOT_REGISTERED} if the related class has no {@link ModelQuery} entry
      */
     protected <R extends Model> MorphMany<R> morphMany(Class<R> related, String name, String type, String id,
             String localKey) {
@@ -147,7 +153,7 @@ abstract class ModelMorphRelations extends ModelThroughRelations {
      * @throws NullPointerException if {@code name} is {@code null}
      * @throws ClassMorphViolationException if the type attribute holds a string the morph map
      *     cannot resolve
-     * @throws IllegalStateException if the resolved class has no {@link ModelQuery} entry
+     * @throws org.aristonis.diwan.database.eloquent.exception.UnregisteredModelException with code {@code MODEL_NOT_REGISTERED} if the resolved class has no {@link ModelQuery} entry
      */
     protected MorphTo<Model> morphTo(String name) {
         Objects.requireNonNull(name, "name");
@@ -169,7 +175,7 @@ abstract class ModelMorphRelations extends ModelThroughRelations {
      * @throws NullPointerException if {@code name}, {@code type} or {@code id} is {@code null}
      * @throws ClassMorphViolationException if the type attribute holds a string the morph map
      *     cannot resolve
-     * @throws IllegalStateException if the resolved class has no {@link ModelQuery} entry
+     * @throws org.aristonis.diwan.database.eloquent.exception.UnregisteredModelException with code {@code MODEL_NOT_REGISTERED} if the resolved class has no {@link ModelQuery} entry
      */
     protected MorphTo<Model> morphTo(String name, String type, String id, String ownerKey) {
         Objects.requireNonNull(name, "name");
@@ -231,8 +237,8 @@ abstract class ModelMorphRelations extends ModelThroughRelations {
      * @param name the morph name, such as {@code taggable}, never {@code null} or empty
      * @return a new, unconstrained relation, never {@code null}
      * @throws NullPointerException if {@code related} is {@code null}
-     * @throws IllegalArgumentException if {@code name} is {@code null} or empty
-     * @throws IllegalStateException if the related class has no {@link ModelQuery} entry
+     * @throws org.aristonis.diwan.database.eloquent.exception.UnregisteredModelException with code {@code MODEL_NOT_REGISTERED} if {@code name} is {@code null} or empty
+     * @throws org.aristonis.diwan.database.eloquent.exception.UnregisteredModelException with code {@code MODEL_NOT_REGISTERED} if the related class has no {@link ModelQuery} entry
      */
     protected <R extends Model> MorphToMany<R> morphToMany(Class<R> related, String name) {
         return buildMorphToMany(related, name, null, null, null, null, null, null, false);
@@ -250,8 +256,8 @@ abstract class ModelMorphRelations extends ModelThroughRelations {
      * @param table the pivot table, or {@code null} or empty for the plural of the last word of the name
      * @return a new, unconstrained relation, never {@code null}
      * @throws NullPointerException if {@code related} is {@code null}
-     * @throws IllegalArgumentException if {@code name} is {@code null} or empty
-     * @throws IllegalStateException if the related class has no {@link ModelQuery} entry
+     * @throws org.aristonis.diwan.database.eloquent.exception.UnregisteredModelException with code {@code MODEL_NOT_REGISTERED} if {@code name} is {@code null} or empty
+     * @throws org.aristonis.diwan.database.eloquent.exception.UnregisteredModelException with code {@code MODEL_NOT_REGISTERED} if the related class has no {@link ModelQuery} entry
      */
     protected <R extends Model> MorphToMany<R> morphToMany(Class<R> related, String name, String table) {
         return buildMorphToMany(related, name, table, null, null, null, null, null, false);
@@ -273,8 +279,8 @@ abstract class ModelMorphRelations extends ModelThroughRelations {
      *     model's {@code getForeignKey()}
      * @return a new, unconstrained relation, never {@code null}
      * @throws NullPointerException if {@code related} is {@code null}
-     * @throws IllegalArgumentException if {@code name} is {@code null} or empty
-     * @throws IllegalStateException if the related class has no {@link ModelQuery} entry
+     * @throws org.aristonis.diwan.database.eloquent.exception.UnregisteredModelException with code {@code MODEL_NOT_REGISTERED} if {@code name} is {@code null} or empty
+     * @throws org.aristonis.diwan.database.eloquent.exception.UnregisteredModelException with code {@code MODEL_NOT_REGISTERED} if the related class has no {@link ModelQuery} entry
      */
     protected <R extends Model> MorphToMany<R> morphToMany(Class<R> related, String name,
             String table, String foreignPivotKey, String relatedPivotKey) {
@@ -301,8 +307,8 @@ abstract class ModelMorphRelations extends ModelThroughRelations {
      *     related model's {@code getKeyName()}
      * @return a new, unconstrained relation, never {@code null}
      * @throws NullPointerException if {@code related} is {@code null}
-     * @throws IllegalArgumentException if {@code name} is {@code null} or empty
-     * @throws IllegalStateException if the related class has no {@link ModelQuery} entry
+     * @throws org.aristonis.diwan.database.eloquent.exception.UnregisteredModelException with code {@code MODEL_NOT_REGISTERED} if {@code name} is {@code null} or empty
+     * @throws org.aristonis.diwan.database.eloquent.exception.UnregisteredModelException with code {@code MODEL_NOT_REGISTERED} if the related class has no {@link ModelQuery} entry
      */
     protected <R extends Model> MorphToMany<R> morphToMany(Class<R> related, String name,
             String table, String foreignPivotKey, String relatedPivotKey, String parentKey, String relatedKey) {
@@ -331,8 +337,8 @@ abstract class ModelMorphRelations extends ModelThroughRelations {
      * @param relation the relation name, or {@code null} to take it from {@link #relations()}
      * @return a new, unconstrained relation, never {@code null}
      * @throws NullPointerException if {@code related} is {@code null}
-     * @throws IllegalArgumentException if {@code name} is {@code null} or empty
-     * @throws IllegalStateException if the related class has no {@link ModelQuery} entry
+     * @throws org.aristonis.diwan.database.eloquent.exception.UnregisteredModelException with code {@code MODEL_NOT_REGISTERED} if {@code name} is {@code null} or empty
+     * @throws org.aristonis.diwan.database.eloquent.exception.UnregisteredModelException with code {@code MODEL_NOT_REGISTERED} if the related class has no {@link ModelQuery} entry
      */
     protected <R extends Model> MorphToMany<R> morphToMany(Class<R> related, String name,
             String table, String foreignPivotKey, String relatedPivotKey, String parentKey,
@@ -353,8 +359,8 @@ abstract class ModelMorphRelations extends ModelThroughRelations {
      * @param name the morph name, such as {@code taggable}, never {@code null} or empty
      * @return a new, unconstrained relation, never {@code null}
      * @throws NullPointerException if {@code related} is {@code null}
-     * @throws IllegalArgumentException if {@code name} is {@code null} or empty
-     * @throws IllegalStateException if the related class has no {@link ModelQuery} entry
+     * @throws org.aristonis.diwan.database.eloquent.exception.UnregisteredModelException with code {@code MODEL_NOT_REGISTERED} if {@code name} is {@code null} or empty
+     * @throws org.aristonis.diwan.database.eloquent.exception.UnregisteredModelException with code {@code MODEL_NOT_REGISTERED} if the related class has no {@link ModelQuery} entry
      */
     protected <R extends Model> MorphToMany<R> morphedByMany(Class<R> related, String name) {
         return buildMorphToMany(related, name, null, null, null, null, null, null, true);
@@ -373,8 +379,8 @@ abstract class ModelMorphRelations extends ModelThroughRelations {
      * @param table the pivot table, or {@code null} or empty for the plural of the last word of the name
      * @return a new, unconstrained relation, never {@code null}
      * @throws NullPointerException if {@code related} is {@code null}
-     * @throws IllegalArgumentException if {@code name} is {@code null} or empty
-     * @throws IllegalStateException if the related class has no {@link ModelQuery} entry
+     * @throws org.aristonis.diwan.database.eloquent.exception.UnregisteredModelException with code {@code MODEL_NOT_REGISTERED} if {@code name} is {@code null} or empty
+     * @throws org.aristonis.diwan.database.eloquent.exception.UnregisteredModelException with code {@code MODEL_NOT_REGISTERED} if the related class has no {@link ModelQuery} entry
      */
     protected <R extends Model> MorphToMany<R> morphedByMany(Class<R> related, String name, String table) {
         return buildMorphToMany(related, name, table, null, null, null, null, null, true);
@@ -397,8 +403,8 @@ abstract class ModelMorphRelations extends ModelThroughRelations {
      *     {@code null} for {@code name_id}
      * @return a new, unconstrained relation, never {@code null}
      * @throws NullPointerException if {@code related} is {@code null}
-     * @throws IllegalArgumentException if {@code name} is {@code null} or empty
-     * @throws IllegalStateException if the related class has no {@link ModelQuery} entry
+     * @throws org.aristonis.diwan.database.eloquent.exception.UnregisteredModelException with code {@code MODEL_NOT_REGISTERED} if {@code name} is {@code null} or empty
+     * @throws org.aristonis.diwan.database.eloquent.exception.UnregisteredModelException with code {@code MODEL_NOT_REGISTERED} if the related class has no {@link ModelQuery} entry
      */
     protected <R extends Model> MorphToMany<R> morphedByMany(Class<R> related, String name,
             String table, String foreignPivotKey, String relatedPivotKey) {
@@ -426,8 +432,8 @@ abstract class ModelMorphRelations extends ModelThroughRelations {
      *     related model's {@code getKeyName()}
      * @return a new, unconstrained relation, never {@code null}
      * @throws NullPointerException if {@code related} is {@code null}
-     * @throws IllegalArgumentException if {@code name} is {@code null} or empty
-     * @throws IllegalStateException if the related class has no {@link ModelQuery} entry
+     * @throws org.aristonis.diwan.database.eloquent.exception.UnregisteredModelException with code {@code MODEL_NOT_REGISTERED} if {@code name} is {@code null} or empty
+     * @throws org.aristonis.diwan.database.eloquent.exception.UnregisteredModelException with code {@code MODEL_NOT_REGISTERED} if the related class has no {@link ModelQuery} entry
      */
     protected <R extends Model> MorphToMany<R> morphedByMany(Class<R> related, String name,
             String table, String foreignPivotKey, String relatedPivotKey, String parentKey, String relatedKey) {
@@ -457,8 +463,8 @@ abstract class ModelMorphRelations extends ModelThroughRelations {
      * @param relation the relation name, or {@code null} to take it from {@link #relations()}
      * @return a new, unconstrained relation, never {@code null}
      * @throws NullPointerException if {@code related} is {@code null}
-     * @throws IllegalArgumentException if {@code name} is {@code null} or empty
-     * @throws IllegalStateException if the related class has no {@link ModelQuery} entry
+     * @throws org.aristonis.diwan.database.eloquent.exception.UnregisteredModelException with code {@code MODEL_NOT_REGISTERED} if {@code name} is {@code null} or empty
+     * @throws org.aristonis.diwan.database.eloquent.exception.UnregisteredModelException with code {@code MODEL_NOT_REGISTERED} if the related class has no {@link ModelQuery} entry
      */
     protected <R extends Model> MorphToMany<R> morphedByMany(Class<R> related, String name,
             String table, String foreignPivotKey, String relatedPivotKey, String parentKey,
@@ -471,7 +477,7 @@ abstract class ModelMorphRelations extends ModelThroughRelations {
             String foreignPivotKey, String relatedPivotKey, String parentKey, String relatedKey,
             String relation, boolean isInverse) {
         if (name == null || name.isEmpty()) {
-            throw new IllegalArgumentException(
+            throw RelationErrors.invalidMorphAlias(
                     "The morph name of a morph-to-many relation may not be null or empty");
         }
         Relation.ensureInitialised();

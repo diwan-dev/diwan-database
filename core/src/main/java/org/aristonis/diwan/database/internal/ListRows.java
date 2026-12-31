@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: The read-only list of rows that queries return.
+// outline: get, size, values, keyed, toMaps
+// --- about end ---
 package org.aristonis.diwan.database.internal;
 
 import java.util.ArrayList;
@@ -6,8 +10,8 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.RandomAccess;
-import org.aristonis.diwan.collection.AbstractEnumerableList;
 import org.aristonis.diwan.collection.EnumerableList;
+import org.aristonis.diwan.collection.list.AbstractEnumerableList;
 import org.aristonis.diwan.database.Internal;
 import org.aristonis.diwan.database.Row;
 import org.aristonis.diwan.database.Rows;
@@ -34,11 +38,7 @@ final class ListRows extends AbstractEnumerableList<Row> implements Rows, Random
 
     @Override
     public EnumerableList<Object> values(String column) {
-        List<Object> values = new ArrayList<>(rows.size());
-        for (Row row : rows) {
-            values.add(row.get(column));
-        }
-        return EnumerableList.of(values);
+        return pluck(row -> row.get(column));
     }
 
     @Override

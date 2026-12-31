@@ -1,5 +1,9 @@
+// --- about start ---
+// desc: Tests row lock SQL over the base grammar and over a grammar that needs a transaction.
+// --- about end ---
 package org.aristonis.diwan.database.query;
 
+import static org.aristonis.diwan.database.query.ErrorAsserts.assertCode;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -7,6 +11,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.List;
 import java.util.Map;
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.junit.jupiter.api.Test;
 
 /** Row locks over the base grammar and over a grammar that writes and needs a transaction for them. */
@@ -16,6 +22,16 @@ class LockSqlTest {
     static final class LockingGrammar extends QueryGrammar {
         LockingGrammar() {
             super("");
+        }
+
+        @Override
+        public int eagerKeyChunkSize() {
+            return 900;
+        }
+
+        @Override
+        public int inlineKeyChunkSize() {
+            return 20_000;
         }
 
         @Override
@@ -45,10 +61,10 @@ class LockSqlTest {
     @Test
     void theBaseGrammarRefusesWhatOnlyPostgresqlHas() {
         for (LockStrength strength : List.of(LockStrength.NO_KEY_UPDATE, LockStrength.KEY_SHARE)) {
-            assertThrows(UnsupportedOperationException.class, () -> plain.table("users").lock(strength).toSql());
+            assertCode(DiwanDatabaseErrorCode.UNSUPPORTED_BY_DRIVER, () -> plain.table("users").lock(strength).toSql());
         }
         for (LockWait wait : List.of(LockWait.NOWAIT, LockWait.SKIP_LOCKED)) {
-            assertThrows(UnsupportedOperationException.class,
+            assertCode(DiwanDatabaseErrorCode.UNSUPPORTED_BY_DRIVER,
                     () -> plain.table("users").lock(LockStrength.UPDATE, wait).toSql());
         }
     }
@@ -79,17 +95,17 @@ class LockSqlTest {
 
     @Test
     void aLockedSelectOutsideATransactionIsRefusedWhereTheLockEndsWithTheStatement() {
-        IllegalStateException refused = assertThrows(IllegalStateException.class,
+        DiwanDatabaseException refused = assertCode(DiwanDatabaseErrorCode.TRANSACTION_REQUIRED,
                 () -> locking.table("users").lockForUpdate().get());
 
-        assertEquals("A row lock outside a transaction is released at once; run the query inside transaction(...)",
+        assertEquals("diwan.database.TRANSACTION_REQUIRED: A row lock outside a transaction is released at once; run the query inside transaction(...)",
                 refused.getMessage());
         assertTrue(recording.calls.isEmpty());
     }
 
     @Test
     void aLockedCursorOutsideATransactionIsRefusedToo() {
-        assertThrows(IllegalStateException.class, () -> locking.table("users").orderBy("id").lockForUpdate().cursor());
+        assertCode(DiwanDatabaseErrorCode.TRANSACTION_REQUIRED, () -> locking.table("users").orderBy("id").lockForUpdate().cursor());
     }
 
     @Test
@@ -140,9 +156,9 @@ class LockSqlTest {
 
     @Test
     void aUnionWithALockOnAnyPartIsRefused() {
-        assertThrows(IllegalArgumentException.class,
+        assertCode(DiwanDatabaseErrorCode.ROW_LOCK_IN_UNION,
                 () -> plain.table("a").lockForUpdate().union(plain.table("b")).toSql());
-        assertThrows(IllegalArgumentException.class,
+        assertCode(DiwanDatabaseErrorCode.ROW_LOCK_IN_UNION,
                 () -> plain.table("a").union(plain.table("b").lockForUpdate()).toSql());
     }
 

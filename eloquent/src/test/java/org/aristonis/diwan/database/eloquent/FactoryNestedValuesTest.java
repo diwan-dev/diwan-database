@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests nested factory, model and function values that create or expand related rows.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -21,9 +24,11 @@ import org.aristonis.diwan.database.eloquent.relations.BelongsTo;
 import org.aristonis.diwan.database.eloquent.relations.BelongsToMany;
 import org.aristonis.diwan.database.eloquent.relations.HasMany;
 import org.aristonis.diwan.database.eloquent.relations.RelationMap;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.aristonis.diwan.database.eloquent.exception.EloquentErrorCode;
 
 /** Nested Factory and Model values, and how make and insert treat parents and children, on SQLite. */
 class FactoryNestedValuesTest {
@@ -226,11 +231,12 @@ class FactoryNestedValuesTest {
     }
 
     @Test
-    void aClassCastExceptionFromAFunctionIsStillIllegalArgument() {
+    void aClassCastExceptionFromAFunctionIsStillAnInvalidFactoryAttribute() {
         Function<Object, Object> wrong = attributes -> (String) attributes;
 
-        IllegalArgumentException thrown = assertThrows(IllegalArgumentException.class,
+        DiwanDatabaseException thrown = assertThrows(DiwanDatabaseException.class,
                 () -> posts(wrong).state(map("title", SECRET)).create());
+        assertEquals(EloquentErrorCode.INVALID_FACTORY_ATTRIBUTE, thrown.errorCode());
 
         assertTrue(thrown.getMessage().contains("author_id"), thrown.getMessage());
         assertFalse(thrown.getMessage().contains(SECRET), thrown.getMessage());

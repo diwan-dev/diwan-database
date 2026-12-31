@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests truncating several PostgreSQL tables in one statement, with and without cascade.
+// --- about end ---
 package org.aristonis.diwan.database.pgsql;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

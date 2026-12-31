@@ -1,15 +1,22 @@
+// --- about start ---
+// desc: Converts and compares raw attribute values for the model layers.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.time.ZoneId;
 import java.time.format.DateTimeParseException;
 import java.time.temporal.Temporal;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import java.util.function.Supplier;
 import java.util.regex.Pattern;
 import org.aristonis.diwan.database.eloquent.casts.CastValues;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
+import org.aristonis.diwan.database.eloquent.exception.EloquentErrorCode;
 
 /** Conversions and comparisons of raw attribute values, shared by the model layers. */
 final class AttributeValues {
@@ -22,8 +29,15 @@ final class AttributeValues {
     /**
      * Returns whether a changed value equals its original as the dirty check sees it,
      * without casts. Never throws.
+     *
+     * @param current the changed value, or {@code null}
+     * @param original the value as last read or saved, or {@code null}
+     * @param dateFormat the model's date format for text values
+     * @param zone the supplier of the model's time zone, asked only for a date-time value
+     * @return whether the two values are the same moment or the same value
      */
-    static boolean equivalent(Object current, Object original, String dateFormat) {
+    static boolean equivalent(Object current, Object original, String dateFormat,
+            Supplier<ZoneId> zone) {
         if (current == original) {
             return true;
         }
@@ -34,8 +48,8 @@ final class AttributeValues {
             return Arrays.equals((byte[]) current, (byte[]) original);
         }
         if (isTemporal(current) || isTemporal(original)) {
-            Instant a = tryInstant(current, dateFormat);
-            Instant b = tryInstant(original, dateFormat);
+            Instant a = tryInstant(current, dateFormat, zone);
+            Instant b = tryInstant(original, dateFormat, zone);
             return a != null && a.equals(b);
         }
         if (isNumeric(current) && isNumeric(original)) {
@@ -157,11 +171,16 @@ final class AttributeValues {
         return decimal == null ? value.toString() : decimal.stripTrailingZeros().toPlainString();
     }
 
-    private static Instant tryInstant(Object value, String dateFormat) {
+    private static Instant tryInstant(Object value, String dateFormat, Supplier<ZoneId> zone) {
         try {
-            return CastValues.toInstant(value, dateFormat);
+            return CastValues.toInstant(value, dateFormat, zone.get());
         } catch (IllegalArgumentException | DateTimeParseException e) {
             // A value that is not a moment never equals one: the attribute counts as dirty.
+            return null;
+        } catch (DiwanDatabaseException e) {
+            if (e.errorCode() != EloquentErrorCode.VALUE_NOT_CONVERTIBLE) {
+                throw e;
+            }
             return null;
         }
     }

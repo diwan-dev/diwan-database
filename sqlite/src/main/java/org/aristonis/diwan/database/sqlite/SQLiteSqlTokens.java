@@ -1,6 +1,10 @@
+// --- about start ---
+// desc: Splits a SQLite create table statement into tokens and into its column and constraint
+//   parts.
+// outline: tokenize, parts, isTableConstraint, hasWord, Kind, Token
+// --- about end ---
 package org.aristonis.diwan.database.sqlite;
 
-import org.aristonis.diwan.database.Internal;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -96,7 +100,7 @@ final class SQLiteSqlTokens {
             value.append(c);
             i++;
         }
-        throw new IllegalArgumentException("The table definition has an unclosed " + open);
+        throw SqliteErrors.malformedTableDefinition("The table definition has an unclosed " + open);
     }
 
     /**
@@ -112,7 +116,7 @@ final class SQLiteSqlTokens {
             }
         }
         if (open < 0) {
-            throw new IllegalArgumentException("The table definition has no column list");
+            throw SqliteErrors.malformedTableDefinition("The table definition has no column list");
         }
         List<List<Token>> parts = new ArrayList<>();
         List<Token> current = new ArrayList<>();

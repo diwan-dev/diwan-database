@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests models on a second named connection, behind a table prefix, and without a key.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import static org.aristonis.diwan.database.eloquent.FakeDb.row;
@@ -9,10 +12,11 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.Collections;
 import java.util.List;
-import org.aristonis.diwan.database.manager.ConnectionConfig;
+import java.util.Map;
+import org.aristonis.diwan.database.fixtures.TestConfigs;
 import org.aristonis.diwan.database.manager.DatabaseConfig;
 import org.aristonis.diwan.database.manager.DatabaseManager;
-import org.aristonis.diwan.database.sqlite.SQLiteConnector;
+import org.aristonis.diwan.database.sqlite.jdbc.SQLiteConnector;
 import org.junit.jupiter.api.Test;
 
 /** Models on a second named connection, behind a table prefix, and without a primary key. */
@@ -68,10 +72,9 @@ class ModelConnectionRulesTest {
 
     @Test
     void updateOrCreateWritesToTheConnectionTheModelNames() {
-        DatabaseConfig config = DatabaseConfig.builder().defaultConnection("main")
-                .connection(ConnectionConfig.builder("main").driver("sqlite").database(":memory:").build())
-                .connection(ConnectionConfig.builder("crm").driver("sqlite").database(":memory:").build())
-                .build();
+        DatabaseConfig config = TestConfigs.connections("main", Map.of(
+                "main", TestConfigs.map("driver", "sqlite", "database", ":memory:"),
+                "crm", TestConfigs.map("driver", "sqlite", "database", ":memory:")));
         DatabaseManager manager = DatabaseManager.builder().config(config).connector(new SQLiteConnector()).build();
         try {
             manager.connection("crm").statement(

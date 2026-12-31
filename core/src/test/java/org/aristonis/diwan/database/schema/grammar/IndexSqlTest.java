@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests the SQL written for index parts, collations, conditions and literal numbers.
+// --- about end ---
 package org.aristonis.diwan.database.schema.grammar;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -13,6 +16,15 @@ import org.junit.jupiter.api.Test;
 class IndexSqlTest {
 
     private static final SchemaGrammar GRAMMAR = new SchemaGrammar() {
+        @Override
+        public int maxIdentifierLength() {
+            return 63;
+        }
+
+        @Override
+        public int identifierLength(String name) {
+            return name.length();
+        }
     };
 
     private static Command command(List<IndexCondition> where, Map<String, String> orders,

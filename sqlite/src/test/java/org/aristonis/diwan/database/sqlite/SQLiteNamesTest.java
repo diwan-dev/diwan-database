@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests recognition of in-memory database names and URIs.
+// --- about end ---
 package org.aristonis.diwan.database.sqlite;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;

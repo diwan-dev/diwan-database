@@ -1,10 +1,13 @@
+// --- about start ---
+// desc: Builds the connection, query factory and schema builder of one kind of database.
+// outline: driver, connect, query, schema
+// --- about end ---
 package org.aristonis.diwan.database.manager;
 
 import org.aristonis.diwan.database.exception.DatabaseConfigException;
 import java.util.Optional;
 import javax.sql.DataSource;
 import org.aristonis.diwan.database.Connection;
-import org.aristonis.diwan.database.migrations.MigrationLock;
 import org.aristonis.diwan.database.query.QueryFactory;
 import org.aristonis.diwan.database.schema.Schema;
 
@@ -18,6 +21,9 @@ import org.aristonis.diwan.database.schema.Schema;
  * @implSpec Implementations must be safe to call from several threads, for different configs at
  *     once. They must not put a password in a URL, an exception message or a log line. The manager
  *     calls {@link #connect} at most once per connection until that connection is purged.
+ *     A connector reads its own options with {@link ConnectionConfig#option(String, Class)} and
+ *     names them in errors with {@link ConnectionConfig#key(String)}. For a setting that is not
+ *     set it passes nothing on, so the connection or the database driver keeps its own default.
  */
 public interface Connector {
 
@@ -39,7 +45,10 @@ public interface Connector {
      * @param dataSource the data source the user registered for this connection, or {@code null}
      *     when the connector must build its own from the config
      * @return the connection, never {@code null}
-     * @throws DatabaseConfigException if the config lacks a key this driver needs
+     * @throws DatabaseConfigException if the config lacks a key this driver needs, or holds a
+     *     value this driver does not accept
+     * @throws org.aristonis.diwan.contracts.config.DiwanContractsConfigException if a driver
+     *     option has the wrong form
      */
     Connection connect(ConnectionConfig config, DataSource dataSource);
 

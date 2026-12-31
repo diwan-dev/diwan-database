@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: One index of a table as the database reports it.
+// outline: name, columns, isUnique, isPrimary, orders, collations, where
+// --- about end ---
 package org.aristonis.diwan.database.schema;
 
 import java.util.ArrayList;
@@ -5,6 +9,8 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
+import org.aristonis.diwan.database.exception.internal.SchemaErrors;
 
 /**
  * One index of a table as the database reports it, from {@link Schema#indexes(String)}.
@@ -46,7 +52,8 @@ public final class IndexInfo {
      * @param collations the collation name of each column, {@code ""} for the default, never {@code null}; copied
      * @param where the SQL text of the partial-index condition, or {@code null} for a full index
      * @throws NullPointerException if an argument other than {@code where} is {@code null}
-     * @throws IllegalArgumentException if {@code orders} or {@code collations} differ in size from {@code columns}
+     * @throws DiwanDatabaseException if {@code orders} or {@code collations} differ in size from {@code
+     *     columns}
      */
     public IndexInfo(String name, List<String> columns, boolean isUnique, boolean isPrimary, List<String> orders,
             List<String> collations, String where) {
@@ -57,7 +64,7 @@ public final class IndexInfo {
         this.orders = Collections.unmodifiableList(new ArrayList<>(Objects.requireNonNull(orders, "orders")));
         this.collations = Collections.unmodifiableList(new ArrayList<>(Objects.requireNonNull(collations, "collations")));
         if (this.orders.size() != this.columns.size() || this.collations.size() != this.columns.size()) {
-            throw new IllegalArgumentException("orders and collations need one entry per column");
+            throw SchemaErrors.invalidIndexDefinition("orders and collations need one entry per column");
         }
         this.where = where;
     }

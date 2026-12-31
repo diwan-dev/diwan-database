@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Keeps the most recent statements, with compact copies of their bindings.
+// outline: record, snapshot, clear
+// --- about end ---
 package org.aristonis.diwan.database.internal;
 
 import org.aristonis.diwan.database.Internal;

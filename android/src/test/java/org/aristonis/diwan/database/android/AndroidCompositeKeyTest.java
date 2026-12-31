@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests composite-key models over Android's SQLiteDatabase, including large key sets.
+// --- about end ---
 package org.aristonis.diwan.database.android;
 
 import static org.junit.Assert.assertEquals;

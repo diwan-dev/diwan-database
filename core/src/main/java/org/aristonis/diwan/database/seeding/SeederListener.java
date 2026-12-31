@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Observes the seeders of one run, for example to print progress.
+// outline: started, finished, failed
+// --- about end ---
 package org.aristonis.diwan.database.seeding;
 
 import java.time.Duration;

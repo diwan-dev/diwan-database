@@ -1,9 +1,17 @@
+// --- about start ---
+// desc: Runs the template-mode lifecycle of each test: prepares the run, gives each test a copy,
+//   removes it.
+// outline: close
+// --- about end ---
 package org.aristonis.diwan.database.testing;
 
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Function;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.aristonis.diwan.database.manager.DatabaseManager;
 import org.aristonis.diwan.database.query.QueryFactory;
+import org.aristonis.diwan.database.testing.internal.TestingErrors;
+import org.aristonis.diwan.database.testing.spi.TemplateCopies;
 import org.junit.jupiter.api.extension.ExtensionContext;
 import org.junit.jupiter.api.extension.ExtensionContext.Store;
 import org.junit.jupiter.api.extension.ExtensionContext.Store.CloseableResource;
@@ -40,7 +48,7 @@ final class TemplateDatabases implements CloseableResource {
      *
      * @param context the context of the class, never {@code null}
      * @param settings the extension's settings, never {@code null}
-     * @throws IllegalStateException if the target is refused or the template cannot be built
+     * @throws DiwanDatabaseException if the target is refused or the template cannot be built
      */
     static void beforeAll(ExtensionContext context, TemplateSettings settings) {
         runOf(context, settings);
@@ -52,7 +60,7 @@ final class TemplateDatabases implements CloseableResource {
      * @param context the context of the test, never {@code null}
      * @param own the extension's per-instance store of the test, never {@code null}
      * @param settings the extension's settings, never {@code null}
-     * @throws IllegalStateException if the target is refused, the template cannot be built or the
+     * @throws DiwanDatabaseException if the target is refused, the template cannot be built or the
      *     copy cannot be made or opened
      */
     static void beforeEach(ExtensionContext context, Store own, TemplateSettings settings) {
@@ -94,8 +102,9 @@ final class TemplateDatabases implements CloseableResource {
             TemplateDatabases known = store.get(key, TemplateDatabases.class);
             if (known != null) {
                 if (!known.settings.hasSameOptions(settings)) {
-                    throw new IllegalStateException("Template '" + settings.name().template() + "' was already set up"
-                            + " in this run with other options; use one set of options per database in a run");
+                    throw TestingErrors.templateOptionsConflict("Template '" + settings.name().template()
+                            + "' was already set up in this run with other options; use one set of options per"
+                            + " database in a run", settings.name().template());
                 }
                 return known;
             }
@@ -151,7 +160,8 @@ final class TemplateDatabases implements CloseableResource {
             Function<String, DatabaseManager> perDatabase = settings.perDatabase();
             manager = perDatabase.apply(copy);
             if (manager == null) {
-                throw new IllegalStateException("perDatabase returned null for the database '" + copy + "'");
+                throw TestingErrors.perDatabaseReturnedNull(
+                        "perDatabase returned null for the database '" + copy + "'", copy);
             }
             copies.afterOpen(copy, manager);
             return new TestDatabase(copy, manager, this::dropCopy);
@@ -170,7 +180,7 @@ final class TemplateDatabases implements CloseableResource {
     /**
      * Ends the run's claim on the engine.
      *
-     * @throws IllegalStateException if the copies cannot close
+     * @throws DiwanDatabaseException if the copies cannot close
      */
     @Override
     public void close() {

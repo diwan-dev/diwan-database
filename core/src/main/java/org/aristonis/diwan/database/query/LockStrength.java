@@ -1,10 +1,16 @@
+// --- about start ---
+// desc: Lists how strongly a locked select holds the rows it reads.
+// outline: UPDATE, NO_KEY_UPDATE, SHARE, KEY_SHARE
+// --- about end ---
 package org.aristonis.diwan.database.query;
+
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 
 /**
  * How strongly a locked select holds the rows it reads.
  *
  * <p>PostgreSQL renders all four. SQLite has no row locks, so it accepts only {@link #UPDATE} and
- * {@link #SHARE}, as a no-op, and refuses the others with {@link UnsupportedOperationException}.
+ * {@link #SHARE}, as a no-op, and refuses the others with {@link DiwanDatabaseException}.
  */
 public enum LockStrength {
 

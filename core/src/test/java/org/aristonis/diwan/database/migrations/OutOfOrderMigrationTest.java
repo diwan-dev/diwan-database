@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests a migration added later whose name sorts before migrations already run.
+// --- about end ---
 package org.aristonis.diwan.database.migrations;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

@@ -1,3 +1,8 @@
+// --- about start ---
+// desc: Validates and holds the matched pairs of key columns of a relation declared with key
+//   lists.
+// outline: of, single, foreign, other, size, isMultiPair, refusal
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.internal;
 
 import org.aristonis.diwan.database.Internal;
@@ -8,6 +13,8 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
+import org.aristonis.diwan.database.eloquent.exception.internal.ModelErrors;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 
 /**
  * The validated column pairs of a relation declared with lists of key columns, matched by position.
@@ -39,16 +46,17 @@ public final class KeyPairs {
      * @param other the local or owner columns, never {@code null}
      * @return the pairs
      * @throws NullPointerException if a list is {@code null}
-     * @throws IllegalArgumentException if a list is empty, the lists differ in size, a name is
-     *         {@code null} or blank, or a name repeats within one list
+     * @throws DiwanDatabaseException with code {@code INVALID_KEY_DECLARATION} if a list is empty,
+     *         the lists differ in size, a name is {@code null} or blank, or a name repeats within
+     *         one list
      */
     public static KeyPairs of(Model model, List<String> foreign, List<String> other) {
         Objects.requireNonNull(foreign, "foreign");
         Objects.requireNonNull(other, "other");
         if (foreign.isEmpty() || foreign.size() != other.size()) {
-            throw new IllegalArgumentException("Model [" + model.getClass().getName()
+            throw ModelErrors.invalidKeyDeclaration("Model [" + model.getClass().getName()
                     + "] declares key columns [" + join(foreign) + "] paired with [" + join(other)
-                    + "]: both lists need at least 1 column and the same size");
+                    + "]: both lists need at least 1 column and the same size", model.getClass().getName());
         }
         check(model, foreign);
         check(model, other);
@@ -114,19 +122,20 @@ public final class KeyPairs {
      * @param what the refused feature, as a phrase
      * @return the exception to throw, never {@code null}; it is returned, not thrown
      */
-    public IllegalStateException refusal(String relation, Model model, String what) {
+    public DiwanDatabaseException refusal(String relation, Model model, String what) {
         String name = relation != null ? relation : join(foreign);
-        return new IllegalStateException("Cannot use " + what + " on relation [" + name + "] of ["
-                + model.getClass().getName() + "]: it matches several key columns");
+        return ModelErrors.relationUsesCompositeKey("Cannot use " + what + " on relation [" + name + "] of ["
+                + model.getClass().getName() + "]: it matches several key columns",
+                model.getClass().getName(), name);
     }
 
     private static void check(Model model, List<String> names) {
         Set<String> seen = new HashSet<>();
         for (String name : names) {
             if (name == null || name.trim().isEmpty() || !seen.add(name)) {
-                throw new IllegalArgumentException("Model [" + model.getClass().getName()
+                throw ModelErrors.invalidKeyDeclaration("Model [" + model.getClass().getName()
                         + "] declares key columns [" + join(names)
-                        + "]: names must be distinct and non-blank");
+                        + "]: names must be distinct and non-blank", model.getClass().getName());
             }
         }
     }

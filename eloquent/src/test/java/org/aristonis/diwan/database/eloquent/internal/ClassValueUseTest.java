@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests that ClassValue is used only as a type inside the class cache.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.internal;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

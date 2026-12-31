@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests insert-or-ignore, upsert and update-or-insert forms, and the SQLite version gate.
+// --- about end ---
 package org.aristonis.diwan.database.sqlite;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -10,6 +13,8 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import org.aristonis.diwan.database.Connection;
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.aristonis.diwan.database.exception.QueryException;
 import org.aristonis.diwan.database.query.Builder;
 import org.aristonis.diwan.database.Expression;
@@ -161,13 +166,16 @@ class SQLiteUpsertTest {
 
         grammar.checkUpsert("3.24.0");
         grammar.checkUpsert("3.45.1");
-        UnsupportedOperationException old = assertThrows(UnsupportedOperationException.class,
+        DiwanDatabaseException old = assertThrows(DiwanDatabaseException.class,
                 () -> grammar.checkUpsert("3.22.0"));
-        assertEquals("Upsert needs SQLite 3.24 or later (Android API 30+); this database is 3.22.0", old.getMessage());
-        UnsupportedOperationException unreadable = assertThrows(UnsupportedOperationException.class,
+        assertEquals(DiwanDatabaseErrorCode.UNSUPPORTED_SERVER_VERSION, old.errorCode());
+        assertEquals("diwan.database.UNSUPPORTED_SERVER_VERSION: Upsert needs SQLite 3.24 or later (Android API 30+);"
+                + " this database is 3.22.0", old.getMessage());
+        DiwanDatabaseException unreadable = assertThrows(DiwanDatabaseException.class,
                 () -> grammar.checkUpsert("junk"));
-        assertEquals("Cannot read the SQLite version 'junk'; upsert needs SQLite 3.24 or later",
-                unreadable.getMessage());
+        assertEquals(DiwanDatabaseErrorCode.UNSUPPORTED_SERVER_VERSION, unreadable.errorCode());
+        assertEquals("diwan.database.UNSUPPORTED_SERVER_VERSION: Cannot read the SQLite version 'junk'; upsert needs"
+                + " SQLite 3.24 or later", unreadable.getMessage());
     }
 
     @Test

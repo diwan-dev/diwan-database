@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Test helper that records each statement of a stub connection and answers from a script.
+// --- about end ---
 package org.aristonis.diwan.database.query;
 
 import java.lang.reflect.Proxy;
@@ -56,6 +59,9 @@ final class RecordingConnection {
                             return transaction((TransactionCallback<?>) args[0], (Connection) proxy);
                         case "writeSide":
                             return proxy;
+                        case "events":
+                            // No events, so no row hooks: every write takes the plain path.
+                            return null;
                         default:
                             return run(name, (String) args[0], bindings(args[1]));
                     }

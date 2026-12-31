@@ -1,5 +1,9 @@
+// --- about start ---
+// desc: Tests the per-instance cast overlay that mergeCasts adds on top of the class casts.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
+import static org.aristonis.diwan.database.eloquent.ErrorAsserts.assertCode;
 import static org.aristonis.diwan.database.eloquent.FakeDb.row;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -20,7 +24,9 @@ import java.util.concurrent.TimeUnit;
 import org.aristonis.diwan.database.eloquent.casts.Cast;
 import org.aristonis.diwan.database.eloquent.casts.Casts;
 import org.aristonis.diwan.database.eloquent.exception.InvalidCastException;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.junit.jupiter.api.Test;
+import org.aristonis.diwan.database.eloquent.exception.EloquentErrorCode;
 
 /** The per-instance cast overlay: {@code mergeCasts} on top of the class casts. */
 class ModelCastOverlayTest {
@@ -190,6 +196,8 @@ class ModelCastOverlayTest {
         InvalidCastException e = assertThrows(InvalidCastException.class,
                 () -> user.mergeCasts(Map.of("flag", "no_such_cast")));
 
+        assertEquals(EloquentErrorCode.CAST_FAILED, e.errorCode());
+        assertEquals("flag", e.context().get("key"));
         assertTrue(e.getMessage().contains("flag"));
         assertTrue(user.castOverlay().isEmpty());
     }
@@ -198,9 +206,10 @@ class ModelCastOverlayTest {
     void badValueTypeRejected() {
         User user = new User();
 
-        IllegalArgumentException e = assertThrows(IllegalArgumentException.class,
+        DiwanDatabaseException e = assertThrows(DiwanDatabaseException.class,
                 () -> user.mergeCasts(Map.of("flag", 42)));
 
+        assertEquals(EloquentErrorCode.INVALID_CAST_DEFINITION, e.errorCode());
         assertTrue(e.getMessage().contains("flag"));
         assertTrue(e.getMessage().contains(Integer.class.getName()));
         assertTrue(user.castOverlay().isEmpty());
@@ -215,7 +224,7 @@ class ModelCastOverlayTest {
         nullKey.put(null, "bool");
 
         assertThrows(NullPointerException.class, () -> user.mergeCasts(null));
-        assertThrows(IllegalArgumentException.class, () -> user.mergeCasts(nullValue));
+        assertCode(EloquentErrorCode.INVALID_CAST_DEFINITION, () -> user.mergeCasts(nullValue));
         assertThrows(NullPointerException.class, () -> user.mergeCasts(nullKey));
     }
 

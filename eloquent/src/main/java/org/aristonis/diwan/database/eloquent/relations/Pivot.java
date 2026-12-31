@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Represents a row of a many-to-many join table as a model, with its pivot columns.
+// outline: of, getRelatedModel, getPivotParent, getTable, refresh, setPivotKeys
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
 import java.util.Collections;
@@ -7,7 +11,9 @@ import java.util.Objects;
 import java.util.Optional;
 import org.aristonis.diwan.database.eloquent.Model;
 import org.aristonis.diwan.database.eloquent.ModelQuery;
+import org.aristonis.diwan.database.eloquent.exception.internal.RelationErrors;
 import org.aristonis.diwan.database.eloquent.internal.Access;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.aristonis.diwan.database.query.Builder;
 import org.aristonis.diwan.database.support.Inflector;
 
@@ -24,7 +30,7 @@ import org.aristonis.diwan.database.support.Inflector;
  * <p>A pivot with a key value writes by that key. A pivot with no key value, such as a join table
  * with no {@code id} column, writes by the two pivot key columns once {@link #setPivotKeys} has
  * set them and both hold a value, using their original values. Until then {@code update} and
- * {@code delete} throw an {@link IllegalStateException} that names the class and the table.
+ * {@code delete} throw a {@link DiwanDatabaseException} that names the class and the table.
  * {@code increment}, {@code decrement}, {@code refresh} and {@code fresh} always need a key value
  * and throw the same exception without one. A clean pivot still saves without error, since it has
  * nothing to write.
@@ -138,7 +144,7 @@ public class Pivot extends Model {
      * runs the model's own check.
      *
      * @return whether to continue, as the model's {@code updating()} says
-     * @throws IllegalStateException if the pivot has no way to select its row; the message names
+     * @throws DiwanDatabaseException if the pivot has no way to select its row; the message names
      *     the class and the table
      */
     @Override
@@ -152,7 +158,7 @@ public class Pivot extends Model {
      * runs the model's own check.
      *
      * @return whether to continue, as the model's {@code deleting()} says
-     * @throws IllegalStateException if the pivot has no way to select its row; the message names
+     * @throws DiwanDatabaseException if the pivot has no way to select its row; the message names
      *     the class and the table
      */
     @Override
@@ -184,7 +190,7 @@ public class Pivot extends Model {
      * @param amount the amount, never {@code null}
      * @param extra other columns to set, never {@code null}
      * @return the affected rows, 0 when a hook vetoed it
-     * @throws IllegalStateException if the pivot has no key value, or does not exist; the message
+     * @throws DiwanDatabaseException if the pivot has no key value, or does not exist; the message
      *     names the class and the table
      */
     @Override
@@ -200,7 +206,7 @@ public class Pivot extends Model {
      * @param amount the amount, never {@code null}
      * @param extra other columns to set, never {@code null}
      * @return the affected rows, 0 when a hook vetoed it
-     * @throws IllegalStateException if the pivot has no key value, or does not exist; the message
+     * @throws DiwanDatabaseException if the pivot has no key value, or does not exist; the message
      *     names the class and the table
      */
     @Override
@@ -213,7 +219,7 @@ public class Pivot extends Model {
      * Refuses a reload while the pivot has no key value, then reloads the model.
      *
      * @return this pivot
-     * @throws IllegalStateException if the pivot has no key value; the message names the class and
+     * @throws DiwanDatabaseException if the pivot has no key value; the message names the class and
      *     the table
      */
     @Override
@@ -230,7 +236,7 @@ public class Pivot extends Model {
      *
      * @param <M> the pivot's own class, inferred from the assignment
      * @return the new instance, or empty when this pivot does not exist or its row is gone
-     * @throws IllegalStateException if the pivot has no key value; the message names the class and
+     * @throws DiwanDatabaseException if the pivot has no key value; the message names the class and
      *     the table
      */
     @Override
@@ -253,7 +259,7 @@ public class Pivot extends Model {
      * @param exists whether the row is in the database
      * @return a new pivot, never {@code null}
      * @throws NullPointerException if {@code parent} or {@code attributes} is {@code null}
-     * @throws IllegalStateException if the pivot class has no registry entry and cannot be loaded
+     * @throws DiwanDatabaseException if the pivot class has no registry entry and cannot be loaded
      *     into one
      */
     public static Pivot fromAttributes(Model parent, Map<String, ?> attributes, String table,
@@ -273,7 +279,7 @@ public class Pivot extends Model {
      * @param exists whether the row is in the database
      * @return a new pivot, never {@code null}
      * @throws NullPointerException if {@code parent} or {@code attributes} is {@code null}
-     * @throws IllegalStateException if the pivot class has no registry entry and cannot be loaded
+     * @throws DiwanDatabaseException if the pivot class has no registry entry and cannot be loaded
      *     into one
      */
     public static Pivot fromRawAttributes(Model parent, Map<String, ?> attributes, String table,
@@ -458,8 +464,8 @@ public class Pivot extends Model {
     // Checked before the model's own method, so a refused write never changes the attributes.
     private void requireKey(String operation) {
         if (getKey() == null) {
-            throw new IllegalStateException("Cannot " + operation + " a pivot of class ["
-                    + getClass().getName() + "] on table [" + getTable() + "] with no key value");
+            throw RelationErrors.modelKeyMissing("Cannot " + operation + " a pivot of class ["
+                    + getClass().getName() + "] on table [" + getTable() + "] with no key value", getClass().getName());
         }
     }
 }

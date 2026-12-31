@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests how row values are read back as long, double, boolean and null types.
+// --- about end ---
 package org.aristonis.diwan.database.sqlite;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -17,6 +20,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.sqlite.SQLiteDataSource;
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 
 class SQLiteRowValuesTest {
 
@@ -70,7 +75,8 @@ class SQLiteRowValuesTest {
         Row row = one("select r from " + TABLE + " where n = 3");
 
         assertEquals(1.5, row.getDouble("r"));
-        assertThrows(IllegalArgumentException.class, () -> row.getLong("r"));
+        DiwanDatabaseException error = assertThrows(DiwanDatabaseException.class, () -> row.getLong("r"));
+        assertEquals(DiwanDatabaseErrorCode.ROW_VALUE_TYPE_MISMATCH, error.errorCode());
     }
 
     @Test

@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Tests the JDBC cursor: forward-only streaming, closing when exhausted and refusing a
+//   closed read.
+// --- about end ---
 package org.aristonis.diwan.database.jdbc;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -20,6 +24,8 @@ import java.util.Map;
 import java.util.NoSuchElementException;
 import java.util.concurrent.atomic.AtomicReference;
 import org.aristonis.diwan.database.driver.DriverCapability;
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.aristonis.diwan.database.exception.DriverException;
 import org.aristonis.diwan.database.driver.DriverInfo;
 import org.aristonis.diwan.database.driver.RowCursor;
@@ -84,7 +90,8 @@ class JdbcCursorTest {
                 return isExternal;
             }
         };
-        return JdbcSession.open(provider, provider.acquire(), info);
+        return JdbcSession.open(provider, provider.acquire(), info, new AtomicReference<>(),
+                CoreDialects::registry);
     }
 
     private java.sql.Connection spy(java.sql.Connection target) {
@@ -174,9 +181,24 @@ class JdbcCursorTest {
             assertEquals(Arrays.asList(4L, 5L), ids);
             assertTrue(cursor.isClosed());
             assertTrue(statements.get(0).isClosed());
-            assertThrows(IllegalStateException.class, cursor::iterator);
+            assertEquals(DiwanDatabaseErrorCode.CURSOR_ALREADY_ITERATED,
+                    assertThrows(DiwanDatabaseException.class, cursor::iterator).errorCode());
             assertThrows(NoSuchElementException.class, cursor::next);
             assertThrows(UnsupportedOperationException.class, cursor::remove);
+        } finally {
+            session.close();
+        }
+    }
+
+    @Test
+    void refusesToReadFromACursorClosedBeforeItWasExhausted() throws SQLException {
+        JdbcSession session = session(false, false);
+        try {
+            RowCursor cursor = session.cursor(SELECT, Collections.<Object>emptyList());
+            cursor.close();
+
+            assertEquals(DiwanDatabaseErrorCode.CURSOR_CLOSED,
+                    assertThrows(DiwanDatabaseException.class, cursor::next).errorCode());
         } finally {
             session.close();
         }
@@ -288,7 +310,10 @@ class JdbcCursorTest {
     void refusesDuplicateLabelsAndReleasesTheStatement() throws SQLException {
         JdbcSession session = session(false, false);
         try {
-            assertThrows(DriverException.class, () -> session.cursor("select id, id from t", Collections.emptyList()));
+            DiwanDatabaseException error = assertThrows(DiwanDatabaseException.class,
+                    () -> session.cursor("select id, id from t", Collections.emptyList()));
+
+            assertEquals(DiwanDatabaseErrorCode.DUPLICATE_COLUMN_LABEL, error.errorCode());
             assertTrue(statements.get(0).isClosed());
         } finally {
             session.close();
@@ -300,6 +325,7 @@ class JdbcCursorTest {
         JdbcSession session = session(false, false);
         session.close();
 
-        assertThrows(IllegalStateException.class, () -> session.cursor(SELECT, Collections.emptyList()));
+        assertEquals(DiwanDatabaseErrorCode.SESSION_CLOSED,
+                assertThrows(DiwanDatabaseException.class, () -> session.cursor(SELECT, Collections.emptyList())).errorCode());
     }
 }

@@ -1,8 +1,14 @@
+// --- about start ---
+// desc: Tests the core Schema flow with a small grammar, over SQLite where a real DB is needed.
+// --- about end ---
 package org.aristonis.diwan.database.schema;
 
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.aristonis.diwan.database.schema.grammar.Command;
 import org.aristonis.diwan.database.schema.grammar.SchemaGrammar;
 import org.aristonis.diwan.database.schema.grammar.SchemaQuery;
+import static org.aristonis.diwan.database.schema.ErrorAsserts.assertCode;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertSame;
@@ -26,6 +32,16 @@ class SchemaTest {
 
     /** Compiles a few commands and every type as its enum name, to show what the base class does. */
     static class TestGrammar extends SchemaGrammar {
+        @Override
+        public int maxIdentifierLength() {
+            return 63;
+        }
+
+        @Override
+        public int identifierLength(String name) {
+            return name.length();
+        }
+
         @Override
         protected String compileCreate(Blueprint blueprint, Command command, Connection connection) {
             List<String> columns = new ArrayList<>();
@@ -97,16 +113,55 @@ class SchemaTest {
         assertEquals(Arrays.asList("drop table if exists \"app_users\""), sql(schema -> schema.dropIfExists("users")));
 
         Schema schema = Schema.of(db, new TestGrammar());
-        UnsupportedOperationException rename =
-                assertThrows(UnsupportedOperationException.class, () -> schema.rename("a", "b"));
-        assertEquals("The command rename is not supported by TestGrammar", rename.getMessage());
-        assertThrows(UnsupportedOperationException.class, () -> schema.table("a", t -> t.text("x")));
-        assertThrows(UnsupportedOperationException.class, () -> schema.create("a", t -> t.json("x")));
-        assertThrows(UnsupportedOperationException.class, () -> schema.hasColumn("a", "x"));
-        assertThrows(UnsupportedOperationException.class, () -> new SchemaGrammar() { }.compileTableExists(db, "t"));
-        assertThrows(UnsupportedOperationException.class,
-                () -> Schema.of(db, new SchemaGrammar() { }).create("a", t -> t.text("x")));
-        assertEquals(63, new SchemaGrammar() { }.maxIdentifierLength());
+        DiwanDatabaseException rename =
+                assertCode(DiwanDatabaseErrorCode.UNSUPPORTED_BY_DRIVER, () -> schema.rename("a", "b"));
+        assertEquals("diwan.database.UNSUPPORTED_BY_DRIVER: The command rename is not supported by TestGrammar",
+                rename.getMessage());
+        assertEquals(DiwanDatabaseErrorCode.UNSUPPORTED_BY_DRIVER, rename.errorCode());
+        assertCode(DiwanDatabaseErrorCode.UNSUPPORTED_BY_DRIVER, () -> schema.table("a", t -> t.text("x")));
+        assertCode(DiwanDatabaseErrorCode.UNSUPPORTED_BY_DRIVER, () -> schema.create("a", t -> t.json("x")));
+        assertCode(DiwanDatabaseErrorCode.UNSUPPORTED_BY_DRIVER, () -> schema.hasColumn("a", "x"));
+        assertCode(DiwanDatabaseErrorCode.UNSUPPORTED_BY_DRIVER, () -> new SchemaGrammar() {
+            @Override
+            public int maxIdentifierLength() {
+                return 63;
+            }
+
+            @Override
+            public int identifierLength(String name) {
+                return name.length();
+            }
+        }.compileTableExists(db, "t"));
+        assertCode(DiwanDatabaseErrorCode.UNSUPPORTED_BY_DRIVER,
+                () -> Schema.of(db, new SchemaGrammar() {
+                    @Override
+                    public int maxIdentifierLength() {
+                        return 63;
+                    }
+
+                    @Override
+                    public int identifierLength(String name) {
+                        return name.length();
+                    }
+                }).create("a", t -> t.text("x")));
+    }
+
+    @Test
+    void defaultSchemaNameAsksTheGrammarWithTheSchemaConnection() {
+        Schema refusing = Schema.of(db, new TestGrammar());
+        assertCode(DiwanDatabaseErrorCode.UNSUPPORTED_BY_DRIVER, refusing::defaultSchemaName);
+
+        Connection[] asked = new Connection[1];
+        Schema answering = Schema.of(db, new TestGrammar() {
+            @Override
+            public String defaultSchemaName(Connection connection) {
+                asked[0] = connection;
+                return "tenant";
+            }
+        });
+
+        assertEquals("tenant", answering.defaultSchemaName());
+        assertSame(db, asked[0]);
     }
 
     @Test
@@ -114,7 +169,7 @@ class SchemaTest {
         Blueprint blueprint = new Blueprint("t", "", false);
         blueprint.addCommand("spatialIndex", java.util.Collections.<String, Object>emptyMap());
 
-        UnsupportedOperationException error = assertThrows(UnsupportedOperationException.class,
+        DiwanDatabaseException error = assertCode(DiwanDatabaseErrorCode.UNSUPPORTED_BY_DRIVER,
                 () -> new TestGrammar().compile(blueprint, db));
         assertTrue(error.getMessage().contains("spatialIndex"));
     }
@@ -127,10 +182,10 @@ class SchemaTest {
         assertThrows(NullPointerException.class, () -> Schema.of(db, null));
         assertThrows(NullPointerException.class, () -> schema.create("t", null));
         assertThrows(NullPointerException.class, () -> schema.table("t", null));
-        assertThrows(IllegalArgumentException.class, () -> schema.create("t", t -> { }));
-        assertThrows(IllegalArgumentException.class, () -> schema.drop(""));
-        assertThrows(IllegalArgumentException.class, () -> schema.rename("a", "b\nc"));
-        assertThrows(IllegalArgumentException.class, () -> schema.hasColumn("t", ""));
+        assertCode(DiwanDatabaseErrorCode.INVALID_BLUEPRINT, () -> schema.create("t", t -> { }));
+        assertCode(DiwanDatabaseErrorCode.INVALID_SCHEMA_NAME, () -> schema.drop(""));
+        assertCode(DiwanDatabaseErrorCode.INVALID_SCHEMA_NAME, () -> schema.rename("a", "b\nc"));
+        assertCode(DiwanDatabaseErrorCode.INVALID_SCHEMA_NAME, () -> schema.hasColumn("t", ""));
         assertSame(db, schema.connection());
         assertTrue(schema.grammar() instanceof TestGrammar);
     }
@@ -161,7 +216,7 @@ class SchemaTest {
             }
         };
 
-        assertThrows(IllegalStateException.class, () -> Schema.of(db, odd).hasTable("t"));
+        assertCode(DiwanDatabaseErrorCode.UNEXPECTED_DRIVER_RESULT, () -> Schema.of(db, odd).hasTable("t"));
         assertTrue(Schema.of(db, text).hasTable("t"));
     }
 

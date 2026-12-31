@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Reads aggregate rows, names result columns and formats increment amounts.
+// outline: resultName
+// --- about end ---
 package org.aristonis.diwan.database.query;
 
 import java.math.BigDecimal;
@@ -8,6 +12,8 @@ import java.util.Optional;
 import java.util.regex.Pattern;
 import org.aristonis.diwan.database.Internal;
 import org.aristonis.diwan.database.Rows;
+import org.aristonis.diwan.database.exception.internal.ConnectionErrors;
+import org.aristonis.diwan.database.exception.internal.QueryErrors;
 
 /**
  * Reads aggregate rows, names result columns and formats increment amounts for the builder's
@@ -56,7 +62,7 @@ public final class Results {
             }
             return new BigDecimal(text);
         } catch (NumberFormatException e) {
-            throw new IllegalStateException("The database returned an aggregate that is not a number", e);
+            throw ConnectionErrors.unexpectedDriverResult("The database returned an aggregate that is not a number", e);
         }
     }
 
@@ -90,6 +96,6 @@ public final class Results {
         if ((amount instanceof Double || amount instanceof Float) && Double.isFinite(amount.doubleValue())) {
             return new BigDecimal(amount.toString()).toPlainString();
         }
-        throw new IllegalArgumentException("An increment amount must be a finite standard number");
+        throw QueryErrors.invalidIncrementAmount("An increment amount must be a finite standard number");
     }
 }

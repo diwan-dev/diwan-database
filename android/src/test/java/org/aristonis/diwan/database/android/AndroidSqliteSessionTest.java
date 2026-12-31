@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests the Android SQLite session: bindings, savepoints, refused input and discard.
+// --- about end ---
 package org.aristonis.diwan.database.android;
 
 import static org.junit.Assert.assertArrayEquals;
@@ -13,14 +16,19 @@ import java.math.BigInteger;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.Map;
+import java.util.LinkedHashMap;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import org.aristonis.diwan.database.Connection;
 import org.aristonis.diwan.database.Row;
 import org.aristonis.diwan.database.Rows;
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.aristonis.diwan.database.exception.DriverException;
 import org.aristonis.diwan.database.driver.DriverSession;
+import org.junit.function.ThrowingRunnable;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
@@ -82,8 +90,9 @@ public class AndroidSqliteSessionTest {
 
     @Test
     public void aNonFiniteDoubleIsRefusedBeforeAnySqlRuns() {
-        IllegalArgumentException error = assertThrows(IllegalArgumentException.class,
+        DiwanDatabaseException error = assertThrows(DiwanDatabaseException.class,
                 () -> db.insert("insert into v (r) values (?)", Double.NaN));
+        assertEquals(DiwanDatabaseErrorCode.NON_FINITE_BINDING, error.errorCode());
 
         assertFalse(error.getMessage().contains("NaN"));
         assertTrue(db.select("select r from v").isEmpty());
@@ -91,19 +100,76 @@ public class AndroidSqliteSessionTest {
 
     @Test
     public void anUnsupportedBindingTypeIsRefused() {
-        assertThrows(IllegalArgumentException.class, () -> db.insert("insert into v (t) values (?)", new Object()));
+        assertEquals(DiwanDatabaseErrorCode.UNSUPPORTED_BINDING_TYPE,
+                assertThrows(DiwanDatabaseException.class, () -> db.insert("insert into v (t) values (?)", new Object())).errorCode());
     }
 
     @Test
     public void aRepeatedLabelIsRefused() {
         DriverSession session = driver.open();
         try {
-            DriverException error = assertThrows(DriverException.class,
+            DiwanDatabaseException error = assertThrows(DiwanDatabaseException.class,
                     () -> session.query("select 1 as a, 2 as a", Collections.emptyList()));
-            assertTrue(error.getMessage().contains("a"));
+            assertEquals(DiwanDatabaseErrorCode.DUPLICATE_COLUMN_LABEL, error.errorCode());
+            assertEquals(Collections.singletonMap("column", "a"), error.context());
         } finally {
             session.close();
         }
+    }
+
+    @Test
+    public void everyKindOfCallRefusesAWrongNumberOfValuesWithoutRunning() {
+        database.execSQL("create table counted (a integer, b integer)");
+        database.execSQL("insert into counted values (1, 1)");
+        String update = "update counted set a = ? where b = ?";
+        String select = "select * from counted where a = ?";
+
+        assertBindingCount(2, 1, () -> db.update(update, 9));
+        assertBindingCount(2, 3, () -> db.update(update, 9, 1, 1));
+        assertBindingCount(2, 0, () -> db.statement(update));
+        assertBindingCount(2, 1, () -> db.insert("insert into counted values (?, ?)", 9));
+        assertBindingCount(0, 1, () -> db.statement("delete from counted", 1));
+        assertBindingCount(1, 0, () -> db.select(select));
+        assertBindingCount(1, 2, () -> db.select(select, 1, 2));
+        assertBindingCount(1, 0, () -> db.cursor(select));
+        assertBindingCount(1, 2, () -> db.cursor(select, 1, 2));
+
+        assertEquals(1L, db.scalar("select count(*) from counted where a = 1").orElseThrow());
+    }
+
+    @Test
+    public void aMissingValueIsRefusedForEveryPlaceholderForm() {
+        assertBindingCount(1, 0, () -> db.select("select ?"));
+        assertBindingCount(5, 1, () -> db.select("select ?5", 1));
+        assertBindingCount(2, 1, () -> db.select("select :a, :b", 1));
+        assertBindingCount(2, 1, () -> db.select("select @a, @b", 1));
+        assertBindingCount(2, 1, () -> db.select("select $a, $b", 1));
+        assertBindingCount(2, 1, () -> db.select("select #a, #b", 1));
+        assertBindingCount(2, 1, () -> db.select("select '?', \"?\", ?, ? -- ?", 1));
+        assertBindingCount(2, 1, () -> db.select("select /* :x @y */ ?, ?", 1));
+    }
+
+    @Test
+    public void aRepeatedNameTakesOneValue() {
+        assertEquals(2L, db.scalar("select :a + :a", 1).orElseThrow());
+        assertEquals("10:00", db.scalar("select '10:00'").orElseThrow());
+    }
+
+    @Test
+    public void theRightNumberOfValuesRunsAlsoWithARepeatedNumberedPlaceholder() {
+        assertEquals(2L, db.scalar("select ?1 + ?1", 1).orElseThrow());
+        assertEquals(3L, db.scalar("select ? + ?", 1, 2).orElseThrow());
+    }
+
+    private static void assertBindingCount(int expected, int actual, ThrowingRunnable call) {
+        DiwanDatabaseException error = assertThrows(DiwanDatabaseException.class, call);
+        assertEquals(DiwanDatabaseErrorCode.BINDING_COUNT_MISMATCH, error.errorCode());
+        Map<String, Object> context = new LinkedHashMap<>();
+        context.put("expected", expected);
+        context.put("actual", actual);
+        assertEquals(context, error.context());
+        assertTrue(error.getMessage(), error.getMessage().endsWith(
+                "Placeholders in the statement: " + expected + ", values given: " + actual));
     }
 
     @Test
@@ -144,9 +210,11 @@ public class AndroidSqliteSessionTest {
         session.execute("insert into v (i) values (2)", Collections.emptyList());
         session.savepoint("b");
         session.rollbackToSavepoint("a");
-        assertThrows(IllegalArgumentException.class, () -> session.releaseSavepoint("b"));
+        assertEquals(DiwanDatabaseErrorCode.SAVEPOINT_NOT_FOUND,
+                assertThrows(DiwanDatabaseException.class, () -> session.releaseSavepoint("b")).errorCode());
         session.releaseSavepoint("a");
-        assertThrows(IllegalArgumentException.class, () -> session.savepoint("1bad"));
+        assertEquals(DiwanDatabaseErrorCode.INVALID_SAVEPOINT_NAME,
+                assertThrows(DiwanDatabaseException.class, () -> session.savepoint("1bad")).errorCode());
         session.commit();
         session.close();
 
@@ -164,7 +232,8 @@ public class AndroidSqliteSessionTest {
 
         assertTrue(database.isOpen());
         assertTrue(column("select i from v").isEmpty());
-        assertThrows(IllegalStateException.class, () -> session.query("select 1", Collections.emptyList()));
+        assertEquals(DiwanDatabaseErrorCode.SESSION_CLOSED,
+                assertThrows(DiwanDatabaseException.class, () -> session.query("select 1", Collections.emptyList())).errorCode());
     }
 
     @Test
@@ -173,7 +242,8 @@ public class AndroidSqliteSessionTest {
         DriverSession session = driver.open();
         try {
             assertTrue(session.inExternalTransaction());
-            assertThrows(IllegalStateException.class, session::begin);
+            assertEquals(DiwanDatabaseErrorCode.EXTERNAL_TRANSACTION_ACTIVE,
+                    assertThrows(DiwanDatabaseException.class, session::begin).errorCode());
         } finally {
             session.close();
             database.endTransaction();
@@ -181,12 +251,36 @@ public class AndroidSqliteSessionTest {
     }
 
     @Test
-    public void commitOrRollbackWithoutATransactionIsRefused() {
+    public void aSavepointInATransactionTheSessionDidNotBeginUndoesOnlyItsOwnWork() {
+        database.beginTransaction();
         DriverSession session = driver.open();
-        assertThrows(IllegalStateException.class, session::commit);
-        assertThrows(IllegalStateException.class, session::rollback);
+        try {
+            session.update("insert into v (i) values (1)", Collections.emptyList());
+            session.savepoint("a");
+            session.update("insert into v (i) values (2)", Collections.emptyList());
+            session.rollbackToSavepoint("a");
+            session.releaseSavepoint("a");
+            database.setTransactionSuccessful();
+        } finally {
+            session.close();
+            database.endTransaction();
+        }
+
+        assertEquals(Collections.singletonList(1L), column("select i from v"));
+    }
+
+    @Test
+    public void commitRollbackOrSavepointWithoutATransactionIsRefused() {
+        DriverSession session = driver.open();
+        assertEquals(DiwanDatabaseErrorCode.TRANSACTION_REQUIRED,
+                assertThrows(DiwanDatabaseException.class, () -> session.savepoint("a")).errorCode());
+        assertEquals(DiwanDatabaseErrorCode.TRANSACTION_REQUIRED,
+                assertThrows(DiwanDatabaseException.class, session::commit).errorCode());
+        assertEquals(DiwanDatabaseErrorCode.TRANSACTION_REQUIRED,
+                assertThrows(DiwanDatabaseException.class, session::rollback).errorCode());
         session.begin();
-        assertThrows(IllegalStateException.class, session::begin);
+        assertEquals(DiwanDatabaseErrorCode.TRANSACTION_ALREADY_ACTIVE,
+                assertThrows(DiwanDatabaseException.class, session::begin).errorCode());
         session.rollback();
         session.close();
     }
@@ -207,7 +301,8 @@ public class AndroidSqliteSessionTest {
         other.start();
         other.join();
 
-        assertTrue(error.get() instanceof IllegalStateException);
+        assertTrue(error.get() instanceof DiwanDatabaseException);
+        assertEquals(AndroidErrorCode.TRANSACTION_WRONG_THREAD, ((DiwanDatabaseException) error.get()).errorCode());
         session.commit();
         session.close();
         assertEquals(Collections.singletonList(5L), column("select i from v"));
@@ -218,7 +313,8 @@ public class AndroidSqliteSessionTest {
         DriverSession session = driver.open();
         session.begin();
         session.savepoint("SP1");
-        assertThrows(IllegalArgumentException.class, () -> session.savepoint("sp1"));
+        assertEquals(DiwanDatabaseErrorCode.SAVEPOINT_ALREADY_EXISTS,
+                assertThrows(DiwanDatabaseException.class, () -> session.savepoint("sp1")).errorCode());
         session.releaseSavepoint("sp1");
         session.rollback();
         session.close();

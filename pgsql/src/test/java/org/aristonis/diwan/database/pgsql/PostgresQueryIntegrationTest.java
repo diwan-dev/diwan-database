@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests query reads, writes, identity handling and raw SQL against a real PostgreSQL.
+// --- about end ---
 package org.aristonis.diwan.database.pgsql;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

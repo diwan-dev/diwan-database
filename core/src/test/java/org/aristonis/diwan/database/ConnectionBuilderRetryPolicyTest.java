@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests the connection builder's retry policy setter: null refusal and fluent chaining.
+// --- about end ---
 package org.aristonis.diwan.database;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

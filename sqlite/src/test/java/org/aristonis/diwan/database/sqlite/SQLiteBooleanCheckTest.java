@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Tests the zero or one check on boolean columns when they are created, added, renamed
+//   and rebuilt.
+// --- about end ---
 package org.aristonis.diwan.database.sqlite;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

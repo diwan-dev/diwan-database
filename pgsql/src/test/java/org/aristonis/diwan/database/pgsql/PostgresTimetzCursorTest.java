@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests cursor pagination over a PostgreSQL timetz column, read back as OffsetTime.
+// --- about end ---
 package org.aristonis.diwan.database.pgsql;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

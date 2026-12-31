@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests that one thread's sticky scope does not route another thread's reads.
+// --- about end ---
 package org.aristonis.diwan.database;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

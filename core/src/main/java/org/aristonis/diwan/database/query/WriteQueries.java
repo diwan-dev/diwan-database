@@ -1,3 +1,8 @@
+// --- about start ---
+// desc: Runs the write methods: insert, update, increment, decrement, delete and truncate, each
+//   through the row capture when its table is watched.
+// outline: insert, insertGetId, upsert, update, increment, decrement, delete, truncate
+// --- about end ---
 package org.aristonis.diwan.database.query;
 
 import org.aristonis.diwan.database.Expression;
@@ -11,6 +16,12 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.function.Consumer;
 import org.aristonis.diwan.database.Connection;
+import org.aristonis.diwan.database.event.RowChangeKind;
+import org.aristonis.diwan.database.event.TableChangeKind;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
+import org.aristonis.diwan.database.exception.internal.QueryErrors;
+import org.aristonis.diwan.database.internal.RowChanges;
+import org.aristonis.diwan.database.internal.TableChanges;
 
 /**
  * The write layer of {@link Builder}: insert, update, increment, decrement, delete and truncate.
@@ -27,7 +38,7 @@ abstract class WriteQueries extends AggregateQueries {
      *     given; an empty map inserts the defaults
      * @return what the connection returns for the insert
      * @throws NullPointerException if {@code row} is {@code null}
-     * @throws IllegalStateException if the query reads no table, as after {@link Builder#fromSub}
+     * @throws DiwanDatabaseException if the query reads no table, as after {@link Builder#fromSub}
      * @throws org.aristonis.diwan.database.exception.QueryException if the database refuses the insert
      */
     public final boolean insert(Map<String, ?> row) {
@@ -40,8 +51,8 @@ abstract class WriteQueries extends AggregateQueries {
      * @param rows the rows, never {@code null}, all with the same columns
      * @return {@code true} for no rows, else what the connection returns for the insert
      * @throws NullPointerException if {@code rows} or a row is {@code null}
-     * @throws IllegalArgumentException if the rows have different columns
-     * @throws IllegalStateException if the query reads no table, as after {@link Builder#fromSub}
+     * @throws DiwanDatabaseException if the rows have different columns
+     * @throws DiwanDatabaseException if the query reads no table, as after {@link Builder#fromSub}
      * @throws org.aristonis.diwan.database.exception.QueryException if the database refuses the insert
      */
     public final boolean insert(List<? extends Map<String, ?>> rows) {
@@ -51,21 +62,14 @@ abstract class WriteQueries extends AggregateQueries {
         if (!sql.isPresent()) {
             return true;
         }
-        return connection.insert(sql.get(), grammar.prepareBindings(rowValues(rows)));
-    }
-
-    // The values of the rows in the column order the grammar wrote them, Expressions left out.
-    private List<Object> rowValues(List<? extends Map<String, ?>> rows) {
-        List<Object> values = new ArrayList<>();
-        if (!rows.get(0).isEmpty()) {
-            List<String> keys = grammar.insertColumns(rows);
-            for (Map<String, ?> row : rows) {
-                for (String key : keys) {
-                    Clauses.addInsertValue(values, row.get(key));
-                }
-            }
+        List<Object> bindings = grammar.prepareBindings(RowWrites.rowValues(grammar, rows));
+        if (isWatched()) {
+            RowCapture.insert(self(), true, (writes, query, key) -> writes.insert(query, rows, key));
+            return true;
         }
-        return values;
+        boolean inserted = connection.insert(sql.get(), bindings);
+        TableChanges.report(connection, from, TableChangeKind.INSERTED);
+        return inserted;
     }
 
     /**
@@ -74,8 +78,8 @@ abstract class WriteQueries extends AggregateQueries {
      * @param row the columns and values, never {@code null}
      * @return the new key, as for {@link Builder#insertGetId(Map, String)}
      * @throws NullPointerException if {@code row} is {@code null}
-     * @throws UnsupportedOperationException if the processor cannot return a key
-     * @throws IllegalStateException if the query reads no table, as after {@link Builder#fromSub}
+     * @throws DiwanDatabaseException with code {@code UNSUPPORTED_BY_DRIVER} if the processor cannot return a key
+     * @throws DiwanDatabaseException if the query reads no table, as after {@link Builder#fromSub}
      * @throws org.aristonis.diwan.database.exception.QueryException if the database refuses the insert
      */
     public final Object insertGetId(Map<String, ?> row) {
@@ -89,8 +93,8 @@ abstract class WriteQueries extends AggregateQueries {
      * @param sequence the key column, never {@code null}
      * @return the new key: a {@code Long} when numeric, else as the database returned it
      * @throws NullPointerException if an argument is {@code null}
-     * @throws UnsupportedOperationException if the processor cannot return a key
-     * @throws IllegalStateException if the query reads no table, as after {@link Builder#fromSub}
+     * @throws DiwanDatabaseException with code {@code UNSUPPORTED_BY_DRIVER} if the processor cannot return a key
+     * @throws DiwanDatabaseException if the query reads no table, as after {@link Builder#fromSub}
      * @throws org.aristonis.diwan.database.exception.QueryException if the database refuses the insert
      */
     public final Object insertGetId(Map<String, ?> row, String sequence) {
@@ -102,7 +106,14 @@ abstract class WriteQueries extends AggregateQueries {
         for (Object value : row.values()) {
             Clauses.addInsertValue(values, value);
         }
-        return processor.processInsertGetId(self(), sql, grammar.prepareBindings(values), sequence);
+        List<Object> bindings = grammar.prepareBindings(values);
+        if (isWatched()) {
+            return RowCapture.insert(self(), true,
+                    (writes, query, key) -> writes.insertGetId(query, row, sequence, key)).id();
+        }
+        Object id = processor.processInsertGetId(self(), sql, bindings, sequence);
+        TableChanges.report(connection, from, TableChangeKind.INSERTED);
+        return id;
     }
 
     /**
@@ -113,15 +124,22 @@ abstract class WriteQueries extends AggregateQueries {
      * @param query the subquery, never {@code null}; compiled now
      * @return the number of rows inserted, as the connection reports it
      * @throws NullPointerException if an argument is {@code null}
-     * @throws IllegalStateException if the query reads no table, as after {@link Builder#fromSub}
+     * @throws DiwanDatabaseException if the query reads no table, as after {@link Builder#fromSub}
      * @throws org.aristonis.diwan.database.exception.QueryException if the database refuses the insert
      */
     public final int insertUsing(List<String> columns, Builder query) {
         Objects.requireNonNull(columns, "columns");
         requireTable();
         SubQuery sub = SubQuery.of(query);
-        return connection.affectingStatement(grammar.compileInsertUsing(self(), columns, sub.sql),
-                grammar.prepareBindings(sub.bindings));
+        String sql = grammar.compileInsertUsing(self(), columns, sub.sql);
+        List<Object> bindings = grammar.prepareBindings(sub.bindings);
+        if (isWatched()) {
+            return RowCapture.insert(self(), false, (writes, target, key) ->
+                    writes.insertUsing(target, columns, sub.sql, bindings, false, key)).count();
+        }
+        int count = connection.affectingStatement(sql, bindings);
+        reportChanged(count, TableChangeKind.INSERTED);
+        return count;
     }
 
     /**
@@ -131,7 +149,7 @@ abstract class WriteQueries extends AggregateQueries {
      * @param query fills a fresh builder with the subquery, never {@code null}
      * @return the number of rows inserted, as the connection reports it
      * @throws NullPointerException if an argument is {@code null}
-     * @throws IllegalStateException if the query reads no table, as after {@link Builder#fromSub}
+     * @throws DiwanDatabaseException if the query reads no table, as after {@link Builder#fromSub}
      * @throws org.aristonis.diwan.database.exception.QueryException if the database refuses the insert
      */
     public final int insertUsing(List<String> columns, Consumer<Builder> query) {
@@ -147,17 +165,24 @@ abstract class WriteQueries extends AggregateQueries {
      * @param query the subquery, never {@code null}; compiled now
      * @return the number of rows inserted, as the connection reports it
      * @throws NullPointerException if an argument is {@code null}
-     * @throws UnsupportedOperationException if the grammar cannot ignore errors, as the base
+     * @throws DiwanDatabaseException if the grammar cannot ignore errors, as the base
      *     grammar cannot; nothing runs then
-     * @throws IllegalStateException if the query reads no table, as after {@link Builder#fromSub}
+     * @throws DiwanDatabaseException if the query reads no table, as after {@link Builder#fromSub}
      * @throws org.aristonis.diwan.database.exception.QueryException if the database refuses the insert
      */
     public final int insertOrIgnoreUsing(List<String> columns, Builder query) {
         Objects.requireNonNull(columns, "columns");
         requireTable();
         SubQuery sub = SubQuery.of(query);
-        return connection.affectingStatement(grammar.compileInsertOrIgnoreUsing(self(), columns, sub.sql),
-                grammar.prepareBindings(sub.bindings));
+        String sql = grammar.compileInsertOrIgnoreUsing(self(), columns, sub.sql);
+        List<Object> bindings = grammar.prepareBindings(sub.bindings);
+        if (isWatched()) {
+            return RowCapture.insert(self(), false, (writes, target, key) ->
+                    writes.insertUsing(target, columns, sub.sql, bindings, true, key)).count();
+        }
+        int count = connection.affectingStatement(sql, bindings);
+        reportChanged(count, TableChangeKind.INSERTED);
+        return count;
     }
 
     /**
@@ -168,8 +193,8 @@ abstract class WriteQueries extends AggregateQueries {
      * @param query fills a fresh builder with the subquery, never {@code null}
      * @return the number of rows inserted, as the connection reports it
      * @throws NullPointerException if an argument is {@code null}
-     * @throws UnsupportedOperationException if the grammar cannot ignore errors
-     * @throws IllegalStateException if the query reads no table, as after {@link Builder#fromSub}
+     * @throws DiwanDatabaseException with code {@code UNSUPPORTED_BY_DRIVER} if the grammar cannot ignore errors
+     * @throws DiwanDatabaseException if the query reads no table, as after {@link Builder#fromSub}
      * @throws org.aristonis.diwan.database.exception.QueryException if the database refuses the insert
      */
     public final int insertOrIgnoreUsing(List<String> columns, Consumer<Builder> query) {
@@ -183,9 +208,9 @@ abstract class WriteQueries extends AggregateQueries {
      *     given
      * @return the number of rows inserted, 0 or 1
      * @throws NullPointerException if {@code row} is {@code null}
-     * @throws UnsupportedOperationException if the grammar cannot ignore errors, as the base
+     * @throws DiwanDatabaseException if the grammar cannot ignore errors, as the base
      *     grammar cannot; nothing runs then
-     * @throws IllegalStateException if the query reads no table, as after {@link Builder#fromSub}
+     * @throws DiwanDatabaseException if the query reads no table, as after {@link Builder#fromSub}
      * @throws org.aristonis.diwan.database.exception.QueryException if the database refuses the insert
      */
     public final int insertOrIgnore(Map<String, ?> row) {
@@ -206,10 +231,10 @@ abstract class WriteQueries extends AggregateQueries {
      * @param rows the rows, never {@code null}, all with the same columns
      * @return the number of rows inserted, as the connection reports it
      * @throws NullPointerException if {@code rows} or a row is {@code null}
-     * @throws IllegalArgumentException if the rows have different columns
-     * @throws UnsupportedOperationException if the grammar cannot ignore errors, as the base
+     * @throws DiwanDatabaseException if the rows have different columns
+     * @throws DiwanDatabaseException if the grammar cannot ignore errors, as the base
      *     grammar cannot; nothing runs then
-     * @throws IllegalStateException if the query reads no table, as after {@link Builder#fromSub}
+     * @throws DiwanDatabaseException if the query reads no table, as after {@link Builder#fromSub}
      * @throws org.aristonis.diwan.database.exception.QueryException if the database refuses the insert
      */
     public final int insertOrIgnore(List<? extends Map<String, ?>> rows) {
@@ -221,7 +246,14 @@ abstract class WriteQueries extends AggregateQueries {
         // Compiling first applies the insert rules, so rows with different columns are refused.
         grammar.compileInsert(self(), rows);
         String sql = grammar.compileInsertOrIgnore(self(), rows);
-        return connection.affectingStatement(sql, grammar.prepareBindings(rowValues(rows)));
+        List<Object> bindings = grammar.prepareBindings(RowWrites.rowValues(grammar, rows));
+        if (isWatched()) {
+            return RowCapture.insert(self(), false,
+                    (writes, query, key) -> writes.insertOrIgnore(query, rows, key)).count();
+        }
+        int count = connection.affectingStatement(sql, bindings);
+        reportChanged(count, TableChangeKind.INSERTED);
+        return count;
     }
 
     /**
@@ -243,11 +275,11 @@ abstract class WriteQueries extends AggregateQueries {
      *     or empty; the database refuses the statement if no such unique index exists
      * @return the number of rows written, as the connection reports it; 0 for no rows
      * @throws NullPointerException if an argument, a row or a name in {@code uniqueBy} is {@code null}
-     * @throws IllegalArgumentException if {@code uniqueBy} is empty, a row has no columns or the
+     * @throws DiwanDatabaseException if {@code uniqueBy} is empty, a row has no columns or the
      *     rows have different columns
-     * @throws UnsupportedOperationException if the grammar or the database version cannot upsert;
+     * @throws DiwanDatabaseException if the grammar or the database version cannot upsert;
      *     SQLite older than 3.24, as in Android before API 30, refuses it; nothing runs then
-     * @throws IllegalStateException if the query reads no table, as after {@link Builder#fromSub}
+     * @throws DiwanDatabaseException if the query reads no table, as after {@link Builder#fromSub}
      * @throws org.aristonis.diwan.database.exception.QueryException if the database refuses the statement
      */
     public final int upsert(List<? extends Map<String, ?>> rows, List<String> uniqueBy) {
@@ -267,10 +299,10 @@ abstract class WriteQueries extends AggregateQueries {
      * @return the number of rows written, as the connection reports it; 0 for no rows
      * @throws NullPointerException if {@code rows}, {@code uniqueBy}, a row or a name in
      *     {@code uniqueBy} or {@code update} is {@code null}
-     * @throws IllegalArgumentException if {@code uniqueBy} is empty, a row has no columns or the
+     * @throws DiwanDatabaseException if {@code uniqueBy} is empty, a row has no columns or the
      *     rows have different columns
-     * @throws UnsupportedOperationException if the grammar or the database version cannot upsert
-     * @throws IllegalStateException if the query reads no table, as after {@link Builder#fromSub}
+     * @throws DiwanDatabaseException if the grammar or the database version cannot upsert
+     * @throws DiwanDatabaseException if the query reads no table, as after {@link Builder#fromSub}
      * @throws org.aristonis.diwan.database.exception.QueryException if the database refuses the statement
      */
     public final int upsert(List<? extends Map<String, ?>> rows, List<String> uniqueBy, List<String> update) {
@@ -294,10 +326,10 @@ abstract class WriteQueries extends AggregateQueries {
      * @return the number of rows written, as the connection reports it; 0 for no rows
      * @throws NullPointerException if an argument, a row, or a name in {@code uniqueBy} or a key of
      *     {@code update} is {@code null}
-     * @throws IllegalArgumentException if {@code uniqueBy} is empty, a row has no columns, the
+     * @throws DiwanDatabaseException if {@code uniqueBy} is empty, a row has no columns, the
      *     rows have different columns or a value is a list, map or array
-     * @throws UnsupportedOperationException if the grammar or the database version cannot upsert
-     * @throws IllegalStateException if the query reads no table, as after {@link Builder#fromSub}
+     * @throws DiwanDatabaseException if the grammar or the database version cannot upsert
+     * @throws DiwanDatabaseException if the query reads no table, as after {@link Builder#fromSub}
      * @throws org.aristonis.diwan.database.exception.QueryException if the database refuses the statement
      */
     public final int upsert(List<? extends Map<String, ?>> rows, List<String> uniqueBy, Map<String, ?> update) {
@@ -309,7 +341,7 @@ abstract class WriteQueries extends AggregateQueries {
     private int runUpsert(List<? extends Map<String, ?>> rows, List<String> uniqueBy, List<String> excluded,
             Map<String, ?> values) {
         if (uniqueBy.isEmpty()) {
-            throw new IllegalArgumentException("An upsert needs at least one unique column");
+            throw QueryErrors.invalidUpsert("An upsert needs at least one unique column");
         }
         requireNoNullName(uniqueBy, "uniqueBy");
         requireNoNullName(excluded, "update");
@@ -319,17 +351,23 @@ abstract class WriteQueries extends AggregateQueries {
             return 0;
         }
         if (Objects.requireNonNull(rows.get(0), "row").isEmpty()) {
-            throw new IllegalArgumentException("An upsert row needs at least one column");
+            throw QueryErrors.invalidUpsert("An upsert row needs at least one column");
         }
         grammar.checkUpsert(connection.getDriverInfo().databaseVersion());
         // Compiling first applies the insert rules, so rows with different columns are refused.
         grammar.compileInsert(self(), rows);
         String sql = grammar.compileUpsert(self(), rows, uniqueBy, excluded, values);
-        List<Object> bindings = rowValues(rows);
-        for (Object value : values.values()) {
-            Clauses.addInsertValue(bindings, value);
+        List<Object> bindings = grammar.prepareBindings(RowWrites.upsertValues(grammar, rows, values));
+        if (isWatched()) {
+            List<String> set = new ArrayList<>(excluded);
+            set.addAll(values.keySet());
+            return RowCapture.write(self(), RowChangeKind.AFFECTED, false, set,
+                    RowCapture.upsertGuard(uniqueBy, excluded, values.keySet()),
+                    (writes, query, key) -> writes.upsert(query, rows, uniqueBy, excluded, values, key)).count();
         }
-        return connection.affectingStatement(sql, grammar.prepareBindings(bindings));
+        int count = connection.affectingStatement(sql, bindings);
+        reportChanged(count, TableChangeKind.INSERTED, TableChangeKind.UPDATED);
+        return count;
     }
 
     private static void requireNoNullName(Collection<String> names, String argument) {
@@ -348,7 +386,7 @@ abstract class WriteQueries extends AggregateQueries {
      * @param attributes the columns to match and to insert, never {@code null}
      * @return {@code true}
      * @throws NullPointerException if {@code attributes} is {@code null}
-     * @throws IllegalStateException if the query reads no table, as after {@link Builder#fromSub}
+     * @throws DiwanDatabaseException if the query reads no table, as after {@link Builder#fromSub}
      * @throws org.aristonis.diwan.database.exception.QueryException if the database refuses a statement
      */
     public final boolean updateOrInsert(Map<String, ?> attributes) {
@@ -367,16 +405,16 @@ abstract class WriteQueries extends AggregateQueries {
      * @return {@code true} when a row was inserted, or found and left as it is or changed;
      *     {@code false} when the update changed no row
      * @throws NullPointerException if an argument is {@code null}
-     * @throws UnsupportedOperationException if the query has joins and the grammar cannot update
+     * @throws DiwanDatabaseException if the query has joins and the grammar cannot update
      *     with joins
-     * @throws IllegalStateException if the query reads no table, as after {@link Builder#fromSub}
+     * @throws DiwanDatabaseException if the query reads no table, as after {@link Builder#fromSub}
      * @throws org.aristonis.diwan.database.exception.QueryException if the database refuses a statement
      */
     public final boolean updateOrInsert(Map<String, ?> attributes, Map<String, ?> values) {
         Objects.requireNonNull(attributes, "attributes");
         Objects.requireNonNull(values, "values");
         requireTable();
-        if (!self().clone().where(attributes).exists()) {
+        if (!matching(attributes).exists()) {
             Map<String, Object> merged = new LinkedHashMap<>(attributes);
             merged.putAll(values);
             return insert(merged);
@@ -384,7 +422,11 @@ abstract class WriteQueries extends AggregateQueries {
         if (values.isEmpty()) {
             return true;
         }
-        return self().clone().where(attributes).limit(1).update(values) > 0;
+        return matching(attributes).limit(1).update(values) > 0;
+    }
+
+    private Builder matching(Map<String, ?> attributes) {
+        return self().clone().whereLimiting(query -> query.where(attributes));
     }
 
     /**
@@ -398,11 +440,14 @@ abstract class WriteQueries extends AggregateQueries {
      *     {@code (select ...)}, from a private copy taken now, with its bindings in column order
      * @return the number of rows changed
      * @throws NullPointerException if {@code values} is {@code null}
-     * @throws IllegalArgumentException if {@code values} is empty or a value is a list, map or
+     * @throws DiwanDatabaseException if {@code values} is empty or a value is a list, map or
      *     array
-     * @throws UnsupportedOperationException if the query has joins and the grammar cannot
+     * @throws DiwanDatabaseException if the query has joins and the grammar cannot
      *     update with joins
-     * @throws IllegalStateException if the query reads no table, as after {@link Builder#fromSub}
+     * @throws DiwanDatabaseException if the query reads no table, as after {@link Builder#fromSub}
+     * @throws DiwanDatabaseException with code {@code UNSUPPORTED_WRITE_CLAUSE} if the query has
+     *     an offset above 0, a group, a having or a union and the grammar writes no full select
+     *     for it; SQLite and PostgreSQL write one when the query has a join or a limit
      * @throws org.aristonis.diwan.database.exception.QueryException if the database refuses the update
      */
     public final int update(Map<String, ?> values) {
@@ -414,8 +459,15 @@ abstract class WriteQueries extends AggregateQueries {
             checked.put(entry.getKey(), value instanceof Builder ? frozen((Builder) value) : Clauses.checkValue(value));
         }
         String sql = grammar.compileUpdate(self(), checked);
-        return connection.update(sql,
-                grammar.prepareBindings(grammar.prepareBindingsForUpdate(self(), checked)));
+        List<Object> bindings = grammar.prepareBindings(grammar.prepareBindingsForUpdate(self(), checked));
+        if (isWatched()) {
+            List<String> set = new ArrayList<>(checked.keySet());
+            return RowCapture.write(self(), RowChangeKind.UPDATED, false, set, set,
+                    (writes, query, key) -> writes.update(query, checked, key)).count();
+        }
+        int count = connection.update(sql, bindings);
+        reportChanged(count, TableChangeKind.UPDATED);
+        return count;
     }
 
     /**
@@ -424,7 +476,7 @@ abstract class WriteQueries extends AggregateQueries {
      * @param column the column name, never {@code null}
      * @return the number of rows changed
      * @throws NullPointerException if {@code column} is {@code null}
-     * @throws IllegalStateException if the query reads no table, as after {@link Builder#fromSub}
+     * @throws DiwanDatabaseException if the query reads no table, as after {@link Builder#fromSub}
      * @throws org.aristonis.diwan.database.exception.QueryException if the database refuses the update
      */
     public final int increment(String column) {
@@ -438,8 +490,8 @@ abstract class WriteQueries extends AggregateQueries {
      * @param amount the amount, a finite standard number type, never {@code null}
      * @return the number of rows changed
      * @throws NullPointerException if an argument is {@code null}
-     * @throws IllegalArgumentException if the amount is not finite or not a standard number type
-     * @throws IllegalStateException if the query reads no table, as after {@link Builder#fromSub}
+     * @throws DiwanDatabaseException if the amount is not finite or not a standard number type
+     * @throws DiwanDatabaseException if the query reads no table, as after {@link Builder#fromSub}
      * @throws org.aristonis.diwan.database.exception.QueryException if the database refuses the update
      */
     public final int increment(String column, Number amount) {
@@ -454,8 +506,8 @@ abstract class WriteQueries extends AggregateQueries {
      * @param extra other columns and values to set, never {@code null}
      * @return the number of rows changed
      * @throws NullPointerException if an argument is {@code null}
-     * @throws IllegalArgumentException if the amount is not finite or not a standard number type
-     * @throws IllegalStateException if the query reads no table, as after {@link Builder#fromSub}
+     * @throws DiwanDatabaseException if the amount is not finite or not a standard number type
+     * @throws DiwanDatabaseException if the query reads no table, as after {@link Builder#fromSub}
      * @throws org.aristonis.diwan.database.exception.QueryException if the database refuses the update
      */
     public final int increment(String column, Number amount, Map<String, ?> extra) {
@@ -468,7 +520,7 @@ abstract class WriteQueries extends AggregateQueries {
      * @param column the column name, never {@code null}
      * @return the number of rows changed
      * @throws NullPointerException if {@code column} is {@code null}
-     * @throws IllegalStateException if the query reads no table, as after {@link Builder#fromSub}
+     * @throws DiwanDatabaseException if the query reads no table, as after {@link Builder#fromSub}
      * @throws org.aristonis.diwan.database.exception.QueryException if the database refuses the update
      */
     public final int decrement(String column) {
@@ -482,8 +534,8 @@ abstract class WriteQueries extends AggregateQueries {
      * @param amount the amount, as for {@link Builder#increment(String, Number)}
      * @return the number of rows changed
      * @throws NullPointerException if an argument is {@code null}
-     * @throws IllegalArgumentException if the amount is not finite or not a standard number type
-     * @throws IllegalStateException if the query reads no table, as after {@link Builder#fromSub}
+     * @throws DiwanDatabaseException if the amount is not finite or not a standard number type
+     * @throws DiwanDatabaseException if the query reads no table, as after {@link Builder#fromSub}
      * @throws org.aristonis.diwan.database.exception.QueryException if the database refuses the update
      */
     public final int decrement(String column, Number amount) {
@@ -498,8 +550,8 @@ abstract class WriteQueries extends AggregateQueries {
      * @param extra other columns and values to set, never {@code null}
      * @return the number of rows changed
      * @throws NullPointerException if an argument is {@code null}
-     * @throws IllegalArgumentException if the amount is not finite or not a standard number type
-     * @throws IllegalStateException if the query reads no table, as after {@link Builder#fromSub}
+     * @throws DiwanDatabaseException if the amount is not finite or not a standard number type
+     * @throws DiwanDatabaseException if the query reads no table, as after {@link Builder#fromSub}
      * @throws org.aristonis.diwan.database.exception.QueryException if the database refuses the update
      */
     public final int decrement(String column, Number amount, Map<String, ?> extra) {
@@ -512,8 +564,8 @@ abstract class WriteQueries extends AggregateQueries {
      * @param amounts the columns and amounts, never {@code null}
      * @return the number of rows changed
      * @throws NullPointerException if {@code amounts}, a column or an amount is {@code null}
-     * @throws IllegalArgumentException if an amount is not finite or not a standard number type
-     * @throws IllegalStateException if the query reads no table, as after {@link Builder#fromSub}
+     * @throws DiwanDatabaseException if an amount is not finite or not a standard number type
+     * @throws DiwanDatabaseException if the query reads no table, as after {@link Builder#fromSub}
      * @throws org.aristonis.diwan.database.exception.QueryException if the database refuses the update
      */
     public final int incrementEach(Map<String, ? extends Number> amounts) {
@@ -528,8 +580,8 @@ abstract class WriteQueries extends AggregateQueries {
      * @param extra other columns and values to set, never {@code null}
      * @return the number of rows changed
      * @throws NullPointerException if an argument, a column or an amount is {@code null}
-     * @throws IllegalArgumentException if an amount is not finite or not a standard number type
-     * @throws IllegalStateException if the query reads no table, as after {@link Builder#fromSub}
+     * @throws DiwanDatabaseException if an amount is not finite or not a standard number type
+     * @throws DiwanDatabaseException if the query reads no table, as after {@link Builder#fromSub}
      * @throws org.aristonis.diwan.database.exception.QueryException if the database refuses the update
      */
     public final int incrementEach(Map<String, ? extends Number> amounts, Map<String, ?> extra) {
@@ -542,8 +594,8 @@ abstract class WriteQueries extends AggregateQueries {
      * @param amounts the columns and amounts, never {@code null}
      * @return the number of rows changed
      * @throws NullPointerException if {@code amounts}, a column or an amount is {@code null}
-     * @throws IllegalArgumentException if an amount is not finite or not a standard number type
-     * @throws IllegalStateException if the query reads no table, as after {@link Builder#fromSub}
+     * @throws DiwanDatabaseException if an amount is not finite or not a standard number type
+     * @throws DiwanDatabaseException if the query reads no table, as after {@link Builder#fromSub}
      * @throws org.aristonis.diwan.database.exception.QueryException if the database refuses the update
      */
     public final int decrementEach(Map<String, ? extends Number> amounts) {
@@ -557,8 +609,8 @@ abstract class WriteQueries extends AggregateQueries {
      * @param extra other columns and values to set, never {@code null}
      * @return the number of rows changed
      * @throws NullPointerException if an argument, a column or an amount is {@code null}
-     * @throws IllegalArgumentException if an amount is not finite or not a standard number type
-     * @throws IllegalStateException if the query reads no table, as after {@link Builder#fromSub}
+     * @throws DiwanDatabaseException if an amount is not finite or not a standard number type
+     * @throws DiwanDatabaseException if the query reads no table, as after {@link Builder#fromSub}
      * @throws org.aristonis.diwan.database.exception.QueryException if the database refuses the update
      */
     public final int decrementEach(Map<String, ? extends Number> amounts, Map<String, ?> extra) {
@@ -570,48 +622,82 @@ abstract class WriteQueries extends AggregateQueries {
      * for {@link Builder#update(Map)}.
      *
      * @return the number of rows deleted
-     * @throws UnsupportedOperationException if the query has joins and the grammar cannot
+     * @throws DiwanDatabaseException if the query has joins and the grammar cannot
      *     delete with joins
-     * @throws IllegalStateException if the query reads no table, as after {@link Builder#fromSub}
+     * @throws DiwanDatabaseException if the query reads no table, as after {@link Builder#fromSub}
+     * @throws DiwanDatabaseException with code {@code UNSUPPORTED_WRITE_CLAUSE} if the query has
+     *     an offset above 0, a group, a having or a union and the grammar writes no full select
+     *     for it; SQLite and PostgreSQL write one when the query has a join or a limit
      * @throws org.aristonis.diwan.database.exception.QueryException if the database refuses the delete
      */
     public final int delete() {
         requireTable();
-        return connection.delete(grammar.compileDelete(self()),
-                grammar.prepareBindings(grammar.prepareBindingsForDelete(self())));
+        String sql = grammar.compileDelete(self());
+        List<Object> bindings = grammar.prepareBindings(grammar.prepareBindingsForDelete(self()));
+        if (isWatched()) {
+            return RowCapture.write(self(), RowChangeKind.DELETED, false, Collections.<String>emptyList(),
+                    Collections.<String>emptyList(), (writes, query, key) -> writes.delete(query, key)).count();
+        }
+        int count = connection.delete(sql, bindings);
+        reportChanged(count, TableChangeKind.DELETED);
+        return count;
     }
 
     /**
      * Deletes the row whose {@code id} equals the value. The key is qualified with the table's
-     * alias when it has one, never with the whole {@code "table as alias"} text.
+     * alias when it has one, never with the whole {@code "table as alias"} text. The key limits
+     * every condition written before it, an {@code or} included; an {@code or} inside the text of
+     * a raw condition is not bracketed. The condition stays on this builder.
      *
      * @param id the key, never {@code null}
      * @return the number of rows deleted
      * @throws NullPointerException if {@code id} is {@code null}
-     * @throws IllegalArgumentException if {@code id} is a list, map, array or builder
-     * @throws IllegalStateException if the query reads no table, as after {@link Builder#fromSub}
+     * @throws DiwanDatabaseException if {@code id} is a list, map, array or builder
+     * @throws DiwanDatabaseException if the query reads no table, as after {@link Builder#fromSub}
+     * @throws DiwanDatabaseException with code {@code UNSUPPORTED_WRITE_CLAUSE} if the query has
+     *     an offset above 0, a group, a having or a union and the grammar writes no full select
+     *     for it; SQLite and PostgreSQL write one when the query has a join or a limit
      * @throws org.aristonis.diwan.database.exception.QueryException if the database refuses the delete
      */
     public final int delete(Object id) {
         Objects.requireNonNull(id, "id");
         String table = from == null ? null : Results.resultName(from);
-        return where(table == null ? DEFAULT_KEY : table + "." + DEFAULT_KEY, "=", id).delete();
+        String key = table == null ? DEFAULT_KEY : table + "." + DEFAULT_KEY;
+        return whereLimiting(query -> query.where(key, "=", id)).delete();
     }
 
     /**
      * Empties the table. When the grammar needs several statements, they run in one transaction,
-     * unless the connection is already inside one.
+     * unless the connection is already inside one. When a row hook watches the table, the
+     * statements and the hooks always run in one transaction or savepoint, and the hooks are told
+     * that rows were deleted but not which.
      *
-     * @throws IllegalStateException if the query reads no table, as after {@link Builder#fromSub}
+     * @throws DiwanDatabaseException if the query reads no table, as after {@link Builder#fromSub}
      * @throws org.aristonis.diwan.database.exception.QueryException if the database refuses a statement;
      *     inside the transaction, every statement is then undone
      */
     public final void truncate() {
         requireTable();
+        if (isWatched()) {
+            List<String> tables = Collections.singletonList(from);
+            RowCapture.truncate(connection, grammar, tables, tables,
+                    target -> grammar.compileTruncate(self(), target));
+            return;
+        }
         Map<String, List<Object>> statements = grammar.compileTruncate(self(), connection.writeSide());
         grammar.runTruncate(connection.writeSide(), Collections.singletonList(from), statements);
+        TableChanges.report(connection, from, TableChangeKind.DELETED);
     }
 
+    private boolean isWatched() {
+        return RowChanges.isWatched(connection, from);
+    }
+
+    private void reportChanged(int count, TableChangeKind... kinds) {
+        if (count > 0) {
+            TableChanges.report(connection, from, kinds);
+        }
+    }
 
     private static Map<String, Number> singleAmount(String column, Number amount) {
         Map<String, Number> amounts = new LinkedHashMap<>();

@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests that streamed and mapped cursors release their session on close and on failure.
+// --- about end ---
 package org.aristonis.diwan.database.sqlite;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -24,6 +27,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.sqlite.SQLiteDataSource;
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 
 class SQLiteCursorTest {
 
@@ -125,7 +130,8 @@ class SQLiteCursorTest {
         QueryCursor<Object> names = cursor.map(row -> row.get("name"));
 
         assertEquals("item1", names.iterator().next());
-        assertThrows(IllegalStateException.class, cursor::iterator);
+        DiwanDatabaseException error = assertThrows(DiwanDatabaseException.class, cursor::iterator);
+        assertEquals(DiwanDatabaseErrorCode.CURSOR_ALREADY_ITERATED, error.errorCode());
         names.close();
         cursor.close();
 

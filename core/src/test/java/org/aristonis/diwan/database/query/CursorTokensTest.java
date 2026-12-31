@@ -1,5 +1,9 @@
+// --- about start ---
+// desc: Tests cursor token encoding and decoding, including refusal of malformed tokens.
+// --- about end ---
 package org.aristonis.diwan.database.query;
 
+import static org.aristonis.diwan.database.query.ErrorAsserts.assertCode;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
@@ -22,6 +26,8 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Random;
 import java.util.UUID;
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.junit.jupiter.api.Test;
 
 class CursorTokensTest {
@@ -69,7 +75,7 @@ class CursorTokensTest {
         Map<String, Object> parameters = new LinkedHashMap<>();
         parameters.put("span", Duration.ofMinutes(5));
 
-        assertThrows(IllegalArgumentException.class, () -> new Cursor(parameters, true));
+        assertCode(DiwanDatabaseErrorCode.UNSUPPORTED_CURSOR_VALUE, () -> new Cursor(parameters, true));
     }
 
     @Test
@@ -117,7 +123,7 @@ class CursorTokensTest {
             token("d=next\nat\tc\t03:04:05:06"),
         };
         for (String token : bad) {
-            assertThrows(IllegalArgumentException.class, () -> Cursor.decode(token), token);
+            assertCode(DiwanDatabaseErrorCode.INVALID_CURSOR_TOKEN, () -> Cursor.decode(token), token);
         }
     }
 
@@ -130,7 +136,7 @@ class CursorTokensTest {
 
         assertEquals(1L, cursor.parameter("id"));
         assertThrows(UnsupportedOperationException.class, () -> cursor.parameters().put("x", 1));
-        assertThrows(IllegalArgumentException.class, () -> cursor.parameter("missing"));
+        assertCode(DiwanDatabaseErrorCode.CURSOR_PARAMETER_NOT_FOUND, () -> cursor.parameter("missing"));
         assertNotEquals(cursor, new Cursor(cursor.parameters(), false));
         assertTrue(cursor.toString().contains("id"));
     }
@@ -173,7 +179,7 @@ class CursorTokensTest {
             noncanonical(token("d=next\nid\ti\t1")),
         };
         for (String token : bad) {
-            assertThrows(IllegalArgumentException.class, () -> Cursor.decode(token), token);
+            assertCode(DiwanDatabaseErrorCode.INVALID_CURSOR_TOKEN, () -> Cursor.decode(token), token);
         }
         assertThrows(NullPointerException.class, () -> Cursor.decode(null));
     }
@@ -211,7 +217,7 @@ class CursorTokensTest {
 
     @Test
     void aMalformedOffsetTimeIsRefused() {
-        assertThrows(IllegalArgumentException.class, () -> Cursor.decode(token("d=next\nat\tw\t10:15:30")));
+        assertCode(DiwanDatabaseErrorCode.INVALID_CURSOR_TOKEN, () -> Cursor.decode(token("d=next\nat\tw\t10:15:30")));
     }
 
     @Test
@@ -233,7 +239,7 @@ class CursorTokensTest {
                     : token("d=next\n" + new String(bytes, StandardCharsets.ISO_8859_1));
             try {
                 Cursor.decode(token);
-            } catch (IllegalArgumentException expected) {
+            } catch (DiwanDatabaseException expected) {
                 // refused, as it should be
             }
         }

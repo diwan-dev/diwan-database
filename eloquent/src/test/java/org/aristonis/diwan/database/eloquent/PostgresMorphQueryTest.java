@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests morph query methods on PostgreSQL, where posts and videos both own comments.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

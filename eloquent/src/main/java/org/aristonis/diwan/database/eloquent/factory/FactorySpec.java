@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Holds the immutable settings of one factory, such as its model, definition, states and
+//   count.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.factory;
 
 import java.util.ArrayList;

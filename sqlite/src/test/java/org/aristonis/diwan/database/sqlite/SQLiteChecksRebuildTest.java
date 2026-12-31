@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests that check constraints and generated columns are carried through a table rebuild.
+// --- about end ---
 package org.aristonis.diwan.database.sqlite;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -7,6 +10,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.nio.file.Path;
 import java.util.Arrays;
 import org.aristonis.diwan.database.Connection;
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.aristonis.diwan.database.exception.QueryException;
 import org.aristonis.diwan.database.schema.Schema;
 import org.junit.jupiter.api.BeforeEach;
@@ -130,23 +135,26 @@ class SQLiteChecksRebuildTest {
 
     @Test
     void renamingOrDroppingAMentionedColumnOnTheRebuildPathIsRefused() {
-        assertThrows(UnsupportedOperationException.class, () -> schema.table("entries", table -> {
+        assertEquals(DiwanDatabaseErrorCode.UNSUPPORTED_SCHEMA_CHANGE,
+                assertThrows(DiwanDatabaseException.class, () -> schema.table("entries", table -> {
             table.text("note").nullable().change();
             table.renameColumn("qty", "quantity");
-        }));
-        assertThrows(UnsupportedOperationException.class, () -> schema.table("entries", table -> {
+        })).errorCode());
+        assertEquals(DiwanDatabaseErrorCode.UNSUPPORTED_SCHEMA_CHANGE,
+                assertThrows(DiwanDatabaseException.class, () -> schema.table("entries", table -> {
             table.text("note").nullable().change();
             table.dropColumn("price");
-        }));
+        })).errorCode());
         assertTrue(schema.hasColumn("entries", "qty"));
     }
 
     @Test
     void aNativeRenameFollowedByARebuildIsRefusedWhenMentioned() {
-        assertThrows(UnsupportedOperationException.class, () -> schema.table("entries", table -> {
+        assertEquals(DiwanDatabaseErrorCode.UNSUPPORTED_SCHEMA_CHANGE,
+                assertThrows(DiwanDatabaseException.class, () -> schema.table("entries", table -> {
             table.renameColumn("qty", "quantity");
             table.foreign("account_id").references("id").on("accounts");
-        }));
+        })).errorCode());
         assertTrue(schema.hasColumn("entries", "qty"));
     }
 
@@ -188,16 +196,18 @@ class SQLiteChecksRebuildTest {
         Schema old = Schema.of(db, new SQLiteSchemaGrammar("3.22.0"));
         db.statement("create table pairs (id integer primary key, lo integer, hi integer, check (pairs.lo < hi))");
 
-        assertThrows(UnsupportedOperationException.class,
-                () -> old.table("pairs", table -> table.renameColumn("lo", "low")));
+        assertEquals(DiwanDatabaseErrorCode.UNSUPPORTED_SCHEMA_CHANGE,
+                assertThrows(DiwanDatabaseException.class,
+                () -> old.table("pairs", table -> table.renameColumn("lo", "low"))).errorCode());
     }
 
     @Test
     void aCollationInATableConstraintIsStillRefused() {
         db.statement("create table names (id integer primary key, name text, unique (name collate nocase))");
 
-        assertThrows(UnsupportedOperationException.class,
-                () -> schema.table("names", table -> table.string("x").nullable().check("x <> ''")));
+        assertEquals(DiwanDatabaseErrorCode.UNSUPPORTED_SCHEMA_CHANGE,
+                assertThrows(DiwanDatabaseException.class,
+                () -> schema.table("names", table -> table.string("x").nullable().check("x <> ''"))).errorCode());
     }
 
     @Test
@@ -240,14 +250,46 @@ class SQLiteChecksRebuildTest {
     void renamingOrDroppingAColumnATypedCheckMentionsIsRefusedOnTheRebuildPath() {
         schema.table("entries", table -> table.check("entries_note_typed").column("note").length(1, 64));
 
-        assertThrows(UnsupportedOperationException.class, () -> schema.table("entries", table -> {
+        assertEquals(DiwanDatabaseErrorCode.UNSUPPORTED_SCHEMA_CHANGE,
+                assertThrows(DiwanDatabaseException.class, () -> schema.table("entries", table -> {
             table.text("account_id").change();
             table.renameColumn("note", "memo");
-        }));
-        assertThrows(UnsupportedOperationException.class, () -> schema.table("entries", table -> {
+        })).errorCode());
+        assertEquals(DiwanDatabaseErrorCode.UNSUPPORTED_SCHEMA_CHANGE,
+                assertThrows(DiwanDatabaseException.class, () -> schema.table("entries", table -> {
             table.integer("account_id").change();
             table.dropColumn("note");
-        }));
+        })).errorCode());
         assertTrue(schema.hasColumn("entries", "note"));
+    }
+
+    @Test
+    void addingAColumnThatAlreadyExistsOnTheRebuildPathIsRefused() {
+        DiwanDatabaseException error = assertThrows(DiwanDatabaseException.class, () -> schema.table("entries", table -> {
+            table.text("note").nullable().change();
+            table.integer("qty");
+        }));
+
+        assertEquals(DiwanDatabaseErrorCode.COLUMN_ALREADY_EXISTS, error.errorCode());
+        assertEquals("entries", error.context().get("table"));
+        assertEquals("qty", error.context().get("column"));
+    }
+
+    @Test
+    void addingATableCheckWithANameInUseIsRefused() {
+        DiwanDatabaseException error = assertThrows(DiwanDatabaseException.class,
+                () -> schema.table("entries", table -> table.check("entries_qty_check", "qty > 0")));
+
+        assertEquals(DiwanDatabaseErrorCode.CHECK_ALREADY_EXISTS, error.errorCode());
+        assertEquals("entries", error.context().get("table"));
+    }
+
+    @Test
+    void addingAPrimaryKeyToATableThatHasOneIsRefused() {
+        DiwanDatabaseException error = assertThrows(DiwanDatabaseException.class,
+                () -> schema.table("entries", table -> table.primary("qty")));
+
+        assertEquals(DiwanDatabaseErrorCode.PRIMARY_KEY_ALREADY_EXISTS, error.errorCode());
+        assertEquals("entries", error.context().get("table"));
     }
 }

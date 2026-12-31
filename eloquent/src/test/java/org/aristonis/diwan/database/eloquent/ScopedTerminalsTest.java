@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Tests the leak guard for global scopes: every terminal of a tenant-scoped builder is
+//   checked for scoping.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import static org.aristonis.diwan.database.eloquent.FakeDb.row;
@@ -54,7 +58,7 @@ class ScopedTerminalsTest {
 
     private static final Pattern ALLOWED_CALL = Pattern.compile("^\\.(?:where\\w*|orWhere\\w*|order\\w*|reorder|"
             + "select\\w*|addSelect|distinct|groupBy|having|join|leftJoin|limit|take|offset|skip|forPage|latest|"
-            + "oldest|inRandomOrder|getOrders|getUnionOrders|getWheres|getJoins|clone|lockForUpdate|sharedLock|lock)\\b");
+            + "oldest|inRandomOrder|getOrders|getUnionOrders|getWheres|getJoins|groupWheresAt|clone|lockForUpdate|sharedLock|lock)\\b");
 
     /** Public methods that run no query of their own or only insert; named so a new one must be classified. */
     private static final Set<String> NOT_A_SCOPED_READ = new HashSet<>(Arrays.asList(

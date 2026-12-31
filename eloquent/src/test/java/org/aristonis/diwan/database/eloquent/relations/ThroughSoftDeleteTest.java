@@ -1,9 +1,13 @@
+// --- about start ---
+// desc: Tests hasManyThrough relations over a soft-deleting through model, hiding trashed through
+//   parents on every path.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
+import static org.aristonis.diwan.database.eloquent.ErrorAsserts.assertCode;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertSame;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.sql.SQLException;
@@ -23,6 +27,8 @@ import org.aristonis.diwan.database.eloquent.ScopeFixtures.User;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
+import org.aristonis.diwan.database.eloquent.exception.EloquentErrorCode;
 
 /**
  * Through relations over a soft-deleting through model: trashed through parents are hidden on every
@@ -217,7 +223,7 @@ class ThroughSoftDeleteTest {
         read.get();
         HasManyThrough<Post> fresh = france.posts();
 
-        IllegalStateException failure = assertThrows(IllegalStateException.class, read::withTrashedParents);
+        DiwanDatabaseException failure = assertCode(EloquentErrorCode.RELATION_QUERY_ALREADY_BUILT, read::withTrashedParents);
 
         assertTrue(failure.getMessage().contains("withTrashedParents"), failure.getMessage());
         assertSame(fresh, fresh.withTrashedParents());

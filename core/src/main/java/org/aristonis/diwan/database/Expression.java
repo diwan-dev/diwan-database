@@ -1,5 +1,11 @@
+// --- about start ---
+// desc: Holds SQL text that goes into a statement as written and is never bound.
+// outline: raw, sql, CURRENT_DATE, CURRENT_TIMESTAMP, NULL
+// --- about end ---
 package org.aristonis.diwan.database;
 
+import org.aristonis.diwan.database.exception.internal.QueryErrors;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import java.util.Objects;
 
 /**
@@ -39,12 +45,12 @@ public final class Expression {
      *     user input
      * @return the expression, never {@code null}
      * @throws NullPointerException if {@code sql} is {@code null}
-     * @throws IllegalArgumentException if {@code sql} is empty
+     * @throws DiwanDatabaseException with code {@code EMPTY_RAW_SQL} if {@code sql} is empty
      */
     public static Expression raw(String sql) {
         Objects.requireNonNull(sql, "sql");
         if (sql.trim().isEmpty()) {
-            throw new IllegalArgumentException("Expression SQL is empty");
+            throw QueryErrors.emptyRawSql("Expression SQL is empty");
         }
         return new Expression(sql);
     }

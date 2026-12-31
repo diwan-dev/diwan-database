@@ -1,7 +1,13 @@
+// --- about start ---
+// desc: Declares the index, key, check, drop and rename commands of a blueprint.
+// outline: foreignId, index, unique, primary, foreign, dropIndex, check, renameColumn
+// --- about end ---
 package org.aristonis.diwan.database.schema;
 
 import org.aristonis.diwan.database.Expression;
 
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
+import org.aristonis.diwan.database.exception.internal.SchemaErrors;
 import org.aristonis.diwan.database.schema.grammar.Command;
 
 import org.aristonis.diwan.database.schema.internal.SchemaNames;
@@ -12,11 +18,11 @@ import java.util.LinkedHashMap;
 
 import java.util.List;
 
-import java.util.Locale;
 
 import java.util.Map;
 
 import java.util.Objects;
+import org.aristonis.diwan.database.internal.AsciiCase;
 
 /** The index, key, check, drop and rename commands of a {@link Blueprint}. */
 abstract class BlueprintKeys extends BlueprintState {
@@ -32,8 +38,8 @@ abstract class BlueprintKeys extends BlueprintState {
      * @param column the column name, never {@code null}
      * @return the column definition, never {@code null}
      * @throws NullPointerException if {@code column} is {@code null}
-     * @throws IllegalArgumentException if the name is empty or has a control character
-     * @throws IllegalStateException if the blueprint can no longer be changed
+     * @throws DiwanDatabaseException if the name is empty or has a control character, or the blueprint can
+     *     no longer be changed
      */
     public ForeignIdColumnDefinition foreignId(String column) {
         ForeignIdColumnDefinition definition = new ForeignIdColumnDefinition(self(), column);
@@ -47,8 +53,8 @@ abstract class BlueprintKeys extends BlueprintState {
      * @param columns the columns in index order, at least one, never {@code null}
      * @return the index definition, for a partial index, column order or collation
      * @throws NullPointerException if {@code columns} or a name is {@code null}
-     * @throws IllegalArgumentException if no column is given, or a name is invalid or repeated
-     * @throws IllegalStateException if the blueprint can no longer be changed
+     * @throws DiwanDatabaseException if no column is given, or a name is invalid or repeated, or the
+     *     blueprint can no longer be changed
      */
     public IndexDefinition index(String... columns) {
         return index(list(columns), null);
@@ -61,8 +67,8 @@ abstract class BlueprintKeys extends BlueprintState {
      * @param name the index name, or {@code null} for the default name
      * @return the index definition, for a partial index, column order or collation
      * @throws NullPointerException if {@code columns} or a column name is {@code null}
-     * @throws IllegalArgumentException if no column is given, or a name is invalid or repeated
-     * @throws IllegalStateException if the blueprint can no longer be changed
+     * @throws DiwanDatabaseException if no column is given, or a name is invalid or repeated, or the
+     *     blueprint can no longer be changed
      */
     public IndexDefinition index(List<String> columns, String name) {
         return indexCommand(Command.PLAIN_INDEX, columns, name);
@@ -74,8 +80,8 @@ abstract class BlueprintKeys extends BlueprintState {
      * @param columns the columns in index order, at least one, never {@code null}
      * @return the index definition, for a partial index, column order or collation
      * @throws NullPointerException if {@code columns} or a name is {@code null}
-     * @throws IllegalArgumentException if no column is given, or a name is invalid or repeated
-     * @throws IllegalStateException if the blueprint can no longer be changed
+     * @throws DiwanDatabaseException if no column is given, or a name is invalid or repeated, or the
+     *     blueprint can no longer be changed
      */
     public IndexDefinition unique(String... columns) {
         return unique(list(columns), null);
@@ -88,8 +94,8 @@ abstract class BlueprintKeys extends BlueprintState {
      * @param name the index name, or {@code null} for the default name
      * @return the index definition, for a partial index, column order or collation
      * @throws NullPointerException if {@code columns} or a column name is {@code null}
-     * @throws IllegalArgumentException if no column is given, or a name is invalid or repeated
-     * @throws IllegalStateException if the blueprint can no longer be changed
+     * @throws DiwanDatabaseException if no column is given, or a name is invalid or repeated, or the
+     *     blueprint can no longer be changed
      */
     public IndexDefinition unique(List<String> columns, String name) {
         return indexCommand(Command.UNIQUE, columns, name);
@@ -101,8 +107,8 @@ abstract class BlueprintKeys extends BlueprintState {
      * @apiNote On SQLite, adding a primary key to an existing table rebuilds the table.
      * @param columns the key's columns in order, at least one, never {@code null}
      * @throws NullPointerException if {@code columns} or a name is {@code null}
-     * @throws IllegalArgumentException if no column is given, or a name is invalid or repeated
-     * @throws IllegalStateException if the blueprint can no longer be changed
+     * @throws DiwanDatabaseException if no column is given, or a name is invalid or repeated, or the
+     *     blueprint can no longer be changed
      */
     public void primary(String... columns) {
         primary(list(columns), null);
@@ -114,8 +120,8 @@ abstract class BlueprintKeys extends BlueprintState {
      * @param columns the key's columns in order, at least one, never {@code null}
      * @param name the constraint name, or {@code null} for the default name; SQLite ignores it
      * @throws NullPointerException if {@code columns} or a column name is {@code null}
-     * @throws IllegalArgumentException if no column is given, or a name is invalid or repeated
-     * @throws IllegalStateException if the blueprint can no longer be changed
+     * @throws DiwanDatabaseException if no column is given, or a name is invalid or repeated, or the
+     *     blueprint can no longer be changed
      */
     public void primary(List<String> columns, String name) {
         indexCommand(Command.PRIMARY, columns, name);
@@ -129,8 +135,8 @@ abstract class BlueprintKeys extends BlueprintState {
      * @param columns the referencing columns, at least one, never {@code null}
      * @return the foreign key, never {@code null}
      * @throws NullPointerException if {@code columns} or a name is {@code null}
-     * @throws IllegalArgumentException if no column is given, or a name is invalid or repeated
-     * @throws IllegalStateException if the blueprint can no longer be changed
+     * @throws DiwanDatabaseException if no column is given, or a name is invalid or repeated, or the
+     *     blueprint can no longer be changed
      */
     public ForeignKeyDefinition foreign(String... columns) {
         return foreign(list(columns), null);
@@ -143,8 +149,8 @@ abstract class BlueprintKeys extends BlueprintState {
      * @param name the key name, or {@code null} for the {@code <table>_<columns>_foreign}
      * @return the foreign key, never {@code null}
      * @throws NullPointerException if {@code columns} or a column name is {@code null}
-     * @throws IllegalArgumentException if no column is given, or a name is invalid or repeated
-     * @throws IllegalStateException if the blueprint can no longer be changed
+     * @throws DiwanDatabaseException if no column is given, or a name is invalid or repeated, or the
+     *     blueprint can no longer be changed
      */
     public ForeignKeyDefinition foreign(List<String> columns, String name) {
         ensureOpen();
@@ -158,8 +164,8 @@ abstract class BlueprintKeys extends BlueprintState {
      *
      * @param name the index name, never {@code null}
      * @throws NullPointerException if {@code name} is {@code null}
-     * @throws IllegalArgumentException if the name is empty or has a control character
-     * @throws IllegalStateException if the blueprint can no longer be changed
+     * @throws DiwanDatabaseException if the name is empty or has a control character, or the blueprint can
+     *     no longer be changed
      */
     public void dropIndex(String name) {
         dropByName(Command.DROP_INDEX, name);
@@ -170,8 +176,8 @@ abstract class BlueprintKeys extends BlueprintState {
      *
      * @param columns the index's columns, at least one, never {@code null}
      * @throws NullPointerException if {@code columns} or a name is {@code null}
-     * @throws IllegalArgumentException if no column is given, or a name is invalid or repeated
-     * @throws IllegalStateException if the blueprint can no longer be changed
+     * @throws DiwanDatabaseException if no column is given, or a name is invalid or repeated, or the
+     *     blueprint can no longer be changed
      */
     public void dropIndex(List<String> columns) {
         dropByColumns(Command.DROP_INDEX, "index", columns);
@@ -182,8 +188,8 @@ abstract class BlueprintKeys extends BlueprintState {
      *
      * @param name the index name, never {@code null}
      * @throws NullPointerException if {@code name} is {@code null}
-     * @throws IllegalArgumentException if the name is empty or has a control character
-     * @throws IllegalStateException if the blueprint can no longer be changed
+     * @throws DiwanDatabaseException if the name is empty or has a control character, or the blueprint can
+     *     no longer be changed
      */
     public void dropUnique(String name) {
         dropByName(Command.DROP_UNIQUE, name);
@@ -194,8 +200,8 @@ abstract class BlueprintKeys extends BlueprintState {
      *
      * @param columns the index's columns, at least one, never {@code null}
      * @throws NullPointerException if {@code columns} or a name is {@code null}
-     * @throws IllegalArgumentException if no column is given, or a name is invalid or repeated
-     * @throws IllegalStateException if the blueprint can no longer be changed
+     * @throws DiwanDatabaseException if no column is given, or a name is invalid or repeated, or the
+     *     blueprint can no longer be changed
      */
     public void dropUnique(List<String> columns) {
         dropByColumns(Command.DROP_UNIQUE, "unique", columns);
@@ -205,7 +211,7 @@ abstract class BlueprintKeys extends BlueprintState {
      * Drops the table's primary key.
      *
      * @apiNote On SQLite this rebuilds the table.
-     * @throws IllegalStateException if the blueprint can no longer be changed
+     * @throws DiwanDatabaseException if the blueprint can no longer be changed
      */
     public void dropPrimary() {
         dropByName(Command.DROP_PRIMARY, defaultName("primary", Collections.<String>emptyList()));
@@ -216,8 +222,8 @@ abstract class BlueprintKeys extends BlueprintState {
      *
      * @param name the constraint name, never {@code null}; SQLite ignores it
      * @throws NullPointerException if {@code name} is {@code null}
-     * @throws IllegalArgumentException if the name is empty or has a control character
-     * @throws IllegalStateException if the blueprint can no longer be changed
+     * @throws DiwanDatabaseException if the name is empty or has a control character, or the blueprint can
+     *     no longer be changed
      */
     public void dropPrimary(String name) {
         dropByName(Command.DROP_PRIMARY, name);
@@ -229,8 +235,8 @@ abstract class BlueprintKeys extends BlueprintState {
      * @apiNote SQLite keys have no names; there, use {@link #dropForeign(List)}.
      * @param name the key name, never {@code null}
      * @throws NullPointerException if {@code name} is {@code null}
-     * @throws IllegalArgumentException if the name is empty or has a control character
-     * @throws IllegalStateException if the blueprint can no longer be changed
+     * @throws DiwanDatabaseException if the name is empty or has a control character, or the blueprint can
+     *     no longer be changed
      */
     public void dropForeign(String name) {
         dropByName(Command.DROP_FOREIGN, name);
@@ -242,8 +248,8 @@ abstract class BlueprintKeys extends BlueprintState {
      * @apiNote On SQLite this rebuilds the table.
      * @param columns the key's referencing columns, at least one, never {@code null}
      * @throws NullPointerException if {@code columns} or a name is {@code null}
-     * @throws IllegalArgumentException if no column is given, or a name is invalid or repeated
-     * @throws IllegalStateException if the blueprint can no longer be changed
+     * @throws DiwanDatabaseException if no column is given, or a name is invalid or repeated, or the
+     *     blueprint can no longer be changed
      */
     public void dropForeign(List<String> columns) {
         dropByColumns(Command.DROP_FOREIGN, "foreign", columns);
@@ -254,8 +260,8 @@ abstract class BlueprintKeys extends BlueprintState {
      *
      * @param column the column, never {@code null}
      * @throws NullPointerException if {@code column} is {@code null}
-     * @throws IllegalArgumentException if the name is empty or has a control character
-     * @throws IllegalStateException if the blueprint can no longer be changed
+     * @throws DiwanDatabaseException if the name is empty or has a control character, or the blueprint can
+     *     no longer be changed
      */
     public void dropConstrainedForeignId(String column) {
         dropForeign(Collections.singletonList(column));
@@ -268,8 +274,8 @@ abstract class BlueprintKeys extends BlueprintState {
      * @param from the current name, never {@code null}
      * @param to the new name, never {@code null}
      * @throws NullPointerException if a name is {@code null}
-     * @throws IllegalArgumentException if a name is empty or has a control character
-     * @throws IllegalStateException if the blueprint can no longer be changed
+     * @throws DiwanDatabaseException if a name is empty or has a control character, or the blueprint can no
+     *     longer be changed
      */
     public void renameIndex(String from, String to) {
         rename(Command.RENAME_INDEX, "index", from, to);
@@ -282,8 +288,8 @@ abstract class BlueprintKeys extends BlueprintState {
      *     drop the index or key first.
      * @param columns the columns, at least one, never {@code null}
      * @throws NullPointerException if {@code columns} or a name is {@code null}
-     * @throws IllegalArgumentException if no column is given, or a name is invalid or repeated
-     * @throws IllegalStateException if the blueprint can no longer be changed
+     * @throws DiwanDatabaseException if no column is given, or a name is invalid or repeated, or the
+     *     blueprint can no longer be changed
      */
     public void dropColumn(String... columns) {
         ensureOpen();
@@ -306,8 +312,8 @@ abstract class BlueprintKeys extends BlueprintState {
      *     never {@code null} or blank
      * @return the column definition, never {@code null}
      * @throws NullPointerException if an argument is {@code null}
-     * @throws IllegalArgumentException if the name is invalid or {@code sql} is blank
-     * @throws IllegalStateException if the blueprint can no longer be changed
+     * @throws DiwanDatabaseException if the name is invalid or {@code sql} is blank, or the blueprint can
+     *     no longer be changed
      */
     public ColumnDefinition rawColumn(String column, String sql) {
         ColumnDefinition definition = new ColumnDefinition(column, ColumnType.RAW, 0, 0, 0);
@@ -325,8 +331,8 @@ abstract class BlueprintKeys extends BlueprintState {
      * @param sql the condition, without the {@code check} keyword or outer parentheses, never
      *     {@code null} or blank
      * @throws NullPointerException if an argument is {@code null}
-     * @throws IllegalArgumentException if the name is invalid or {@code sql} is blank
-     * @throws IllegalStateException if the blueprint can no longer be changed
+     * @throws DiwanDatabaseException if the name is invalid or {@code sql} is blank, or the blueprint can
+     *     no longer be changed
      */
     public void check(String name, String sql) {
         ensureOpen();
@@ -346,8 +352,8 @@ abstract class BlueprintKeys extends BlueprintState {
      * @param name the constraint name, never {@code null} or blank
      * @return the step to pick the column and the rule, never {@code null}
      * @throws NullPointerException if {@code name} is {@code null}
-     * @throws IllegalArgumentException if the name is blank or has a control character
-     * @throws IllegalStateException if the blueprint can no longer be changed
+     * @throws DiwanDatabaseException if the name is blank or has a control character, or the blueprint can
+     *     no longer be changed
      */
     public CheckDefinition check(String name) {
         ensureOpen();
@@ -362,8 +368,7 @@ abstract class BlueprintKeys extends BlueprintState {
      *
      * @param name the constraint name, never {@code null}
      * @throws NullPointerException if {@code name} is {@code null}
-     * @throws IllegalArgumentException if the name is invalid
-     * @throws IllegalStateException if the blueprint can no longer be changed
+     * @throws DiwanDatabaseException if the name is invalid, or the blueprint can no longer be changed
      */
     public void dropCheck(String name) {
         ensureOpen();
@@ -376,8 +381,8 @@ abstract class BlueprintKeys extends BlueprintState {
      * @param from the current name, never {@code null}
      * @param to the new name, never {@code null}
      * @throws NullPointerException if a name is {@code null}
-     * @throws IllegalArgumentException if a name is empty or has a control character
-     * @throws IllegalStateException if the blueprint can no longer be changed
+     * @throws DiwanDatabaseException if a name is empty or has a control character, or the blueprint can no
+     *     longer be changed
      */
     public void renameColumn(String from, String to) {
         rename(Command.RENAME_COLUMN, "column", from, to);
@@ -390,7 +395,7 @@ abstract class BlueprintKeys extends BlueprintState {
             name.append('_').append(column);
         }
         name.append('_').append(type);
-        return name.toString().toLowerCase(Locale.ROOT).replace('-', '_').replace('.', '_');
+        return AsciiCase.lower(name.toString()).replace('-', '_').replace('.', '_');
     }
 
     /**
@@ -406,19 +411,18 @@ abstract class BlueprintKeys extends BlueprintState {
      * @param name the index name, never {@code null} or blank
      * @return the index definition, for a partial index
      * @throws NullPointerException if an argument is {@code null}
-     * @throws IllegalArgumentException if the expression or the name is blank, or the name is
-     *     invalid, repeated or too long
-     * @throws IllegalStateException if the blueprint can no longer be changed
+     * @throws DiwanDatabaseException if the expression or the name is blank, or the name is invalid,
+     *     repeated or too long, or the blueprint can no longer be changed
      */
     public IndexDefinition rawIndex(String expression, String name) {
         ensureOpen();
         Objects.requireNonNull(expression, "expression");
         Objects.requireNonNull(name, "name");
         if (expression.trim().isEmpty()) {
-            throw new IllegalArgumentException("rawIndex needs an expression");
+            throw SchemaErrors.invalidIndexDefinition("rawIndex needs an expression");
         }
         if (name.trim().isEmpty()) {
-            throw new IllegalArgumentException("rawIndex needs an index name");
+            throw SchemaErrors.invalidIndexDefinition("rawIndex needs an index name");
         }
         IndexDefinition definition = IndexDefinition.raw(expression);
         Map<String, Object> attributes = new LinkedHashMap<>();

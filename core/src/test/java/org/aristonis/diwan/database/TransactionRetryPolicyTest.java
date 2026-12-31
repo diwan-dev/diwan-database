@@ -1,6 +1,10 @@
+// --- about start ---
+// desc: Tests that a transaction retry asks the retry policy after Diwan's own guards pass.
+// --- about end ---
 package org.aristonis.diwan.database;
 
 import static org.aristonis.diwan.database.FakeDriver.failure;
+import static org.aristonis.diwan.database.fixtures.CheckedThrows.sneakyThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
@@ -9,6 +13,8 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -326,18 +332,13 @@ class TransactionRetryPolicyTest {
     void aPolicyThatSneakyThrowsACheckedExceptionMeansNoRetryAndTheOriginalFailureStaysPrimary(Mode mode) {
         driver.failsWithConcurrency(FAILING, 3);
         java.io.IOException checked = new java.io.IOException("policy io");
-        RetryPolicy policy = attempt -> TransactionRetryPolicyTest.<RuntimeException>sneakyThrow(checked);
+        RetryPolicy policy = attempt -> sneakyThrow(checked);
 
         QueryException thrown = assertThrows(QueryException.class,
                 () -> mode.run(connection(policy), updating(FAILING), 3));
 
         assertEquals(1, runs.get());
         assertTrue(Arrays.asList(thrown.getSuppressed()).contains(checked), Arrays.toString(thrown.getSuppressed()));
-    }
-
-    @SuppressWarnings("unchecked")
-    private static <E extends Throwable> boolean sneakyThrow(Throwable failure) throws E {
-        throw (E) failure;
     }
 
     @ParameterizedTest(name = "{0}")
@@ -499,7 +500,8 @@ class TransactionRetryPolicyTest {
 
         assertEquals(1, runs.get());
         assertTrue(thrown.isConcurrencyFailure());
-        assertTrue(Arrays.stream(thrown.getSuppressed()).anyMatch(IllegalStateException.class::isInstance),
+        assertTrue(Arrays.stream(thrown.getSuppressed()).anyMatch(s -> s instanceof DiwanDatabaseException
+                && ((DiwanDatabaseException) s).errorCode() == DiwanDatabaseErrorCode.ROOT_CONNECTION_IN_TRANSACTION),
                 Arrays.toString(thrown.getSuppressed()));
     }
 

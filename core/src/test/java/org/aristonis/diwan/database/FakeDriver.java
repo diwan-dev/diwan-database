@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Test helper that fakes a scriptable driver, records every call and counts open sessions.
+// --- about end ---
 package org.aristonis.diwan.database;
 
 import java.util.ArrayList;
@@ -8,12 +11,14 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Queue;
-import java.util.Set;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.aristonis.diwan.database.driver.Driver;
 import org.aristonis.diwan.database.driver.DriverCapability;
+import org.aristonis.diwan.contracts.error.ErrorCode;
+import org.aristonis.diwan.contracts.error.ErrorKind;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.aristonis.diwan.database.exception.DriverException;
 import org.aristonis.diwan.database.driver.DriverFailureKind;
 import org.aristonis.diwan.database.driver.DriverInfo;
@@ -24,7 +29,36 @@ import org.aristonis.diwan.database.driver.RowCursor;
 /** Scriptable driver for core tests: records every call and counts sessions still open. */
 final class FakeDriver implements Driver {
 
-    private static final Set<String> LOST_CONNECTION_STATES = Set.of("57P01", "57P02", "57P03", "57P05");
+    /** The one code the fake cursor raises off its owner thread, as a driver module's enum would. */
+    enum TestCodes implements ErrorCode {
+        CURSOR_WRONG_THREAD(ErrorKind.USAGE);
+
+        private final ErrorKind kind;
+
+        TestCodes(ErrorKind kind) {
+            this.kind = kind;
+        }
+
+        @Override
+        public String namespace() {
+            return "diwan.database";
+        }
+
+        @Override
+        public String caseName() {
+            return name();
+        }
+
+        @Override
+        public ErrorKind kind() {
+            return kind;
+        }
+
+        @Override
+        public java.util.Set<String> contextKeys() {
+            return Collections.emptySet();
+        }
+    }
 
     private final Map<String, List<Map<String, Object>>> rows = new HashMap<>();
     private final Map<String, Integer> counts = new HashMap<>();
@@ -57,7 +91,7 @@ final class FakeDriver implements Driver {
     private int maxOpen = Integer.MAX_VALUE;
     private int cursorFailureRow = -1;
     private DriverException cursorFailure;
-    private DriverException cursorCloseFailure;
+    private RuntimeException cursorCloseFailure;
     private volatile boolean isCursorThreadOwned;
     private final AtomicInteger openCursors = new AtomicInteger();
     private final AtomicInteger commitFailuresLeft = new AtomicInteger();
@@ -259,7 +293,7 @@ final class FakeDriver implements Driver {
         return this;
     }
 
-    FakeDriver cursorFailsToClose(DriverException failure) {
+    FakeDriver cursorFailsToClose(RuntimeException failure) {
         cursorCloseFailure = failure;
         return this;
     }
@@ -306,7 +340,7 @@ final class FakeDriver implements Driver {
             return true;
         }
         String state = failure.sqlState().orElse("");
-        return state.startsWith("08") || LOST_CONNECTION_STATES.contains(state);
+        return state.startsWith("08");
     }
 
     @Override
@@ -616,7 +650,8 @@ final class FakeDriver implements Driver {
 
         private void checkOwner() {
             if (isCursorThreadOwned && Thread.currentThread() != owner) {
-                throw new IllegalStateException("cursor used off its owner thread");
+                throw DiwanDatabaseException.of(TestCodes.CURSOR_WRONG_THREAD,
+                        "cursor used off its owner thread", Collections.<String, Object>emptyMap());
             }
         }
 
@@ -674,6 +709,12 @@ final class FakeDriver implements Driver {
         @Override
         public boolean isClosed() {
             return isClosed;
+        }
+
+        @Override
+        public boolean isRefusal(DiwanDatabaseException failure) {
+            return RowCursor.super.isRefusal(failure)
+                    || failure.errorCode() == TestCodes.CURSOR_WRONG_THREAD;
         }
     }
 }

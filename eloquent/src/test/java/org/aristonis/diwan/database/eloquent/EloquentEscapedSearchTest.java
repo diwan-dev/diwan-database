@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests the search forwarders on the eloquent builder, their options and null refusals.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -9,6 +12,8 @@ import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.regex.Pattern;
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.aristonis.diwan.database.query.Builder;
 import org.aristonis.diwan.database.query.SearchOptions;
 import org.junit.jupiter.api.Test;
@@ -41,7 +46,10 @@ class EloquentEscapedSearchTest {
 
     @Test
     void searchForwardersRefuseANullValue() {
-        assertThrows(IllegalArgumentException.class, () -> users.query().whereContains("a", null));
+        DiwanDatabaseException e = assertThrows(DiwanDatabaseException.class,
+                () -> users.query().whereContains("a", null));
+
+        assertEquals(DiwanDatabaseErrorCode.SEARCH_VALUE_REQUIRED, e.errorCode());
     }
 
     @Test

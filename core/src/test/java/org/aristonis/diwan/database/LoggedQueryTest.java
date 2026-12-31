@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests the logged query value: its SQL, unmodifiable bindings, equality and null refusal.
+// --- about end ---
 package org.aristonis.diwan.database;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

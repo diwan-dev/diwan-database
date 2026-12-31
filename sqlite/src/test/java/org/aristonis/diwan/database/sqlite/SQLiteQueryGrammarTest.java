@@ -1,7 +1,12 @@
+// --- about start ---
+// desc: Tests the SQLite query grammar: operators, LIKE and GLOB, date functions, and limited
+//   writes.
+// --- about end ---
 package org.aristonis.diwan.database.sqlite;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.nio.file.Path;
@@ -19,6 +24,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.sqlite.SQLiteDataSource;
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 
 class SQLiteQueryGrammarTest {
 
@@ -53,7 +60,7 @@ class SQLiteQueryGrammarTest {
 
     @Test
     void theSQLiteOperatorsAreAcceptedAndWrittenLowerCase() {
-        assertEquals(List.of("=", "<", ">", "<=", ">=", "<>", "!=", "like", "not like", "ilike", "&", "|", "<<", ">>"),
+        assertEquals(List.of("=", "<", ">", "<=", ">=", "<>", "!=", "like", "not like", "is", "is not", "&", "|", "<<", ">>"),
                 new ArrayList<>(new SQLiteQueryGrammar("").getOperators()));
         assertEquals("select * from \"t\" where \"flags\" & ? and \"name\" like ? and \"n\" >> ?",
                 db.table("t").where("flags", "&", 4).where("name", "LIKE", "a%").where("n", ">>", 1).toSql());
@@ -68,6 +75,27 @@ class SQLiteQueryGrammarTest {
         Builder injected = db.table("t").where("a", "= 1 or 1 = 1 --");
         assertEquals("select * from \"t\" where \"a\" = ?", injected.toSql());
         assertEquals(List.of("= 1 or 1 = 1 --"), injected.getBindings());
+    }
+
+    @Test
+    void whereWithIsMatchesTheRow() {
+        SQLiteSchema.of(db.connection()).create("flags", t -> {
+            t.id();
+            t.integer("a");
+        });
+        db.table("flags").insert(List.of(Map.of("a", 5), Map.of("a", 6)));
+
+        assertEquals(1L, db.table("flags").where("a", "is", 5).count());
+    }
+
+    @Test
+    void operatorsSQLiteLacksAreRefusedBeforeAnySql() {
+        for (String operator : List.of("^", "ilike", "~", "<=>")) {
+            DiwanDatabaseException refused = assertThrows(DiwanDatabaseException.class,
+                    () -> db.table("missing_table").where("a", operator, 5).toSql());
+
+            assertEquals(DiwanDatabaseErrorCode.INVALID_WHERE_OPERATOR, refused.errorCode());
+        }
     }
 
     @Test
@@ -346,9 +374,10 @@ class SQLiteQueryGrammarTest {
         Builder query = db.table("items").lock(org.aristonis.diwan.database.query.LockStrength.UPDATE,
                 java.time.Duration.ofSeconds(1));
 
-        UnsupportedOperationException error = org.junit.jupiter.api.Assertions
-                .assertThrows(UnsupportedOperationException.class, query::toSql);
+        DiwanDatabaseException error = org.junit.jupiter.api.Assertions
+                .assertThrows(DiwanDatabaseException.class, query::toSql);
 
+        assertEquals(DiwanDatabaseErrorCode.UNSUPPORTED_BY_DRIVER, error.errorCode());
         assertTrue(error.getMessage().contains("timed row lock wait"));
     }
 }

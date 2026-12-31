@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests upsert, insert-or-ignore and update-or-insert against a real PostgreSQL server.
+// --- about end ---
 package org.aristonis.diwan.database.pgsql;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

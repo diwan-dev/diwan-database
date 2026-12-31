@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Lists the kinds of unique string id a model generates for its primary key on insert.
+// outline: NONE, UUID, ULID
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 /**

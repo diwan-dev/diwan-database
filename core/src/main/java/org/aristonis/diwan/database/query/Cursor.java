@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Marks a position in a cursor-paginated result from the order column values of one row.
+// outline: decode, encode, parameter, parameters, pointsToNextItems, pointsToPreviousItems
+// --- about end ---
 package org.aristonis.diwan.database.query;
 
 import java.math.BigDecimal;
@@ -12,6 +16,8 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
+import org.aristonis.diwan.database.exception.internal.QueryErrors;
 
 /**
  * Marks a position in a cursor-paginated result: the values of the order columns of one row, and
@@ -46,13 +52,13 @@ public final class Cursor {
      * @param pointsToNextItems {@code true} for the page after the row, {@code false} for the page
      *     before it
      * @throws NullPointerException if {@code parameters} or a name is {@code null}
-     * @throws IllegalArgumentException if {@code parameters} is empty or a value has an unsupported
+     * @throws DiwanDatabaseException if {@code parameters} is empty or a value has an unsupported
      *     type
      */
     public Cursor(Map<String, ?> parameters, boolean pointsToNextItems) {
         Objects.requireNonNull(parameters, "parameters");
         if (parameters.isEmpty()) {
-            throw new IllegalArgumentException("A cursor needs at least one parameter");
+            throw QueryErrors.emptyCursor("A cursor needs at least one parameter");
         }
         Map<String, Object> copy = new LinkedHashMap<>();
         for (Map.Entry<String, ?> entry : parameters.entrySet()) {
@@ -68,7 +74,7 @@ public final class Cursor {
      * @param token the encoded cursor, never {@code null}
      * @return the cursor, never {@code null}
      * @throws NullPointerException if {@code token} is {@code null}
-     * @throws IllegalArgumentException if the token is not a well-formed cursor
+     * @throws DiwanDatabaseException with code {@code INVALID_CURSOR_TOKEN} if the token is not a well-formed cursor
      */
     public static Cursor decode(String token) {
         return CursorTokens.decode(Objects.requireNonNull(token, "token"));
@@ -88,11 +94,13 @@ public final class Cursor {
      *
      * @param name the column name as in the query's order, never {@code null}
      * @return the value, may be {@code null}
-     * @throws IllegalArgumentException if the cursor has no such parameter
+     * @throws DiwanDatabaseException with code {@code CURSOR_PARAMETER_NOT_FOUND} if the cursor has no such parameter
+     * @throws NullPointerException if {@code name} is {@code null}
      */
     public Object parameter(String name) {
+        Objects.requireNonNull(name, "name");
         if (!parameters.containsKey(name)) {
-            throw new IllegalArgumentException("Unable to find parameter [" + name + "] in the cursor");
+            throw QueryErrors.cursorParameterNotFound("Unable to find parameter [" + name + "] in the cursor", name);
         }
         return parameters.get(name);
     }

@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Adds whole-number and decimal values for increment, keeping whole numbers as Long.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import java.math.BigDecimal;

@@ -1,5 +1,9 @@
+// --- about start ---
+// desc: Tests sumDecimal against a real SQLite file, whose sums come back as doubles.
+// --- about end ---
 package org.aristonis.diwan.database.query;
 
+import static org.aristonis.diwan.database.query.ErrorAsserts.assertCode;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
@@ -7,6 +11,7 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.nio.file.Path;
 import org.aristonis.diwan.database.Connection;
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -50,7 +55,7 @@ class SumDecimalTest {
 
     @Test
     void negativeScale() {
-        assertThrows(IllegalArgumentException.class, () -> db.table("items").sumDecimal("price", -1));
+        assertCode(DiwanDatabaseErrorCode.INVALID_DECIMAL_SCALE, () -> db.table("items").sumDecimal("price", -1));
     }
 
     @Test

@@ -1,10 +1,14 @@
+// --- about start ---
+// desc: Applies the mass-assignment rules, so fill sets only the keys a model allows.
+// outline: fill, forceFill, isFillable, isGuarded, unguarded, totallyGuarded
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import org.aristonis.diwan.database.eloquent.exception.MassAssignmentException;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.function.Supplier;
@@ -15,12 +19,18 @@ import java.util.function.Supplier;
  * <p>A key in {@link #getFillable()} is fillable; a key in
  * {@link #getGuarded()} (compared ignoring case) is not, and {@code ["*"]} guards every key; with
  * an empty fillable list, any other key is fillable unless it holds a dot or starts with an
- * underscore. A key that is not a table column is not refused, because that needs a schema
- * lookup; a model that guards by list should therefore prefer a fillable list.
+ * underscore. On a model that guards any key, {@code rowid} and {@code oid}, in any letter case, are
+ * fillable only when the fillable list names them, because SQLite takes them for the primary key;
+ * a real column of one of these names therefore has to be listed. A key that is not a table column
+ * is not refused, because that needs a schema lookup; a model that guards by list should therefore
+ * prefer a fillable list.
  */
 abstract class ModelGuards extends ModelRelationActions {
 
     private static final String EVERY_KEY = "*";
+    // SQLite's other names for an integer primary key, which a guarded list does not name.
+    private static final String ROW_ID = "rowid";
+    private static final String OBJECT_ID = "oid";
 
     // Per thread, so one thread's unguarded block never opens another thread's models.
     private static final ThreadLocal<int[]> UNGUARDED_DEPTH = ThreadLocal.withInitial(() -> new int[1]);
@@ -105,8 +115,7 @@ abstract class ModelGuards extends ModelRelationActions {
             if (isFillable(key)) {
                 setAttribute(key, entry.getValue());
             } else if (totallyGuarded || prevent) {
-                throw new MassAssignmentException(String.format(Locale.ROOT,
-                        "Add [%s] to fillable property to allow mass assignment on [%s].", key, getClass().getName()));
+                throw new MassAssignmentException(getClass(), Collections.singletonList(key));
             }
         }
         if (candidates.size() != values.size() && prevent) {
@@ -116,9 +125,7 @@ abstract class ModelGuards extends ModelRelationActions {
                     dropped.add(key);
                 }
             }
-            throw new MassAssignmentException(String.format(Locale.ROOT,
-                    "Add fillable property [%s] to allow mass assignment on [%s].", String.join(", ", dropped),
-                    getClass().getName()));
+            throw MassAssignmentException.dropped(getClass(), dropped);
         }
         return self();
     }
@@ -135,7 +142,8 @@ abstract class ModelGuards extends ModelRelationActions {
     }
 
     /**
-     * Returns whether mass assignment may set a key.
+     * Returns whether mass assignment may set a key. On a model that guards any key, {@code rowid}
+     * and {@code oid}, in any letter case, may be set only when the fillable list holds them.
      *
      * @param key the attribute, never {@code null}
      * @return whether the key is fillable
@@ -148,7 +156,7 @@ abstract class ModelGuards extends ModelRelationActions {
         if (fillable.contains(key)) {
             return true;
         }
-        if (isGuarded(key)) {
+        if (isGuarded(key) || isHiddenPrimaryKey(key)) {
             return false;
         }
         return fillable.isEmpty() && key.indexOf('.') < 0 && !key.startsWith("_");
@@ -175,6 +183,12 @@ abstract class ModelGuards extends ModelRelationActions {
             }
         }
         return false;
+    }
+
+    // A model that guards nothing opens its primary key too, so only a guarding model needs this.
+    private boolean isHiddenPrimaryKey(String key) {
+        return (ROW_ID.equalsIgnoreCase(key) || OBJECT_ID.equalsIgnoreCase(key))
+                && !guarded().isEmpty();
     }
 
     /**

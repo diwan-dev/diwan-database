@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Tests the registry load behind using(...) for pivot classes, which are loaded once and
+//   found by name.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

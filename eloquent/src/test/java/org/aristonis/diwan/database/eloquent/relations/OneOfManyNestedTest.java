@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests nested existence queries that end in a one-of-many relation.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

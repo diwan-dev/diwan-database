@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Stores the per-class options and optional constraint of a morph-to eager load.
+// outline: accept
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
 import java.util.Objects;

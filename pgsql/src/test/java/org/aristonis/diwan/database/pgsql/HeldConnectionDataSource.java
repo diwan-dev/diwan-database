@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Test helper that is a data source which always hands out the same held connection.
+// --- about end ---
 package org.aristonis.diwan.database.pgsql;
 
 import java.io.PrintWriter;

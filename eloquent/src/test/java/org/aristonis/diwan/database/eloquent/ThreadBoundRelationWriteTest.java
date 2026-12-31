@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Tests relation and pivot writes made inside a root transaction, which join it when thread
+//   binding is on.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

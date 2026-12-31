@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests that every public query builder clause is forwarded or deliberately omitted.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

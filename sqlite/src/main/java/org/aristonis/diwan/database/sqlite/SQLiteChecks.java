@@ -1,3 +1,8 @@
+// --- about start ---
+// desc: Writes the checks that a column carries because of its type: enum values, boolean and
+//   instant.
+// outline: enumCheck, booleanCheck, instantCheck, of, kindOf, Kind
+// --- about end ---
 package org.aristonis.diwan.database.sqlite;
 
 import java.util.List;

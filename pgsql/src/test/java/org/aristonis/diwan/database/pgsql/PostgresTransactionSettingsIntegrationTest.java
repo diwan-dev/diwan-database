@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests transaction isolation levels and read-only mode against a real PostgreSQL server.
+// --- about end ---
 package org.aristonis.diwan.database.pgsql;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests that a factory creates composite-key models with one insert naming every key column.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import static org.aristonis.diwan.database.eloquent.FakeDb.row;
@@ -11,8 +14,10 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import org.aristonis.diwan.database.eloquent.factory.Factory;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.aristonis.diwan.database.eloquent.exception.EloquentErrorCode;
 
 /** A factory makes and creates composite-key models: one insert naming every key column, no key lookup. */
 class CompositeKeyFactoryTest {
@@ -104,7 +109,8 @@ class CompositeKeyFactoryTest {
         Factory<ProductLevelPrice> partial = Factory.of(ProductLevelPrice.QUERY.on(fake.db),
                 () -> row("product_id", 7, "price", SECRET));
 
-        IllegalStateException thrown = assertThrows(IllegalStateException.class, partial::create);
+        DiwanDatabaseException thrown = assertThrows(DiwanDatabaseException.class, partial::create);
+        assertEquals(EloquentErrorCode.COMPOSITE_KEY_VALUE_MISSING, thrown.errorCode());
 
         assertTrue(thrown.getMessage().contains(ProductLevelPrice.class.getName()), thrown.getMessage());
         assertTrue(thrown.getMessage().contains("level_id"), thrown.getMessage());

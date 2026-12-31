@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests that dot-path names are kept as given in aggregate and alias with() entries.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -11,7 +14,9 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.junit.jupiter.api.Test;
+import org.aristonis.diwan.database.eloquent.exception.EloquentErrorCode;
 
 class WithParserAggregatesTest {
 
@@ -57,7 +62,8 @@ class WithParserAggregatesTest {
 
     @Test
     void emptyColumnListIsRefused() {
-        assertThrows(IllegalArgumentException.class, () -> WithParser.parseAggregates("posts:"));
+        assertEquals(EloquentErrorCode.INVALID_EAGER_LOAD_PATH,
+                assertThrows(DiwanDatabaseException.class, () -> WithParser.parseAggregates("posts:")).errorCode());
     }
 
     @Test

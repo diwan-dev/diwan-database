@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Tests the query events: statements, transaction phases, failures and after-commit
+//   callbacks.
+// --- about end ---
 package org.aristonis.diwan.database.sqlite;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

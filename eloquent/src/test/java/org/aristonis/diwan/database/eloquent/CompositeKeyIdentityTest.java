@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests is(), isNot() and replicate() on a composite-key model.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -5,12 +8,18 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.lang.reflect.Proxy;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import org.aristonis.diwan.database.Connection;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
+import org.aristonis.diwan.database.query.Processor;
+import org.aristonis.diwan.database.query.QueryFactory;
 import org.junit.jupiter.api.Test;
+import org.aristonis.diwan.database.eloquent.exception.EloquentErrorCode;
 
 /** is(), isNot() and replicate() on a composite-key model. */
 class CompositeKeyIdentityTest {
@@ -46,27 +55,6 @@ class CompositeKeyIdentityTest {
         }
     }
 
-    /** The same table and key columns on another connection name. */
-    static final class OtherConnectionPrice extends Model {
-        static final ModelQuery<OtherConnectionPrice> QUERY =
-                ModelQuery.of(OtherConnectionPrice.class, OtherConnectionPrice::new);
-
-        @Override
-        protected String table() {
-            return "product_level_prices";
-        }
-
-        @Override
-        protected String connectionName() {
-            return "other";
-        }
-
-        @Override
-        protected List<String> compositeKey() {
-            return Arrays.asList("product_id", "level_id");
-        }
-    }
-
     /** A single-key model on the same table. */
     static final class SinglePrice extends Model {
         static final ModelQuery<SinglePrice> QUERY = ModelQuery.of(SinglePrice.class, SinglePrice::new);
@@ -83,6 +71,15 @@ class CompositeKeyIdentityTest {
     }
 
     private final FakeDb fake = new FakeDb();
+
+    // FakeDb names its connection "fake", so a second name needs a wrapper around it.
+    private QueryFactory otherConnection() {
+        Connection renamed = (Connection) Proxy.newProxyInstance(Connection.class.getClassLoader(),
+                new Class<?>[] {Connection.class}, (proxy, method, args) ->
+                        "getName".equals(method.getName())
+                                ? "other" : method.invoke(fake.connection, args));
+        return QueryFactory.of(renamed, new FakeDb.Grammar(), new Processor());
+    }
 
     private ProductLevelPrice price(Object product, Object level) {
         ProductLevelPrice model = ProductLevelPrice.QUERY.on(fake.db).newModel();
@@ -111,13 +108,13 @@ class CompositeKeyIdentityTest {
         ArchivedPrice archived = ArchivedPrice.QUERY.on(fake.db).newModel();
         archived.setAttribute("product_id", 1);
         archived.setAttribute("level_id", 2);
-        OtherConnectionPrice other = OtherConnectionPrice.QUERY.on(fake.db).newModel();
-        other.setAttribute("product_id", 1);
-        other.setAttribute("level_id", 2);
+        ProductLevelPrice elsewhere = ProductLevelPrice.QUERY.on(otherConnection()).newModel();
+        elsewhere.setAttribute("product_id", 1);
+        elsewhere.setAttribute("level_id", 2);
 
         assertFalse(price(1, 2).is(price(1, 3)));
         assertFalse(price(1, 2).is(archived));
-        assertFalse(price(1, 2).is(other));
+        assertFalse(price(1, 2).is(elsewhere));
     }
 
     @Test
@@ -169,9 +166,10 @@ class CompositeKeyIdentityTest {
         ProductLevelPrice copy = price(1, 2).replicate();
         copy.setAttribute("price", 30);
 
-        IllegalStateException refused = assertThrows(IllegalStateException.class, copy::save);
+        DiwanDatabaseException refused = assertThrows(DiwanDatabaseException.class, copy::save);
+        assertEquals(EloquentErrorCode.COMPOSITE_KEY_VALUE_MISSING, refused.errorCode());
 
-        assertEquals("Cannot insert model [" + ProductLevelPrice.class.getName()
+        assertEquals("diwan.database.COMPOSITE_KEY_VALUE_MISSING: Cannot insert model [" + ProductLevelPrice.class.getName()
                 + "]: no value for key column(s) [product_id, level_id]", refused.getMessage());
         assertTrue(fake.calls.isEmpty());
 

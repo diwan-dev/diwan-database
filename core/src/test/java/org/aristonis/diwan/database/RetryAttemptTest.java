@@ -1,5 +1,10 @@
+// --- about start ---
+// desc: Tests the retry attempt value: its kind, attempt number and refusal of bad input.
+// --- about end ---
 package org.aristonis.diwan.database;
 
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertSame;
@@ -63,15 +68,15 @@ class RetryAttemptTest {
     void refusesAnAttemptBelowOne() {
         DriverException failure = failure();
 
-        assertThrows(IllegalArgumentException.class,
-                () -> new RetryAttempt(RetryKind.LOST_CONNECTION, failure, 0, 2));
+        assertEquals(DiwanDatabaseErrorCode.INVALID_ATTEMPTS, assertThrows(DiwanDatabaseException.class,
+                () -> new RetryAttempt(RetryKind.LOST_CONNECTION, failure, 0, 2)).errorCode());
     }
 
     @Test
     void refusesAMaximumBelowTheAttempt() {
         DriverException failure = failure();
 
-        assertThrows(IllegalArgumentException.class,
-                () -> new RetryAttempt(RetryKind.CONCURRENCY, failure, 3, 2));
+        assertEquals(DiwanDatabaseErrorCode.INVALID_ATTEMPTS, assertThrows(DiwanDatabaseException.class,
+                () -> new RetryAttempt(RetryKind.CONCURRENCY, failure, 3, 2)).errorCode());
     }
 }

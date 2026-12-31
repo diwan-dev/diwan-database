@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Tests the column listing: types, defaults, nullability, collation and auto-increment
+//   reporting.
+// --- about end ---
 package org.aristonis.diwan.database.sqlite;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

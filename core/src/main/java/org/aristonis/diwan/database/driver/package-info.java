@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Defines the interface a database driver implements, with its sessions and info.
+// --- about end ---
 /**
  * Defines the interface a database driver implements for Diwan Database.
  *

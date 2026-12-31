@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Tests that withoutEvents mutes listeners of the calling thread only and always restores
+//   the mute level.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -15,9 +19,11 @@ import java.util.concurrent.atomic.AtomicInteger;
 import org.aristonis.diwan.database.eloquent.EventFixtures.Article;
 import org.aristonis.diwan.database.eloquent.EventFixtures.Recorder;
 import org.aristonis.diwan.database.eloquent.EventFixtures.TaggedPivot;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.aristonis.diwan.database.eloquent.exception.EloquentErrorCode;
 
 /** withoutEvents mutes the listeners of the calling thread only, and always restores the mute level. */
 class WithoutEventsTest {
@@ -183,10 +189,11 @@ class WithoutEventsTest {
         TaggedPivot pivot = fx.pivots().query().get().get(0);
         pivot.setAttribute("tag_id", 9);
 
-        assertThrows(IllegalStateException.class, () -> Model.withoutEvents(() -> {
+        DiwanDatabaseException refused = assertThrows(DiwanDatabaseException.class, () -> Model.withoutEvents(() -> {
             pivot.save();
         }));
 
+        assertEquals(EloquentErrorCode.MODEL_KEY_MISSING, refused.errorCode());
         assertFalse(EventMute.isMuted());
     }
 }

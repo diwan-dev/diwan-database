@@ -1,6 +1,10 @@
+// --- about start ---
+// desc: Tests key collection, chunking and the budget limit of load aggregate queries.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
 import org.aristonis.diwan.database.eloquent.exception.RelationNotFoundException;
+import static org.aristonis.diwan.database.eloquent.ErrorAsserts.assertCode;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -24,6 +28,8 @@ import org.aristonis.diwan.database.sqlite.SQLiteSchema;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
+import org.aristonis.diwan.database.eloquent.exception.EloquentErrorCode;
 
 /**
  * Key collection and chunking of {@code load*}: the query
@@ -161,7 +167,7 @@ class LoadAggregateKeysTest {
         List<String> names = Collections.nCopies(SQLITE_CHUNK, "city");
         db.clearLog();
 
-        IllegalArgumentException thrown = assertThrows(IllegalArgumentException.class,
+        DiwanDatabaseException thrown = assertCode(EloquentErrorCode.QUERY_BINDING_LIMIT_EXCEEDED,
                 () -> AggregateLoader.load(countries, relation("cities", q -> q.whereIn("name", names)), "*",
                         "count"));
 
@@ -197,8 +203,19 @@ class LoadAggregateKeysTest {
         Country country = Country.QUERY.on(db.db).query().get().get(0);
         db.clearLog();
 
-        assertThrows(IllegalArgumentException.class,
+        assertCode(EloquentErrorCode.MODEL_CLASS_MISMATCH,
                 () -> AggregateLoader.load(Arrays.asList(user, country), relation("posts"), "*", "count"));
+        assertEquals(Collections.emptyList(), db.sql());
+    }
+
+    @Test
+    void aColumnThatIsNeitherTextNorExpressionIsRefusedBeforeAnyQuery() {
+        db.seed("users", Map.of("id", 1, "name", "Ann"));
+        User user = User.QUERY.on(db.db).findOrFail(1);
+        db.clearLog();
+
+        assertCode(EloquentErrorCode.INVALID_AGGREGATE_COLUMN,
+                () -> AggregateLoader.load(Arrays.asList(user), relation("posts"), 42, "sum"));
         assertEquals(Collections.emptyList(), db.sql());
     }
 

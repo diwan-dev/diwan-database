@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests sumDecimal on the Eloquent builder over a real SQLite database.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -8,6 +11,8 @@ import java.math.RoundingMode;
 import java.sql.SQLException;
 import java.util.Collections;
 import java.util.List;
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -65,6 +70,9 @@ class SumDecimalEloquentTest {
 
     @Test
     void eloquentNegativeScale() {
-        assertThrows(IllegalArgumentException.class, () -> Line.QUERY.on(database.db).query().sumDecimal("price", -1));
+        DiwanDatabaseException refused = assertThrows(DiwanDatabaseException.class,
+                () -> Line.QUERY.on(database.db).query().sumDecimal("price", -1));
+
+        assertEquals(DiwanDatabaseErrorCode.INVALID_DECIMAL_SCALE, refused.errorCode());
     }
 }

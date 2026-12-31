@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Tests cursor pagination forward and back, with mixed sort orders and distinct or joined
+//   queries.
+// --- about end ---
 package org.aristonis.diwan.database.sqlite;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

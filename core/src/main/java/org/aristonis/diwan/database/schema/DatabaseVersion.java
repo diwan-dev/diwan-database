@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Compares a database's version text with a minimum, for version-dependent SQL.
+// outline: atLeast
+// --- about end ---
 package org.aristonis.diwan.database.schema;
 
 import java.util.Objects;

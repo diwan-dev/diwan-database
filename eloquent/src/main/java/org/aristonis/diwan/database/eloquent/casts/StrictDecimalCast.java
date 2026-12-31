@@ -1,3 +1,8 @@
+// --- about start ---
+// desc: Implements the strict decimal cast, which refuses or rounds values that do not fit the
+//   scale.
+// outline: set, serialize, same, convert
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.casts;
 
 import java.math.BigDecimal;
@@ -5,9 +10,13 @@ import java.math.RoundingMode;
 import java.util.Map;
 import java.util.Objects;
 import java.util.OptionalInt;
-import org.aristonis.diwan.database.exception.DriverException;
 import org.aristonis.diwan.database.eloquent.Model;
 import org.aristonis.diwan.database.eloquent.exception.InvalidCastException;
+import org.aristonis.diwan.database.eloquent.exception.internal.CastErrors;
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
+import org.aristonis.diwan.database.exception.DriverException;
+import org.aristonis.diwan.database.eloquent.exception.EloquentErrorCode;
 
 /**
  * The strict {@code decimal:P,S[,MODE]} cast: reads a {@code BigDecimal} of scale S and refuses a
@@ -21,7 +30,7 @@ import org.aristonis.diwan.database.eloquent.exception.InvalidCastException;
  * <p>When writing, a model whose connection keeps only some digits exactly, as SQLite does, also
  * refuses a fitted value with more significant digits than that.
  */
-final class StrictDecimalCast implements Cast<Object>, CastComparator, CastSerializer<Object> {
+final class StrictDecimalCast extends ConvertingCast<BigDecimal> {
 
     /** Largest accepted precision, the PostgreSQL numeric maximum. */
     static final int MAX_PRECISION = 1000;
@@ -29,7 +38,6 @@ final class StrictDecimalCast implements Cast<Object>, CastComparator, CastSeria
     private final int precision;
     private final int scale;
     private final RoundingMode mode;
-    private final String name;
     private final boolean isText;
 
     /**
@@ -38,7 +46,8 @@ final class StrictDecimalCast implements Cast<Object>, CastComparator, CastSeria
      * @param precision the total number of digits, 1 to {@link #MAX_PRECISION}
      * @param scale the digits after the point, 0 to the precision and at most {@link DecimalCast#MAX_SCALE}
      * @param mode how extra decimals are rounded
-     * @throws IllegalArgumentException if a number is out of range or {@code mode} is null
+     * @throws DiwanDatabaseException with code {@code INVALID_CAST_DEFINITION} if a number is out of
+     *     range or {@code mode} is null
      */
     StrictDecimalCast(int precision, int scale, RoundingMode mode) {
         this(precision, scale, mode, false);
@@ -51,36 +60,31 @@ final class StrictDecimalCast implements Cast<Object>, CastComparator, CastSeria
      * @param scale the digits after the point, 0 to the precision and at most {@link DecimalCast#MAX_SCALE}
      * @param mode how extra decimals are rounded
      * @param isText whether the column is text, which keeps every digit, so no database digit limit applies
-     * @throws IllegalArgumentException if a number is out of range or {@code mode} is null
+     * @throws DiwanDatabaseException with code {@code INVALID_CAST_DEFINITION} if a number is out of
+     *     range or {@code mode} is null
      */
     StrictDecimalCast(int precision, int scale, RoundingMode mode, boolean isText) {
+        super(label(precision, scale, mode, isText));
         if (precision < 1 || precision > MAX_PRECISION) {
-            throw new IllegalArgumentException("Decimal precision must be 1 to " + MAX_PRECISION + ", got " + precision);
+            throw CastErrors.invalidCastDefinition("Decimal precision must be 1 to " + MAX_PRECISION + ", got " + precision);
         }
         if (scale < 0 || scale > precision || scale > DecimalCast.MAX_SCALE) {
-            throw new IllegalArgumentException("Decimal scale must be 0 to " + Math.min(precision, DecimalCast.MAX_SCALE)
+            throw CastErrors.invalidCastDefinition("Decimal scale must be 0 to " + Math.min(precision, DecimalCast.MAX_SCALE)
                     + ", got " + scale);
         }
         if (mode == null) {
-            throw new IllegalArgumentException("Decimal rounding mode must not be null");
+            throw CastErrors.invalidCastDefinition("Decimal rounding mode must not be null");
         }
         this.precision = precision;
         this.scale = scale;
         this.mode = mode;
         this.isText = isText;
-        String prefix = isText ? "decimalText:" : "decimal:";
-        this.name = mode == RoundingMode.UNNECESSARY
-                ? prefix + precision + "," + scale
-                : prefix + precision + "," + scale + "," + mode.name();
     }
 
-    String name() {
-        return name;
-    }
-
-    @Override
-    public Object get(Model model, String key, Object raw, Map<String, Object> attributes) {
-        return raw == null ? null : fit(model, key, raw);
+    // Runs before the constructor's checks, so it must accept a null mode.
+    private static String label(int precision, int scale, RoundingMode mode, boolean isText) {
+        String base = (isText ? "decimalText:" : "decimal:") + precision + "," + scale;
+        return mode == RoundingMode.UNNECESSARY ? base : base + "," + mode;
     }
 
     @Override
@@ -88,40 +92,35 @@ final class StrictDecimalCast implements Cast<Object>, CastComparator, CastSeria
         if (value == null) {
             return null;
         }
-        BigDecimal fitted = fit(model, key, value);
+        BigDecimal fitted = convert(EloquentErrorCode.CAST_FAILED, model, key, value);
         guardExactDigits(model, key, fitted);
         return fitted.toPlainString();
     }
 
     @Override
     public Object serialize(Model model, String key, Object value, Map<String, Object> attributes) {
-        return value == null ? null : fit(model, key, value).toPlainString();
+        return value == null ? null
+                : convert(EloquentErrorCode.CAST_FAILED, model, key, value).toPlainString();
     }
 
     @Override
-    public boolean compare(Model model, String key, Object originalRaw, Object currentRaw) {
-        if (originalRaw == null || currentRaw == null) {
-            return originalRaw == currentRaw;
-        }
-        try {
-            return fit(model, key, originalRaw).compareTo(fit(model, key, currentRaw)) == 0;
-        } catch (InvalidCastException e) {
-            return false;
-        }
+    boolean same(BigDecimal original, BigDecimal current) {
+        return original.compareTo(current) == 0;
     }
 
-    private BigDecimal fit(Model model, String key, Object raw) {
+    @Override
+    BigDecimal convert(EloquentErrorCode code, Model model, String key, Object raw) {
         BigDecimal decimal;
         try {
             decimal = CastValues.toBigDecimal(Objects.requireNonNull(raw, "raw"));
-        } catch (IllegalArgumentException e) {
-            throw PrimitiveCasts.invalid(model, key, name, e);
+        } catch (DiwanDatabaseException e) {
+            throw PrimitiveCasts.rewrapNotConvertible(e, code, model, key, name());
         }
         long wholeLimit = (long) precision - scale;
         String tooWide = "more than " + wholeLimit + " integer digits";
         // Before setScale, so an exponent such as 1E999999999 is never expanded.
         if (wholeDigits(decimal) > wholeLimit) {
-            throw PrimitiveCasts.invalid(model, key, name, tooWide);
+            throw PrimitiveCasts.invalid(code, model, key, name(), tooWide);
         }
         if (decimal.signum() != 0 && CastValues.roundsToZero(decimal, scale)) {
             // Far below the scale: a stand-in of the same sign rounds the same way without a huge division.
@@ -131,10 +130,10 @@ final class StrictDecimalCast implements Cast<Object>, CastComparator, CastSeria
         try {
             rounded = decimal.setScale(scale, mode);
         } catch (ArithmeticException e) {
-            throw PrimitiveCasts.invalid(model, key, name, "more decimals than scale " + scale);
+            throw PrimitiveCasts.invalid(code, model, key, name(), "more decimals than scale " + scale);
         }
         if (wholeDigits(rounded) > wholeLimit) {
-            throw PrimitiveCasts.invalid(model, key, name, tooWide);
+            throw PrimitiveCasts.invalid(code, model, key, name(), tooWide);
         }
         return rounded;
     }
@@ -150,7 +149,7 @@ final class StrictDecimalCast implements Cast<Object>, CastComparator, CastSeria
         }
         int digits = fitted.signum() == 0 ? 1 : fitted.precision();
         if (digits > limit.getAsInt()) {
-            throw PrimitiveCasts.invalid(model, key, name, "has " + digits + " significant digits; this database keeps "
+            throw PrimitiveCasts.invalid(EloquentErrorCode.CAST_FAILED, model, key, name(), "has " + digits + " significant digits; this database keeps "
                     + limit.getAsInt() + " exactly");
         }
     }
@@ -163,8 +162,16 @@ final class StrictDecimalCast implements Cast<Object>, CastComparator, CastSeria
         }
         try {
             return model.getConnection().exactDecimalDigits();
-        } catch (IllegalStateException | DriverException e) {
-            // No connection, or the database cannot be reached: a setter must not fail for that.
+        } catch (DiwanDatabaseException e) {
+            // Only the two codes that mean the model has no usable connection: any other failure
+            // is a real error and must not be hidden as "no limit".
+            if (e.errorCode() == EloquentErrorCode.NO_CONNECTION_FOR_MODEL
+                    || e.errorCode() == DiwanDatabaseErrorCode.UNKNOWN_CONNECTION) {
+                return OptionalInt.empty();
+            }
+            throw e;
+        } catch (DriverException e) {
+            // The database cannot be reached: a setter must not fail for that.
             return OptionalInt.empty();
         }
     }

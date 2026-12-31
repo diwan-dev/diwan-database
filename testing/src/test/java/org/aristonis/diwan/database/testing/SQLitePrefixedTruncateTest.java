@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests truncate mode against a SQLite file with a table prefix.
+// --- about end ---
 package org.aristonis.diwan.database.testing;
 
 import org.aristonis.diwan.database.Connection;

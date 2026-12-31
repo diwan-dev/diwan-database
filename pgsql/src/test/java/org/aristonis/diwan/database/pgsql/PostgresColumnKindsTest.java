@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests native network types, generated columns, column comments and composite foreign keys.
+// --- about end ---
 package org.aristonis.diwan.database.pgsql;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

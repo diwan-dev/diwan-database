@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests the restartingIdentities option on SQLite and the name checks of its restart query.
+// --- about end ---
 package org.aristonis.diwan.database.testing;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -20,6 +23,8 @@ import org.junit.jupiter.api.MethodOrderer;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestMethodOrder;
 import org.junit.jupiter.api.extension.RegisterExtension;
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 
 /**
  * The {@code restartingIdentities()} option on SQLite: a rollback already restores the counters, so
@@ -76,15 +81,19 @@ class SQLiteRestartIdentitiesTest {
 
     @Test
     void aBlankNameIsRefused(QueryFactory query) {
-        IllegalArgumentException error = assertThrows(IllegalArgumentException.class,
+        DiwanDatabaseException error = assertThrows(DiwanDatabaseException.class,
                 () -> query.restartIdentities(Arrays.asList("users", "  ")));
 
+        assertEquals(DiwanDatabaseErrorCode.INVALID_TABLE_NAME, error.errorCode());
         assertTrue(error.getMessage().contains("blank"), error.getMessage());
     }
 
     @Test
     void aNullNameIsRefused(QueryFactory query) {
-        assertThrows(IllegalArgumentException.class, () -> query.restartIdentities(Arrays.asList("users", null)));
+        DiwanDatabaseException error = assertThrows(DiwanDatabaseException.class,
+                () -> query.restartIdentities(Arrays.asList("users", null)));
+
+        assertEquals(DiwanDatabaseErrorCode.INVALID_TABLE_NAME, error.errorCode());
     }
 
     private static List<Long> insertThreeUsers(QueryFactory query) {

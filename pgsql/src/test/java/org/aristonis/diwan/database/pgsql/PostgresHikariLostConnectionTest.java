@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests Diwan over a real HikariCP pool when PostgreSQL ends the pooled session.
+// --- about end ---
 package org.aristonis.diwan.database.pgsql;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

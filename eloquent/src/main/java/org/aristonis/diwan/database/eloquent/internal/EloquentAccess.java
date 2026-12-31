@@ -1,3 +1,9 @@
+// --- about start ---
+// desc: Declares the calls the relation package makes into the model package's package-private
+//   members.
+// outline: newCollection, copy, aliases, touches, fireSaved, compositeKeyOf,
+//   autoload, newRelated, rememberState, saveThrough, writeThrough, runLent, liveLoan, lend
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.internal;
 
 import org.aristonis.diwan.database.Internal;
@@ -6,14 +12,16 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
+import java.util.function.Supplier;
 import org.aristonis.diwan.database.eloquent.CompositeKey;
 import org.aristonis.diwan.database.eloquent.EloquentBuilder;
 import org.aristonis.diwan.database.eloquent.Model;
 import org.aristonis.diwan.database.eloquent.ModelCollection;
 import org.aristonis.diwan.database.eloquent.casts.Cast;
 import org.aristonis.diwan.database.eloquent.relations.RelationMap;
-import org.aristonis.diwan.database.query.QueryFactory;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 
 /**
  * What the relation package needs from the model package's package-private members.
@@ -34,7 +42,7 @@ public interface EloquentAccess {
      *
      * @param <T> the model type
      * @param source the builder whose model type the collection takes, never {@code null}
-     * @param models the models, never {@code null}, copied
+     * @param models the models, never {@code null}, not copied and never changed afterwards
      * @return a new collection, never {@code null}
      * @throws NullPointerException if an argument is {@code null}
      */
@@ -49,6 +57,17 @@ public interface EloquentAccess {
      * @throws NullPointerException if {@code builder} is {@code null}
      */
     <T extends Model> EloquentBuilder<T> copy(EloquentBuilder<T> builder);
+
+    /**
+     * Adds conditions that limit every condition already on the builder, an {@code or} included.
+     *
+     * @param builder the builder to change, never {@code null}
+     * @param conditions adds the conditions, never {@code null}
+     * @param <T> the model class
+     * @return {@code builder}
+     */
+    <T extends Model> EloquentBuilder<T> limiting(EloquentBuilder<T> builder,
+            Consumer<EloquentBuilder<T>> conditions);
 
     /**
      * Copies a builder without its eager loads.
@@ -88,21 +107,13 @@ public interface EloquentAccess {
     void useTableAlias(Model model, String alias);
 
     /**
-     * Tells whether a model was marked to refuse lazy loading when it was hydrated.
-     *
-     * @param model the model, never {@code null}
-     * @return {@code true} if the model refuses lazy loading
-     * @throws NullPointerException if {@code model} is {@code null}
-     */
-    boolean isLazyLoadingPrevented(Model model);
-
-    /**
      * Parses eager load paths such as {@code "comments.author"} and {@code "author:id,name"}.
      *
      * @param relations the paths, none {@code null}
      * @return the constraints by path, parents before children, in call order, modifiable
      * @throws NullPointerException if a path is {@code null}
-     * @throws IllegalArgumentException if a {@code name:} path lists no column
+     * @throws DiwanDatabaseException with code {@code INVALID_EAGER_LOAD_PATH} if a {@code name:} path lists
+     *     no column
      */
     Map<String, Consumer<EloquentBuilder<?>>> parseWith(String... relations);
 
@@ -124,7 +135,7 @@ public interface EloquentAccess {
      * @param model a model of the class, never {@code null}
      * @return the slot, never {@code null}; holds {@code null} until the first check
      * @throws NullPointerException if {@code model} is {@code null}
-     * @throws IllegalStateException if the model's class has no {@code ModelQuery} entry
+     * @throws UnregisteredModelException if the model's class has no {@code ModelQuery} entry
      */
     AtomicReference<Object> relationRegistrySlot(Model model);
 
@@ -139,13 +150,14 @@ public interface EloquentAccess {
 
     /**
      * Starts a query on the entry of a model's class, on the model's connection when the model
-     * is bound to one, as a relation's related query does.
+     * is bound to one, else on the resolver name the model keeps, as a relation's related query
+     * does.
      *
      * @param <T> the model type
      * @param model the model whose class and connection the query takes, never {@code null}
      * @return a new builder, never {@code null}
      * @throws NullPointerException if {@code model} is {@code null}
-     * @throws IllegalStateException if the model's class has no {@code ModelQuery} entry
+     * @throws UnregisteredModelException if the model's class has no {@code ModelQuery} entry
      */
     <T extends Model> EloquentBuilder<T> newQueryOn(T model);
 
@@ -167,7 +179,7 @@ public interface EloquentAccess {
      * @param model a model of the class, never {@code null}
      * @return the slot, never {@code null}; holds {@code null} until the first check
      * @throws NullPointerException if {@code model} is {@code null}
-     * @throws IllegalStateException if the model's class has no {@code ModelQuery} entry
+     * @throws UnregisteredModelException if the model's class has no {@code ModelQuery} entry
      */
     AtomicReference<Object> touchesSlot(Model model);
 
@@ -205,7 +217,9 @@ public interface EloquentAccess {
     /**
      * Creates a new model from the registry entry of a class, loading the class first when its entry
      * is missing. The new model is bound to {@code connectionOf}'s connection when it has no
-     * connection of its own and {@code connectionOf} is bound.
+     * connection of its own and {@code connectionOf} is bound; one whose class names a connection
+     * takes only {@code connectionOf}'s resolver, when it has one. An unbound {@code connectionOf}
+     * passes on the resolver name it keeps.
      *
      * @param <M> the model class
      * @param type the model class, never {@code null}
@@ -219,6 +233,64 @@ public interface EloquentAccess {
     <M extends Model> M newRegistered(Class<M> type, Model connectionOf);
 
     /**
+     * Returns a new, unsaved instance of a relation's related model that keeps only the resolver
+     * name the parent keeps, so without one it follows the default of the moment it is saved.
+     *
+     * @param <M> the related model class
+     * @param template the relation's related model, never {@code null}
+     * @param parent the model the new instance is for, never {@code null}
+     * @return the new instance, never {@code null}
+     * @throws NullPointerException if {@code template} or {@code parent} is {@code null}
+     */
+    <M extends Model> M newRelated(M template, Model parent);
+
+    /**
+     * Drops the resolver name a model that is not in the database was created with.
+     *
+     * @param model the model, never {@code null}
+     * @throws NullPointerException if {@code model} is {@code null}
+     */
+    void forgetName(Model model);
+
+    /**
+     * Remembers what a save changes on a model: whether it exists and was recently created, its
+     * attributes with their unsaved changes, and the connection it is bound to or stays on. The
+     * state is read now, so call this before anything changes the model.
+     *
+     * @param model the model, never {@code null}
+     * @return the step that puts the model back, never {@code null}
+     * @throws NullPointerException if {@code model} is {@code null}
+     */
+    Runnable rememberState(Model model);
+
+    /**
+     * Saves a child written through a relation. An unsaved child whose class names no connection
+     * first takes the parent's kept name and, when bound to nothing, the parent's factory or
+     * resolver; a child that is not inserted gets its earlier state back.
+     *
+     * @param parent the model the relation belongs to, never {@code null}
+     * @param child the related model, never {@code null}
+     * @param save the save of the child, never {@code null}
+     * @return the result of {@code save}
+     * @throws NullPointerException if {@code parent} or {@code child} is {@code null}
+     */
+    boolean saveThrough(Model parent, Model child, BooleanSupplier save);
+
+    /**
+     * Runs work that writes a child through a relation as one write of the child, so a rolled
+     * back transaction puts the child back as it was before the work changed anything. Work that
+     * changes the child before {@link #saveThrough} runs it here.
+     *
+     * @param <T> the type of the result
+     * @param parent the model the relation belongs to, never {@code null}
+     * @param child the related model, never {@code null}
+     * @param work the work, never {@code null}
+     * @return the result of the work
+     * @throws NullPointerException if an argument is {@code null}
+     */
+    <T> T writeThrough(Model parent, Model child, Supplier<T> work);
+
+    /**
      * Runs a model's protected {@code saved()} hook.
      *
      * @param model the model, never {@code null}
@@ -227,15 +299,34 @@ public interface EloquentAccess {
     void fireSaved(Model model);
 
     /**
-     * Replaces the query factory a model is bound to and returns the one it had, so a caller can
-     * put it back in {@code finally}. A {@code null} factory leaves the model to its resolver.
+     * Runs work with a model on a loan, then puts back its earlier one. The loan is not settled.
+     *
+     * @param <R> the type of the result
+     * @param model the model, never {@code null}
+     * @param loan the loan, or {@code null} to run the work as things stand
+     * @param work the work, never {@code null}
+     * @return the result of the work
+     * @throws NullPointerException if {@code model} or {@code work} is {@code null}
+     */
+    <R> R runLent(Model model, FactoryLoan loan, Supplier<R> work);
+
+    /**
+     * Returns the innermost open loan a model is on.
      *
      * @param model the model, never {@code null}
-     * @param next the factory to bind, or {@code null} for none
-     * @return the factory bound before, or {@code null} when there was none
+     * @return the loan, or {@code null} when none is open
      * @throws NullPointerException if {@code model} is {@code null}
      */
-    QueryFactory swapFactory(Model model, QueryFactory next);
+    FactoryLoan liveLoan(Model model);
+
+    /**
+     * Puts a model on a loan for the rest of its life.
+     *
+     * @param model the model, never {@code null}
+     * @param loan the loan, never {@code null}
+     * @throws NullPointerException if {@code model} or {@code loan} is {@code null}
+     */
+    void lend(Model model, FactoryLoan loan);
 
     /**
      * Returns the casts a builder's {@code withCasts} registered.
@@ -255,8 +346,9 @@ public interface EloquentAccess {
      * @param keys the keys to split, never {@code null}
      * @return the key lists in order, never {@code null}
      * @throws NullPointerException if an argument is {@code null}
-     * @throws IllegalArgumentException if the query leaves no room for one key, or has a limit or
-     *     offset and the keys need more than one query
+     * @throws DiwanDatabaseException with code {@code QUERY_BINDING_LIMIT_EXCEEDED} if the query leaves no
+     *     room for one key, or with code {@code LIMIT_SPANS_QUERIES} if it has a limit or offset and
+     *     the keys need more than one query
      */
     <T extends Model> List<List<CompositeKey>> compositeKeyChunks(EloquentBuilder<T> builder,
             List<CompositeKey> keys);
@@ -280,4 +372,21 @@ public interface EloquentAccess {
      * @throws NullPointerException if {@code model} is {@code null}
      */
     Object rawAttribute(Model model, String key);
+
+    /**
+     * Tells whether any of the models is in an automatic eager loading group.
+     *
+     * @param models the models, never {@code null}
+     * @return {@code true} if at least one model is in a group
+     * @throws NullPointerException if {@code models} is {@code null}
+     */
+    boolean isAutoloading(List<? extends Model> models);
+
+    /**
+     * Puts the models in one new automatic eager loading group, replacing any group they had.
+     *
+     * @param models the models of one result, never {@code null}; empty does nothing
+     * @throws NullPointerException if {@code models} is {@code null}
+     */
+    void autoload(List<? extends Model> models);
 }

@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Tests queries end to end on SQLite: reads, writes, inserts returning ids, and
+//   truncation.
+// --- about end ---
 package org.aristonis.diwan.database.sqlite;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Converts raw attribute values to numbers, booleans, exact decimals and moments.
+// outline: decimal, toInstant, parseInstant, toLong, toBigDecimal, toBoolean
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.casts;
 
 import java.math.BigDecimal;
@@ -5,10 +9,15 @@ import java.math.BigInteger;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
+import java.time.ZoneId;
 import java.time.ZoneOffset;
+import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
+import java.time.temporal.TemporalAccessor;
 import java.util.Locale;
+import org.aristonis.diwan.database.eloquent.exception.internal.CastErrors;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.aristonis.diwan.database.values.Instants;
 
 /**
@@ -91,58 +100,100 @@ public final class CastValues {
     /**
      * Returns the moment a raw value stands for.
      *
-     * <p>A {@code LocalDateTime} is read as UTC. An {@code Instant}, {@code OffsetDateTime},
+     * <p>A {@code LocalDateTime} is read as UTC; {@link #toInstant(Object, String, ZoneId)} reads it in a
+     * zone. An {@code Instant}, {@code OffsetDateTime},
      * {@code Long} or {@code Integer} is read by {@code Instants.read}. A {@code String} is parsed
      * by {@link #parseInstant(String, String)}.
      *
      * @param value the raw value; not null
      * @param dateFormat the model's date format, a {@code DateTimeFormatter} pattern
      * @return the moment
-     * @throws IllegalArgumentException if the value is of another type or is text that is not a
-     *     moment
+     * @throws DiwanDatabaseException with code {@code VALUE_NOT_CONVERTIBLE} if the value is of another
+     *     type or is text that is not a moment
      * @throws java.time.DateTimeException if a {@code Long} or {@code Integer} count of
      *     microseconds lies outside the range of {@code Instant}
      */
     public static Instant toInstant(Object value, String dateFormat) {
+        return toInstant(value, dateFormat, ZoneOffset.UTC);
+    }
+
+    /**
+     * Returns the moment a raw value stands for, reading zone-less values in a zone.
+     *
+     * <p>A {@code LocalDateTime} is read in {@code zone}. An {@code Instant},
+     * {@code OffsetDateTime}, {@code Long} or {@code Integer} is read by {@code Instants.read} and
+     * ignores the zone. A {@code String} is parsed by {@link #parseInstant(String, String, ZoneId)}.
+     *
+     * @param value the raw value; not null
+     * @param dateFormat the model's date format, a {@code DateTimeFormatter} pattern
+     * @param zone the zone zone-less values are in; not null
+     * @return the moment
+     * @throws DiwanDatabaseException with code {@code VALUE_NOT_CONVERTIBLE} if the value is of another
+     *     type or is text that is not a moment
+     * @throws java.time.DateTimeException if a {@code Long} or {@code Integer} count of
+     *     microseconds lies outside the range of {@code Instant}
+     */
+    public static Instant toInstant(Object value, String dateFormat, ZoneId zone) {
         if (value instanceof LocalDateTime) {
-            return ((LocalDateTime) value).toInstant(ZoneOffset.UTC);
+            return ((LocalDateTime) value).atZone(zone).toInstant();
         }
         if (value instanceof Instant || value instanceof OffsetDateTime || value instanceof Long
                 || value instanceof Integer) {
             return Instants.read(value);
         }
         if (value instanceof String) {
-            return parseInstant((String) value, dateFormat);
+            return parseInstant((String) value, dateFormat, zone);
         }
-        throw new IllegalArgumentException("Not a moment: " + value.getClass().getSimpleName());
+        throw CastErrors.valueNotConvertible("Not a moment: " + value.getClass().getSimpleName());
     }
 
     /**
      * Parses text as a moment: first in the model's date format, then as an ISO-8601 date-time
-     * with an offset, then as an ISO-8601 local date-time read as UTC.
+     * with an offset, then as an ISO-8601 local date-time read as UTC; zone-less text is read in a zone by
+     * {@link #parseInstant(String, String, ZoneId)}.
      *
      * @param text the text to parse; not null
      * @param dateFormat the model's date format, a {@code DateTimeFormatter} pattern
      * @return the moment
-     * @throws IllegalArgumentException if the text matches none of the three forms
+     * @throws DiwanDatabaseException with code {@code VALUE_NOT_CONVERTIBLE} if the text matches none of
+     *     the three forms
      */
     public static Instant parseInstant(String text, String dateFormat) {
+        return parseInstant(text, dateFormat, ZoneOffset.UTC);
+    }
+
+    /**
+     * Parses text as a moment: first in the model's date format, then as an ISO-8601 date-time
+     * with an offset, then as an ISO-8601 local date-time. Zone-less forms are read in {@code zone};
+     * text with an offset or a region, in the model's date format too, ignores it.
+     *
+     * @param text the text to parse; not null
+     * @param dateFormat the model's date format, a {@code DateTimeFormatter} pattern
+     * @param zone the zone zone-less text is in; not null
+     * @return the moment
+     * @throws DiwanDatabaseException with code {@code VALUE_NOT_CONVERTIBLE} if the text matches none of
+     *     the three forms
+     */
+    public static Instant parseInstant(String text, String dateFormat, ZoneId zone) {
         try {
-            return LocalDateTime.parse(text, DateTimeFormatter.ofPattern(dateFormat, Locale.ROOT))
-                    .toInstant(ZoneOffset.UTC);
+            TemporalAccessor parsed = DateTimeFormatter.ofPattern(dateFormat, Locale.ROOT)
+                    .parseBest(text, ZonedDateTime::from, LocalDateTime::from);
+            return parsed instanceof ZonedDateTime
+                    ? ((ZonedDateTime) parsed).toInstant()
+                    : ((LocalDateTime) parsed).atZone(zone).toInstant();
         } catch (DateTimeParseException | IllegalArgumentException e) {
             // Not in the model's format; fall through to the ISO forms.
         }
         try {
             return OffsetDateTime.parse(text).toInstant();
         } catch (DateTimeParseException e) {
-            // No offset; a plain ISO local date-time is read as UTC below.
+            // No offset; a plain ISO local date-time is read in the zone below.
         }
         try {
-            return LocalDateTime.parse(text).toInstant(ZoneOffset.UTC);
+            return LocalDateTime.parse(text).atZone(zone).toInstant();
         } catch (DateTimeParseException e) {
             // Not chained: the parse exception's message quotes the text, which can be personal data.
-            throw new IllegalArgumentException("Not a moment in the format " + dateFormat + " or ISO-8601");
+            throw CastErrors.valueNotConvertible("Not a moment in the format " + dateFormat + " or ISO-8601");
         }
     }
 
@@ -151,32 +202,32 @@ public final class CastValues {
      *
      * @param value the number or numeric text; not null
      * @return the value as a long
-     * @throws IllegalArgumentException if the value is not a whole number, is out of the long
-     *     range, or is of another type
+     * @throws DiwanDatabaseException with code {@code VALUE_NOT_CONVERTIBLE} if the value is not a whole
+     *     number, is out of the long range, or is of another type
      */
     public static Long toLong(Object value) {
         if (value instanceof BigDecimal || value instanceof Double || value instanceof Float || value instanceof String) {
             BigDecimal decimal = decimal(value);
             if (decimal == null) {
-                throw new IllegalArgumentException("Not a whole number: " + describe(value));
+                throw CastErrors.valueNotConvertible("Not a whole number: " + describe(value));
             }
             try {
                 return decimal.longValueExact();
             } catch (ArithmeticException e) {
-                throw new IllegalArgumentException("Not a whole number in the long range: " + describe(value), e);
+                throw CastErrors.valueNotConvertible("Not a whole number in the long range: " + describe(value), e);
             }
         }
         if (value instanceof BigInteger) {
             // bitLength, not longValueExact: the latter needs Android API 31.
             if (((BigInteger) value).bitLength() > Long.SIZE - 1) {
-                throw new IllegalArgumentException("Not in the long range: " + describe(value));
+                throw CastErrors.valueNotConvertible("Not in the long range: " + describe(value));
             }
             return ((BigInteger) value).longValue();
         }
         if (value instanceof Number) {
             return ((Number) value).longValue();
         }
-        throw new IllegalArgumentException("Not a whole number: " + describe(value));
+        throw CastErrors.valueNotConvertible("Not a whole number: " + describe(value));
     }
 
     /**
@@ -184,13 +235,13 @@ public final class CastValues {
      *
      * @param value the number or numeric text; not null
      * @return the exact decimal
-     * @throws IllegalArgumentException if the value is NaN, infinite, text that is not a
-     *     number, or of another type
+     * @throws DiwanDatabaseException with code {@code VALUE_NOT_CONVERTIBLE} if the value is NaN,
+     *     infinite, text that is not a number, or of another type
      */
     public static BigDecimal toBigDecimal(Object value) {
         BigDecimal decimal = value instanceof Number || value instanceof String ? decimal(value) : null;
         if (decimal == null) {
-            throw new IllegalArgumentException("Not a decimal number: " + describe(value));
+            throw CastErrors.valueNotConvertible("Not a decimal number: " + describe(value));
         }
         return decimal;
     }
@@ -203,8 +254,8 @@ public final class CastValues {
      *
      * @param value the raw value; not null
      * @return the boolean
-     * @throws IllegalArgumentException if the value is text of another form, or a number that is
-     *     NaN or infinite
+     * @throws DiwanDatabaseException with code {@code VALUE_NOT_CONVERTIBLE} if the value is text of
+     *     another form, or a number that is NaN or infinite
      */
     public static Boolean toBoolean(Object value) {
         if (value instanceof Boolean) {
@@ -220,7 +271,7 @@ public final class CastValues {
         if ("0".equals(text) || "false".equalsIgnoreCase(text) || text.isEmpty()) {
             return Boolean.FALSE;
         }
-        throw new IllegalArgumentException("Not a boolean: " + describe(value));
+        throw CastErrors.valueNotConvertible("Not a boolean: " + describe(value));
     }
 
     // Only the type: attribute values can be personal data and must not reach logs.

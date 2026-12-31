@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Test helper that holds the models of the through-relation tests, such as countries
+//   reaching posts through users.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
 import java.util.Arrays;

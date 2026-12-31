@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests truncate mode on PostgreSQL with two schemas on the search path.
+// --- about end ---
 package org.aristonis.diwan.database.testing;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

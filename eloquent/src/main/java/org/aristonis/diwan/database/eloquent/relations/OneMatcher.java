@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Runs the eager-load steps of a one-result relation, giving each parent its first matching
+//   row.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
 import java.util.List;

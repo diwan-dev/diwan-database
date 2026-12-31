@@ -1,3 +1,8 @@
+// --- about start ---
+// desc: Defines a per-class cache that avoids keeping a class or its loader alive where the
+//   platform allows.
+// outline: of, get
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.internal;
 
 import org.aristonis.diwan.database.Internal;

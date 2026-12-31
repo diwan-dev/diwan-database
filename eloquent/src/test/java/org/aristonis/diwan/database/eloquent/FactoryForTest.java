@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests the keys that for(parent) writes on belongsTo and morphTo relations.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -15,9 +18,11 @@ import org.aristonis.diwan.database.eloquent.relations.BelongsTo;
 import org.aristonis.diwan.database.eloquent.relations.MorphMap;
 import org.aristonis.diwan.database.eloquent.relations.MorphTo;
 import org.aristonis.diwan.database.eloquent.relations.RelationMap;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.aristonis.diwan.database.eloquent.exception.EloquentErrorCode;
 
 /** Factory forParent: the owner key, and the type for a morph-to, written from a created or given parent. */
 class FactoryForTest {
@@ -255,10 +260,11 @@ class FactoryForTest {
     }
 
     @Test
-    void anUnsavedModelParentThrowsIllegalState() {
+    void anUnsavedModelParentThrowsModelNotPersisted() {
         Author unsaved = authors().make();
 
-        assertThrows(IllegalStateException.class, () -> posts().forParent(unsaved, "author").create());
+        assertEquals(EloquentErrorCode.MODEL_NOT_PERSISTED,
+                assertThrows(DiwanDatabaseException.class, () -> posts().forParent(unsaved, "author").create()).errorCode());
         assertEquals(0L, count("posts"));
     }
 

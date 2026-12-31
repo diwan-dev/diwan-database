@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: The kinds of failure that may be run again, as told to a retry policy.
+// outline: LOST_CONNECTION, CONCURRENCY
+// --- about end ---
 package org.aristonis.diwan.database;
 
 /**

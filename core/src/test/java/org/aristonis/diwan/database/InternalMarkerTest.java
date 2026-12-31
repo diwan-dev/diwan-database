@@ -1,9 +1,13 @@
+// --- about start ---
+// desc: Tests the markers that flag public types and getters as not part of the public API.
+// --- about end ---
 package org.aristonis.diwan.database;
 
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.lang.reflect.Method;
 import java.util.List;
+import java.util.function.Consumer;
 import org.aristonis.diwan.database.driver.Driver;
 import org.aristonis.diwan.database.driver.DriverSession;
 import org.aristonis.diwan.database.driver.RowCursor;
@@ -54,6 +58,12 @@ class InternalMarkerTest {
     void connectionWriteSideMethodIsMarkedInternal() throws NoSuchMethodException {
         Method writeSide = Connection.class.getMethod("writeSide");
         assertTrue(writeSide.isAnnotationPresent(Internal.class), "Connection.writeSide should be @Internal");
+    }
+
+    @Test
+    void connectionKeepForRollbackMethodIsMarkedInternal() throws NoSuchMethodException {
+        Method keep = Connection.class.getMethod("keepForRollback", int.class, Object.class, Consumer.class);
+        assertTrue(keep.isAnnotationPresent(Internal.class), "Connection.keepForRollback should be @Internal");
     }
 
     private static void assertMarked(Class<?>... types) {

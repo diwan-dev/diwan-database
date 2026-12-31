@@ -1,7 +1,12 @@
+// --- about start ---
+// desc: Tests column defaults, modifiers, index naming and the prepare step of Blueprint.
+// --- about end ---
 package org.aristonis.diwan.database.schema;
 
 import org.aristonis.diwan.database.Expression;
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
 import org.aristonis.diwan.database.schema.grammar.Command;
+import static org.aristonis.diwan.database.schema.ErrorAsserts.assertCode;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -75,9 +80,9 @@ class BlueprintTest {
                 .defaultValue(new BigDecimal("1.50")).defaultValue(java.math.BigInteger.TEN)
                 .defaultValue(1.5d).defaultValue(2.5f).defaultValue(true).defaultValue(Expression.raw("0"));
 
-        assertThrows(IllegalArgumentException.class, () -> column.defaultValue(Double.NaN));
-        assertThrows(IllegalArgumentException.class, () -> column.defaultValue(Float.POSITIVE_INFINITY));
-        assertThrows(IllegalArgumentException.class, () -> column.defaultValue(new Object()));
+        assertCode(DiwanDatabaseErrorCode.INVALID_COLUMN_DEFINITION, () -> column.defaultValue(Double.NaN));
+        assertCode(DiwanDatabaseErrorCode.INVALID_COLUMN_DEFINITION, () -> column.defaultValue(Float.POSITIVE_INFINITY));
+        assertCode(DiwanDatabaseErrorCode.INVALID_COLUMN_DEFINITION, () -> column.defaultValue(new Object()));
     }
 
     @Test
@@ -86,34 +91,34 @@ class BlueprintTest {
 
         assertEquals(Expression.CURRENT_DATE, table.date("d").useCurrent().defaultValue().get());
         assertEquals(Expression.CURRENT_TIMESTAMP, table.timestamp("t").useCurrent().defaultValue().get());
-        assertThrows(IllegalStateException.class, () -> table.string("s").useCurrent());
+        assertCode(DiwanDatabaseErrorCode.INVALID_COLUMN_DEFINITION, () -> table.string("s").useCurrent());
         assertTrue(table.integer("n").autoIncrement().isAutoIncrement());
-        assertThrows(IllegalStateException.class, () -> table.text("x").autoIncrement());
+        assertCode(DiwanDatabaseErrorCode.INVALID_COLUMN_DEFINITION, () -> table.text("x").autoIncrement());
     }
 
     @Test
     void refusesInvalidColumns() {
         Blueprint table = creating();
 
-        assertThrows(IllegalArgumentException.class, () -> table.string("s", 0));
-        assertThrows(IllegalArgumentException.class, () -> table.decimal("d", 0, 0));
-        assertThrows(IllegalArgumentException.class, () -> table.decimal("d", 5, 6));
-        assertThrows(IllegalArgumentException.class, () -> table.decimal("d", 5, -1));
-        assertThrows(IllegalArgumentException.class, () -> table.text(""));
-        assertThrows(IllegalArgumentException.class, () -> table.text("a\u0000b"));
+        assertCode(DiwanDatabaseErrorCode.INVALID_COLUMN_DEFINITION, () -> table.string("s", 0));
+        assertCode(DiwanDatabaseErrorCode.INVALID_COLUMN_DEFINITION, () -> table.decimal("d", 0, 0));
+        assertCode(DiwanDatabaseErrorCode.INVALID_COLUMN_DEFINITION, () -> table.decimal("d", 5, 6));
+        assertCode(DiwanDatabaseErrorCode.INVALID_COLUMN_DEFINITION, () -> table.decimal("d", 5, -1));
+        assertCode(DiwanDatabaseErrorCode.INVALID_SCHEMA_NAME, () -> table.text(""));
+        assertCode(DiwanDatabaseErrorCode.INVALID_SCHEMA_NAME, () -> table.text("a\u0000b"));
         assertThrows(NullPointerException.class, () -> table.text(null));
-        assertThrows(IllegalArgumentException.class, () -> table.text("x").unique(""));
+        assertCode(DiwanDatabaseErrorCode.INVALID_SCHEMA_NAME, () -> table.text("x").unique(""));
         assertThrows(NullPointerException.class, () -> table.text("y").comment(null));
     }
 
     @Test
     void prepareRefusesEmptyTablesAndDuplicateColumns() {
-        assertThrows(IllegalArgumentException.class, () -> creating().prepare(63));
+        assertCode(DiwanDatabaseErrorCode.INVALID_BLUEPRINT, () -> creating().prepare(63, String::length));
 
         Blueprint duplicate = creating();
         duplicate.string("Email");
         duplicate.string("email");
-        assertThrows(IllegalArgumentException.class, () -> duplicate.prepare(63));
+        assertCode(DiwanDatabaseErrorCode.INVALID_BLUEPRINT, () -> duplicate.prepare(63, String::length));
     }
 
     @Test
@@ -122,11 +127,11 @@ class BlueprintTest {
         ColumnDefinition email = table.string("email").unique();
         table.string("nick").unique("nick_idx");
 
-        table.prepare(63);
-        table.prepare(63);
+        table.prepare(63, String::length);
+        table.prepare(63, String::length);
 
-        assertThrows(IllegalStateException.class, email::nullable);
-        assertThrows(IllegalStateException.class, () -> table.text("late"));
+        assertCode(DiwanDatabaseErrorCode.DEFINITION_FROZEN, email::nullable);
+        assertCode(DiwanDatabaseErrorCode.DEFINITION_FROZEN, () -> table.text("late"));
         List<Command> commands = table.commands();
         assertEquals(Arrays.asList("add", "add", "unique", "unique"),
                 Arrays.asList(commands.get(0).name(), commands.get(1).name(), commands.get(2).name(),
@@ -142,11 +147,11 @@ class BlueprintTest {
         Blueprint table = creating();
         table.string("a_rather_long_column_name").unique();
 
-        assertThrows(IllegalArgumentException.class, () -> table.prepare(20));
+        assertCode(DiwanDatabaseErrorCode.INVALID_INDEX_DEFINITION, () -> table.prepare(20, String::length));
 
         Blueprint named = creating();
         named.string("a_rather_long_column_name").unique("short");
-        named.prepare(20);
+        named.prepare(20, String::length);
         assertEquals("short", named.commands().get(0).string(Command.INDEX));
     }
 
@@ -155,11 +160,11 @@ class BlueprintTest {
         Blueprint repeated = creating();
         repeated.string("a").unique("same");
         repeated.string("b").unique("SAME");
-        assertThrows(IllegalArgumentException.class, () -> repeated.prepare(63));
+        assertCode(DiwanDatabaseErrorCode.INVALID_INDEX_DEFINITION, () -> repeated.prepare(63, String::length));
 
         Blueprint tooLong = creating();
         tooLong.string("a").unique("a_name_that_is_too_long");
-        assertThrows(IllegalArgumentException.class, () -> tooLong.prepare(10));
+        assertCode(DiwanDatabaseErrorCode.INVALID_INDEX_DEFINITION, () -> tooLong.prepare(10, String::length));
     }
 
     @Test
@@ -167,7 +172,7 @@ class BlueprintTest {
         Blueprint table = new Blueprint("My-Table", "", true);
         table.string("A.b").unique();
 
-        table.prepare(63);
+        table.prepare(63, String::length);
 
         assertEquals("my_table_a_b_unique", table.commands().get(0).string(Command.INDEX));
     }

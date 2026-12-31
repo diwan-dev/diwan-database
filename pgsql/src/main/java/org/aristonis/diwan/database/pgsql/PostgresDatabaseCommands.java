@@ -1,11 +1,17 @@
+// --- about start ---
+// desc: Builds the statements that create and drop a database, quoting every name it uses.
+// --- about end ---
 package org.aristonis.diwan.database.pgsql;
 
 import java.util.Collections;
 import java.util.Objects;
 import java.util.function.UnaryOperator;
 import org.aristonis.diwan.database.Connection;
+import org.aristonis.diwan.database.exception.internal.ConnectionErrors;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.aristonis.diwan.database.schema.CopyStrategy;
 import org.aristonis.diwan.database.schema.DatabaseVersion;
+import org.aristonis.diwan.database.schema.StandardCopyStrategy;
 import org.aristonis.diwan.database.schema.grammar.SchemaQuery;
 
 /**
@@ -44,8 +50,9 @@ final class PostgresDatabaseCommands {
      * @param template the template database to copy, or {@code null} for the server default
      * @param strategy how the template is copied, or {@code null} to leave it to the server
      * @return the statement, never {@code null}
-     * @throws UnsupportedOperationException if a strategy is given and the server is older than
-     *     PostgreSQL 15
+     * @throws DiwanDatabaseException with code {@code UNSUPPORTED_BY_DRIVER} if the strategy is not one
+     *     PostgreSQL knows; with code {@code UNSUPPORTED_SERVER_VERSION} if a strategy is given and the
+     *     server is older than PostgreSQL 15
      */
     String compileCreate(Connection connection, String name, String template, CopyStrategy strategy) {
         StringBuilder sql = new StringBuilder("create database ").append(wrap.apply(name));
@@ -53,12 +60,13 @@ final class PostgresDatabaseCommands {
             sql.append(" template ").append(wrap.apply(template));
         }
         if (strategy != null) {
+            String keyword = keyword(strategy);
             String version = PostgresVersion.of(connection);
             if (!DatabaseVersion.atLeast(version, STRATEGY_SINCE)) {
-                throw new UnsupportedOperationException("A copy strategy needs PostgreSQL " + STRATEGY_SINCE
+                throw ConnectionErrors.unsupportedServerVersion("A copy strategy needs PostgreSQL " + STRATEGY_SINCE
                         + " or later; this database runs " + version);
             }
-            sql.append(" strategy ").append(strategy == CopyStrategy.WAL_LOG ? "wal_log" : "file_copy");
+            sql.append(" strategy ").append(keyword);
         }
         return sql.toString();
     }
@@ -71,8 +79,8 @@ final class PostgresDatabaseCommands {
      * @param name the database name, never {@code null}
      * @param force {@code true} to disconnect other sessions first
      * @return the statement, never {@code null}
-     * @throws UnsupportedOperationException if {@code force} is set and the server is older than
-     *     PostgreSQL 13
+     * @throws DiwanDatabaseException with code {@code UNSUPPORTED_SERVER_VERSION} if {@code force} is set and the
+     *     server is older than PostgreSQL 13
      */
     String compileDropIfExists(Connection connection, String name, boolean force) {
         String sql = "drop database if exists " + wrap.apply(name);
@@ -81,7 +89,7 @@ final class PostgresDatabaseCommands {
         }
         String version = PostgresVersion.of(connection);
         if (!DatabaseVersion.atLeast(version, FORCE_SINCE)) {
-            throw new UnsupportedOperationException("Dropping a database with force needs PostgreSQL "
+            throw ConnectionErrors.unsupportedServerVersion("Dropping a database with force needs PostgreSQL "
                     + FORCE_SINCE + " or later; this database runs " + version);
         }
         return sql + " with (force)";
@@ -97,13 +105,13 @@ final class PostgresDatabaseCommands {
         return new SchemaQuery(EXISTS_SQL, Collections.singletonList(name));
     }
 
-    /**
-     * Tells whether the server accepts a copy strategy.
-     *
-     * @param connection the connection to read the version with, never {@code null}
-     * @return {@code true} on PostgreSQL 15 or later
-     */
-    static boolean supportsCopyStrategy(Connection connection) {
-        return DatabaseVersion.atLeast(PostgresVersion.of(connection), STRATEGY_SINCE);
+    private static String keyword(CopyStrategy strategy) {
+        if (strategy == StandardCopyStrategy.FILE_COPY) {
+            return "file_copy";
+        }
+        if (strategy == PostgresCopyStrategy.WAL_LOG) {
+            return "wal_log";
+        }
+        throw ConnectionErrors.unsupportedByDriver("PostgreSQL has no copy strategy " + strategy.name());
     }
 }

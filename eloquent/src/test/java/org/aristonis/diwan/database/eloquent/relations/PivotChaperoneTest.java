@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Tests the pivot chaperone of a belongsToMany relation: guessed names, links on read paths
+//   and eager load re-pointing.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
 import org.aristonis.diwan.database.eloquent.exception.RelationNotFoundException;

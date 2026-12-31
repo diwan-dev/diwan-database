@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests creating, copying from a template and dropping SQLite database files.
+// --- about end ---
 package org.aristonis.diwan.database.sqlite;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -6,18 +9,26 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import org.aristonis.diwan.database.Connection;
 import org.aristonis.diwan.database.Row;
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
+import org.aristonis.diwan.database.schema.CopyStrategy;
 import org.aristonis.diwan.database.schema.Schema;
+import org.aristonis.diwan.database.schema.StandardCopyStrategy;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.sqlite.SQLiteDataSource;
 
 class SQLiteCreateDatabaseTest {
+
+    /** A strategy SQLite does not list. */
+    private enum ForeignStrategy implements CopyStrategy {
+        WAL_LOG
+    }
 
     @TempDir
     Path folder;
@@ -102,8 +113,10 @@ class SQLiteCreateDatabaseTest {
 
     @Test
     void memoryNameIsRejected() {
-        assertThrows(IllegalArgumentException.class, () -> schema.createDatabase(":memory:"));
-        assertThrows(IllegalArgumentException.class, () -> schema.createDatabase("file::memory:"));
+        assertEquals(SqliteErrorCode.IN_MEMORY_DATABASE_HAS_NO_FILE,
+                assertThrows(DiwanDatabaseException.class, () -> schema.createDatabase(":memory:")).errorCode());
+        assertEquals(SqliteErrorCode.IN_MEMORY_DATABASE_HAS_NO_FILE,
+                assertThrows(DiwanDatabaseException.class, () -> schema.createDatabase("file::memory:")).errorCode());
     }
 
     @Test
@@ -140,8 +153,9 @@ class SQLiteCreateDatabaseTest {
     void missingTemplateNamed() {
         String template = folder.resolve("absent.db").toString();
 
-        IllegalArgumentException error = assertThrows(IllegalArgumentException.class,
+        DiwanDatabaseException error = assertThrows(DiwanDatabaseException.class,
                 () -> schema.createDatabase(folder.resolve("x.db").toString(), template));
+        assertEquals(SqliteErrorCode.TEMPLATE_FILE_NOT_FOUND, error.errorCode());
 
         assertTrue(error.getMessage().contains(template));
     }
@@ -151,6 +165,33 @@ class SQLiteCreateDatabaseTest {
         Path file = folder.resolve("there.db");
         Files.createFile(file);
 
-        assertThrows(UncheckedIOException.class, () -> schema.createDatabase(file.toString()));
+        DiwanDatabaseException error = assertThrows(DiwanDatabaseException.class,
+                () -> schema.createDatabase(file.toString()));
+
+        assertEquals(DiwanDatabaseErrorCode.DATABASE_FILE_FAILED, error.errorCode());
+    }
+
+    @Test
+    void aStrategySqliteDoesNotListIsRefusedAndNoFileIsCreated() throws IOException {
+        Path template = folder.resolve("template.db");
+        Files.createFile(template);
+        Path copy = folder.resolve("copy.db");
+
+        DiwanDatabaseException error = assertThrows(DiwanDatabaseException.class,
+                () -> schema.createDatabase(copy.toString(), template.toString(), ForeignStrategy.WAL_LOG));
+
+        assertEquals(DiwanDatabaseErrorCode.UNSUPPORTED_BY_DRIVER, error.errorCode());
+        assertFalse(Files.exists(copy));
+    }
+
+    @Test
+    void fileCopyStrategyCopiesTheTemplate() throws IOException {
+        Path template = folder.resolve("template.db");
+        Files.writeString(template, "data");
+        Path copy = folder.resolve("copy.db");
+
+        schema.createDatabase(copy.toString(), template.toString(), StandardCopyStrategy.FILE_COPY);
+
+        assertEquals("data", Files.readString(copy));
     }
 }

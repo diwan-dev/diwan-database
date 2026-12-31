@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Tests that the belongsToMany fixtures seed the expected rows and their relations read
+//   them.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

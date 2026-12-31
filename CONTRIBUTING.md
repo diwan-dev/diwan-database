@@ -29,7 +29,8 @@ Android 28 API, and builds the Javadoc with warnings as errors.
   [documentation standard](docs/documentation-standard.md).
 - Use [Conventional Commits](https://www.conventionalcommits.org/): `type(scope): subject`, for
   example `fix(query): quote cursor aliases`.
-- Add a line to [CHANGELOG.md](CHANGELOG.md) for anything a user can see.
+- Add a line to [CHANGELOG_UNRELEASED.md](CHANGELOG_UNRELEASED.md) for anything a user can see. The
+  entries move into [CHANGELOG.md](CHANGELOG.md) at the release.
 
 ## Licence
 

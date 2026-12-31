@@ -1,9 +1,12 @@
+// --- about start ---
+// desc: Tests chunk, each, lazy and cursor iteration of a belongsToMany relation.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
+import static org.aristonis.diwan.database.eloquent.ErrorAsserts.assertCode;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.sql.SQLException;
@@ -17,6 +20,7 @@ import org.aristonis.diwan.database.query.QueryCursor;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.aristonis.diwan.database.eloquent.exception.EloquentErrorCode;
 
 /**
  * The iterators of a belongsToMany relation: chunks, each, lazy sequences and the cursor. Every role
@@ -181,7 +185,7 @@ class BelongsToManyIterationTest {
         BelongsToMany<BtmModels.Role> roles = user(1).roles();
         roles.getQuery().with("permissions");
 
-        assertThrows(IllegalStateException.class, () -> roles.cursor());
+        assertCode(EloquentErrorCode.CURSOR_EAGER_LOAD_UNSUPPORTED, () -> roles.cursor());
     }
 
     @Test

@@ -1,9 +1,12 @@
+// --- about start ---
+// desc: Tests writes that take a subquery or a join: insert-using, update and joined delete.
+// --- about end ---
 package org.aristonis.diwan.database.query;
 
 import org.aristonis.diwan.database.Expression;
+import static org.aristonis.diwan.database.query.ErrorAsserts.assertCode;
 import static org.aristonis.diwan.database.query.RecordingConnection.row;
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.Arrays;
@@ -12,6 +15,8 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.junit.jupiter.api.Test;
 
 /** Writes that take a subquery or a join: insertUsing, update with a subquery value, joined update/delete. */
@@ -40,7 +45,7 @@ class SubqueryWriteTest {
 
     @Test
     void insertOrIgnoreUsingIsUnsupportedByTheBaseGrammar() {
-        assertThrows(UnsupportedOperationException.class, () -> db.db().table("t")
+        assertCode(DiwanDatabaseErrorCode.UNSUPPORTED_BY_DRIVER, () -> db.db().table("t")
                 .insertOrIgnoreUsing(Collections.singletonList("a"), db.db().table("u")));
         assertTrue(db.calls.isEmpty());
     }
@@ -62,9 +67,9 @@ class SubqueryWriteTest {
     @Test
     void updateAndDeleteWithJoinsNeedADatabaseGrammar() {
         Builder query = db.db().table("users").join("orders", "users.id", "=", "orders.user_id");
-        assertThrows(UnsupportedOperationException.class,
+        assertCode(DiwanDatabaseErrorCode.UNSUPPORTED_BY_DRIVER,
                 () -> query.update(Collections.singletonMap("email", "x")));
-        assertThrows(UnsupportedOperationException.class, query::delete);
+        assertCode(DiwanDatabaseErrorCode.UNSUPPORTED_BY_DRIVER, query::delete);
         assertTrue(db.calls.isEmpty());
         assertEquals("select * from \"users\" inner join \"orders\" on \"users\".\"id\" = \"orders\".\"user_id\"",
                 query.toSql());
@@ -73,6 +78,16 @@ class SubqueryWriteTest {
     @Test
     void updateBindingsGoValuesThenJoinThenWhereThenTheRest() {
         QueryGrammar grammar = new QueryGrammar("") {
+            @Override
+            public int eagerKeyChunkSize() {
+                return 900;
+            }
+
+            @Override
+            public int inlineKeyChunkSize() {
+                return 20_000;
+            }
+
             @Override
             protected boolean writesFullSelect(Builder query) {
                 return true;
@@ -115,18 +130,18 @@ class SubqueryWriteTest {
         for (Consumer<Builder> write : writes) {
             Builder fromSub = db.db().query().fromSub(db.db().table("u"), "s");
             Builder fromRaw = db.db().query().fromRaw("(select 1) as s");
-            IllegalStateException sub = assertThrows(IllegalStateException.class, () -> write.accept(fromSub));
-            assertEquals("write needs a table name; the query reads from a subquery", sub.getMessage());
-            assertThrows(IllegalStateException.class, () -> write.accept(fromRaw));
+            DiwanDatabaseException sub = assertCode(DiwanDatabaseErrorCode.WRITE_TABLE_REQUIRED, () -> write.accept(fromSub));
+            assertEquals("diwan.database.WRITE_TABLE_REQUIRED: write needs a table name; the query reads from a subquery", sub.getMessage());
+            assertCode(DiwanDatabaseErrorCode.WRITE_TABLE_REQUIRED, () -> write.accept(fromRaw));
         }
         assertTrue(db.calls.isEmpty());
     }
 
     @Test
     void aWriteOnAQueryWithNoTableIsRefused() {
-        IllegalStateException error = assertThrows(IllegalStateException.class,
+        DiwanDatabaseException error = assertCode(DiwanDatabaseErrorCode.WRITE_TABLE_REQUIRED,
                 () -> db.db().query().update(Collections.singletonMap("a", 1)));
-        assertEquals("write needs a table name; the query has no table", error.getMessage());
+        assertEquals("diwan.database.WRITE_TABLE_REQUIRED: write needs a table name; the query has no table", error.getMessage());
         assertTrue(db.calls.isEmpty());
     }
 

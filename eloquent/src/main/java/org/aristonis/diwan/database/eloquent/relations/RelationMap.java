@@ -1,7 +1,9 @@
+// --- about start ---
+// desc: Holds the relations a model class can load by name, in the order they were added.
+// outline: add, names, resolve, of, empty
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
-import org.aristonis.diwan.database.eloquent.exception.InvalidRelationException;
-import org.aristonis.diwan.database.eloquent.exception.RelationNotFoundException;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
@@ -9,6 +11,10 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import org.aristonis.diwan.database.eloquent.Model;
+import org.aristonis.diwan.database.eloquent.exception.InvalidRelationException;
+import org.aristonis.diwan.database.eloquent.exception.RelationNotFoundException;
+import org.aristonis.diwan.database.eloquent.exception.internal.RelationErrors;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 
 /**
  * The relations a model class can load by name, in the order they were added; what a model
@@ -79,14 +85,14 @@ public final class RelationMap<M extends Model> {
      *     {@code null}
      * @return a new map, never {@code null}; this map is unchanged
      * @throws NullPointerException if an argument is {@code null}
-     * @throws IllegalArgumentException if the map already has a relation of that name
+     * @throws DiwanDatabaseException if the map already has a relation of that name
      */
     public RelationMap<M> add(String name, RelationFactory<? super M> factory) {
         Objects.requireNonNull(name, "name");
         Objects.requireNonNull(factory, "factory");
         if (factories.containsKey(name)) {
-            throw new IllegalArgumentException("Relation [" + name + "] is already in the map of ["
-                    + modelClass.getName() + "]");
+            throw RelationErrors.duplicateRelation("Relation [" + name + "] is already in the map of ["
+                    + modelClass.getName() + "]", modelClass.getName(), name);
         }
         Map<String, RelationFactory<? super M>> next = new LinkedHashMap<>(factories);
         next.put(name, factory);
@@ -121,7 +127,7 @@ public final class RelationMap<M extends Model> {
      * @param model the parent model, never {@code null}, an instance of {@link #modelClass()}
      * @return a new, unconstrained relation, never {@code null}
      * @throws NullPointerException if an argument is {@code null}
-     * @throws IllegalArgumentException if the model is not an instance of the map's model class
+     * @throws DiwanDatabaseException if the model is not an instance of the map's model class
      * @throws RelationNotFoundException if the map has no relation of that name
      * @throws InvalidRelationException if the factory returns {@code null}
      */
@@ -129,8 +135,8 @@ public final class RelationMap<M extends Model> {
         Objects.requireNonNull(name, "name");
         Objects.requireNonNull(model, "model");
         if (!modelClass.isInstance(model)) {
-            throw new IllegalArgumentException("The relation map of [" + modelClass.getName()
-                    + "] cannot resolve a relation of [" + model.getClass().getName() + "]");
+            throw RelationErrors.invalidRelation("The relation map of [" + modelClass.getName()
+                    + "] cannot resolve a relation of [" + model.getClass().getName() + "]", modelClass.getName());
         }
         RelationFactory<? super M> factory = factories.get(name);
         if (factory == null) {
@@ -142,15 +148,5 @@ public final class RelationMap<M extends Model> {
         }
         relation.useRelationName(name);
         return relation;
-    }
-
-    /**
-     * Returns the factory of a relation, for the registry check.
-     *
-     * @param name the relation name
-     * @return the factory, or {@code null} if the map has no relation of that name
-     */
-    RelationFactory<? super M> factory(String name) {
-        return factories.get(name);
     }
 }

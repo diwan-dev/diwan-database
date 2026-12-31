@@ -1,8 +1,15 @@
+// --- about start ---
+// desc: Adds the escaped text-search conditions: contains, starts with and ends with.
+// outline: whereContains, orWhereContains, whereNotContains, orWhereNotContains, whereStartsWith,
+//   whereNotStartsWith, whereEndsWith, whereNotEndsWith
+// --- about end ---
 package org.aristonis.diwan.database.query;
 
 import java.util.Collections;
 import java.util.Objects;
 import org.aristonis.diwan.database.Connection;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
+import org.aristonis.diwan.database.exception.internal.QueryErrors;
 
 /**
  * The escaped text-search where layer of {@link Builder}: contains, starts with and ends with.
@@ -23,7 +30,7 @@ abstract class SearchWheres extends BasicWheres {
      * @param value the text to find, never {@code null}
      * @return this builder
      * @throws NullPointerException if {@code column} is {@code null}
-     * @throws IllegalArgumentException if {@code value} is {@code null}
+     * @throws DiwanDatabaseException if {@code value} is {@code null}
      */
     public final Builder whereContains(String column, String value) {
         return whereContains(column, value, SearchOptions.DEFAULT);
@@ -37,8 +44,8 @@ abstract class SearchWheres extends BasicWheres {
      * @param options the search settings, never {@code null}; the base grammar refuses case-sensitive ones
      * @return this builder
      * @throws NullPointerException if {@code column} or {@code options} is {@code null}
-     * @throws IllegalArgumentException if {@code value} is {@code null}
-     * @throws UnsupportedOperationException if the grammar cannot honour a setting in {@code options}
+     * @throws DiwanDatabaseException if {@code value} is {@code null}
+     * @throws DiwanDatabaseException if the grammar cannot honour a setting in {@code options}
      */
     public final Builder whereContains(String column, String value, SearchOptions options) {
         return addSearch(column, value, SearchWhere.Anchor.CONTAINS, options, AND, false);
@@ -51,7 +58,7 @@ abstract class SearchWheres extends BasicWheres {
      * @param value the text to find, never {@code null}
      * @return this builder
      * @throws NullPointerException if {@code column} is {@code null}
-     * @throws IllegalArgumentException if {@code value} is {@code null}
+     * @throws DiwanDatabaseException if {@code value} is {@code null}
      */
     public final Builder orWhereContains(String column, String value) {
         return orWhereContains(column, value, SearchOptions.DEFAULT);
@@ -65,8 +72,8 @@ abstract class SearchWheres extends BasicWheres {
      * @param options the search settings, never {@code null}; the base grammar refuses case-sensitive ones
      * @return this builder
      * @throws NullPointerException if {@code column} or {@code options} is {@code null}
-     * @throws IllegalArgumentException if {@code value} is {@code null}
-     * @throws UnsupportedOperationException if the grammar cannot honour a setting in {@code options}
+     * @throws DiwanDatabaseException if {@code value} is {@code null}
+     * @throws DiwanDatabaseException if the grammar cannot honour a setting in {@code options}
      */
     public final Builder orWhereContains(String column, String value, SearchOptions options) {
         return addSearch(column, value, SearchWhere.Anchor.CONTAINS, options, OR, false);
@@ -79,7 +86,7 @@ abstract class SearchWheres extends BasicWheres {
      * @param value the text to find, never {@code null}
      * @return this builder
      * @throws NullPointerException if {@code column} is {@code null}
-     * @throws IllegalArgumentException if {@code value} is {@code null}
+     * @throws DiwanDatabaseException if {@code value} is {@code null}
      */
     public final Builder whereNotContains(String column, String value) {
         return whereNotContains(column, value, SearchOptions.DEFAULT);
@@ -93,8 +100,8 @@ abstract class SearchWheres extends BasicWheres {
      * @param options the search settings, never {@code null}; the base grammar refuses case-sensitive ones
      * @return this builder
      * @throws NullPointerException if {@code column} or {@code options} is {@code null}
-     * @throws IllegalArgumentException if {@code value} is {@code null}
-     * @throws UnsupportedOperationException if the grammar cannot honour a setting in {@code options}
+     * @throws DiwanDatabaseException if {@code value} is {@code null}
+     * @throws DiwanDatabaseException if the grammar cannot honour a setting in {@code options}
      */
     public final Builder whereNotContains(String column, String value, SearchOptions options) {
         return addSearch(column, value, SearchWhere.Anchor.CONTAINS, options, AND, true);
@@ -107,7 +114,7 @@ abstract class SearchWheres extends BasicWheres {
      * @param value the text to find, never {@code null}
      * @return this builder
      * @throws NullPointerException if {@code column} is {@code null}
-     * @throws IllegalArgumentException if {@code value} is {@code null}
+     * @throws DiwanDatabaseException if {@code value} is {@code null}
      */
     public final Builder orWhereNotContains(String column, String value) {
         return orWhereNotContains(column, value, SearchOptions.DEFAULT);
@@ -121,8 +128,8 @@ abstract class SearchWheres extends BasicWheres {
      * @param options the search settings, never {@code null}; the base grammar refuses case-sensitive ones
      * @return this builder
      * @throws NullPointerException if {@code column} or {@code options} is {@code null}
-     * @throws IllegalArgumentException if {@code value} is {@code null}
-     * @throws UnsupportedOperationException if the grammar cannot honour a setting in {@code options}
+     * @throws DiwanDatabaseException if {@code value} is {@code null}
+     * @throws DiwanDatabaseException if the grammar cannot honour a setting in {@code options}
      */
     public final Builder orWhereNotContains(String column, String value, SearchOptions options) {
         return addSearch(column, value, SearchWhere.Anchor.CONTAINS, options, OR, true);
@@ -135,7 +142,7 @@ abstract class SearchWheres extends BasicWheres {
      * @param value the text to find, never {@code null}
      * @return this builder
      * @throws NullPointerException if {@code column} is {@code null}
-     * @throws IllegalArgumentException if {@code value} is {@code null}
+     * @throws DiwanDatabaseException if {@code value} is {@code null}
      */
     public final Builder whereStartsWith(String column, String value) {
         return whereStartsWith(column, value, SearchOptions.DEFAULT);
@@ -149,8 +156,8 @@ abstract class SearchWheres extends BasicWheres {
      * @param options the search settings, never {@code null}; the base grammar refuses case-sensitive ones
      * @return this builder
      * @throws NullPointerException if {@code column} or {@code options} is {@code null}
-     * @throws IllegalArgumentException if {@code value} is {@code null}
-     * @throws UnsupportedOperationException if the grammar cannot honour a setting in {@code options}
+     * @throws DiwanDatabaseException if {@code value} is {@code null}
+     * @throws DiwanDatabaseException if the grammar cannot honour a setting in {@code options}
      */
     public final Builder whereStartsWith(String column, String value, SearchOptions options) {
         return addSearch(column, value, SearchWhere.Anchor.STARTS_WITH, options, AND, false);
@@ -163,7 +170,7 @@ abstract class SearchWheres extends BasicWheres {
      * @param value the text to find, never {@code null}
      * @return this builder
      * @throws NullPointerException if {@code column} is {@code null}
-     * @throws IllegalArgumentException if {@code value} is {@code null}
+     * @throws DiwanDatabaseException if {@code value} is {@code null}
      */
     public final Builder orWhereStartsWith(String column, String value) {
         return orWhereStartsWith(column, value, SearchOptions.DEFAULT);
@@ -177,8 +184,8 @@ abstract class SearchWheres extends BasicWheres {
      * @param options the search settings, never {@code null}; the base grammar refuses case-sensitive ones
      * @return this builder
      * @throws NullPointerException if {@code column} or {@code options} is {@code null}
-     * @throws IllegalArgumentException if {@code value} is {@code null}
-     * @throws UnsupportedOperationException if the grammar cannot honour a setting in {@code options}
+     * @throws DiwanDatabaseException if {@code value} is {@code null}
+     * @throws DiwanDatabaseException if the grammar cannot honour a setting in {@code options}
      */
     public final Builder orWhereStartsWith(String column, String value, SearchOptions options) {
         return addSearch(column, value, SearchWhere.Anchor.STARTS_WITH, options, OR, false);
@@ -191,7 +198,7 @@ abstract class SearchWheres extends BasicWheres {
      * @param value the text to find, never {@code null}
      * @return this builder
      * @throws NullPointerException if {@code column} is {@code null}
-     * @throws IllegalArgumentException if {@code value} is {@code null}
+     * @throws DiwanDatabaseException if {@code value} is {@code null}
      */
     public final Builder whereNotStartsWith(String column, String value) {
         return whereNotStartsWith(column, value, SearchOptions.DEFAULT);
@@ -205,8 +212,8 @@ abstract class SearchWheres extends BasicWheres {
      * @param options the search settings, never {@code null}; the base grammar refuses case-sensitive ones
      * @return this builder
      * @throws NullPointerException if {@code column} or {@code options} is {@code null}
-     * @throws IllegalArgumentException if {@code value} is {@code null}
-     * @throws UnsupportedOperationException if the grammar cannot honour a setting in {@code options}
+     * @throws DiwanDatabaseException if {@code value} is {@code null}
+     * @throws DiwanDatabaseException if the grammar cannot honour a setting in {@code options}
      */
     public final Builder whereNotStartsWith(String column, String value, SearchOptions options) {
         return addSearch(column, value, SearchWhere.Anchor.STARTS_WITH, options, AND, true);
@@ -219,7 +226,7 @@ abstract class SearchWheres extends BasicWheres {
      * @param value the text to find, never {@code null}
      * @return this builder
      * @throws NullPointerException if {@code column} is {@code null}
-     * @throws IllegalArgumentException if {@code value} is {@code null}
+     * @throws DiwanDatabaseException if {@code value} is {@code null}
      */
     public final Builder orWhereNotStartsWith(String column, String value) {
         return orWhereNotStartsWith(column, value, SearchOptions.DEFAULT);
@@ -233,8 +240,8 @@ abstract class SearchWheres extends BasicWheres {
      * @param options the search settings, never {@code null}; the base grammar refuses case-sensitive ones
      * @return this builder
      * @throws NullPointerException if {@code column} or {@code options} is {@code null}
-     * @throws IllegalArgumentException if {@code value} is {@code null}
-     * @throws UnsupportedOperationException if the grammar cannot honour a setting in {@code options}
+     * @throws DiwanDatabaseException if {@code value} is {@code null}
+     * @throws DiwanDatabaseException if the grammar cannot honour a setting in {@code options}
      */
     public final Builder orWhereNotStartsWith(String column, String value, SearchOptions options) {
         return addSearch(column, value, SearchWhere.Anchor.STARTS_WITH, options, OR, true);
@@ -247,7 +254,7 @@ abstract class SearchWheres extends BasicWheres {
      * @param value the text to find, never {@code null}
      * @return this builder
      * @throws NullPointerException if {@code column} is {@code null}
-     * @throws IllegalArgumentException if {@code value} is {@code null}
+     * @throws DiwanDatabaseException if {@code value} is {@code null}
      */
     public final Builder whereEndsWith(String column, String value) {
         return whereEndsWith(column, value, SearchOptions.DEFAULT);
@@ -261,8 +268,8 @@ abstract class SearchWheres extends BasicWheres {
      * @param options the search settings, never {@code null}; the base grammar refuses case-sensitive ones
      * @return this builder
      * @throws NullPointerException if {@code column} or {@code options} is {@code null}
-     * @throws IllegalArgumentException if {@code value} is {@code null}
-     * @throws UnsupportedOperationException if the grammar cannot honour a setting in {@code options}
+     * @throws DiwanDatabaseException if {@code value} is {@code null}
+     * @throws DiwanDatabaseException if the grammar cannot honour a setting in {@code options}
      */
     public final Builder whereEndsWith(String column, String value, SearchOptions options) {
         return addSearch(column, value, SearchWhere.Anchor.ENDS_WITH, options, AND, false);
@@ -275,7 +282,7 @@ abstract class SearchWheres extends BasicWheres {
      * @param value the text to find, never {@code null}
      * @return this builder
      * @throws NullPointerException if {@code column} is {@code null}
-     * @throws IllegalArgumentException if {@code value} is {@code null}
+     * @throws DiwanDatabaseException if {@code value} is {@code null}
      */
     public final Builder orWhereEndsWith(String column, String value) {
         return orWhereEndsWith(column, value, SearchOptions.DEFAULT);
@@ -289,8 +296,8 @@ abstract class SearchWheres extends BasicWheres {
      * @param options the search settings, never {@code null}; the base grammar refuses case-sensitive ones
      * @return this builder
      * @throws NullPointerException if {@code column} or {@code options} is {@code null}
-     * @throws IllegalArgumentException if {@code value} is {@code null}
-     * @throws UnsupportedOperationException if the grammar cannot honour a setting in {@code options}
+     * @throws DiwanDatabaseException if {@code value} is {@code null}
+     * @throws DiwanDatabaseException if the grammar cannot honour a setting in {@code options}
      */
     public final Builder orWhereEndsWith(String column, String value, SearchOptions options) {
         return addSearch(column, value, SearchWhere.Anchor.ENDS_WITH, options, OR, false);
@@ -303,7 +310,7 @@ abstract class SearchWheres extends BasicWheres {
      * @param value the text to find, never {@code null}
      * @return this builder
      * @throws NullPointerException if {@code column} is {@code null}
-     * @throws IllegalArgumentException if {@code value} is {@code null}
+     * @throws DiwanDatabaseException if {@code value} is {@code null}
      */
     public final Builder whereNotEndsWith(String column, String value) {
         return whereNotEndsWith(column, value, SearchOptions.DEFAULT);
@@ -317,8 +324,8 @@ abstract class SearchWheres extends BasicWheres {
      * @param options the search settings, never {@code null}; the base grammar refuses case-sensitive ones
      * @return this builder
      * @throws NullPointerException if {@code column} or {@code options} is {@code null}
-     * @throws IllegalArgumentException if {@code value} is {@code null}
-     * @throws UnsupportedOperationException if the grammar cannot honour a setting in {@code options}
+     * @throws DiwanDatabaseException if {@code value} is {@code null}
+     * @throws DiwanDatabaseException if the grammar cannot honour a setting in {@code options}
      */
     public final Builder whereNotEndsWith(String column, String value, SearchOptions options) {
         return addSearch(column, value, SearchWhere.Anchor.ENDS_WITH, options, AND, true);
@@ -331,7 +338,7 @@ abstract class SearchWheres extends BasicWheres {
      * @param value the text to find, never {@code null}
      * @return this builder
      * @throws NullPointerException if {@code column} is {@code null}
-     * @throws IllegalArgumentException if {@code value} is {@code null}
+     * @throws DiwanDatabaseException if {@code value} is {@code null}
      */
     public final Builder orWhereNotEndsWith(String column, String value) {
         return orWhereNotEndsWith(column, value, SearchOptions.DEFAULT);
@@ -345,8 +352,8 @@ abstract class SearchWheres extends BasicWheres {
      * @param options the search settings, never {@code null}; the base grammar refuses case-sensitive ones
      * @return this builder
      * @throws NullPointerException if {@code column} or {@code options} is {@code null}
-     * @throws IllegalArgumentException if {@code value} is {@code null}
-     * @throws UnsupportedOperationException if the grammar cannot honour a setting in {@code options}
+     * @throws DiwanDatabaseException if {@code value} is {@code null}
+     * @throws DiwanDatabaseException if the grammar cannot honour a setting in {@code options}
      */
     public final Builder orWhereNotEndsWith(String column, String value, SearchOptions options) {
         return addSearch(column, value, SearchWhere.Anchor.ENDS_WITH, options, OR, true);
@@ -357,7 +364,7 @@ abstract class SearchWheres extends BasicWheres {
         Objects.requireNonNull(column, "column");
         Objects.requireNonNull(options, "options");
         if (value == null) {
-            throw new IllegalArgumentException("search value must not be null");
+            throw QueryErrors.searchValueRequired("search value must not be null");
         }
         String pattern = grammar.compileSearchPattern(value, anchor, options);
         wheres.add(new SearchWhere(conjunction, column, anchor, options, not));

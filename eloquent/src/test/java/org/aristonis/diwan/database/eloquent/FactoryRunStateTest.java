@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests which cursors and random seeds each terminal call shares or resets.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -20,9 +23,11 @@ import org.aristonis.diwan.database.eloquent.relations.BelongsTo;
 import org.aristonis.diwan.database.eloquent.relations.BelongsToMany;
 import org.aristonis.diwan.database.eloquent.relations.HasMany;
 import org.aristonis.diwan.database.eloquent.relations.RelationMap;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.aristonis.diwan.database.eloquent.exception.EloquentErrorCode;
 
 /** What a terminal call shares inside itself and what two calls never share, on SQLite. */
 class FactoryRunStateTest {
@@ -342,11 +347,12 @@ class FactoryRunStateTest {
     }
 
     @Test
-    void anUnsavedRecycledModelPickedForAFactoryValueThrowsIllegalState() {
+    void anUnsavedRecycledModelPickedForAFactoryValueThrowsModelNotPersisted() {
         Author unsaved = authors().state(map("name", SECRET)).make();
 
-        IllegalStateException thrown = assertThrows(IllegalStateException.class,
+        DiwanDatabaseException thrown = assertThrows(DiwanDatabaseException.class,
                 () -> posts().recycle(unsaved).create());
+        assertEquals(EloquentErrorCode.MODEL_NOT_PERSISTED, thrown.errorCode());
 
         assertTrue(thrown.getMessage().contains(Author.class.getName()), thrown.getMessage());
         assertFalse(thrown.getMessage().contains(SECRET), thrown.getMessage());
@@ -355,11 +361,12 @@ class FactoryRunStateTest {
     }
 
     @Test
-    void anUnsavedRecycledModelPickedForForParentThrowsIllegalState() {
+    void anUnsavedRecycledModelPickedForForParentThrowsModelNotPersisted() {
         Author unsaved = authors().state(map("name", SECRET)).make();
 
-        IllegalStateException thrown = assertThrows(IllegalStateException.class,
+        DiwanDatabaseException thrown = assertThrows(DiwanDatabaseException.class,
                 () -> barePosts().forParent(authors(), "author").recycle(unsaved).create());
+        assertEquals(EloquentErrorCode.MODEL_NOT_PERSISTED, thrown.errorCode());
 
         assertTrue(thrown.getMessage().contains(Author.class.getName()), thrown.getMessage());
         assertFalse(thrown.getMessage().contains(SECRET), thrown.getMessage());

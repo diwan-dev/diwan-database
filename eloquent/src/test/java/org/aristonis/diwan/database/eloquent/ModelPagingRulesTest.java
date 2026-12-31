@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests cursor pages and chunk, chunkById and lazy reads with their own limit and offset.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import org.aristonis.diwan.database.eloquent.page.CursorModelPage;

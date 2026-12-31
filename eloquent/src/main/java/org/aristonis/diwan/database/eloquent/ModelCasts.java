@@ -1,3 +1,8 @@
+// --- about start ---
+// desc: Applies the casts of a model when attributes are read and written, and decides dirtiness
+//   with them.
+// outline: getAttribute, setAttribute, getOriginal, getCasts, mergeCasts, hasCast
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import java.time.temporal.Temporal;
@@ -11,12 +16,18 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.atomic.AtomicReference;
+import org.aristonis.diwan.contracts.support.Arrayable;
+import org.aristonis.diwan.contracts.support.Jsonable;
 import org.aristonis.diwan.database.eloquent.casts.Cast;
 import org.aristonis.diwan.database.eloquent.casts.CastColumns;
 import org.aristonis.diwan.database.eloquent.casts.CastComparator;
+import org.aristonis.diwan.database.eloquent.exception.internal.CastErrors;
 import org.aristonis.diwan.database.eloquent.casts.Casts;
 import org.aristonis.diwan.database.eloquent.exception.InvalidCastException;
+import org.aristonis.diwan.database.eloquent.exception.JsonException;
 import org.aristonis.diwan.database.eloquent.internal.ClassCache;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
+import org.aristonis.diwan.database.eloquent.exception.EloquentErrorCode;
 
 /**
  * The cast layer of {@link Model}: applies the casts from {@link #casts()} when attributes are
@@ -27,11 +38,13 @@ import org.aristonis.diwan.database.eloquent.internal.ClassCache;
  * kept per instance, so changes made to it are written back to the stored value before the
  * attributes are read as a whole, checked for changes, synced or saved. A write-back happens only
  * when the value really changed, so reading alone never makes a model dirty. Setting a mutable
- * value keeps that very object, so later changes to the caller's map show up too.
+ * value keeps that very object, so later changes to the caller's map show up too, except where
+ * {@link #setAttribute(String, Object)} takes a snapshot.
  *
  * <p>A {@code null} stored value reads as {@code null} and a {@code null} value stores
  * {@code null}, unless the cast's {@link Cast#handlesNull()} says otherwise. A failure inside a
- * cast is reported as an {@link InvalidCastException} naming the model, key and cast.
+ * cast is reported as an {@link InvalidCastException} naming the model, key and cast, except a
+ * Diwan exception such as a missing hook, which keeps its own code.
  *
  * <p>An instance can hold extra casts on top of its class casts through
  * {@link #mergeCasts(Map)}. The overlay wins over a class cast of the same key, belongs to that
@@ -48,6 +61,10 @@ abstract class ModelCasts extends ModelAttributes {
     private static final String SPEC_PREFIX = "SpecCast[";
 
     private static final Map<String, String> ALIASES = aliases();
+
+    /** The type names of the built-in casts that write JSON, encrypted or not. */
+    private static final List<String> JSON_CAST_NAMES =
+            Arrays.asList("json", "collection", "object", "encrypted");
 
     private final Map<String, Object> objectCache = new HashMap<>();
 
@@ -92,27 +109,73 @@ abstract class ModelCasts extends ModelAttributes {
      * returns {@link CastColumns} writes every column it names.
      *
      * <p>A mutable value such as a map or list is kept by reference, so a
-     * later change the caller makes to it is saved with the model.
+     * later change the caller makes to it is saved with the model. The exception is a
+     * {@code json}, {@code array}, {@code json:unicode}, {@code collection}, {@code object} or
+     * encrypted cast given a value that is, or holds at any level of its maps and lists, a
+     * {@code Jsonable} or {@code Arrayable}, such as a model or a list of models. That value is
+     * stored as it is now: later changes to it are not saved, and the next read decodes the
+     * stored text.
      *
      * @param key the attribute, never {@code null}
      * @param value the value, may be {@code null}
      * @return this model
      * @throws NullPointerException if {@code key} is {@code null}
      * @throws InvalidCastException if the cast cannot store the value
+     * @throws org.aristonis.diwan.database.exception.DiwanDatabaseException with code
+     *     {@code DATE_VALUE_NOT_STORABLE} if a number is set on a timestamp column that has no cast
+     *     and cannot store it
      */
     @Override
     public Model setAttribute(String key, Object value) {
         Objects.requireNonNull(key, "key");
         Cast<?> cast = castFor(key);
-        if (cast == null || (value == null && !cast.handlesNull())) {
+        if (cast == null) {
+            putRawAttribute(key, isTimestampColumn(key) ? StoredMoments.forWrite(self(), key, value) : value);
+            return self();
+        }
+        if (value == null && !cast.handlesNull()) {
             putRawAttribute(key, value);
             return self();
         }
         store(key, castSet(cast, key, value));
-        if (isMutable(value)) {
+        // Writing a kept object back would re-encode it, with whatever it has turned into since.
+        if (isSnapshot(cast, value)) {
+            objectCache.remove(key);
+        } else if (isMutable(value)) {
             objectCache.put(key, value);
         }
         return self();
+    }
+
+    private static boolean isSnapshot(Cast<?> cast, Object value) {
+        return JSON_CAST_NAMES.contains(Casts.typeName(cast)) && holdsObject(value);
+    }
+
+    // The encode has already succeeded, which bounds the walk. An object is tested first because
+    // a list of models or a Diwan map is also a List or a Map.
+    private static boolean holdsObject(Object value) {
+        if (value instanceof Jsonable || value instanceof Arrayable) {
+            return true;
+        }
+        Iterable<?> parts;
+        if (value instanceof Map) {
+            parts = ((Map<?, ?>) value).values();
+        } else if (value instanceof List) {
+            parts = (List<?>) value;
+        } else {
+            return false;
+        }
+        for (Object part : parts) {
+            if (holdsObject(part)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    // A moment set on a timestamp column without a cast is stored as a save stores it.
+    private boolean isTimestampColumn(String key) {
+        return timestamps() && (key.equals(getCreatedAtColumn()) || key.equals(getUpdatedAtColumn()));
     }
 
     /**
@@ -193,7 +256,8 @@ abstract class ModelCasts extends ModelAttributes {
      * @param casts the casts by attribute name, never {@code null}
      * @return this model
      * @throws NullPointerException if {@code casts} or a key in it is {@code null}
-     * @throws IllegalArgumentException if a value is {@code null} or neither a cast nor a string
+     * @throws DiwanDatabaseException with code {@code INVALID_CAST_DEFINITION} if a value is {@code null}
+     *     or neither a cast nor a string
      * @throws InvalidCastException if a cast string cannot be resolved
      */
     public Model mergeCasts(Map<String, ?> casts) {
@@ -214,8 +278,8 @@ abstract class ModelCasts extends ModelAttributes {
      * @param resolved resolved casts by attribute name, unmodifiable, never {@code null}
      * @return this model
      * @throws NullPointerException if {@code resolved} is {@code null}
-     * @throws IllegalStateException if a timestamp column the framework writes gets the instant cast on a
-     *     model whose timestamps are text
+     * @throws DiwanDatabaseException with code {@code INVALID_CAST_DEFINITION} if a timestamp column the
+     *     framework writes gets the instant cast on a model whose timestamps are text
      */
     final Model mergeResolvedCasts(Map<String, Cast<?>> resolved) {
         Objects.requireNonNull(resolved, "resolved");
@@ -312,6 +376,10 @@ abstract class ModelCasts extends ModelAttributes {
             return;
         }
         Object stored = castSet(cast, key, value);
+        if (isSnapshot(cast, value)) {
+            // An object was put into a kept map or list after the set; this write is its snapshot.
+            objectCache.remove(key);
+        }
         if (stored instanceof CastColumns) {
             store(key, stored);
             return;
@@ -358,11 +426,32 @@ abstract class ModelCasts extends ModelAttributes {
         }
         try {
             return cast.get(self(), key, raw, rawAttributesView());
-        } catch (InvalidCastException e) {
-            throw e;
         } catch (RuntimeException e) {
-            throw new InvalidCastException(getClass(), key, Casts.typeName(cast), e);
+            throw wrapCastFailure(e, key, cast);
         }
+    }
+
+    /**
+     * Decides what a failure inside a cast becomes for the model user.
+     *
+     * <p>A database exception keeps its own code, so a missing hook or a bad definition is not
+     * hidden behind {@code CAST_FAILED}. {@link JsonException}, the decode failure of a codec, is
+     * the exception: it describes the value, so it is wrapped with the cast and key, as the cast
+     * documentation promises. A JSON write failure is a contracts exception, not a database one,
+     * so it is wrapped the same way.
+     *
+     * @param failure the failure the cast raised
+     * @param key the attribute key
+     * @param cast the cast that failed
+     * @return {@code failure} itself for a database exception other than {@link JsonException},
+     *     otherwise the cast failure wrapping it
+     */
+    RuntimeException wrapCastFailure(RuntimeException failure, String key, Cast<?> cast) {
+        if (failure instanceof DiwanDatabaseException && !(failure instanceof JsonException)) {
+            return failure;
+        }
+        return new InvalidCastException(EloquentErrorCode.CAST_FAILED, getClass(), key,
+                Casts.typeName(cast), failure);
     }
 
     @SuppressWarnings("unchecked")
@@ -371,10 +460,8 @@ abstract class ModelCasts extends ModelAttributes {
         Cast<Object> typed = (Cast<Object>) cast;
         try {
             return typed.set(self(), key, value, rawAttributesView());
-        } catch (InvalidCastException e) {
-            throw e;
         } catch (RuntimeException e) {
-            throw new InvalidCastException(getClass(), key, Casts.typeName(cast), e);
+            throw wrapCastFailure(e, key, cast);
         }
     }
 
@@ -399,13 +486,22 @@ abstract class ModelCasts extends ModelAttributes {
             cast = Casts.of((String) value);
         } else {
             String type = value == null ? "null" : value.getClass().getName();
-            throw new IllegalArgumentException("Cast for [" + key + "] must be a Cast or a String, got "
+            throw CastErrors.invalidCastDefinition("Cast for [" + key + "] must be a Cast or a String, got "
                     + type);
         }
+        return resolveDeclared(key, cast);
+    }
+
+    private Cast<?> resolveDeclared(String key, Cast<?> cast) {
         try {
             return Casts.resolve(cast);
-        } catch (IllegalArgumentException e) {
-            throw new InvalidCastException(getClass(), key, specOf(cast), e);
+        } catch (DiwanDatabaseException e) {
+            // Only a bad definition is wrapped; any other failure from a user cast reaches the caller as thrown.
+            if (e.errorCode() != EloquentErrorCode.INVALID_CAST_DEFINITION) {
+                throw e;
+            }
+            throw new InvalidCastException(EloquentErrorCode.CAST_FAILED, getClass(), key,
+                    specOf(cast), e);
         }
     }
 
@@ -424,17 +520,14 @@ abstract class ModelCasts extends ModelAttributes {
         try {
             declared = Objects.requireNonNull(casts(), "casts");
         } catch (IllegalArgumentException e) {
-            throw new InvalidCastException(getClass(), ALL_CASTS, "casts()", e);
+            throw new InvalidCastException(EloquentErrorCode.CAST_FAILED, getClass(), ALL_CASTS,
+                    "casts()", e);
         }
         Map<String, Cast<?>> resolved = new LinkedHashMap<>();
         for (Map.Entry<String, Cast<?>> entry : declared.entrySet()) {
             String key = Objects.requireNonNull(entry.getKey(), "cast key");
             Cast<?> cast = Objects.requireNonNull(entry.getValue(), "cast");
-            try {
-                resolved.put(key, Casts.resolve(cast));
-            } catch (IllegalArgumentException e) {
-                throw new InvalidCastException(getClass(), key, specOf(cast), e);
-            }
+            resolved.put(key, resolveDeclared(key, cast));
         }
         if (softDeletes()) {
             // A declared cast for the column wins; the class's settings must not depend on instance state.
@@ -451,7 +544,8 @@ abstract class ModelCasts extends ModelAttributes {
      * soft-deletes.
      *
      * @param resolved the resolved casts to check, never {@code null}
-     * @throws IllegalStateException if such a column carries the instant cast
+     * @throws DiwanDatabaseException with code {@code INVALID_CAST_DEFINITION} if such a column carries
+     *     the instant cast
      */
     private void rejectInstantTimestamps(Map<String, Cast<?>> resolved) {
         if (getTimestampFormat() == TimestampFormat.INSTANT) {
@@ -468,7 +562,7 @@ abstract class ModelCasts extends ModelAttributes {
         for (String column : columns) {
             Cast<?> cast = column == null ? null : resolved.get(column);
             if (cast != null && "instant".equals(Casts.typeName(cast))) {
-                throw new IllegalStateException("Model [" + getClass().getName() + "] column [" + column
+                throw CastErrors.invalidCastDefinition("Model [" + getClass().getName() + "] column [" + column
                         + "] carries Casts.instant() but timestampFormat() is TEXT; set timestampFormat()"
                         + " to TimestampFormat.INSTANT");
             }
@@ -483,7 +577,7 @@ abstract class ModelCasts extends ModelAttributes {
         return cast.getClass().getName();
     }
 
-    private static boolean isMutable(Object value) {
+    static boolean isMutable(Object value) {
         return value != null
                 && !(value instanceof String)
                 && !(value instanceof Number)

@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Holds one page of models without a total count.
+// outline: items, perPage, currentPage, hasMorePages
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.page;
 
 import org.aristonis.diwan.database.Internal;

@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests the composite key value: equality across integer widths, defensive copy, refusals.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -8,7 +11,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.util.Arrays;
 import java.util.HashSet;
 import java.util.Set;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.junit.jupiter.api.Test;
+import org.aristonis.diwan.database.eloquent.exception.EloquentErrorCode;
 
 /** The composite key value: equality across integer widths, defensive copy and refusals. */
 class CompositeKeyTest {
@@ -33,13 +38,15 @@ class CompositeKeyTest {
     }
 
     @Test
-    void emptyOfThrowsIllegalArgument() {
-        assertThrows(IllegalArgumentException.class, CompositeKey::of);
+    void emptyOfThrowsInvalidCompositeKey() {
+        assertEquals(EloquentErrorCode.INVALID_COMPOSITE_KEY,
+                assertThrows(DiwanDatabaseException.class, CompositeKey::of).errorCode());
     }
 
     @Test
-    void nullElementThrowsIllegalArgument() {
-        assertThrows(IllegalArgumentException.class, () -> CompositeKey.of(1, null));
+    void nullElementThrowsInvalidCompositeKey() {
+        assertEquals(EloquentErrorCode.INVALID_COMPOSITE_KEY,
+                assertThrows(DiwanDatabaseException.class, () -> CompositeKey.of(1, null)).errorCode());
     }
 
     @Test

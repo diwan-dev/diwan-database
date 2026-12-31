@@ -1,3 +1,8 @@
+// --- about start ---
+// desc: Holds the global scope registry of one model class.
+// outline: addGlobalScope, hasGlobalScope, getGlobalScope, getGlobalScopes, removeGlobalScope,
+//   clearGlobalScopes
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import java.util.Collections;
@@ -7,8 +12,10 @@ import java.util.Objects;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 import java.util.function.UnaryOperator;
+import org.aristonis.diwan.database.eloquent.exception.internal.ModelErrors;
 import org.aristonis.diwan.database.eloquent.scope.Scope;
 import org.aristonis.diwan.database.eloquent.scope.SoftDeletingScope;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 
 /**
  * The global scope registry of one model class: adds, reads and removes the scopes that every
@@ -58,8 +65,8 @@ abstract class ModelQueryScopes<T extends Model> {
      * @param scope the scope, never {@code null}
      * @return this entry
      * @throws NullPointerException if {@code scope} is {@code null}
-     * @throws IllegalArgumentException if the scope is a lambda, an anonymous class or a synthetic
-     *     class, which have no stable name; use {@link #addGlobalScope(String, Scope)}
+     * @throws DiwanDatabaseException with code {@code INVALID_GLOBAL_SCOPE} if the scope is a lambda, an
+     *     anonymous class or a synthetic class, which have no stable name; use {@link #addGlobalScope(String, Scope)}
      */
     public ModelQuery<T> addGlobalScope(Scope scope) {
         Objects.requireNonNull(scope, "scope");
@@ -73,7 +80,7 @@ abstract class ModelQueryScopes<T extends Model> {
      * @param scope the scope, never {@code null}
      * @return this entry
      * @throws NullPointerException if an argument is {@code null}
-     * @throws IllegalArgumentException if {@code name} is blank
+     * @throws DiwanDatabaseException with code {@code INVALID_GLOBAL_SCOPE} if {@code name} is blank
      */
     public ModelQuery<T> addGlobalScope(String name, Scope scope) {
         Objects.requireNonNull(scope, "scope");
@@ -87,7 +94,7 @@ abstract class ModelQueryScopes<T extends Model> {
      * @param scope the function that adds clauses to the builder, never {@code null}
      * @return this entry
      * @throws NullPointerException if an argument is {@code null}
-     * @throws IllegalArgumentException if {@code name} is blank
+     * @throws DiwanDatabaseException with code {@code INVALID_GLOBAL_SCOPE} if {@code name} is blank
      */
     public ModelQuery<T> addGlobalScope(String name, Consumer<EloquentBuilder<?>> scope) {
         Objects.requireNonNull(scope, "scope");
@@ -101,7 +108,7 @@ abstract class ModelQueryScopes<T extends Model> {
      * @param scopes the scopes by name, no key or value {@code null}
      * @return this entry
      * @throws NullPointerException if the map, a name or a scope is {@code null}
-     * @throws IllegalArgumentException if a name is blank
+     * @throws DiwanDatabaseException with code {@code INVALID_GLOBAL_SCOPE} if a name is blank
      */
     public ModelQuery<T> addGlobalScopes(Map<String, Scope> scopes) {
         Objects.requireNonNull(scopes, "scopes");
@@ -220,7 +227,7 @@ abstract class ModelQueryScopes<T extends Model> {
     private static String requireName(String name) {
         Objects.requireNonNull(name, "name");
         if (name.trim().isEmpty()) {
-            throw new IllegalArgumentException("A global scope name must not be blank");
+            throw ModelErrors.invalidGlobalScope("A global scope name must not be blank");
         }
         return name;
     }
@@ -236,7 +243,7 @@ abstract class ModelQueryScopes<T extends Model> {
         }
         if (type.isAnonymousClass() || type.isSynthetic() || type.getSimpleName().isEmpty()
                 || type.getName().contains("$$Lambda")) {
-            throw new IllegalArgumentException("A lambda or anonymous scope has no stable name; "
+            throw ModelErrors.invalidGlobalScope("A lambda or anonymous scope has no stable name; "
                     + "use addGlobalScope(name, scope)");
         }
         return type.getName();

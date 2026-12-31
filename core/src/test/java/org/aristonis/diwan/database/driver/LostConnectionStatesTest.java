@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests which SQL states count as a lost connection.
+// --- about end ---
 package org.aristonis.diwan.database.driver;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -10,9 +13,23 @@ import org.junit.jupiter.params.provider.ValueSource;
 class LostConnectionStatesTest {
 
     @ParameterizedTest
-    @ValueSource(strings = {"08000", "08001", "08003", "08006", "08007", "08S01", "57P01", "57P02", "57P03", "57P05"})
-    void connectionAndServerShutdownStatesAreLost(String state) {
+    @ValueSource(strings = {"08000", "08001", "08003", "08006", "08007", "08S01"})
+    void connectionClassStatesAreLost(String state) {
         assertTrue(LostConnectionStates.isLost(state));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"57P01", "57P02", "57P03", "57P05"})
+    void serverShutdownStatesAreNotLostInTheCore(String state) {
+        assertFalse(LostConnectionStates.isLost(state));
+    }
+
+    @Test
+    void onlyClassZeroEightIsLostNotALookalikeInAnotherClass() {
+        assertTrue(LostConnectionStates.isLost("08S01"));
+        assertFalse(LostConnectionStates.isLost("23505"));
+        assertFalse(LostConnectionStates.isLost("80008"));
+        assertFalse(LostConnectionStates.isLost("0"));
     }
 
     @ParameterizedTest

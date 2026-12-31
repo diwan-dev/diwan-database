@@ -1,8 +1,14 @@
+// --- about start ---
+// desc: Holds a cast string that is parsed later into a built-in cast.
+// outline: get, set, toString
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.casts;
 
 import java.util.Map;
 import java.util.Objects;
 import org.aristonis.diwan.database.eloquent.Model;
+import org.aristonis.diwan.database.eloquent.exception.internal.CastErrors;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 
 /**
  * A cast string waiting to be parsed, made by {@link Casts#of(String)}.
@@ -48,7 +54,7 @@ final class SpecCast implements Cast<Object> {
         return "SpecCast[" + spec + "]";
     }
 
-    private IllegalStateException unresolved() {
-        return new IllegalStateException("Cast [" + spec + "] is unresolved; call Casts.resolve first");
+    private DiwanDatabaseException unresolved() {
+        return CastErrors.castNotResolved("Cast [" + spec + "] is unresolved; call Casts.resolve first");
     }
 }

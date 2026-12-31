@@ -1,6 +1,9 @@
+// --- about start ---
+// desc: Loads relation aggregate columns onto models already in memory with one key-only query.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
-import org.aristonis.diwan.database.eloquent.exception.RelationNotFoundException;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
@@ -14,8 +17,12 @@ import java.util.function.Function;
 import org.aristonis.diwan.database.eloquent.EloquentBuilder;
 import org.aristonis.diwan.database.eloquent.Model;
 import org.aristonis.diwan.database.eloquent.casts.Cast;
+import org.aristonis.diwan.database.eloquent.exception.RelationNotFoundException;
+import org.aristonis.diwan.database.eloquent.exception.internal.ModelErrors;
 import org.aristonis.diwan.database.eloquent.internal.Access;
 import org.aristonis.diwan.database.eloquent.internal.EloquentAccess;
+import org.aristonis.diwan.database.eloquent.internal.ModelClasses;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.aristonis.diwan.database.query.QueryGrammar;
 
 /**
@@ -55,12 +62,12 @@ final class AggregateLoader {
      * @param function the aggregate function, or {@code null} for one related row's column
      * @throws NullPointerException if {@code models}, a model, {@code relations} or {@code column}
      *     is {@code null}
-     * @throws IllegalArgumentException if the models are not all of one class, the function is not
+     * @throws DiwanDatabaseException if the models are not all of one class, the function is not
      *     allowed, an inlined key is not an integer, or the constraint bindings leave no room for a
      *     key; no query has run
      * @throws RelationNotFoundException if a name is unknown or is a dot path, even when no model
      *     has a key; no query has run
-     * @throws IllegalStateException if a constraint uses a clause the subselect cannot carry
+     * @throws DiwanDatabaseException if a constraint uses a clause the subselect cannot carry
      */
     static void load(List<? extends Model> models, Map<String, Consumer<EloquentBuilder<?>>> relations,
             Object column, String function) {
@@ -70,7 +77,8 @@ final class AggregateLoader {
         if (models.isEmpty()) {
             return;
         }
-        Model first = requireOneClass(models);
+        Model first = ModelClasses.requireOne(
+                models, "Cannot load aggregates onto models of different classes", "model");
         // Checked before the keys and without a query, so a bad name fails even when no model
         // has a key, and an unsaved model with no connection runs nothing.
         RelationAggregates.check(first, relations, column, function);
@@ -84,6 +92,9 @@ final class AggregateLoader {
         }
         EloquentAccess access = Access.eloquent();
         String keyName = first.getKeyName();
+        // The query below runs on first's connection, so its rows are read in first's zone; the
+        // models of one load share first's class, so their keys are normalised in it too.
+        ZoneId zone = first.getTimeZone();
         EloquentBuilder<Model> outer = access.newQueryOn(first).withoutGlobalScopes().select(keyName);
         RelationAggregates.add(outer, relations, column, function);
         String names = String.join(", ", relations.keySet());
@@ -101,24 +112,11 @@ final class AggregateLoader {
                 query.whereIn(qualified, chunk);
             }
             for (Map<String, Object> row : query.toBase().get().toMaps()) {
-                rows.put(EagerKeys.normalise(row.get(keyName)), row);
+                rows.put(EagerKeys.normalise(row.get(keyName), zone), row);
             }
         }
-        copyBack(models, rows, m -> EagerKeys.normalise(m.getKey()), Collections.singletonList(keyName),
-                access.castsToMerge(outer));
-    }
-
-    private static Model requireOneClass(List<? extends Model> models) {
-        Model first = Objects.requireNonNull(models.get(0), "model");
-        Class<?> type = first.getClass();
-        for (Model model : models) {
-            Objects.requireNonNull(model, "model");
-            if (model.getClass() != type) {
-                throw new IllegalArgumentException("Cannot load aggregates onto models of different classes: ["
-                        + type.getName() + "] and [" + model.getClass().getName() + "]");
-            }
-        }
-        return first;
+        copyBack(models, rows, m -> EagerKeys.normalise(m.getKey(), zone),
+                Collections.singletonList(keyName), access.castsToMerge(outer));
     }
 
     private static int chunkSize(EloquentBuilder<Model> outer, boolean isInline, String names) {
@@ -128,7 +126,7 @@ final class AggregateLoader {
         }
         int size = grammar.eagerKeyChunkSize() - outer.getBindings().size();
         if (size < 1) {
-            throw new IllegalArgumentException("The constraint bindings of [" + names
+            throw ModelErrors.queryBindingLimitExceeded("The constraint bindings of [" + names
                     + "] leave no room for keys in one query");
         }
         return size;

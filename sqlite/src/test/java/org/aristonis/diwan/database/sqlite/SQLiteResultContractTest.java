@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests the result contract: lazy results, cursors, plucks and first-row lookups.
+// --- about end ---
 package org.aristonis.diwan.database.sqlite;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -25,6 +28,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.sqlite.SQLiteDataSource;
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 
 class SQLiteResultContractTest {
 
@@ -101,7 +106,9 @@ class SQLiteResultContractTest {
         QueryCursor<Row> cursor = db.table(TABLE).orderBy("id").cursor();
         cursor.toList();
 
-        assertThrows(IllegalStateException.class, cursor::toList);
+        DiwanDatabaseException error = assertThrows(DiwanDatabaseException.class, cursor::toList);
+
+        assertEquals(DiwanDatabaseErrorCode.CURSOR_ALREADY_ITERATED, error.errorCode());
     }
 
     @Test
@@ -182,7 +189,8 @@ class SQLiteResultContractTest {
         java.util.Iterator<Row> it = cursor.iterator();
         assertEquals(1L, it.next().getLong("id"));
 
-        assertThrows(IllegalStateException.class, cursor::isEmpty);
+        DiwanDatabaseException error = assertThrows(DiwanDatabaseException.class, cursor::isEmpty);
+        assertEquals(DiwanDatabaseErrorCode.CURSOR_ALREADY_ITERATED, error.errorCode());
 
         assertFalse(cursor.isClosed());
         assertEquals(2L, it.next().getLong("id"));
@@ -194,7 +202,9 @@ class SQLiteResultContractTest {
         QueryCursor<Row> cursor = db.table(TABLE).orderBy("id").cursor();
         cursor.toList();
 
-        assertThrows(IllegalStateException.class, () -> cursor.toMap(row -> row.get("id")));
+        DiwanDatabaseException error = assertThrows(DiwanDatabaseException.class, () -> cursor.toMap(row -> row.get("id")));
+
+        assertEquals(DiwanDatabaseErrorCode.CURSOR_ALREADY_ITERATED, error.errorCode());
     }
 
     @Test
@@ -202,7 +212,9 @@ class SQLiteResultContractTest {
         QueryCursor<Row> cursor = db.table(TABLE).orderBy("id").cursor();
         cursor.toList();
 
-        assertThrows(IllegalStateException.class, cursor::count);
+        DiwanDatabaseException error = assertThrows(DiwanDatabaseException.class, cursor::count);
+
+        assertEquals(DiwanDatabaseErrorCode.CURSOR_ALREADY_ITERATED, error.errorCode());
     }
 
     @Test
@@ -210,7 +222,18 @@ class SQLiteResultContractTest {
         QueryCursor<Row> cursor = db.table(TABLE).orderBy("id").cursor();
         cursor.toList();
 
-        assertThrows(IllegalStateException.class, () -> cursor.groupBy(row -> row.get("id")));
+        DiwanDatabaseException error = assertThrows(DiwanDatabaseException.class, () -> cursor.groupBy(row -> row.get("id")));
+
+        assertEquals(DiwanDatabaseErrorCode.CURSOR_ALREADY_ITERATED, error.errorCode());
+    }
+
+    @Test
+    void lazyStepsThatStopEarlyCloseTheCursor() {
+        QueryCursor<Row> cursor = db.table(TABLE).orderBy("id").cursor();
+
+        assertEquals(1, cursor.lazy().take(1).toList().size());
+
+        assertTrue(cursor.isClosed());
     }
 
     @Test

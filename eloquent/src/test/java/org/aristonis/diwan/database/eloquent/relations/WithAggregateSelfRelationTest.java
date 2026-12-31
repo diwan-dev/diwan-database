@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Tests aggregates on a self relation: the aliased related table and the qualified
+//   aggregated column.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

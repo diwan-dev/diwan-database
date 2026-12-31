@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Runs one factory call by making models, creating their children and inserting their
+//   rows.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.factory;
 
 import java.util.ArrayList;
@@ -5,6 +9,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.function.BiConsumer;
 import org.aristonis.diwan.database.eloquent.Model;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 
 /**
  * Builds models for one run: makes them, creates them with their children, and inserts their rows.
@@ -25,10 +30,14 @@ final class FactoryBuild {
      */
     static <M extends Model> M makeOne(FactorySpec<M> spec, FactoryRun run, int index) {
         M model = spec.effectiveQuery().newModel();
-        model.forceFill(FactoryRows.row(spec, index, run));
-        for (BiConsumer<M, Model> hook : spec.afterMaking()) {
-            hook.accept(model, run.parent());
-        }
+        // A model that is going to be created is filled and hooked on the connection it is saved on.
+        run.through(model, () -> {
+            model.forceFill(FactoryRows.row(spec, index, run));
+            for (BiConsumer<M, Model> hook : spec.afterMaking()) {
+                hook.accept(model, run.parent());
+            }
+            return true;
+        });
         return model;
     }
 
@@ -36,7 +45,7 @@ final class FactoryBuild {
      * Checks that a model has a single key column, which a factory needs to bind a key.
      *
      * @param model the model to check, never {@code null}
-     * @throws IllegalStateException if the model has a composite key
+     * @throws DiwanDatabaseException if the model has a composite key
      */
     static void requireSingleKey(Model model) {
         if (model.isCompositeKey()) {
@@ -53,13 +62,13 @@ final class FactoryBuild {
      * @param index the position of the model, from zero
      * @param <M> the model type
      * @return the saved model, never {@code null}
-     * @throws IllegalStateException if a model event hook stopped the save or no row was stored
+     * @throws DiwanDatabaseException if a model event hook stopped the save or no row was stored
      */
     static <M extends Model> M createOne(FactorySpec<M> spec, FactoryRun run, int index) {
         M model = makeOne(spec, run, index);
-        if (!model.save() || !model.exists()) {
-            throw new IllegalStateException("Saving [" + model.getClass().getName()
-                    + "] was stopped by a model event hook or stored no row");
+        if (!run.through(model, model::save) || !model.exists()) {
+            throw FactoryErrors.factorySaveFailed("Saving [" + model.getClass().getName()
+                    + "] was stopped by a model event hook or stored no row", model.getClass().getName());
         }
         FactoryChildren.createFor(model, spec, run);
         for (BiConsumer<M, Model> hook : spec.afterCreating()) {
@@ -93,7 +102,7 @@ final class FactoryBuild {
      * @param count the number of models, below 1 for none
      * @param <M> the model type
      * @return a new mutable list the caller owns, empty when {@code count} is below 1
-     * @throws IllegalStateException if a model event hook stopped a save or no row was stored
+     * @throws DiwanDatabaseException if a model event hook stopped a save or no row was stored
      */
     static <M extends Model> List<M> createList(FactorySpec<M> spec, FactoryRun run, int count) {
         List<M> out = new ArrayList<>();
@@ -110,7 +119,7 @@ final class FactoryBuild {
      * @param run the frame of the run, never {@code null}
      * @param count the number of rows, below 1 for none
      * @param <M> the model type
-     * @throws IllegalArgumentException if the rows do not have the same keys
+     * @throws DiwanDatabaseException if the rows do not have the same keys
      */
     static <M extends Model> void insert(FactorySpec<M> spec, FactoryRun run, int count) {
         List<Map<String, Object>> rows = FactoryRows.rows(spec, run, count);

@@ -1,5 +1,12 @@
+// --- about start ---
+// desc: Serializes a model to a map or JSON, shaped by its hidden, visible and appended
+//   attributes.
+// outline: toMap, toJson, toPrettyJson, getHidden, makeHidden, makeVisible, append, setAppends,
+//   withoutAppends
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -7,13 +14,16 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import org.aristonis.diwan.contracts.support.JsonEncoder;
+import org.aristonis.diwan.contracts.support.exception.DiwanContractsJsonTooDeepException;
 import org.aristonis.diwan.database.eloquent.casts.Cast;
 import org.aristonis.diwan.database.eloquent.casts.CastSerializer;
 import org.aristonis.diwan.database.eloquent.casts.CastValues;
-import org.aristonis.diwan.database.eloquent.casts.Casts;
 import org.aristonis.diwan.database.eloquent.exception.InvalidCastException;
+import org.aristonis.diwan.database.eloquent.exception.internal.ModelErrors;
 import org.aristonis.diwan.database.eloquent.internal.VisitPath;
-import org.aristonis.diwan.database.eloquent.exception.JsonException;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
+import org.aristonis.diwan.database.eloquent.exception.EloquentErrorCode;
 
 /**
  * The serialization layer of {@link Model}: the map and JSON forms, shaped by the hidden, visible
@@ -28,7 +38,8 @@ import org.aristonis.diwan.database.eloquent.exception.JsonException;
  * {@link CastSerializer} output, or else its cast value; for an uncast {@code created_at} or
  * {@code updated_at} column of a model that uses timestamps, the datetime form; else the stored
  * value. The result then goes through the plain-form rules: moments become UTC text with
- * microseconds, dates ISO text, enums their stored value, maps and lists fresh copies.
+ * microseconds, dates ISO text, enums their stored value, maps and lists fresh copies, a model
+ * its own map.
  */
 abstract class ModelSerialization extends ModelAccessors {
 
@@ -55,7 +66,9 @@ abstract class ModelSerialization extends ModelAccessors {
      * attribute of the same name.
      *
      * <p>A model met again while it is already being serialised, as in a post whose author holds
-     * the same post, writes its attributes and appends only, so a cycle ends. The guard lets a model
+     * the same post, writes its attributes and appends only, so a cycle through relations ends. A
+     * cycle through values does not: an accessor that returns its own model, or two models whose
+     * accessors return each other, fails at the nesting limit. The guard lets a model
      * go once its own map is done, so an instance shared by several parents is written in full at
      * each place it appears. With two-way relations loaded on many models, such as users holding
      * their posts and each post holding its author, the output therefore grows with the product of
@@ -65,12 +78,18 @@ abstract class ModelSerialization extends ModelAccessors {
      * <p>The map is built fresh on every call, so the caller may keep and change it, and changing it
      * never changes the model.
      *
+     * <p>Nested models and lists of models are turned into maps without calling an overridden
+     * {@code toMap()} or {@code toJson()} on them, so shape their output with {@link #hidden()},
+     * {@link #visible()}, {@link #appends()} and accessors.
+     *
      * @return a new mutable map in attribute order, then append order, then relation order; never
      *     {@code null}
-     * @throws IllegalStateException if an appended key has no accessor with a getter; the message
-     *     names the key
+     * @throws DiwanDatabaseException with code {@code APPEND_ACCESSOR_MISSING} if an appended key has no
+     *     accessor with a getter; the message names the key
      * @throws InvalidCastException if a cast cannot read or serialize a stored value, or an uncast
      *     timestamp column holds something that is not a moment
+     * @throws DiwanContractsJsonTooDeepException if a value nests maps, collections and models
+     *     deeper than {@link JsonEncoder#DEFAULT_MAX_DEPTH} levels, as one that holds itself does
      */
     public Map<String, Object> toMap() {
         return toMap(new VisitPath());
@@ -86,10 +105,10 @@ abstract class ModelSerialization extends ModelAccessors {
     final Map<String, Object> toMap(VisitPath path) {
         Model model = self();
         if (!path.enter(model)) {
-            return attributesToMap();
+            return attributesToMap(path);
         }
         try {
-            Map<String, Object> result = attributesToMap();
+            Map<String, Object> result = attributesToMap(path);
             appendRelations(result, path);
             return result;
         } finally {
@@ -107,11 +126,11 @@ abstract class ModelSerialization extends ModelAccessors {
     void appendRelations(Map<String, Object> result, VisitPath path) {
     }
 
-    private Map<String, Object> attributesToMap() {
+    private Map<String, Object> attributesToMap(VisitPath path) {
         Map<String, Object> result = new LinkedHashMap<>();
         for (Map.Entry<String, Object> entry : getAttributes().entrySet()) {
             if (isShown(entry.getKey())) {
-                result.put(entry.getKey(), serialValue(entry.getKey(), entry.getValue()));
+                result.put(entry.getKey(), serialValue(entry.getKey(), entry.getValue(), path));
             }
         }
         for (String key : appendedKeys()) {
@@ -119,25 +138,67 @@ abstract class ModelSerialization extends ModelAccessors {
                 continue;
             }
             if (!hasGetter(key)) {
-                throw new IllegalStateException("Appended attribute [" + key + "] has no accessor on ["
-                        + getClass().getName() + "]");
+                throw ModelErrors.appendAccessorMissing("Appended attribute [" + key + "] has no accessor on ["
+                        + getClass().getName() + "]", getClass().getName());
             }
-            result.put(key, SerialValues.toSerializable(getAttribute(key)));
+            result.put(key, plain(getAttribute(key), path));
         }
         return result;
     }
 
     /**
-     * Returns the model as JSON text: {@code toMap()} encoded by the model's JSON codec.
+     * Returns the model as JSON text: {@code toMap()} written by the model's JSON codec.
+     *
+     * <p>The text is compact and is not HTML-safe; escape it before placing it in an HTML page.
+     * Nested models and lists of models do not have their own {@code toMap()} or {@code toJson()}
+     * overrides called; see {@link #toMap()}.
      *
      * @return the JSON text, never {@code null}
-     * @throws JsonException if a value cannot be encoded, such as a {@code NaN} or infinite
-     *     number, or a {@code byte[]}
-     * @throws IllegalStateException if an appended key has no accessor with a getter
+     * @throws org.aristonis.diwan.contracts.support.DiwanContractsJsonEncodingException if a value
+     *     cannot be written, such as a {@code NaN} or infinite number, a {@code byte[]} or a
+     *     structure that holds itself
+     * @throws DiwanDatabaseException with code {@code APPEND_ACCESSOR_MISSING} if an appended key
+     *     has no accessor with a getter
      * @throws InvalidCastException if a cast cannot read or serialize a stored value
      */
     public String toJson() {
-        return getJsonCodec().encode(toMap());
+        return getJsonCodec().encoder().encode(toMap());
+    }
+
+    /**
+     * Returns the model as JSON text: {@code toMap()} written by the given encoder instead of the
+     * model's codec. A list that is written by an encoder calls this for each model. Nested models
+     * and lists of models do not have their own {@code toMap()} or {@code toJson()} overrides
+     * called; see {@link #toMap()}.
+     *
+     * @param encoder the encoder that writes the map, never {@code null}
+     * @return the JSON text, never {@code null}
+     * @throws NullPointerException if {@code encoder} is {@code null}
+     * @throws org.aristonis.diwan.contracts.support.DiwanContractsJsonEncodingException if a value
+     *     cannot be written
+     * @throws DiwanDatabaseException with code {@code APPEND_ACCESSOR_MISSING} if an appended key
+     *     has no accessor with a getter
+     * @throws InvalidCastException if a cast cannot read or serialize a stored value
+     */
+    public String toJson(JsonEncoder encoder) {
+        Objects.requireNonNull(encoder, "encoder");
+        // The map, never this: an encoder writes a Jsonable by calling this method again.
+        return encoder.encode(toMap());
+    }
+
+    /**
+     * Returns the form of {@code toJson()} with white space for reading, loaded relations
+     * included.
+     *
+     * @return the indented JSON text, never {@code null}
+     * @throws org.aristonis.diwan.contracts.support.DiwanContractsJsonEncodingException if a value
+     *     cannot be written
+     * @throws DiwanDatabaseException with code {@code APPEND_ACCESSOR_MISSING} if an appended key
+     *     has no accessor with a getter
+     * @throws InvalidCastException if a cast cannot read or serialize a stored value
+     */
+    public String toPrettyJson() {
+        return getJsonCodec().encoder().encodePretty(toMap());
     }
 
     /**
@@ -264,18 +325,22 @@ abstract class ModelSerialization extends ModelAccessors {
         return (visible.isEmpty() || visible.contains(key)) && !hiddenKeys().contains(key);
     }
 
-    private Object serialValue(String key, Object raw) {
+    private Object plain(Object value, VisitPath path) {
+        return SerialValues.toSerializable(value, this::getTimeZone, path);
+    }
+
+    private Object serialValue(String key, Object raw, VisitPath path) {
         if (hasGetter(key)) {
-            return SerialValues.toSerializable(getAttribute(key));
+            return plain(getAttribute(key), path);
         }
         Cast<?> cast = getCasts().get(key);
         if (cast != null) {
-            return SerialValues.toSerializable(castSerialized(cast, key));
+            return plain(castSerialized(cast, key), path);
         }
         if (raw != null && isImplicitDate(key)) {
             return implicitDate(key, raw);
         }
-        return SerialValues.toSerializable(raw);
+        return plain(raw, path);
     }
 
     @SuppressWarnings("unchecked")
@@ -288,10 +353,8 @@ abstract class ModelSerialization extends ModelAccessors {
         CastSerializer<Object> serializer = (CastSerializer<Object>) cast;
         try {
             return serializer.serialize(self(), key, value, rawAttributesView());
-        } catch (InvalidCastException e) {
-            throw e;
         } catch (RuntimeException e) {
-            throw new InvalidCastException(getClass(), key, Casts.typeName(cast), e);
+            throw wrapCastFailure(e, key, cast);
         }
     }
 
@@ -304,9 +367,11 @@ abstract class ModelSerialization extends ModelAccessors {
 
     private Object implicitDate(String key, Object raw) {
         try {
-            return SerialValues.MOMENT_FORMAT.format(CastValues.toInstant(raw, getDateFormat()));
+            Instant moment = CastValues.toInstant(raw, getDateFormat(), getTimeZone());
+            return SerialValues.MOMENT_FORMAT.format(moment);
         } catch (RuntimeException e) {
-            throw new InvalidCastException(getClass(), key, DATETIME, e);
+            throw new InvalidCastException(EloquentErrorCode.CAST_DATA_UNREADABLE, getClass(), key,
+                    DATETIME, e);
         }
     }
 

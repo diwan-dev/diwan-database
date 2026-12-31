@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Tests Relation.touch() and rawUpdate: the UPDATE text on the SQLite and PostgreSQL
+//   grammars.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

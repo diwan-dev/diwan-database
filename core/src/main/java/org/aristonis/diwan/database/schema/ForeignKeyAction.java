@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Names what the database does to referencing rows when the referenced row changes.
+// outline: CASCADE, RESTRICT, SET_NULL, SET_DEFAULT, NO_ACTION, sql
+// --- about end ---
 package org.aristonis.diwan.database.schema;
 
 /**

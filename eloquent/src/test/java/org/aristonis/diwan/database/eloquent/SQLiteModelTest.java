@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Tests models against a real in-memory SQLite database whose tables the schema builder
+//   creates.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import org.aristonis.diwan.database.eloquent.exception.MassAssignmentException;
@@ -22,6 +26,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import org.aristonis.diwan.database.Connection;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.aristonis.diwan.database.jdbc.JdbcConnectionProvider;
 import org.aristonis.diwan.database.query.QueryCursor;
 import org.aristonis.diwan.database.query.QueryFactory;
@@ -30,6 +35,7 @@ import org.aristonis.diwan.database.sqlite.SQLiteSchema;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.aristonis.diwan.database.eloquent.exception.EloquentErrorCode;
 
 /** Models against a real in-memory SQLite database, tables built with the schema builder. */
 class SQLiteModelTest {
@@ -184,7 +190,7 @@ class SQLiteModelTest {
     void massAssignmentAndForceFill() {
         MassAssignmentException e = assertThrows(MassAssignmentException.class,
                 () -> TestModels.BlogPost.QUERY.on(db).make(row("title", "x")));
-        assertTrue(e.getMessage().startsWith("Add [title] to fillable property"));
+        assertTrue(e.getMessage().contains("Add [title] to fillable property"));
 
         Account forced = accounts.forceCreate(row("name", "F", "email", "f@x", "id", 40));
         assertEquals(40L, forced.getKey());
@@ -218,7 +224,8 @@ class SQLiteModelTest {
         assertEquals(4L, account.getAttribute("votes"));
         assertTrue(account.isClean());
         assertEquals(4L, accounts.findOrFail(1).getLong("votes"));
-        assertThrows(IllegalStateException.class, () -> accounts.newModel().increment("votes"));
+        assertEquals(EloquentErrorCode.MODEL_NOT_PERSISTED,
+                assertThrows(DiwanDatabaseException.class, () -> accounts.newModel().increment("votes")).errorCode());
     }
 
     @Test
@@ -227,7 +234,7 @@ class SQLiteModelTest {
 
         ModelNotFoundException many = assertThrows(ModelNotFoundException.class,
                 () -> accounts.query().findOrFail(Arrays.asList(1, 2, 7, 9)));
-        assertEquals("No query results for model [" + Account.class.getName() + "] 7, 9", many.getMessage());
+        assertEquals("diwan.database.MODEL_NOT_FOUND: No query results for model [" + Account.class.getName() + "] (2 ids).", many.getMessage());
         assertThrows(ModelNotFoundException.class, () -> accounts.where("name", "nobody").firstOrFail());
         assertThrows(MultipleRecordsFoundException.class, () -> accounts.query().sole());
         assertEquals("user2", accounts.where("votes", 2).sole().getAttribute("name"));

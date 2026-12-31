@@ -1,16 +1,27 @@
+// --- about start ---
+// desc: Runs every statement on the session of one transaction and nests further transactions
+//   through savepoints.
+// outline: afterCommit, recordTableChanges, canDeferUntilCommit, afterRollback,
+//   keepForRollback, callbackLevel, transaction, beginTransaction, pretend
+// --- about end ---
 package org.aristonis.diwan.database.internal;
 
+import org.aristonis.diwan.database.event.TableChangeKind;
 import org.aristonis.diwan.database.event.TransactionPhase;
 import org.aristonis.diwan.database.LoggedQuery;
 import org.aristonis.diwan.database.PretendCallback;
 import org.aristonis.diwan.database.TransactionCallback;
 import org.aristonis.diwan.database.TransactionOptions;
 import org.aristonis.diwan.database.TransactionScope;
+import org.aristonis.diwan.database.exception.internal.ConnectionErrors;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.aristonis.diwan.database.exception.QueryException;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.OptionalInt;
+import java.util.Set;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 import org.aristonis.diwan.database.exception.DriverException;
@@ -33,6 +44,8 @@ class TransactionalConnection extends AbstractConnection {
 
     private final TransactionState state;
     private TransactionScopeConnection openChild;
+    // Level of the innermost transaction(callback) running on this connection; 0 when none runs.
+    private int callbackLevel;
     private volatile boolean ended;
 
     TransactionalConnection(ConnectionSettings settings, TransactionState state) {
@@ -52,7 +65,7 @@ class TransactionalConnection extends AbstractConnection {
     /** Fails when this connection may no longer be used at all. */
     void ensureOpen() {
         if (ended) {
-            throw new IllegalStateException(ENDED_MESSAGE);
+            throw ConnectionErrors.callbackConnectionEnded(ENDED_MESSAGE);
         }
     }
 
@@ -68,8 +81,8 @@ class TransactionalConnection extends AbstractConnection {
     }
 
     /** Builds the aborted-transaction refusal, caused by the first failure that aborted it. */
-    private IllegalStateException abortedFailure() {
-        return new IllegalStateException(TransactionState.ABORTED_MESSAGE, state.abortFailure());
+    private DiwanDatabaseException abortedFailure() {
+        return ConnectionErrors.transactionAborted(TransactionState.ABORTED_MESSAGE, state.abortFailure());
     }
 
     // Refuses to end a level that a failed statement aborted, before COMMIT or RELEASE is sent.
@@ -81,8 +94,9 @@ class TransactionalConnection extends AbstractConnection {
     }
 
     /** Builds the rollback-only refusal, caused by the recorded concurrency failure when there is one. */
-    final IllegalStateException rollbackOnlyFailure() {
-        return new IllegalStateException(TransactionState.ROLLBACK_ONLY_MESSAGE, state.concurrencyFailure());
+    final DiwanDatabaseException rollbackOnlyFailure() {
+        return ConnectionErrors.transactionRollbackOnly(
+                TransactionState.ROLLBACK_ONLY_MESSAGE, state.concurrencyFailure());
     }
 
     @Override
@@ -120,6 +134,11 @@ class TransactionalConnection extends AbstractConnection {
         return state.depth();
     }
 
+    /** Returns the level of the innermost running {@code transaction(callback)}, or 0. */
+    final int callbackLevel() {
+        return callbackLevel;
+    }
+
     /** Closes the open cursor of the session when it was opened at {@code level} or deeper. */
     final void closeCursorsFrom(int level) {
         state.cursorGuard().closeFrom(level);
@@ -135,9 +154,25 @@ class TransactionalConnection extends AbstractConnection {
         Objects.requireNonNull(callback, "callback");
         ensureOpen();
         if (state.isExternal()) {
-            throw new IllegalStateException(EXTERNAL_MESSAGE);
+            throw ConnectionErrors.afterCommitInExternalTransaction(EXTERNAL_MESSAGE);
         }
-        state.callbacks().onCommit(cursorLevel(), callback);
+        state.callbacks().onCommit(cursorLevel(),
+                settings().events().carryingRowHookMark(callback));
+    }
+
+    @Override
+    void recordTableChanges(Map<String, Set<TableChangeKind>> changes) {
+        // A report on an ended transaction would be dropped without a word.
+        ensureOpen();
+        if (state.isExternal()) {
+            super.recordTableChanges(changes);
+            return;
+        }
+        if (settings().events().isDispatching()) {
+            return;
+        }
+        int level = cursorLevel();
+        changes.forEach((table, kinds) -> state.callbacks().onTableChange(level, table, kinds));
     }
 
     @Override
@@ -149,7 +184,22 @@ class TransactionalConnection extends AbstractConnection {
     public final void afterRollback(Runnable callback) {
         Objects.requireNonNull(callback, "callback");
         ensureOpen();
-        state.callbacks().onRollback(cursorLevel(), callback);
+        state.callbacks().onRollback(cursorLevel(),
+                settings().events().carryingRowHookMark(callback));
+    }
+
+    // The current level is the state's depth, not cursorLevel(): a scope answers a fixed level even
+    // while a child savepoint is open, and a write made then is undone with the child.
+    @Override
+    public final <K> void keepForRollback(int level, K owner, Consumer<? super K> restore) {
+        ensureOpen();
+        Objects.requireNonNull(owner, "owner");
+        Objects.requireNonNull(restore, "restore");
+        if (level >= state.depth()) {
+            state.callbacks().keepForRollback(state.depth(), owner, restore);
+        } else if (level >= 1) {
+            state.callbacks().keepForOuterRollback(level, owner, restore);
+        }
     }
 
     /** Tells the listeners that {@code phase} happened at {@code level} of this transaction. */
@@ -202,6 +252,7 @@ class TransactionalConnection extends AbstractConnection {
             state.session().commit();
         } catch (DriverException failure) {
             QueryException error = queryFailure("commit", Collections.<Object>emptyList(), failure);
+            state.noteCommitFailure(failure);
             if (failure.sqlState().filter("40001"::equals).isPresent()) {
                 // Recorded before the caller's rollback, so that rollback cannot mask the failure.
                 state.markCommitRefused(error);
@@ -247,21 +298,27 @@ class TransactionalConnection extends AbstractConnection {
     }
 
     /**
-     * Rolls back to the savepoint of {@code level} and queues the after-rollback callbacks of that level
-     * and deeper, whether or not the command worked. Returns the first failure, or {@code null}.
+     * Rolls back to the savepoint of {@code level}, runs the restore steps and queues the
+     * after-rollback callbacks of that level and deeper, whether or not the command worked. Returns
+     * the first failure with the later ones attached, or {@code null}.
      */
     final Throwable rollbackLevelTo(String name, int level) {
-        Throwable failure = sendRollbackTo(name);
-        if (failure == null) {
-            state.clearAbortedFrom(level);
-            try {
-                fire(TransactionPhase.ROLLED_BACK, level);
-            } catch (Throwable listenerFailure) {
-                failure = listenerFailure;
+        Throwable commandFailure = sendRollbackTo(name);
+        try {
+            Throwable failure = TransactionState.combine(commandFailure, state.callbacks().undoLevel(level));
+            if (commandFailure == null) {
+                state.clearAbortedFrom(level);
+                try {
+                    fire(TransactionPhase.ROLLED_BACK, level);
+                } catch (Throwable listenerFailure) {
+                    failure = TransactionState.combine(failure, listenerFailure);
+                }
             }
+            return failure;
+        } finally {
+            // Whatever failed above, the commit callbacks of the undone level must not run.
+            state.callbacks().rollbackLevel(level);
         }
-        state.callbacks().rollbackLevel(level);
-        return failure;
     }
 
     private Throwable sendRollbackTo(String name) {
@@ -279,13 +336,15 @@ class TransactionalConnection extends AbstractConnection {
         ensureUsable();
         int level = state.depth() + 1;
         String name = state.nextSavepointName(level);
+        state.callbacks().releaseRestores(level);
         control("savepoint " + name, session -> session.savepoint(name));
         state.setDepth(level);
         try {
             fire(TransactionPhase.BEGINNING, level);
-        } catch (RuntimeException | Error failure) {
+        } catch (Throwable failure) {
             state.setDepth(level - 1);
-            Throwable undoFailure = sendRollbackTo(name);
+            Throwable undoFailure = TransactionState.combine(sendRollbackTo(name),
+                    state.callbacks().undoLevel(level));
             if (undoFailure != null) {
                 Sessions.suppress(failure, undoFailure);
             }
@@ -331,6 +390,8 @@ class TransactionalConnection extends AbstractConnection {
         LockWaitBegin.refuseNested(options);
         String savepoint = enterSavepoint();
         int level = state.depth();
+        int enclosingCallbackLevel = callbackLevel;
+        callbackLevel = level;
         boolean isCommitted = false;
         T result;
         try {
@@ -341,7 +402,7 @@ class TransactionalConnection extends AbstractConnection {
                 commitLevel(savepoint, level);
                 isCommitted = true;
             }
-        } catch (RuntimeException | Error failure) {
+        } catch (Throwable failure) {
             closeChildAfterFailure(level, failure);
             Throwable cursorFailure = closeCursorsQuietlyFrom(level);
             if (cursorFailure != null) {
@@ -353,6 +414,7 @@ class TransactionalConnection extends AbstractConnection {
             }
             throw failure;
         } finally {
+            callbackLevel = enclosingCallbackLevel;
             state.setDepth(level - 1);
         }
         // Outside the try, so a listener failure here cannot roll back a savepoint already released.
@@ -374,8 +436,8 @@ class TransactionalConnection extends AbstractConnection {
     public final TransactionScope beginTransaction() {
         ensureOpen();
         if (openChild != null) {
-            throw new IllegalStateException("An inner transaction scope is still open; begin the next one on it,"
-                    + " or end it first");
+            throw ConnectionErrors.innerScopeStillOpen(
+                    "An inner transaction scope is still open; begin the next one on it, or end it first");
         }
         String savepoint = enterSavepoint();
         TransactionScopeConnection child = new TransactionScopeConnection(settings(), state, state.depth(),

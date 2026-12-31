@@ -1,3 +1,9 @@
+// --- about start ---
+// desc: Forwards the escaped text-search clauses of the Eloquent builder, such as contains and
+//   starts with.
+// outline: whereContains, whereNotContains, whereStartsWith, whereNotStartsWith, whereEndsWith,
+//   whereNotEndsWith
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import org.aristonis.diwan.database.query.Builder;
@@ -23,7 +29,7 @@ abstract class EloquentSearches<T extends Model> extends EloquentWheres<T> {
      * @param value the text to find, never {@code null}
      * @return this builder
      * @throws NullPointerException if {@code column} is {@code null}
-     * @throws IllegalArgumentException if {@code value} is {@code null}
+     * @throws org.aristonis.diwan.database.exception.DiwanDatabaseException with code {@code SEARCH_VALUE_REQUIRED} if {@code value} is {@code null}
      */
     public final EloquentBuilder<T> whereContains(String column, String value) {
         query.whereContains(column, value);
@@ -38,8 +44,8 @@ abstract class EloquentSearches<T extends Model> extends EloquentWheres<T> {
      * @param options the search settings, never {@code null}; the base grammar refuses case-sensitive ones
      * @return this builder
      * @throws NullPointerException if {@code column} or {@code options} is {@code null}
-     * @throws IllegalArgumentException if {@code value} is {@code null}
-     * @throws UnsupportedOperationException if the grammar cannot honour a setting in {@code options}
+     * @throws org.aristonis.diwan.database.exception.DiwanDatabaseException with code {@code SEARCH_VALUE_REQUIRED} if {@code value} is {@code null}
+     * @throws org.aristonis.diwan.database.exception.DiwanDatabaseException if the grammar cannot honour a setting in {@code options}
      */
     public final EloquentBuilder<T> whereContains(String column, String value, SearchOptions options) {
         query.whereContains(column, value, options);
@@ -53,7 +59,7 @@ abstract class EloquentSearches<T extends Model> extends EloquentWheres<T> {
      * @param value the text to find, never {@code null}
      * @return this builder
      * @throws NullPointerException if {@code column} is {@code null}
-     * @throws IllegalArgumentException if {@code value} is {@code null}
+     * @throws org.aristonis.diwan.database.exception.DiwanDatabaseException with code {@code SEARCH_VALUE_REQUIRED} if {@code value} is {@code null}
      */
     public final EloquentBuilder<T> orWhereContains(String column, String value) {
         query.orWhereContains(column, value);
@@ -68,8 +74,8 @@ abstract class EloquentSearches<T extends Model> extends EloquentWheres<T> {
      * @param options the search settings, never {@code null}; the base grammar refuses case-sensitive ones
      * @return this builder
      * @throws NullPointerException if {@code column} or {@code options} is {@code null}
-     * @throws IllegalArgumentException if {@code value} is {@code null}
-     * @throws UnsupportedOperationException if the grammar cannot honour a setting in {@code options}
+     * @throws org.aristonis.diwan.database.exception.DiwanDatabaseException with code {@code SEARCH_VALUE_REQUIRED} if {@code value} is {@code null}
+     * @throws org.aristonis.diwan.database.exception.DiwanDatabaseException if the grammar cannot honour a setting in {@code options}
      */
     public final EloquentBuilder<T> orWhereContains(String column, String value, SearchOptions options) {
         query.orWhereContains(column, value, options);
@@ -83,7 +89,7 @@ abstract class EloquentSearches<T extends Model> extends EloquentWheres<T> {
      * @param value the text to find, never {@code null}
      * @return this builder
      * @throws NullPointerException if {@code column} is {@code null}
-     * @throws IllegalArgumentException if {@code value} is {@code null}
+     * @throws org.aristonis.diwan.database.exception.DiwanDatabaseException with code {@code SEARCH_VALUE_REQUIRED} if {@code value} is {@code null}
      */
     public final EloquentBuilder<T> whereNotContains(String column, String value) {
         query.whereNotContains(column, value);
@@ -98,8 +104,8 @@ abstract class EloquentSearches<T extends Model> extends EloquentWheres<T> {
      * @param options the search settings, never {@code null}; the base grammar refuses case-sensitive ones
      * @return this builder
      * @throws NullPointerException if {@code column} or {@code options} is {@code null}
-     * @throws IllegalArgumentException if {@code value} is {@code null}
-     * @throws UnsupportedOperationException if the grammar cannot honour a setting in {@code options}
+     * @throws org.aristonis.diwan.database.exception.DiwanDatabaseException with code {@code SEARCH_VALUE_REQUIRED} if {@code value} is {@code null}
+     * @throws org.aristonis.diwan.database.exception.DiwanDatabaseException if the grammar cannot honour a setting in {@code options}
      */
     public final EloquentBuilder<T> whereNotContains(String column, String value, SearchOptions options) {
         query.whereNotContains(column, value, options);
@@ -113,7 +119,7 @@ abstract class EloquentSearches<T extends Model> extends EloquentWheres<T> {
      * @param value the text to find, never {@code null}
      * @return this builder
      * @throws NullPointerException if {@code column} is {@code null}
-     * @throws IllegalArgumentException if {@code value} is {@code null}
+     * @throws org.aristonis.diwan.database.exception.DiwanDatabaseException with code {@code SEARCH_VALUE_REQUIRED} if {@code value} is {@code null}
      */
     public final EloquentBuilder<T> orWhereNotContains(String column, String value) {
         query.orWhereNotContains(column, value);
@@ -128,8 +134,8 @@ abstract class EloquentSearches<T extends Model> extends EloquentWheres<T> {
      * @param options the search settings, never {@code null}; the base grammar refuses case-sensitive ones
      * @return this builder
      * @throws NullPointerException if {@code column} or {@code options} is {@code null}
-     * @throws IllegalArgumentException if {@code value} is {@code null}
-     * @throws UnsupportedOperationException if the grammar cannot honour a setting in {@code options}
+     * @throws org.aristonis.diwan.database.exception.DiwanDatabaseException with code {@code SEARCH_VALUE_REQUIRED} if {@code value} is {@code null}
+     * @throws org.aristonis.diwan.database.exception.DiwanDatabaseException if the grammar cannot honour a setting in {@code options}
      */
     public final EloquentBuilder<T> orWhereNotContains(String column, String value, SearchOptions options) {
         query.orWhereNotContains(column, value, options);
@@ -143,7 +149,7 @@ abstract class EloquentSearches<T extends Model> extends EloquentWheres<T> {
      * @param value the text to find, never {@code null}
      * @return this builder
      * @throws NullPointerException if {@code column} is {@code null}
-     * @throws IllegalArgumentException if {@code value} is {@code null}
+     * @throws org.aristonis.diwan.database.exception.DiwanDatabaseException with code {@code SEARCH_VALUE_REQUIRED} if {@code value} is {@code null}
      */
     public final EloquentBuilder<T> whereStartsWith(String column, String value) {
         query.whereStartsWith(column, value);
@@ -158,8 +164,8 @@ abstract class EloquentSearches<T extends Model> extends EloquentWheres<T> {
      * @param options the search settings, never {@code null}; the base grammar refuses case-sensitive ones
      * @return this builder
      * @throws NullPointerException if {@code column} or {@code options} is {@code null}
-     * @throws IllegalArgumentException if {@code value} is {@code null}
-     * @throws UnsupportedOperationException if the grammar cannot honour a setting in {@code options}
+     * @throws org.aristonis.diwan.database.exception.DiwanDatabaseException with code {@code SEARCH_VALUE_REQUIRED} if {@code value} is {@code null}
+     * @throws org.aristonis.diwan.database.exception.DiwanDatabaseException if the grammar cannot honour a setting in {@code options}
      */
     public final EloquentBuilder<T> whereStartsWith(String column, String value, SearchOptions options) {
         query.whereStartsWith(column, value, options);
@@ -173,7 +179,7 @@ abstract class EloquentSearches<T extends Model> extends EloquentWheres<T> {
      * @param value the text to find, never {@code null}
      * @return this builder
      * @throws NullPointerException if {@code column} is {@code null}
-     * @throws IllegalArgumentException if {@code value} is {@code null}
+     * @throws org.aristonis.diwan.database.exception.DiwanDatabaseException with code {@code SEARCH_VALUE_REQUIRED} if {@code value} is {@code null}
      */
     public final EloquentBuilder<T> orWhereStartsWith(String column, String value) {
         query.orWhereStartsWith(column, value);
@@ -188,8 +194,8 @@ abstract class EloquentSearches<T extends Model> extends EloquentWheres<T> {
      * @param options the search settings, never {@code null}; the base grammar refuses case-sensitive ones
      * @return this builder
      * @throws NullPointerException if {@code column} or {@code options} is {@code null}
-     * @throws IllegalArgumentException if {@code value} is {@code null}
-     * @throws UnsupportedOperationException if the grammar cannot honour a setting in {@code options}
+     * @throws org.aristonis.diwan.database.exception.DiwanDatabaseException with code {@code SEARCH_VALUE_REQUIRED} if {@code value} is {@code null}
+     * @throws org.aristonis.diwan.database.exception.DiwanDatabaseException if the grammar cannot honour a setting in {@code options}
      */
     public final EloquentBuilder<T> orWhereStartsWith(String column, String value, SearchOptions options) {
         query.orWhereStartsWith(column, value, options);
@@ -203,7 +209,7 @@ abstract class EloquentSearches<T extends Model> extends EloquentWheres<T> {
      * @param value the text to find, never {@code null}
      * @return this builder
      * @throws NullPointerException if {@code column} is {@code null}
-     * @throws IllegalArgumentException if {@code value} is {@code null}
+     * @throws org.aristonis.diwan.database.exception.DiwanDatabaseException with code {@code SEARCH_VALUE_REQUIRED} if {@code value} is {@code null}
      */
     public final EloquentBuilder<T> whereNotStartsWith(String column, String value) {
         query.whereNotStartsWith(column, value);
@@ -218,8 +224,8 @@ abstract class EloquentSearches<T extends Model> extends EloquentWheres<T> {
      * @param options the search settings, never {@code null}; the base grammar refuses case-sensitive ones
      * @return this builder
      * @throws NullPointerException if {@code column} or {@code options} is {@code null}
-     * @throws IllegalArgumentException if {@code value} is {@code null}
-     * @throws UnsupportedOperationException if the grammar cannot honour a setting in {@code options}
+     * @throws org.aristonis.diwan.database.exception.DiwanDatabaseException with code {@code SEARCH_VALUE_REQUIRED} if {@code value} is {@code null}
+     * @throws org.aristonis.diwan.database.exception.DiwanDatabaseException if the grammar cannot honour a setting in {@code options}
      */
     public final EloquentBuilder<T> whereNotStartsWith(String column, String value, SearchOptions options) {
         query.whereNotStartsWith(column, value, options);
@@ -233,7 +239,7 @@ abstract class EloquentSearches<T extends Model> extends EloquentWheres<T> {
      * @param value the text to find, never {@code null}
      * @return this builder
      * @throws NullPointerException if {@code column} is {@code null}
-     * @throws IllegalArgumentException if {@code value} is {@code null}
+     * @throws org.aristonis.diwan.database.exception.DiwanDatabaseException with code {@code SEARCH_VALUE_REQUIRED} if {@code value} is {@code null}
      */
     public final EloquentBuilder<T> orWhereNotStartsWith(String column, String value) {
         query.orWhereNotStartsWith(column, value);
@@ -248,8 +254,8 @@ abstract class EloquentSearches<T extends Model> extends EloquentWheres<T> {
      * @param options the search settings, never {@code null}; the base grammar refuses case-sensitive ones
      * @return this builder
      * @throws NullPointerException if {@code column} or {@code options} is {@code null}
-     * @throws IllegalArgumentException if {@code value} is {@code null}
-     * @throws UnsupportedOperationException if the grammar cannot honour a setting in {@code options}
+     * @throws org.aristonis.diwan.database.exception.DiwanDatabaseException with code {@code SEARCH_VALUE_REQUIRED} if {@code value} is {@code null}
+     * @throws org.aristonis.diwan.database.exception.DiwanDatabaseException if the grammar cannot honour a setting in {@code options}
      */
     public final EloquentBuilder<T> orWhereNotStartsWith(String column, String value, SearchOptions options) {
         query.orWhereNotStartsWith(column, value, options);
@@ -263,7 +269,7 @@ abstract class EloquentSearches<T extends Model> extends EloquentWheres<T> {
      * @param value the text to find, never {@code null}
      * @return this builder
      * @throws NullPointerException if {@code column} is {@code null}
-     * @throws IllegalArgumentException if {@code value} is {@code null}
+     * @throws org.aristonis.diwan.database.exception.DiwanDatabaseException with code {@code SEARCH_VALUE_REQUIRED} if {@code value} is {@code null}
      */
     public final EloquentBuilder<T> whereEndsWith(String column, String value) {
         query.whereEndsWith(column, value);
@@ -278,8 +284,8 @@ abstract class EloquentSearches<T extends Model> extends EloquentWheres<T> {
      * @param options the search settings, never {@code null}; the base grammar refuses case-sensitive ones
      * @return this builder
      * @throws NullPointerException if {@code column} or {@code options} is {@code null}
-     * @throws IllegalArgumentException if {@code value} is {@code null}
-     * @throws UnsupportedOperationException if the grammar cannot honour a setting in {@code options}
+     * @throws org.aristonis.diwan.database.exception.DiwanDatabaseException with code {@code SEARCH_VALUE_REQUIRED} if {@code value} is {@code null}
+     * @throws org.aristonis.diwan.database.exception.DiwanDatabaseException if the grammar cannot honour a setting in {@code options}
      */
     public final EloquentBuilder<T> whereEndsWith(String column, String value, SearchOptions options) {
         query.whereEndsWith(column, value, options);
@@ -293,7 +299,7 @@ abstract class EloquentSearches<T extends Model> extends EloquentWheres<T> {
      * @param value the text to find, never {@code null}
      * @return this builder
      * @throws NullPointerException if {@code column} is {@code null}
-     * @throws IllegalArgumentException if {@code value} is {@code null}
+     * @throws org.aristonis.diwan.database.exception.DiwanDatabaseException with code {@code SEARCH_VALUE_REQUIRED} if {@code value} is {@code null}
      */
     public final EloquentBuilder<T> orWhereEndsWith(String column, String value) {
         query.orWhereEndsWith(column, value);
@@ -308,8 +314,8 @@ abstract class EloquentSearches<T extends Model> extends EloquentWheres<T> {
      * @param options the search settings, never {@code null}; the base grammar refuses case-sensitive ones
      * @return this builder
      * @throws NullPointerException if {@code column} or {@code options} is {@code null}
-     * @throws IllegalArgumentException if {@code value} is {@code null}
-     * @throws UnsupportedOperationException if the grammar cannot honour a setting in {@code options}
+     * @throws org.aristonis.diwan.database.exception.DiwanDatabaseException with code {@code SEARCH_VALUE_REQUIRED} if {@code value} is {@code null}
+     * @throws org.aristonis.diwan.database.exception.DiwanDatabaseException if the grammar cannot honour a setting in {@code options}
      */
     public final EloquentBuilder<T> orWhereEndsWith(String column, String value, SearchOptions options) {
         query.orWhereEndsWith(column, value, options);
@@ -323,7 +329,7 @@ abstract class EloquentSearches<T extends Model> extends EloquentWheres<T> {
      * @param value the text to find, never {@code null}
      * @return this builder
      * @throws NullPointerException if {@code column} is {@code null}
-     * @throws IllegalArgumentException if {@code value} is {@code null}
+     * @throws org.aristonis.diwan.database.exception.DiwanDatabaseException with code {@code SEARCH_VALUE_REQUIRED} if {@code value} is {@code null}
      */
     public final EloquentBuilder<T> whereNotEndsWith(String column, String value) {
         query.whereNotEndsWith(column, value);
@@ -338,8 +344,8 @@ abstract class EloquentSearches<T extends Model> extends EloquentWheres<T> {
      * @param options the search settings, never {@code null}; the base grammar refuses case-sensitive ones
      * @return this builder
      * @throws NullPointerException if {@code column} or {@code options} is {@code null}
-     * @throws IllegalArgumentException if {@code value} is {@code null}
-     * @throws UnsupportedOperationException if the grammar cannot honour a setting in {@code options}
+     * @throws org.aristonis.diwan.database.exception.DiwanDatabaseException with code {@code SEARCH_VALUE_REQUIRED} if {@code value} is {@code null}
+     * @throws org.aristonis.diwan.database.exception.DiwanDatabaseException if the grammar cannot honour a setting in {@code options}
      */
     public final EloquentBuilder<T> whereNotEndsWith(String column, String value, SearchOptions options) {
         query.whereNotEndsWith(column, value, options);
@@ -353,7 +359,7 @@ abstract class EloquentSearches<T extends Model> extends EloquentWheres<T> {
      * @param value the text to find, never {@code null}
      * @return this builder
      * @throws NullPointerException if {@code column} is {@code null}
-     * @throws IllegalArgumentException if {@code value} is {@code null}
+     * @throws org.aristonis.diwan.database.exception.DiwanDatabaseException with code {@code SEARCH_VALUE_REQUIRED} if {@code value} is {@code null}
      */
     public final EloquentBuilder<T> orWhereNotEndsWith(String column, String value) {
         query.orWhereNotEndsWith(column, value);
@@ -368,8 +374,8 @@ abstract class EloquentSearches<T extends Model> extends EloquentWheres<T> {
      * @param options the search settings, never {@code null}; the base grammar refuses case-sensitive ones
      * @return this builder
      * @throws NullPointerException if {@code column} or {@code options} is {@code null}
-     * @throws IllegalArgumentException if {@code value} is {@code null}
-     * @throws UnsupportedOperationException if the grammar cannot honour a setting in {@code options}
+     * @throws org.aristonis.diwan.database.exception.DiwanDatabaseException with code {@code SEARCH_VALUE_REQUIRED} if {@code value} is {@code null}
+     * @throws org.aristonis.diwan.database.exception.DiwanDatabaseException if the grammar cannot honour a setting in {@code options}
      */
     public final EloquentBuilder<T> orWhereNotEndsWith(String column, String value, SearchOptions options) {
         query.orWhereNotEndsWith(column, value, options);

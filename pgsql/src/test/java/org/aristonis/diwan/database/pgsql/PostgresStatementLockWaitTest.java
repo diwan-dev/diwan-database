@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests the timed row lock and statement lock limits against a real PostgreSQL server.
+// --- about end ---
 package org.aristonis.diwan.database.pgsql;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -12,6 +15,8 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import org.aristonis.diwan.database.Connection;
 import org.aristonis.diwan.database.TransactionOptions;
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.aristonis.diwan.database.exception.QueryException;
 import org.aristonis.diwan.database.pgsql.fixtures.PostgresServer;
 import org.aristonis.diwan.database.query.LockStrength;
@@ -99,9 +104,11 @@ class PostgresStatementLockWaitTest {
     void statementOutsideTx() {
         QueryFactory factory = PostgresQuery.of(items());
 
-        IllegalStateException error = assertThrows(IllegalStateException.class,
+        DiwanDatabaseException error = assertThrows(DiwanDatabaseException.class,
                 () -> factory.table("items").lock(LockStrength.UPDATE, Duration.ofSeconds(1)).get());
+        assertEquals(DiwanDatabaseErrorCode.TRANSACTION_REQUIRED, error.errorCode());
 
-        assertEquals("A lock wait timeout on a statement needs an open transaction", error.getMessage());
+        assertEquals("diwan.database.TRANSACTION_REQUIRED: A lock wait timeout on a statement needs an open transaction",
+                error.getMessage());
     }
 }

@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests that a migration checksum is recorded and an edited migration is refused on Android.
+// --- about end ---
 package org.aristonis.diwan.database.android;
 
 import static org.junit.Assert.assertEquals;
@@ -8,7 +11,7 @@ import java.util.Optional;
 import org.aristonis.diwan.database.Connection;
 import org.aristonis.diwan.database.migrations.Migration;
 import org.aristonis.diwan.database.migrations.MigrationChecksum;
-import org.aristonis.diwan.database.exception.MigrationChecksumException;
+import org.aristonis.diwan.database.migrations.MigrationChecksumException;
 import org.aristonis.diwan.database.migrations.Migrator;
 import org.aristonis.diwan.database.schema.Schema;
 import org.aristonis.diwan.database.sqlite.SQLiteSchema;

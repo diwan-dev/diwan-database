@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Builds the attribute rows of a factory from its definition, for layers and state
+//   layers.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.factory;
 
 import java.time.Instant;
@@ -11,6 +15,7 @@ import java.util.Objects;
 import java.util.function.Function;
 import java.util.function.Supplier;
 import org.aristonis.diwan.database.eloquent.Model;
+import org.aristonis.diwan.database.eloquent.exception.internal.ModelErrors;
 
 /**
  * Builds the attribute rows of a factory: the definition, the for layers, then each state layer, with
@@ -75,8 +80,9 @@ final class FactoryRows {
         return (spec, soFar, index, parent) -> {
             Model probe = spec.effectiveQuery().newModel();
             if (!probe.isSoftDeletable()) {
-                throw new IllegalStateException("Model [" + probe.getClass().getName()
-                        + "] does not use soft deletes, so trashed() has no deleted-at column");
+                throw ModelErrors.softDeletesNotEnabled("Model [" + probe.getClass().getName()
+                        + "] does not use soft deletes, so trashed() has no deleted-at column",
+                        probe.getClass().getName());
             }
             Instant moment = given != null ? given : probe.freshTimestamp().minus(DAYS_BEFORE_NOW, ChronoUnit.DAYS);
             return Collections.singletonMap(probe.getDeletedAtColumn(), probe.fromDateTime(moment));
@@ -101,8 +107,9 @@ final class FactoryRows {
             }
             return value;
         } catch (ClassCastException e) {
-            throw new IllegalArgumentException("Attribute [" + name + "] of model [" + modelClass
-                    + "] could not be resolved: the value function did not accept the attribute map", e);
+            throw FactoryErrors.invalidFactoryAttribute("Attribute [" + name + "] of model [" + modelClass
+                    + "] could not be resolved: the value function did not accept the attribute map",
+                    modelClass, name, e);
         }
     }
 

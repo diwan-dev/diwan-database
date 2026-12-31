@@ -1,8 +1,14 @@
+// --- about start ---
+// desc: Turns the raw results of a query into what the builder returns.
+// outline: processSelect, processInsertGetId, toId
+// --- about end ---
 package org.aristonis.diwan.database.query;
 
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import org.aristonis.diwan.database.exception.internal.ConnectionErrors;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 
 /**
  * Turns the raw results of a query into what the builder returns.
@@ -54,10 +60,10 @@ public class Processor {
      * @param values the prepared bindings, never {@code null}
      * @param sequence the key column, never {@code null}
      * @return the new key: a {@code Long} when it is numeric, else as the database returned it
-     * @throws UnsupportedOperationException always, in the base
+     * @throws DiwanDatabaseException with code {@code UNSUPPORTED_BY_DRIVER} always, in the base
      */
     public Object processInsertGetId(Builder query, String sql, List<Object> values, String sequence) {
-        throw new UnsupportedOperationException("Returning an inserted key is not supported by "
+        throw ConnectionErrors.unsupportedByDriver("Returning an inserted key is not supported by "
                 + getClass().getSimpleName());
     }
 

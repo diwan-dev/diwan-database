@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests that a connection with no listener stays inactive and pays nothing for events.
+// --- about end ---
 package org.aristonis.diwan.database;
 
 import org.aristonis.diwan.database.event.Registration;

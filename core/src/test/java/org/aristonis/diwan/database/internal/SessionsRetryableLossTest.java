@@ -1,7 +1,10 @@
+// --- about start ---
+// desc: Tests which failures count as a retryable connection loss.
+// --- about end ---
 package org.aristonis.diwan.database.internal;
 
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 
 import java.util.Collections;
 import java.util.EnumSet;
@@ -22,52 +25,63 @@ class SessionsRetryableLossTest {
 
     @Test
     void aConnectionLostKindIsRetryable() {
-        assertTrue(Sessions.isRetryableLoss(failure("08006", DriverFailureKind.CONNECTION_LOST)));
+        assertNotNull(Sessions.retryableLoss(failure("08006", DriverFailureKind.CONNECTION_LOST)));
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"08006", "08003", "57P01", "57P02", "57P03", "57P05"})
-    void aLostConnectionSqlStateWithoutKindIsRetryable(String state) {
-        assertTrue(Sessions.isRetryableLoss(failure(state)));
+    @ValueSource(strings = {"08006", "08003", "08001", "08S01"})
+    void aClassZeroEightSqlStateWithoutKindIsRetryable(String state) {
+        assertNotNull(Sessions.retryableLoss(failure(state)));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"57P01", "57P02", "57P03", "57P05"})
+    void aServerShutdownSqlStateWithoutKindIsNotRetryable(String state) {
+        assertNull(Sessions.retryableLoss(failure(state)));
+    }
+
+    @Test
+    void aServerShutdownSqlStateWithTheLostKindIsRetryable() {
+        assertNotNull(Sessions.retryableLoss(failure("57P01", DriverFailureKind.CONNECTION_LOST)));
     }
 
     @Test
     void anUnknownCommitOutcomeOnALostFailureIsNotRetryable() {
-        assertFalse(Sessions.isRetryableLoss(failure("08006",
+        assertNull(Sessions.retryableLoss(failure("08006",
                 DriverFailureKind.CONNECTION_LOST, DriverFailureKind.COMMIT_OUTCOME_UNKNOWN)));
     }
 
     @Test
     void sqlState08007IsNotRetryableWithOrWithoutTheLostKind() {
-        assertFalse(Sessions.isRetryableLoss(failure("08007", DriverFailureKind.CONNECTION_LOST)));
-        assertFalse(Sessions.isRetryableLoss(failure("08007")));
+        assertNull(Sessions.retryableLoss(failure("08007", DriverFailureKind.CONNECTION_LOST)));
+        assertNull(Sessions.retryableLoss(failure("08007")));
     }
 
     @Test
     void aLostFailureAsTheCauseOfAWrapperIsRetryable() {
         RuntimeException wrapper = new RuntimeException("wrapped", failure("08006", DriverFailureKind.CONNECTION_LOST));
-        assertTrue(Sessions.isRetryableLoss(wrapper));
+        assertNotNull(Sessions.retryableLoss(wrapper));
     }
 
     @Test
     void aLostFailureSuppressedByAnotherFailureIsRetryable() {
         DriverException outer = failure("23505");
         outer.addSuppressed(failure("08006", DriverFailureKind.CONNECTION_LOST));
-        assertTrue(Sessions.isRetryableLoss(outer));
+        assertNotNull(Sessions.retryableLoss(outer));
     }
 
     @Test
     void failuresThatAreNotConnectionLossAreNotRetryable() {
-        assertFalse(Sessions.isRetryableLoss(failure("23505")));
-        assertFalse(Sessions.isRetryableLoss(failure("40001")));
-        assertFalse(Sessions.isRetryableLoss(new IllegalStateException("plain")));
+        assertNull(Sessions.retryableLoss(failure("23505")));
+        assertNull(Sessions.retryableLoss(failure("40001")));
+        assertNull(Sessions.retryableLoss(new IllegalStateException("plain")));
     }
 
     @ParameterizedTest
     @CsvSource({"57014,CANCELLED", "55P03,CONCURRENCY"})
     void aCancelledStatementOrAnUnavailableLockIsNotRetryable(String state, DriverFailureKind kind) {
-        assertFalse(Sessions.isRetryableLoss(failure(state)));
-        assertFalse(Sessions.isRetryableLoss(failure(state, kind)));
+        assertNull(Sessions.retryableLoss(failure(state)));
+        assertNull(Sessions.retryableLoss(failure(state, kind)));
     }
 
     @Test
@@ -76,13 +90,13 @@ class SessionsRetryableLossTest {
         DriverException b = failure("40001");
         a.addSuppressed(b);
         b.addSuppressed(a);
-        assertFalse(Sessions.isRetryableLoss(a));
+        assertNull(Sessions.retryableLoss(a));
     }
 
     @Test
     void aLostCauseWithASuppressed08007FailureIsNotRetryable() {
         RuntimeException wrapper = new RuntimeException("wrapped", failure("08006", DriverFailureKind.CONNECTION_LOST));
         wrapper.addSuppressed(failure("08007"));
-        assertFalse(Sessions.isRetryableLoss(wrapper));
+        assertNull(Sessions.retryableLoss(wrapper));
     }
 }

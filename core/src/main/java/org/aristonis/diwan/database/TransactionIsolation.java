@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: The isolation level of one outermost transaction.
+// outline: READ_COMMITTED, REPEATABLE_READ, SERIALIZABLE
+// --- about end ---
 package org.aristonis.diwan.database;
 
 /**

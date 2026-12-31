@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Calls the listeners of a Migrator and applies the failure rules of MigrationListener.
+// outline: whole, migrationsStarted, migrationStarted, migrationFailed
+// --- about end ---
 package org.aristonis.diwan.database.migrations.internal;
 
 import org.aristonis.diwan.database.Internal;
@@ -9,7 +13,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.function.Consumer;
-import org.aristonis.diwan.database.exception.MigrationFailedException.Direction;
+import org.aristonis.diwan.database.migrations.MigrationFailedException.Direction;
 
 /**
  * Calls the listeners of a {@link Migrator} and applies the failure rules of {@link MigrationListener}.

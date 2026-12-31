@@ -1,5 +1,10 @@
+// --- about start ---
+// desc: Tests cursors over a connection: streaming, early close, failures and session release.
+// --- about end ---
 package org.aristonis.diwan.database;
 
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.aristonis.diwan.collection.EnumerableList;
 import org.aristonis.diwan.database.exception.QueryException;
 import static org.aristonis.diwan.database.FakeDriver.failure;
@@ -69,8 +74,10 @@ class CursorConnectionTest {
             Iterator<Row> first = cursor.iterator();
 
             assertNotNull(first);
-            assertThrows(IllegalStateException.class, cursor::iterator);
-            assertThrows(IllegalStateException.class, cursor::stream);
+            assertEquals(DiwanDatabaseErrorCode.CURSOR_ALREADY_ITERATED,
+                    assertThrows(DiwanDatabaseException.class, cursor::iterator).errorCode());
+            assertEquals(DiwanDatabaseErrorCode.CURSOR_ALREADY_ITERATED,
+                    assertThrows(DiwanDatabaseException.class, cursor::stream).errorCode());
         }
     }
 
@@ -155,10 +162,23 @@ class CursorConnectionTest {
     }
 
     @Test
+    void aCloseFailureThatIsNotARefusalStillGivesTheSessionBackAndIsRethrown() {
+        driver.cursorFailsToClose(DiwanDatabaseException.of(DiwanDatabaseErrorCode.NULL_BINDINGS, "not a refusal",
+                java.util.Collections.<String, Object>emptyMap()));
+        QueryCursor<Row> cursor = connection().cursor(SELECT);
+
+        DiwanDatabaseException thrown = assertThrows(DiwanDatabaseException.class, cursor::close);
+
+        assertEquals(DiwanDatabaseErrorCode.NULL_BINDINGS, thrown.errorCode());
+        assertEquals(0, driver.openCursors());
+        assertEquals(0, driver.openSessions());
+    }
+
+    @Test
     void aDriverWithoutCursorsIsReportedAndItsSessionGivenBack() {
         Connection connection = Connection.builder().name("plain").driver(new PlainDriver()).build();
 
-        assertThrows(UnsupportedOperationException.class, () -> connection.cursor(SELECT));
+        assertEquals(DiwanDatabaseErrorCode.UNSUPPORTED_BY_DRIVER, assertThrows(DiwanDatabaseException.class, () -> connection.cursor(SELECT)).errorCode());
     }
 
     @Test
@@ -167,10 +187,13 @@ class CursorConnectionTest {
 
         connection().transaction(tx -> {
             QueryCursor<Row> cursor = tx.cursor(SELECT);
-            IllegalStateException refused = assertThrows(IllegalStateException.class, () -> tx.select("select 1"));
+            DiwanDatabaseException refused = assertThrows(DiwanDatabaseException.class, () -> tx.select("select 1"));
+            assertEquals(DiwanDatabaseErrorCode.CURSOR_ALREADY_OPEN, refused.errorCode());
             assertTrue(refused.getMessage().contains("cursor is open"));
-            assertThrows(IllegalStateException.class, () -> tx.cursor(SELECT));
-            assertThrows(IllegalStateException.class, () -> tx.transaction(inner -> null));
+            assertEquals(DiwanDatabaseErrorCode.CURSOR_ALREADY_OPEN,
+                    assertThrows(DiwanDatabaseException.class, () -> tx.cursor(SELECT)).errorCode());
+            assertEquals(DiwanDatabaseErrorCode.CURSOR_ALREADY_OPEN,
+                    assertThrows(DiwanDatabaseException.class, () -> tx.transaction(inner -> null)).errorCode());
             cursor.close();
             return tx.select("select 1");
         });
@@ -230,8 +253,10 @@ class CursorConnectionTest {
             TransactionScope child = scope.beginTransaction();
             QueryCursor<Row> cursor = scope.cursor(SELECT);
 
-            assertThrows(IllegalStateException.class, () -> child.select(SELECT));
-            assertThrows(IllegalStateException.class, child::beginTransaction);
+            assertEquals(DiwanDatabaseErrorCode.CURSOR_ALREADY_OPEN,
+                    assertThrows(DiwanDatabaseException.class, () -> child.select(SELECT)).errorCode());
+            assertEquals(DiwanDatabaseErrorCode.CURSOR_ALREADY_OPEN,
+                    assertThrows(DiwanDatabaseException.class, child::beginTransaction).errorCode());
             cursor.close();
             child.select(SELECT);
             child.commit();
@@ -281,20 +306,21 @@ class CursorConnectionTest {
         driver.cursorsOwnedByTheirThread();
         QueryCursor<Row> cursor = connection().cursor(SELECT);
         Iterator<Row> rows = cursor.iterator();
-        List<Class<?>> refusals = new ArrayList<>();
+        List<Object> refusals = new ArrayList<>();
         Thread other = new Thread(() -> {
             for (Runnable use : Arrays.<Runnable>asList(rows::hasNext, rows::next, cursor::close)) {
                 try {
                     use.run();
-                } catch (IllegalStateException refused) {
-                    refusals.add(refused.getClass());
+                } catch (DiwanDatabaseException refused) {
+                    refusals.add(refused.errorCode());
                 }
             }
         });
         other.start();
         other.join();
 
-        assertEquals(3, refusals.size());
+        assertEquals(Arrays.asList(FakeDriver.TestCodes.CURSOR_WRONG_THREAD,
+                FakeDriver.TestCodes.CURSOR_WRONG_THREAD, FakeDriver.TestCodes.CURSOR_WRONG_THREAD), refusals);
         assertEquals(1, driver.openCursors());
         assertEquals(1, driver.openSessions());
         assertEquals(1L, rows.next().get("id"));
@@ -307,8 +333,10 @@ class CursorConnectionTest {
     void aSessionCursorBorrowsTheSessionAndIsClosedWhenTheSessionEnds() {
         connection().session(held -> {
             QueryCursor<Row> cursor = held.cursor(SELECT);
-            assertThrows(IllegalStateException.class, () -> held.select(SELECT));
-            assertThrows(IllegalStateException.class, () -> held.transaction(tx -> null));
+            assertEquals(DiwanDatabaseErrorCode.CURSOR_ALREADY_OPEN,
+                    assertThrows(DiwanDatabaseException.class, () -> held.select(SELECT)).errorCode());
+            assertEquals(DiwanDatabaseErrorCode.CURSOR_ALREADY_OPEN,
+                    assertThrows(DiwanDatabaseException.class, () -> held.transaction(tx -> null)).errorCode());
             cursor.iterator().next();
             return null;
         });
@@ -323,7 +351,8 @@ class CursorConnectionTest {
     void aCursorOpenedInASessionBlocksATransactionStartedEarlierOnIt() {
         connection().session(held -> held.transaction(tx -> {
             QueryCursor<Row> cursor = held.cursor(SELECT);
-            assertThrows(IllegalStateException.class, () -> tx.select(SELECT));
+            assertEquals(DiwanDatabaseErrorCode.CURSOR_ALREADY_OPEN,
+                    assertThrows(DiwanDatabaseException.class, () -> tx.select(SELECT)).errorCode());
             cursor.close();
             return tx.select(SELECT);
         }));
@@ -333,19 +362,25 @@ class CursorConnectionTest {
 
     @Test
     void pretendModeRefusesACursor() {
-        connection().pretend(fake -> assertThrows(UnsupportedOperationException.class, () -> fake.cursor(SELECT)));
+        connection().pretend(fake -> assertEquals(DiwanDatabaseErrorCode.UNSUPPORTED_IN_PRETEND_MODE,
+                assertThrows(DiwanDatabaseException.class, () -> fake.cursor(SELECT)).errorCode()));
     }
 
     @Test
     void theRootConnectionRefusesACursorInsideItsOwnTransaction() {
         Connection connection = Connection.builder().name("main").driver(driver).threadBoundTransactions(false).build();
 
-        connection.transaction(tx -> assertThrows(IllegalStateException.class, () -> connection.cursor(SELECT)));
+        connection.transaction(tx -> {
+            assertEquals(DiwanDatabaseErrorCode.ROOT_CONNECTION_IN_TRANSACTION,
+                    assertThrows(DiwanDatabaseException.class, () -> connection.cursor(SELECT)).errorCode());
+            return null;
+        });
     }
 
     @Test
     void bindingsAreCheckedBeforeASessionOpens() {
-        assertThrows(IllegalArgumentException.class, () -> connection().cursor(SELECT, new Object()));
+        assertEquals(DiwanDatabaseErrorCode.UNSUPPORTED_BINDING_TYPE,
+                    assertThrows(DiwanDatabaseException.class, () -> connection().cursor(SELECT, new Object())).errorCode());
         assertThrows(NullPointerException.class, () -> connection().cursor(null));
         assertEquals(0, driver.sessionsOpened());
     }

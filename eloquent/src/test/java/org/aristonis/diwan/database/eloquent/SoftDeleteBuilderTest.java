@@ -1,7 +1,12 @@
+// --- about start ---
+// desc: Tests the soft-delete builder extensions: scoped reads, bulk writes, restores and
+//   destroys.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import org.aristonis.diwan.database.Rows;
 import org.aristonis.diwan.database.eloquent.scope.SoftDeletingScope;
+import static org.aristonis.diwan.database.eloquent.ErrorAsserts.assertCode;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -12,14 +17,15 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
-import java.util.Map;
 import org.aristonis.diwan.database.eloquent.ScopeFixtures.Post;
 import org.aristonis.diwan.database.eloquent.ScopeFixtures.Statement;
 import org.aristonis.diwan.database.eloquent.ScopeFixtures.Tag;
 import org.aristonis.diwan.database.eloquent.ScopeFixtures.User;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.aristonis.diwan.database.eloquent.exception.EloquentErrorCode;
 
 /** The soft-delete extensions of the builder: scoped reads, bulk writes, restores and destroys. */
 class SoftDeleteBuilderTest {
@@ -178,12 +184,15 @@ class SoftDeleteBuilderTest {
     void extensionsNeedSoftDeletes() {
         String tagName = Tag.class.getName();
 
-        IllegalStateException withTrashed = assertThrows(IllegalStateException.class,
+        DiwanDatabaseException withTrashed = assertThrows(DiwanDatabaseException.class,
                 () -> fixtures.tags().query().withTrashed());
-        IllegalStateException withoutTrashed = assertThrows(IllegalStateException.class,
+        assertEquals(EloquentErrorCode.SOFT_DELETES_NOT_ENABLED, withTrashed.errorCode());
+        DiwanDatabaseException withoutTrashed = assertThrows(DiwanDatabaseException.class,
                 () -> fixtures.tags().query().withoutTrashed());
-        IllegalStateException onlyTrashed = assertThrows(IllegalStateException.class,
+        assertEquals(EloquentErrorCode.SOFT_DELETES_NOT_ENABLED, withoutTrashed.errorCode());
+        DiwanDatabaseException onlyTrashed = assertThrows(DiwanDatabaseException.class,
                 () -> fixtures.tags().query().onlyTrashed());
+        assertEquals(EloquentErrorCode.SOFT_DELETES_NOT_ENABLED, onlyTrashed.errorCode());
 
         assertTrue(withTrashed.getMessage().contains(tagName), withTrashed.getMessage());
         assertTrue(withoutTrashed.getMessage().contains(tagName), withoutTrashed.getMessage());
@@ -318,8 +327,9 @@ class SoftDeleteBuilderTest {
         assertEquals(1, fixtures.posts().forceDestroy(4));
         assertEquals(0, count("posts", "\"id\" = 4"));
 
-        IllegalStateException refused = assertThrows(IllegalStateException.class,
+        DiwanDatabaseException refused = assertThrows(DiwanDatabaseException.class,
                 () -> fixtures.tags().forceDestroy(1));
+        assertEquals(EloquentErrorCode.SOFT_DELETES_NOT_ENABLED, refused.errorCode());
         assertTrue(refused.getMessage().contains(Tag.class.getName()), refused.getMessage());
     }
 
@@ -359,14 +369,14 @@ class SoftDeleteBuilderTest {
     void softOperationsRefuseANonSoftModel() {
         String tagName = Tag.class.getName();
 
-        assertTrue(assertThrows(IllegalStateException.class, () -> fixtures.tags().query().forceDelete())
+        assertTrue(assertCode(EloquentErrorCode.SOFT_DELETES_NOT_ENABLED, () -> fixtures.tags().query().forceDelete())
                 .getMessage().contains(tagName));
-        assertTrue(assertThrows(IllegalStateException.class, () -> fixtures.tags().query().restore())
+        assertTrue(assertCode(EloquentErrorCode.SOFT_DELETES_NOT_ENABLED, () -> fixtures.tags().query().restore())
                 .getMessage().contains(tagName));
-        assertTrue(assertThrows(IllegalStateException.class,
+        assertTrue(assertCode(EloquentErrorCode.SOFT_DELETES_NOT_ENABLED,
                 () -> fixtures.tags().query().restoreOrCreate(Collections.singletonMap("name", "x")))
                 .getMessage().contains(tagName));
-        assertTrue(assertThrows(IllegalStateException.class,
+        assertTrue(assertCode(EloquentErrorCode.SOFT_DELETES_NOT_ENABLED,
                 () -> fixtures.tags().query().createOrRestore(Collections.singletonMap("name", "x")))
                 .getMessage().contains(tagName));
     }

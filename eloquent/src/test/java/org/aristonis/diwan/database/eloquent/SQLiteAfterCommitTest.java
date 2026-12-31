@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Tests model after-commit listeners on SQLite: commit, rollback, no transaction, saveOrFail
+//   and observers.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import java.sql.SQLException;

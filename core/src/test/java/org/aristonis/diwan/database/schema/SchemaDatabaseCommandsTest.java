@@ -1,5 +1,9 @@
+// --- about start ---
+// desc: Tests the database commands of Schema and the hooks of SchemaGrammar.
+// --- about end ---
 package org.aristonis.diwan.database.schema;
 
+import static org.aristonis.diwan.database.schema.ErrorAsserts.assertCode;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -8,10 +12,14 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.function.Consumer;
 import org.aristonis.diwan.database.Connection;
 import org.aristonis.diwan.database.LoggedQuery;
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.aristonis.diwan.database.schema.grammar.SchemaGrammar;
 import org.aristonis.diwan.database.schema.grammar.SchemaQuery;
 import org.junit.jupiter.api.BeforeEach;
@@ -22,8 +30,27 @@ import org.sqlite.SQLiteDataSource;
 /** Checks the database commands of {@link Schema} and the hooks of {@link SchemaGrammar}. */
 class SchemaDatabaseCommandsTest {
 
+    /** A strategy only a test grammar lists. */
+    private enum TestStrategy implements CopyStrategy {
+        WAL_LOG,
+        OTHER
+    }
+
+    /** A grammar with the identifier rules of the tests and nothing else. */
+    private abstract static class PlainGrammar extends SchemaGrammar {
+        @Override
+        public int maxIdentifierLength() {
+            return 63;
+        }
+
+        @Override
+        public int identifierLength(String name) {
+            return name.length();
+        }
+    }
+
     /** Writes recognisable SQL for the database commands; the exists query answers by name. */
-    private static class DatabaseGrammar extends SchemaGrammar {
+    private static class DatabaseGrammar extends PlainGrammar {
         @Override
         public String compileCreateDatabase(Connection connection, String name, String template,
                 CopyStrategy strategy) {
@@ -42,8 +69,8 @@ class SchemaDatabaseCommandsTest {
         }
 
         @Override
-        public boolean supportsCopyStrategy(Connection connection) {
-            return true;
+        protected Set<CopyStrategy> extraCopyStrategies() {
+            return Set.of(TestStrategy.WAL_LOG);
         }
     }
 
@@ -69,38 +96,35 @@ class SchemaDatabaseCommandsTest {
 
     @Test
     void baseGrammarRefusesEveryDatabaseCommand() {
-        SchemaGrammar base = new SchemaGrammar() { };
+        SchemaGrammar base = new PlainGrammar() { };
 
-        assertThrows(UnsupportedOperationException.class,
-                () -> base.compileCreateDatabase(db, "a", null, null));
-        assertThrows(UnsupportedOperationException.class,
-                () -> base.compileDropDatabaseIfExists(db, "a", false));
-        assertThrows(UnsupportedOperationException.class, () -> base.compileDatabaseExists("a"));
-        assertThrows(UnsupportedOperationException.class, () -> base.createDatabase(db, "a", null, null));
-        assertThrows(UnsupportedOperationException.class, () -> base.dropDatabaseIfExists(db, "a", false));
-        assertFalse(base.supportsCopyStrategy(db));
+        assertCode(DiwanDatabaseErrorCode.UNSUPPORTED_BY_DRIVER, () -> base.compileCreateDatabase(db, "a", null, null));
+        assertCode(DiwanDatabaseErrorCode.UNSUPPORTED_BY_DRIVER, () -> base.compileDropDatabaseIfExists(db, "a", false));
+        assertCode(DiwanDatabaseErrorCode.UNSUPPORTED_BY_DRIVER, () -> base.compileDatabaseExists("a"));
+        assertCode(DiwanDatabaseErrorCode.UNSUPPORTED_BY_DRIVER, () -> base.createDatabase(db, "a", null, null));
+        assertCode(DiwanDatabaseErrorCode.UNSUPPORTED_BY_DRIVER, () -> base.dropDatabaseIfExists(db, "a", false));
+        assertTrue(base.copyStrategies().contains(StandardCopyStrategy.FILE_COPY));
     }
 
     @Test
     void schemaRefusesCommandsTheGrammarDoesNotKnow() {
-        Schema schema = Schema.of(db, new SchemaGrammar() { });
+        Schema schema = Schema.of(db, new PlainGrammar() { });
 
-        UnsupportedOperationException error =
-                assertThrows(UnsupportedOperationException.class, () -> schema.createDatabase("a"));
-        assertTrue(error.getMessage().startsWith("Creating a database is not supported by"));
-        assertThrows(UnsupportedOperationException.class, () -> schema.dropDatabaseIfExists("a"));
+        DiwanDatabaseException error = assertCode(DiwanDatabaseErrorCode.UNSUPPORTED_BY_DRIVER, () -> schema.createDatabase("a"));
+        assertTrue(error.getMessage().startsWith("diwan.database.UNSUPPORTED_BY_DRIVER: Creating a database is not supported by"));
+        assertCode(DiwanDatabaseErrorCode.UNSUPPORTED_BY_DRIVER, () -> schema.dropDatabaseIfExists("a"));
     }
 
     @Test
     void nullOrBlankNamesAreRefused() {
         Schema schema = Schema.of(db, new DatabaseGrammar());
 
-        assertThrows(IllegalArgumentException.class, () -> schema.createDatabase(null));
-        assertThrows(IllegalArgumentException.class, () -> schema.createDatabase(" "));
-        assertThrows(IllegalArgumentException.class, () -> schema.createDatabase("a", " "));
-        assertThrows(IllegalArgumentException.class, () -> schema.createDatabase("", "t", CopyStrategy.WAL_LOG));
-        assertThrows(IllegalArgumentException.class, () -> schema.dropDatabaseIfExists(null));
-        assertThrows(IllegalArgumentException.class, () -> schema.dropDatabaseIfExists("", true));
+        assertCode(DiwanDatabaseErrorCode.INVALID_SCHEMA_NAME, () -> schema.createDatabase(null));
+        assertCode(DiwanDatabaseErrorCode.INVALID_SCHEMA_NAME, () -> schema.createDatabase(" "));
+        assertCode(DiwanDatabaseErrorCode.INVALID_SCHEMA_NAME, () -> schema.createDatabase("a", " "));
+        assertCode(DiwanDatabaseErrorCode.INVALID_SCHEMA_NAME, () -> schema.createDatabase("", "t", TestStrategy.WAL_LOG));
+        assertCode(DiwanDatabaseErrorCode.INVALID_SCHEMA_NAME, () -> schema.dropDatabaseIfExists(null));
+        assertCode(DiwanDatabaseErrorCode.INVALID_SCHEMA_NAME, () -> schema.dropDatabaseIfExists("", true));
     }
 
     @Test
@@ -108,7 +132,7 @@ class SchemaDatabaseCommandsTest {
         List<String> statements = pretended(new DatabaseGrammar(), schema -> {
             schema.createDatabase("a");
             schema.createDatabase("b", "tpl");
-            schema.createDatabase("c", "tpl", CopyStrategy.FILE_COPY);
+            schema.createDatabase("c", "tpl", StandardCopyStrategy.FILE_COPY);
             assertFalse(schema.dropDatabaseIfExists("present"));
             schema.dropDatabaseIfExists("d", true);
         });
@@ -143,6 +167,61 @@ class SchemaDatabaseCommandsTest {
         schema.createDatabase("made");
 
         assertTrue(tableExists("made"));
+    }
+
+    @Test
+    void anUnlistedStrategyIsRefusedBeforeAnySql() {
+        List<String> compiled = new ArrayList<>();
+        Schema schema = Schema.of(db, new DatabaseGrammar() {
+            @Override
+            public String compileCreateDatabase(Connection connection, String name, String template,
+                    CopyStrategy strategy) {
+                compiled.add(name);
+                return super.compileCreateDatabase(connection, name, template, strategy);
+            }
+        });
+
+        DiwanDatabaseException error = assertCode(DiwanDatabaseErrorCode.UNSUPPORTED_BY_DRIVER,
+                () -> schema.createDatabase("a", "tpl", TestStrategy.OTHER));
+        assertTrue(error.getMessage().contains("This database has no copy strategy OTHER"));
+        assertTrue(compiled.isEmpty());
+    }
+
+    @Test
+    void anUnlistedStrategyIsRefusedInPretendModeToo() {
+        assertCode(DiwanDatabaseErrorCode.UNSUPPORTED_BY_DRIVER, () -> pretended(new DatabaseGrammar(),
+                schema -> schema.createDatabase("a", "tpl", TestStrategy.OTHER)));
+    }
+
+    @Test
+    void theNameCheckComesBeforeTheStrategyCheck() {
+        Schema schema = Schema.of(db, new DatabaseGrammar());
+
+        assertCode(DiwanDatabaseErrorCode.INVALID_SCHEMA_NAME,
+                () -> schema.createDatabase(" ", "tpl", TestStrategy.OTHER));
+        assertCode(DiwanDatabaseErrorCode.INVALID_SCHEMA_NAME,
+                () -> schema.createDatabase("a", " ", TestStrategy.OTHER));
+    }
+
+    @Test
+    void copyStrategiesAreTheStandardOnesWithoutTheUnsupportedThenTheExtras() {
+        SchemaGrammar all = new PlainGrammar() {
+            @Override
+            protected Set<CopyStrategy> extraCopyStrategies() {
+                return new LinkedHashSet<>(List.of(TestStrategy.OTHER, TestStrategy.WAL_LOG));
+            }
+        };
+        SchemaGrammar none = new PlainGrammar() {
+            @Override
+            protected Set<CopyStrategy> unsupportedCopyStrategies() {
+                return Set.of(StandardCopyStrategy.FILE_COPY);
+            }
+        };
+
+        assertEquals(List.of(StandardCopyStrategy.FILE_COPY, TestStrategy.OTHER, TestStrategy.WAL_LOG),
+                new ArrayList<>(all.copyStrategies()));
+        assertTrue(none.copyStrategies().isEmpty());
+        assertThrows(UnsupportedOperationException.class, () -> all.copyStrategies().clear());
     }
 
     private boolean tableExists(String name) {

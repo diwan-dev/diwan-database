@@ -1,6 +1,10 @@
+// --- about start ---
+// desc: Tests reading, setting and resetting the loaded relations of a model.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
 import org.aristonis.diwan.database.eloquent.exception.RelationNotFoundException;
+import static org.aristonis.diwan.database.eloquent.ErrorAsserts.assertCode;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
@@ -21,6 +25,8 @@ import org.aristonis.diwan.database.eloquent.relations.RelationModels.User;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
+import org.aristonis.diwan.database.eloquent.exception.EloquentErrorCode;
 
 class ModelRelationsTest {
 
@@ -65,7 +71,7 @@ class ModelRelationsTest {
 
     @Test
     void getRelationOfAnUnloadedNameThrows() {
-        IllegalStateException e = assertThrows(IllegalStateException.class, () -> post(1).getRelation("author"));
+        DiwanDatabaseException e = assertCode(EloquentErrorCode.RELATION_NOT_LOADED, () -> post(1).getRelation("author"));
 
         assertTrue(e.getMessage().contains("author"));
         assertTrue(e.getMessage().contains(Post.class.getName()));
@@ -75,7 +81,7 @@ class ModelRelationsTest {
     void badSetRelationValueRejected() {
         Post post = post(1);
 
-        IllegalArgumentException e = assertThrows(IllegalArgumentException.class,
+        DiwanDatabaseException e = assertCode(EloquentErrorCode.INVALID_RELATION_VALUE,
                 () -> post.setRelation("author", "secret-text"));
 
         assertTrue(e.getMessage().contains("java.lang.String"));
@@ -101,7 +107,7 @@ class ModelRelationsTest {
 
         assertEquals(Arrays.asList("author", "comments"), Arrays.asList(post.getRelations().keySet().toArray()));
         assertThrows(UnsupportedOperationException.class, () -> post.getRelations().clear());
-        assertThrows(IllegalArgumentException.class, () -> post.setRelations(Map.of("x", 1)));
+        assertCode(EloquentErrorCode.INVALID_RELATION_VALUE, () -> post.setRelations(Map.of("x", 1)));
         assertTrue(post.relationLoaded("author"));
     }
 
@@ -131,10 +137,15 @@ class ModelRelationsTest {
     void relatedOfACollectionNamesTheRelation() {
         User user = ann();
 
-        ClassCastException single = assertThrows(ClassCastException.class, () -> user.<User>related("posts"));
-        ClassCastException many = assertThrows(ClassCastException.class,
+        DiwanDatabaseException single = assertThrows(DiwanDatabaseException.class,
+                () -> user.<User>related("posts"));
+        DiwanDatabaseException many = assertThrows(DiwanDatabaseException.class,
                 () -> post(1).<User>relatedMany("author"));
 
+        assertEquals(EloquentErrorCode.RELATION_TYPE_MISMATCH, single.errorCode());
+        assertEquals(EloquentErrorCode.RELATION_TYPE_MISMATCH, many.errorCode());
+        assertEquals("posts", single.context().get("relation"));
+        assertEquals("author", many.context().get("relation"));
         assertTrue(single.getMessage().contains("posts"));
         assertTrue(many.getMessage().contains("author"));
     }

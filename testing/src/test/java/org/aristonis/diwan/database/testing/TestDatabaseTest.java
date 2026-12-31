@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests that closing a test database closes the manager before it removes the copy.
+// --- about end ---
 package org.aristonis.diwan.database.testing;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -11,6 +14,8 @@ import java.util.logging.Handler;
 import java.util.logging.Level;
 import java.util.logging.LogRecord;
 import java.util.logging.Logger;
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.aristonis.diwan.database.manager.DatabaseManager;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -23,11 +28,12 @@ class TestDatabaseTest {
 
     @Test
     void closeClosesTheManagerThenDropsTheCopy() {
-        DatabaseManager manager = FakeCopies.manager(folder.resolve("one.db").toString());
+        DatabaseManager manager = Fixtures.fileManager(folder.resolve("one.db").toString());
         List<String> dropped = new ArrayList<>();
         TestDatabase database = new TestDatabase("one", manager, name -> {
             // The manager is closed already when the copy is dropped.
-            assertThrows(IllegalStateException.class, manager::query);
+            DiwanDatabaseException closed = assertThrows(DiwanDatabaseException.class, manager::query);
+            assertEquals(DiwanDatabaseErrorCode.MANAGER_CLOSED, closed.errorCode());
             dropped.add(name);
         });
 
@@ -38,7 +44,7 @@ class TestDatabaseTest {
 
     @Test
     void aFailingDropIsLoggedWithTheCopyNameAndNotThrown() {
-        DatabaseManager manager = FakeCopies.manager(folder.resolve("two.db").toString());
+        DatabaseManager manager = Fixtures.fileManager(folder.resolve("two.db").toString());
         TestDatabase database = new TestDatabase("diwan_t_x", manager, name -> {
             throw new IllegalStateException("denied");
         });
@@ -65,14 +71,15 @@ class TestDatabaseTest {
     void parametersOfACopyWithoutAManagerAreRefused() {
         TestDatabase database = new TestDatabase("lonely", null, name -> { });
 
-        IllegalStateException error = assertThrows(IllegalStateException.class, database::query);
+        DiwanDatabaseException error = assertThrows(DiwanDatabaseException.class, database::query);
+        assertEquals(TestingErrorCode.TEST_MANAGER_NOT_OPENED, error.errorCode());
 
         assertTrue(error.getMessage().contains("lonely"), error.getMessage());
     }
 
     @Test
     void theQueryFactoryAndConnectionComeFromTheManager() {
-        DatabaseManager manager = FakeCopies.manager(folder.resolve("three.db").toString());
+        DatabaseManager manager = Fixtures.fileManager(folder.resolve("three.db").toString());
         TestDatabase database = new TestDatabase("three", manager, name -> { });
         try {
             assertEquals(manager.connection(), database.connection());

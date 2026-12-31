@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests lock waits on the root connection while thread-bound transactions are on.
+// --- about end ---
 package org.aristonis.diwan.database.pgsql;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -17,6 +20,8 @@ import org.aristonis.diwan.database.Rows;
 import org.aristonis.diwan.database.TransactionOptions;
 import org.aristonis.diwan.database.event.ConnectionListener;
 import org.aristonis.diwan.database.event.QueryExecuted;
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.aristonis.diwan.database.exception.QueryException;
 import org.aristonis.diwan.database.pgsql.fixtures.PostgresServer;
 import org.aristonis.diwan.database.query.LockStrength;
@@ -67,11 +72,12 @@ class ThreadBoundLockWaitTest {
         });
 
         int[] sentBefore = new int[1];
-        assertThrows(IllegalStateException.class, () -> db.transaction(tx -> {
+        assertEquals(DiwanDatabaseErrorCode.TRANSACTION_SETTINGS_NOT_OUTERMOST,
+                assertThrows(DiwanDatabaseException.class, () -> db.transaction(tx -> {
             sentBefore[0] = statements.get();
             return db.transaction(inner -> inner.update("update items set name = 'x'"),
                     TransactionOptions.lockWait(ONE_SECOND));
-        }));
+        })).errorCode());
 
         assertEquals(sentBefore[0], statements.get());
     }

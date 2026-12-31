@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Tests that refreshing a model keeps its loaded pivot as it is and reads the other
+//   relations again.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

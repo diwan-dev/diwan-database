@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Begins the outermost transaction on a session, or a savepoint inside an external one.
+// --- about end ---
 package org.aristonis.diwan.database.internal;
 
 import org.aristonis.diwan.database.TransactionOptions;
@@ -56,7 +59,7 @@ final class TransactionBegin {
         state.setStickyMark(mark);
         try {
             TransactionState.fire(settings, TransactionPhase.BEGINNING, 1, isExternal);
-        } catch (RuntimeException | Error listenerFailure) {
+        } catch (Throwable listenerFailure) {
             isListenerFailed = true;
             boolean isUndoFailed = TransactionState.undoBegin(session, isExternal, listenerFailure);
             boolean isRestoreFailed = LockWaitBegin.restoreAfterFailure(lockWait, listenerFailure);

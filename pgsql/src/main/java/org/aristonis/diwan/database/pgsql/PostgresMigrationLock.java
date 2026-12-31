@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Keeps two processes from migrating one PostgreSQL database at once, with an advisory lock.
+// outline: PostgresMigrationLock, DEFAULT_NAME, DEFAULT_WAIT_SECONDS, acquire, release, explain
+// --- about end ---
 package org.aristonis.diwan.database.pgsql;
 
 import java.nio.charset.StandardCharsets;
@@ -7,11 +11,15 @@ import java.sql.SQLException;
 import java.sql.SQLTransientConnectionException;
 import java.sql.Statement;
 import java.util.Objects;
+import java.util.Set;
 import java.util.concurrent.TimeUnit;
 import javax.sql.DataSource;
 import org.aristonis.diwan.database.driver.DriverFailureKind;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.aristonis.diwan.database.exception.DriverException;
-import org.aristonis.diwan.database.migrations.MigrationLock;
+import org.aristonis.diwan.database.jdbc.JdbcFailures;
+import org.aristonis.diwan.database.manager.MigrationLock;
+import org.aristonis.diwan.database.exception.internal.CoreErrors;
 
 /**
  * Keeps two processes from migrating one PostgreSQL database at the same time, with a session
@@ -82,13 +90,13 @@ public final class PostgresMigrationLock implements MigrationLock {
      * @param wait how long {@link #acquire()} waits for another process, 0 or more
      * @param unit the unit of {@code wait}, never {@code null}
      * @throws NullPointerException if an argument is {@code null}
-     * @throws IllegalArgumentException if {@code wait} is negative
+     * @throws DiwanDatabaseException with code {@code INVALID_LOCK_WAIT} if {@code wait} is negative
      */
     public PostgresMigrationLock(DataSource dataSource, String name, long wait, TimeUnit unit) {
         this.dataSource = Objects.requireNonNull(dataSource, "dataSource");
         this.key = keyOf(Objects.requireNonNull(name, "name"));
         if (wait < 0) {
-            throw new IllegalArgumentException("The wait must not be negative");
+            throw CoreErrors.invalidLockWait("The wait must not be negative");
         }
         this.waitMillis = Objects.requireNonNull(unit, "unit").toMillis(wait);
     }
@@ -96,18 +104,24 @@ public final class PostgresMigrationLock implements MigrationLock {
     /**
      * {@inheritDoc}
      *
-     * @throws IllegalStateException if this lock is already held, another process still holds it
-     *     when the wait runs out (the message names that process), or the lock cannot be taken
+     * @throws DiwanDatabaseException with code {@code MIGRATION_LOCK_ALREADY_HELD} if this lock is already held,
+     *     {@code MIGRATION_LOCK_TIMEOUT} if another process still holds it when the wait runs out (the message
+     *     names that process), or {@code MIGRATION_LOCK_INTERRUPTED} if the wait was interrupted
+     * @throws DriverException if the lock cannot be taken
      */
     @Override
     public synchronized void acquire() {
         if (held != null) {
-            throw new IllegalStateException("The migration lock is already held");
+            throw CoreErrors.migrationLockAlreadyHeld("The migration lock is already held");
         }
-        java.sql.Connection connection = null;
-        String savedTimeout = null;
+        java.sql.Connection connection;
         try {
             connection = dataSource.getConnection();
+        } catch (SQLException e) {
+            throw JdbcFailures.translateConnect(e, PostgresDialect.INSTANCE);
+        }
+        String savedTimeout = null;
+        try {
             connection.setAutoCommit(true);
             keepSessionAlive(connection);
             savedTimeout = clearLockTimeout(connection);
@@ -115,8 +129,10 @@ public final class PostgresMigrationLock implements MigrationLock {
             long deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(waitMillis);
             while (!ask(connection, "select pg_try_advisory_lock(?)")) {
                 if (System.nanoTime() - deadline >= 0) {
-                    throw new IllegalStateException("The migration lock is held by another process (PostgreSQL pid "
-                            + holderOrUnknown(connection) + "); waited " + waitMillis + " ms");
+                    throw CoreErrors.migrationLockTimeout(
+                            "The migration lock is held by another process (PostgreSQL pid "
+                                    + holderOrUnknown(connection) + "); waited " + waitMillis + " ms",
+                            waitMillis);
                 }
                 Thread.sleep(POLL_MILLIS);
             }
@@ -124,11 +140,11 @@ public final class PostgresMigrationLock implements MigrationLock {
             heldLockTimeout = savedTimeout;
         } catch (SQLException e) {
             abandon(connection, savedTimeout);
-            throw new IllegalStateException("The migration lock could not be taken", e);
+            throw JdbcFailures.translate(e, PostgresDialect.INSTANCE);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             abandon(connection, savedTimeout);
-            throw new IllegalStateException("Interrupted while waiting for the migration lock", e);
+            throw CoreErrors.migrationLockInterrupted("Interrupted while waiting for the migration lock", e);
         } catch (RuntimeException e) {
             abandon(connection, savedTimeout);
             throw e;
@@ -138,9 +154,9 @@ public final class PostgresMigrationLock implements MigrationLock {
     /**
      * {@inheritDoc}
      *
-     * @throws IllegalStateException if the session no longer held the lock, or releasing failed;
-     *     every advisory lock of the session is then dropped before its connection is closed, so a
-     *     pool never gets the lock back with the connection
+     * @throws DiwanDatabaseException with code {@code MIGRATION_LOCK_LOST} if the session no longer held the lock
+     * @throws DriverException if releasing failed; every advisory lock of the session is then dropped before
+     *     its connection is closed, so a pool never gets the lock back with the connection
      */
     @Override
     public synchronized void release() {
@@ -151,22 +167,22 @@ public final class PostgresMigrationLock implements MigrationLock {
         if (connection == null) {
             return;
         }
-        String problem = null;
-        Exception cause = null;
+        boolean isLost = false;
+        SQLException releaseFailure = null;
         try {
-            if (!ask(connection, "select pg_advisory_unlock(?)")) {
-                problem = "The migration lock was no longer held when released; the session may have been ended"
-                        + " during the migration";
-            }
+            isLost = !ask(connection, "select pg_advisory_unlock(?)");
         } catch (SQLException e) {
-            problem = "The migration lock could not be released";
-            cause = e;
+            releaseFailure = e;
             unlockAll(connection);
         } finally {
             abandon(connection, savedTimeout);
         }
-        if (problem != null) {
-            throw new IllegalStateException(problem, cause);
+        if (releaseFailure != null) {
+            throw JdbcFailures.translate(releaseFailure, PostgresDialect.INSTANCE);
+        }
+        if (isLost) {
+            throw CoreErrors.migrationLockLost("The migration lock was no longer held when released; the"
+                    + " session may have been ended during the migration");
         }
     }
 
@@ -175,8 +191,8 @@ public final class PostgresMigrationLock implements MigrationLock {
      *
      * <p>When this lock holds its session and the failure, or one of its causes, is a lost
      * connection or a refusal of the pool to give out a connection, the likely reason is a pool of
-     * one session, which the lock takes for itself; a suppressed {@link IllegalStateException} says
-     * so.
+     * one session, which the lock takes for itself; a suppressed {@link DiwanDatabaseException} with
+     * code {@code MIGRATION_LOCK_POOL_HINT} says so.
      */
     @Override
     public synchronized void explain(RuntimeException failure) {
@@ -186,7 +202,7 @@ public final class PostgresMigrationLock implements MigrationLock {
         Throwable cause = failure;
         for (int depth = 0; cause != null && depth < MAX_CAUSE_DEPTH; depth++) {
             if (isConnectionTrouble(cause)) {
-                failure.addSuppressed(new IllegalStateException(POOL_HINT));
+                failure.addSuppressed(CoreErrors.migrationLockPoolHint(POOL_HINT));
                 return;
             }
             cause = cause.getCause();
@@ -197,8 +213,13 @@ public final class PostgresMigrationLock implements MigrationLock {
         if (cause instanceof SQLTransientConnectionException) {
             return true;
         }
-        return cause instanceof DriverException
-                && ((DriverException) cause).kinds().contains(DriverFailureKind.CONNECTION_LOST);
+        if (!(cause instanceof DriverException)) {
+            return false;
+        }
+        // The kinds, not the SQL exception type: a sanitized driver cause no longer has that type.
+        Set<DriverFailureKind> kinds = ((DriverException) cause).kinds();
+        return kinds.contains(DriverFailureKind.CONNECTION_LOST)
+                || kinds.contains(DriverFailureKind.CONNECTION_UNAVAILABLE);
     }
 
     // Migrations are not bounded by a configured lock_wait: the session waits for no lock timeout.

@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests morph many-to-many relations on PostgreSQL, where posts and videos share tags.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

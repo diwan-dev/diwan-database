@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Records one statement and its bindings, as captured during a pretend run.
+// outline: sql, bindings
+// --- about end ---
 package org.aristonis.diwan.database;
 
 import org.aristonis.diwan.database.internal.Bindings;

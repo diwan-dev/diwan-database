@@ -1,6 +1,10 @@
+// --- about start ---
+// desc: Tests the cast column map copy, its immutability and its null and empty checks.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.casts;
 
 import org.aristonis.diwan.database.eloquent.exception.InvalidCastException;
+import static org.aristonis.diwan.database.eloquent.ErrorAsserts.assertCode;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -14,7 +18,9 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import org.aristonis.diwan.database.eloquent.Model;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.junit.jupiter.api.Test;
+import org.aristonis.diwan.database.eloquent.exception.EloquentErrorCode;
 
 class CastSpiTest {
 
@@ -69,7 +75,7 @@ class CastSpiTest {
 
     @Test
     void castColumnsRejectsEmptyMap() {
-        assertThrows(IllegalArgumentException.class, () -> CastColumns.of(new HashMap<String, Object>()));
+        assertCode(EloquentErrorCode.INVALID_CAST_COLUMNS, () -> CastColumns.of(new HashMap<String, Object>()));
     }
 
     @Test
@@ -77,7 +83,7 @@ class CastSpiTest {
         Map<String, Object> source = new HashMap<>();
         source.put(null, 1);
 
-        assertThrows(IllegalArgumentException.class, () -> CastColumns.of(source));
+        assertCode(EloquentErrorCode.INVALID_CAST_COLUMNS, () -> CastColumns.of(source));
     }
 
     @Test
@@ -85,7 +91,7 @@ class CastSpiTest {
         Map<String, Object> source = new HashMap<>();
         source.put("", 1);
 
-        assertThrows(IllegalArgumentException.class, () -> CastColumns.of(source));
+        assertCode(EloquentErrorCode.INVALID_CAST_COLUMNS, () -> CastColumns.of(source));
     }
 
     @Test
@@ -113,7 +119,32 @@ class CastSpiTest {
         assertEquals("price", e.getKey());
         assertEquals("decimal:2", e.getCastName());
         assertNull(e.getCause());
-        assertTrue(e instanceof IllegalArgumentException);
+        assertTrue(e instanceof DiwanDatabaseException);
+        assertSame(EloquentErrorCode.CAST_FAILED, e.errorCode());
+    }
+
+    @Test
+    void invalidCastExceptionDefaultsToCastFailedWithKeyAndCastContext() {
+        InvalidCastException e = new InvalidCastException(null, "price", "decimal:2");
+
+        Map<String, Object> expected = new LinkedHashMap<>();
+        expected.put("key", "price");
+        expected.put("cast", "decimal:2");
+        assertSame(EloquentErrorCode.CAST_FAILED, e.errorCode());
+        assertEquals(expected, e.context());
+        assertTrue(e.getMessage().startsWith("diwan.database.CAST_FAILED: "), e.getMessage());
+    }
+
+    @Test
+    void invalidCastExceptionCarriesTheGivenCode() {
+        InvalidCastException e = new InvalidCastException(EloquentErrorCode.CAST_DATA_UNREADABLE,
+                String.class, "price", "decimal:2");
+
+        assertSame(EloquentErrorCode.CAST_DATA_UNREADABLE, e.errorCode());
+        assertSame(String.class, e.getModelClass());
+        assertEquals("price", e.context().get("key"));
+        assertEquals("decimal:2", e.context().get("cast"));
+        assertTrue(e.getMessage().startsWith("diwan.database.CAST_DATA_UNREADABLE: "), e.getMessage());
     }
 
     @Test

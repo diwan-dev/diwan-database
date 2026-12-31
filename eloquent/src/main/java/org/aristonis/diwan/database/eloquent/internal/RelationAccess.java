@@ -1,3 +1,9 @@
+// --- about start ---
+// desc: Declares the calls the model package makes into the relation package's package-private
+//   members.
+// outline: load, loadMissing, addExistence, addMorphExistence, whereBelongsTo, loadAggregate,
+//   touchOwners, belongsTo
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.internal;
 
 import org.aristonis.diwan.database.Internal;
@@ -8,6 +14,7 @@ import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import org.aristonis.diwan.database.eloquent.EloquentBuilder;
 import org.aristonis.diwan.database.eloquent.Model;
+import org.aristonis.diwan.database.eloquent.exception.UnregisteredModelException;
 import org.aristonis.diwan.database.eloquent.relations.BelongsTo;
 import org.aristonis.diwan.database.eloquent.relations.BelongsToMany;
 import org.aristonis.diwan.database.eloquent.relations.HasMany;
@@ -15,6 +22,7 @@ import org.aristonis.diwan.database.eloquent.relations.HasOne;
 import org.aristonis.diwan.database.eloquent.relations.MorphEagerOptions;
 import org.aristonis.diwan.database.eloquent.relations.MorphToMany;
 import org.aristonis.diwan.database.eloquent.relations.Relation;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 
 /**
  * What the model package needs from the relation package's package-private members.
@@ -39,7 +47,7 @@ public interface RelationAccess {
      * @throws NullPointerException if an argument is {@code null}
      * @throws org.aristonis.diwan.database.eloquent.exception.RelationNotFoundException if a path
      *     names an unknown relation; no query has run
-     * @throws IllegalStateException if a constraint sets a limit or an offset
+     * @throws DiwanDatabaseException if a constraint sets a limit or an offset
      */
     void load(List<? extends Model> models, Map<String, Consumer<EloquentBuilder<?>>> relations);
 
@@ -51,7 +59,7 @@ public interface RelationAccess {
      * @throws NullPointerException if an argument is {@code null}
      * @throws org.aristonis.diwan.database.eloquent.exception.RelationNotFoundException if a path
      *     names an unknown relation
-     * @throws IllegalStateException if a constraint sets a limit or an offset
+     * @throws DiwanDatabaseException if a constraint sets a limit or an offset
      */
     void loadMissing(List<? extends Model> models, Map<String, Consumer<EloquentBuilder<?>>> relations);
 
@@ -68,7 +76,7 @@ public interface RelationAccess {
      * @param constraint the constraint on the related query, or {@code null} for none
      * @throws NullPointerException if {@code outer}, {@code relation} or {@code operator} is
      *     {@code null}
-     * @throws IllegalArgumentException if the operator is not one of the seven
+     * @throws DiwanDatabaseException if the operator is not one of the seven
      * @throws org.aristonis.diwan.database.eloquent.exception.RelationNotFoundException if the path
      *     names an unknown relation
      */
@@ -89,7 +97,7 @@ public interface RelationAccess {
      * @param or {@code true} to join the group with {@code or}
      * @param constraint the constraint on each owner query, given the owner class, or {@code null}
      * @throws NullPointerException if an argument other than {@code constraint} is {@code null}
-     * @throws IllegalArgumentException if the operator is unknown, the name is a dot path or not a
+     * @throws DiwanDatabaseException if the operator is unknown, the name is a dot path or not a
      *     morph-to relation, or a type is neither a model class nor a string
      * @throws org.aristonis.diwan.database.eloquent.exception.ClassMorphViolationException if a type cannot
      *     be resolved; nothing has been added
@@ -108,7 +116,7 @@ public interface RelationAccess {
      * @param not {@code true} to negate; a null type or key then counts as not pointing at the target
      * @param or {@code true} to join the condition with {@code or}
      * @throws NullPointerException if {@code outer} or {@code relation} is {@code null}
-     * @throws IllegalArgumentException if the name is a dot path or not a morph-to relation, the
+     * @throws DiwanDatabaseException if the name is a dot path or not a morph-to relation, the
      *     collection is empty, a model has no key, or the target is of another kind
      * @throws org.aristonis.diwan.database.eloquent.exception.ClassMorphViolationException if a class or
      *     alias cannot be resolved
@@ -126,7 +134,7 @@ public interface RelationAccess {
      *     class name of the first owner
      * @param or {@code true} to join the condition with {@code or}
      * @throws NullPointerException if {@code builder} or {@code related} is {@code null}
-     * @throws IllegalArgumentException if the list is empty, an owner is of another class or has no
+     * @throws DiwanDatabaseException if the list is empty, an owner is of another class or has no
      *     owner key value
      * @throws org.aristonis.diwan.database.eloquent.exception.RelationNotFoundException if the name
      *     is unknown or is not a belongs-to relation
@@ -187,11 +195,11 @@ public interface RelationAccess {
      *     {@code null} for one related row's column
      * @throws NullPointerException if {@code outer}, {@code relations} or {@code column} is
      *     {@code null}
-     * @throws IllegalArgumentException if the function is not one of the six
+     * @throws DiwanDatabaseException if the function is not one of the six
+     *     or if a constraint uses a clause other than where, limit, offset
+     *     and groupBy; the builder is unchanged
      * @throws org.aristonis.diwan.database.eloquent.exception.RelationNotFoundException if a name
      *     is unknown or is a dot path; the builder is unchanged
-     * @throws IllegalStateException if a constraint uses a clause other than where, limit, offset
-     *     and groupBy; the builder is unchanged
      */
     void addAggregate(EloquentBuilder<?> outer, Map<String, Consumer<EloquentBuilder<?>>> relations, Object column,
             String function);
@@ -211,12 +219,12 @@ public interface RelationAccess {
      *     column
      * @throws NullPointerException if {@code models}, a model, {@code relations} or
      *     {@code column} is {@code null}
-     * @throws IllegalArgumentException if the models are not all of one class, the function is not
+     * @throws DiwanDatabaseException if the models are not all of one class, the function is not
      *     one of the six, or the constraint bindings leave no room for a key; no query has run
+     *     or if a constraint uses a clause other than where, limit, offset
+     *     and groupBy
      * @throws org.aristonis.diwan.database.eloquent.exception.RelationNotFoundException if a name
      *     is unknown or is a dot path; no query has run
-     * @throws IllegalStateException if a constraint uses a clause other than where, limit, offset
-     *     and groupBy
      */
     void loadAggregate(List<? extends Model> models, Map<String, Consumer<EloquentBuilder<?>>> relations,
             Object column, String function);
@@ -237,9 +245,9 @@ public interface RelationAccess {
      * @throws org.aristonis.diwan.database.eloquent.exception.InvalidRelationException if the
      *     class's {@code touches()} names an unknown relation or one whose type does not support
      *     touches; checked once per class
-     * @throws IllegalArgumentException if a loaded relation value is not a model, a collection of
+     * @throws DiwanDatabaseException with code {@code INVALID_RELATION_VALUE} if a loaded relation value is not a model, a collection of
      *     models or {@code null}
-     * @throws IllegalStateException if a model's class has no {@code ModelQuery} entry
+     * @throws UnregisteredModelException if a model's class has no {@code ModelQuery} entry
      */
     void touchOwners(Model model, VisitPath path);
 
@@ -363,7 +371,17 @@ public interface RelationAccess {
      * @return the key pairs of a has-one, has-many, morph-one, morph-many or belongs-to relation,
      *     never {@code null}
      * @throws NullPointerException if {@code relation} is {@code null}
-     * @throws IllegalArgumentException if the relation type has no key pairs
+     * @throws DiwanDatabaseException if the relation type has no key pairs
      */
     KeyPairs keyPairs(Relation<?, ?> relation);
+
+    /**
+     * Tells whether a relation can be loaded for several parents in one eager query: its own query
+     * sets neither a limit nor an offset.
+     *
+     * @param relation the relation, never {@code null}
+     * @return {@code true} if an eager load of the relation would not refuse it
+     * @throws NullPointerException if {@code relation} is {@code null}
+     */
+    boolean isBatchable(Relation<?, ?> relation);
 }

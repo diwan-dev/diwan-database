@@ -1,8 +1,11 @@
+// --- about start ---
+// desc: Tests that morph-many writes set the morph type and the id.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
+import static org.aristonis.diwan.database.eloquent.ErrorAsserts.assertCode;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.sql.SQLException;
@@ -17,6 +20,7 @@ import org.aristonis.diwan.database.eloquent.relations.MorphModels.Video;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.aristonis.diwan.database.eloquent.exception.EloquentErrorCode;
 
 class MorphManyWriteTest {
 
@@ -115,7 +119,7 @@ class MorphManyWriteTest {
     void writingWithoutAParentKeyIsRefused() {
         Post unsaved = Post.QUERY.on(db.db).newModel();
 
-        assertThrows(IllegalStateException.class, () -> unsaved.comments().make(Collections.emptyMap()));
+        assertCode(EloquentErrorCode.MODEL_KEY_MISSING, () -> unsaved.comments().make(Collections.emptyMap()));
     }
 
     @Test

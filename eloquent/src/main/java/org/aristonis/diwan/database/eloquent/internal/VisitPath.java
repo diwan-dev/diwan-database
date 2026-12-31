@@ -1,3 +1,8 @@
+// --- about start ---
+// desc: Tracks the models a recursive walk over loaded relations is inside of, so the walk ends
+//   on a cycle.
+// outline: loan, enter, leave, contains, markDone, isDone, valueDepth, modelsOf
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.internal;
 
 import org.aristonis.diwan.database.Internal;
@@ -8,9 +13,9 @@ import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
-import org.aristonis.diwan.database.Connection;
 import org.aristonis.diwan.database.eloquent.Model;
-import org.aristonis.diwan.database.query.QueryFactory;
+import org.aristonis.diwan.database.eloquent.exception.internal.ModelErrors;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 
 /**
  * Tracks the models one recursive walk over loaded relations is inside of, so the walk ends on a
@@ -31,8 +36,8 @@ import org.aristonis.diwan.database.query.QueryFactory;
  * threads or two independent calls never share one.
  *
  * <p>A path made for a touch walk inside a {@code saveOrFail()} transaction also carries that
- * transaction's factory and the connection it was opened on, so the walk can run each owner on
- * the transaction instead of the connection the transaction holds.
+ * transaction's loan, so the walk can run each owner on the transaction instead of the
+ * connection the transaction holds.
  */
 @Internal
 public final class VisitPath {
@@ -42,45 +47,35 @@ public final class VisitPath {
     private final Set<Model> done =
             Collections.newSetFromMap(new IdentityHashMap<Model, Boolean>());
 
-    private final QueryFactory transaction;
-    private final Connection outer;
+    private final FactoryLoan loan;
+
+    private int valueDepth;
 
     /**
      * Creates an empty path with an empty done set, outside any transaction.
      */
     public VisitPath() {
-        this.transaction = null;
-        this.outer = null;
+        this.loan = null;
     }
 
     /**
      * Creates an empty path with an empty done set for a walk inside a transaction.
      *
-     * @param transaction the factory on the transaction's callback connection, never {@code null}
-     * @param outer the connection the transaction was opened on, never {@code null}
-     * @throws NullPointerException if an argument is {@code null}
+     * @param loan the loan of the factory on the transaction's callback connection, never
+     *     {@code null}
+     * @throws NullPointerException if {@code loan} is {@code null}
      */
-    public VisitPath(QueryFactory transaction, Connection outer) {
-        this.transaction = Objects.requireNonNull(transaction, "transaction");
-        this.outer = Objects.requireNonNull(outer, "outer");
+    public VisitPath(FactoryLoan loan) {
+        this.loan = Objects.requireNonNull(loan, "loan");
     }
 
     /**
-     * Returns the factory of the transaction this walk runs inside.
+     * Returns the loan of the transaction this walk runs inside.
      *
-     * @return the transaction's factory, or {@code null} when the walk is outside a transaction
+     * @return the loan, or {@code null} when the walk is outside a transaction
      */
-    public QueryFactory transaction() {
-        return transaction;
-    }
-
-    /**
-     * Returns the connection the transaction of this walk was opened on.
-     *
-     * @return the connection, or {@code null} when the walk is outside a transaction
-     */
-    public Connection outer() {
-        return outer;
+    public FactoryLoan loan() {
+        return loan;
     }
 
     /**
@@ -138,6 +133,26 @@ public final class VisitPath {
     }
 
     /**
+     * Returns how deep inside attribute values the walk is now, counted in the maps, collections
+     * and models met there. Loaded relations add no level.
+     *
+     * @return the level, 0 outside any value
+     */
+    public int valueDepth() {
+        return valueDepth;
+    }
+
+    /**
+     * Sets how deep inside attribute values the walk is. A walk that goes into a model held by a
+     * value sets the model's level and puts the earlier one back afterwards.
+     *
+     * @param depth the level, at least 0
+     */
+    public void valueDepth(int depth) {
+        valueDepth = depth;
+    }
+
+    /**
      * Returns the models held by a loaded relation value, in order.
      *
      * <p>A relation value is a model, a collection of models (a {@code ModelCollection}) or
@@ -145,7 +160,7 @@ public final class VisitPath {
      *
      * @param value the relation value, may be {@code null}
      * @return an unmodifiable snapshot of the models, empty for {@code null}, never {@code null}
-     * @throws IllegalArgumentException if {@code value} is neither a model, a collection nor
+     * @throws DiwanDatabaseException with code {@code INVALID_RELATION_VALUE} if {@code value} is neither a model, a collection nor
      *         {@code null}, or a collection holds something other than a model
      */
     public static List<Model> modelsOf(Object value) {
@@ -156,7 +171,7 @@ public final class VisitPath {
             return Collections.singletonList((Model) value);
         }
         if (!(value instanceof Collection)) {
-            throw new IllegalArgumentException("A relation value must be a model, a collection of "
+            throw ModelErrors.invalidRelationValue("A relation value must be a model, a collection of "
                     + "models or null, not [" + value.getClass().getName() + "]");
         }
         List<Model> models = new ArrayList<>();
@@ -165,7 +180,7 @@ public final class VisitPath {
                 continue;
             }
             if (!(item instanceof Model)) {
-                throw new IllegalArgumentException("A relation collection must hold models only, "
+                throw ModelErrors.invalidRelationValue("A relation collection must hold models only, "
                         + "not [" + item.getClass().getName() + "]");
             }
             models.add((Model) item);

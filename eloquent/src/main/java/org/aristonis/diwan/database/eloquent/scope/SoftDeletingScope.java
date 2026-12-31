@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Hides soft-deleted rows from a model queries by filtering on its deleted-at column.
+// outline: NAME, INSTANCE, apply
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.scope;
 
 import org.aristonis.diwan.database.Internal;

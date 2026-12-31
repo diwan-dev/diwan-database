@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests the single-use mapping cursor: iteration, streams, failures and closing.
+// --- about end ---
 package org.aristonis.diwan.database.query.internal;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -14,8 +17,11 @@ import java.util.Map;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import org.aristonis.diwan.database.driver.RowCursor;
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.aristonis.diwan.database.query.QueryCursor;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.function.Executable;
 
 class MappingCursorTest {
 
@@ -27,6 +33,12 @@ class MappingCursorTest {
         return new MappingCursor<Long>(rows, r -> (Long) r.get("id"));
     }
 
+    private static void assertAlreadyIterated(Executable call) {
+        DiwanDatabaseException failure = assertThrows(DiwanDatabaseException.class, call);
+
+        assertEquals(DiwanDatabaseErrorCode.CURSOR_ALREADY_ITERATED, failure.errorCode());
+    }
+
     @Test
     void iteratorWorksOnceAndASecondCallIsRefused() {
         QueryCursor<Long> cursor = ids(new FakeRows(1, 2));
@@ -35,7 +47,7 @@ class MappingCursorTest {
         cursor.iterator().forEachRemaining(seen::add);
 
         assertEquals(Arrays.asList(1L, 2L), seen);
-        assertThrows(IllegalStateException.class, cursor::iterator);
+        assertAlreadyIterated(cursor::iterator);
     }
 
     @Test
@@ -45,8 +57,8 @@ class MappingCursorTest {
 
         assertEquals("n1", view.iterator().next());
 
-        assertThrows(IllegalStateException.class, source::iterator);
-        assertThrows(IllegalStateException.class, view::stream);
+        assertAlreadyIterated(source::iterator);
+        assertAlreadyIterated(view::stream);
     }
 
     @Test
@@ -74,7 +86,7 @@ class MappingCursorTest {
         QueryCursor<Long> cursor = ids(new FakeRows(1));
         cursor.iterator();
 
-        assertThrows(IllegalStateException.class, cursor::stream);
+        assertAlreadyIterated(cursor::stream);
     }
 
     @Test

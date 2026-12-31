@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Defines the contract that converts one model attribute between its stored and Java forms.
+// outline: get, set, handlesNull
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.casts;
 
 import org.aristonis.diwan.database.eloquent.exception.InvalidCastException;
@@ -13,8 +17,12 @@ import org.aristonis.diwan.database.eloquent.Model;
  *
  * @implSpec Implementations must be safe to share across model instances and threads, because a
  * resolved cast is cached once per model class. A runtime failure thrown from {@link #get} or
- * {@link #set} is wrapped by the model in an {@link InvalidCastException}, except during a dirty
- * check, where an exception from {@link #get} counts the attribute as changed.
+ * {@link #set}, or from a {@link CastSerializer}, is wrapped by the model in an
+ * {@link InvalidCastException} with code {@code CAST_FAILED}, except during a dirty check, where an
+ * exception from {@link #get} counts the attribute as changed. A Diwan exception keeps its own
+ * code, except a JSON codec failure, which is wrapped. A failure raised while a cast is resolved
+ * is not wrapped, except {@code INVALID_CAST_DEFINITION}; a plain {@link IllegalArgumentException}
+ * from a cast reaches the caller as thrown.
  *
  * @param <T> the Java type the attribute is read as
  */

@@ -1,5 +1,11 @@
+// --- about start ---
+// desc: Tests transaction hardening: scope cleanup, callback connection refusal and
+//   deadlock retries.
+// --- about end ---
 package org.aristonis.diwan.database;
 
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
 import org.aristonis.diwan.database.exception.QueryException;
 import static org.aristonis.diwan.database.FakeDriver.failure;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -54,7 +60,8 @@ class TransactionHardeningTest {
             return null;
         });
 
-        assertThrows(IllegalStateException.class, () -> leaked.get().insert("insert into t values (1)"));
+        assertEquals(DiwanDatabaseErrorCode.CALLBACK_CONNECTION_ENDED,
+                assertThrows(DiwanDatabaseException.class, () -> leaked.get().insert("insert into t values (1)")).errorCode());
         assertEquals(0, driver.openSessions());
     }
 
@@ -67,7 +74,8 @@ class TransactionHardeningTest {
             p.statement("select 1");
         });
 
-        assertThrows(IllegalStateException.class, () -> leaked.get().statement("select 2"));
+        assertEquals(DiwanDatabaseErrorCode.CALLBACK_CONNECTION_ENDED,
+                assertThrows(DiwanDatabaseException.class, () -> leaked.get().statement("select 2")).errorCode());
         assertEquals(1, queries.size());
     }
 

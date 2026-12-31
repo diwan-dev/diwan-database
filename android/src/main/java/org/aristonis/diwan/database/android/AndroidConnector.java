@@ -1,23 +1,31 @@
+// --- about start ---
+// desc: Connects Diwan to Android's SQLite through a helper the application supplies, as driver
+//   android.
+// outline: DRIVER, of, driver, connect, lock, query, schema
+// --- about end ---
 package org.aristonis.diwan.database.android;
 
 import android.database.sqlite.SQLiteOpenHelper;
 import java.io.File;
-import java.util.Locale;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.OptionalLong;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Function;
 import java.util.function.Supplier;
 import javax.sql.DataSource;
+import org.aristonis.diwan.contracts.config.DiwanContractsConfigException;
 import org.aristonis.diwan.database.Connection;
-import org.aristonis.diwan.database.config.LockWaitOption;
+import org.aristonis.diwan.database.ConnectionBuilder;
 import org.aristonis.diwan.database.exception.DatabaseConfigException;
+import org.aristonis.diwan.database.exception.internal.ConnectionErrors;
 import org.aristonis.diwan.database.manager.ConnectionConfig;
 import org.aristonis.diwan.database.manager.Connector;
-import org.aristonis.diwan.database.migrations.FileMigrationLock;
-import org.aristonis.diwan.database.migrations.MigrationLock;
+import org.aristonis.diwan.database.manager.MigrationLock;
 import org.aristonis.diwan.database.query.QueryFactory;
 import org.aristonis.diwan.database.schema.Schema;
+import org.aristonis.diwan.database.sqlite.FileMigrationLock;
+import org.aristonis.diwan.database.sqlite.SqliteTransactionMode;
 
 /**
  * The {@link Connector} for Android's SQLite, driver name {@code android}.
@@ -30,20 +38,29 @@ import org.aristonis.diwan.database.schema.Schema;
  * supplied {@link DataSource}; the helper decides where the database lives.
  *
  * <p>The {@code transaction_mode} option chooses how a transaction begins. Unset or {@code exclusive}
- * (any case) uses {@code beginTransaction()}, as before; {@code immediate} uses
+ * (any ASCII letter case) uses {@code beginTransaction()}; {@code immediate} uses
  * {@code beginTransactionNonExclusive()}, which takes the write lock at the start. {@code deferred} is
- * refused, because Android cannot begin a deferred transaction, and so is any other value. In
- * write-ahead-logging mode immediate and exclusive behave alike, since readers do not block the writer.
+ * refused, because Android cannot begin a deferred transaction; any other value is a configuration
+ * error. In write-ahead-logging mode immediate and exclusive behave alike, since readers do not
+ * block the writer.
  *
- * <p>The {@code lock_wait} option, such as {@code 5s} or {@code 500ms}, sets {@code PRAGMA busy_timeout}
- * once the database opens, so every statement waits that long for a lock before it fails.
+ * <p>The {@code timezone} option, an IANA name or an offset such as {@code +03:00}, is the zone models
+ * read and write wall time in.
+ *
+ * <p>The {@code lock_wait} option, a whole number of milliseconds from 1 to 2147483647, sets
+ * {@code PRAGMA busy_timeout} once the database opens, so every statement waits that long for a
+ * lock before it fails. When it is not set, no pragma is run and the database keeps its own wait.
+ *
+ * <p>The table prefix and the two transaction flags are passed to the connection only when they
+ * are set; otherwise {@link ConnectionBuilder} keeps its own.
  *
  * <p>A migrator run is serialised by a {@link FileMigrationLock} on a file beside the database, named
  * from the helper's database file with {@code .migrate.lock} added; the lock waits as long as
- * {@code lock_wait}, or {@value FileMigrationLock#DEFAULT_WAIT_SECONDS} seconds when it is unset. A helper
- * with no database name is in memory and has no lock. The lock opens the database when a run starts, so
- * run migrations off the main thread. Opening runs the helper's own {@code onCreate} or
- * {@code onUpgrade} before the lock is held, so keep schema changes in migrations, not in the helper.
+ * {@code lock_wait}, or the default wait of {@link FileMigrationLock} when it is not set. A helper
+ * with no database name is in memory and has no lock. The lock opens the database when a run
+ * starts, so run migrations off the main thread. Opening runs the helper's own {@code onCreate} or
+ * {@code onUpgrade} before the lock is held, so keep schema changes in migrations, not in the
+ * helper.
  *
  * <p>Queries and schema use the SQLite grammars, which {@link #of(Supplier, Function, Function)}
  * takes explicitly: {@code AndroidConnector.of(() -> helper, SQLiteQuery::of, SQLiteSchema::of)}.
@@ -54,8 +71,6 @@ public final class AndroidConnector implements Connector {
 
     /** The driver name this connector answers to. */
     public static final String DRIVER = "android";
-
-    private static final String TRANSACTION_MODE = "transaction_mode";
 
     private final Supplier<? extends SQLiteOpenHelper> helper;
     private final Function<Connection, QueryFactory> queryFactory;
@@ -95,22 +110,30 @@ public final class AndroidConnector implements Connector {
      * {@inheritDoc}
      *
      * @throws DatabaseConfigException if the configuration has a read side, which Android does not
-     *     support, if {@code transaction_mode} is {@code deferred} or is not {@code immediate} or
-     *     {@code exclusive}, or if {@code lock_wait} is not a positive duration
+     *     support, if {@code transaction_mode} is {@code deferred}, if {@code lock_wait} is
+     *     outside 1 to 2147483647 milliseconds, or if {@code timezone} names no zone
+     * @throws DiwanContractsConfigException if {@code transaction_mode} is not {@code deferred},
+     *     {@code immediate} or {@code exclusive}, if {@code lock_wait} is not a whole number, or
+     *     if {@code timezone}, {@code prefix} or a transaction flag has the wrong form
      * @throws NullPointerException if the helper supplier returns {@code null}
      */
     @Override
     public Connection connect(ConnectionConfig config, DataSource dataSource) {
-        if (config.read().isPresent()) {
-            throw new DatabaseConfigException(
-                    "Connection [" + config.name() + "] cannot have a read side on Android", config.name(), "read");
+        if (config.readConfig().isPresent()) {
+            throw ConnectionErrors.invalidConfig(config.name(), config.key("read"),
+                    "is not supported: Android has no read side");
         }
         boolean isNonExclusive = isNonExclusive(config);
-        long busyTimeout = busyTimeout(config);
-        SQLiteOpenHelper opened = Objects.requireNonNull(helper.get(), "helper supplier returned null");
-        return Connection.builder().name(config.name()).driver(AndroidSqliteDriver.of(opened, isNonExclusive, busyTimeout))
-                .tablePrefix(config.prefix()).strictTransactions(config.strictTransactions())
-                .threadBoundTransactions(config.threadBoundTransactions()).build();
+        OptionalLong busyTimeout = config.lockWaitMillis();
+        // Every setting is read before the helper opens the database.
+        ConnectionBuilder builder = Connection.builder().name(config.name());
+        config.prefix().ifPresent(builder::tablePrefix);
+        config.strictTransactions().ifPresent(builder::strictTransactions);
+        config.threadBoundTransactions().ifPresent(builder::threadBoundTransactions);
+        config.timeZone().ifPresent(builder::timeZone);
+        SQLiteOpenHelper opened =
+                Objects.requireNonNull(helper.get(), "helper supplier returned null");
+        return builder.driver(AndroidSqliteDriver.of(opened, isNonExclusive, busyTimeout)).build();
     }
 
     /**
@@ -119,43 +142,40 @@ public final class AndroidConnector implements Connector {
      * <p>The helper's database file is not opened here; the lock opens it when it is acquired.
      *
      * @throws NullPointerException if the helper supplier returns {@code null}
-     * @throws DatabaseConfigException if {@code lock_wait} is not a positive duration
+     * @throws DatabaseConfigException if {@code lock_wait} is outside 1 to 2147483647 milliseconds
+     * @throws DiwanContractsConfigException if {@code lock_wait} is not a whole number
      */
     @Override
     public Optional<MigrationLock> lock(ConnectionConfig config, DataSource dataSource) {
-        long waitMillis = busyTimeout(config);
+        OptionalLong waitMillis = config.lockWaitMillis();
         SQLiteOpenHelper opened = Objects.requireNonNull(helper.get(), "helper supplier returned null");
         if (opened.getDatabaseName() == null) {
             return Optional.empty();
         }
-        long wait = waitMillis == 0L ? FileMigrationLock.DEFAULT_WAIT_SECONDS : waitMillis;
-        TimeUnit unit = waitMillis == 0L ? TimeUnit.SECONDS : TimeUnit.MILLISECONDS;
-        return Optional.of(new FileMigrationLock(() -> new File(opened.getReadableDatabase().getPath()), wait, unit));
-    }
-
-    // Zero means the option is unset and the database keeps its own busy timeout.
-    private static long busyTimeout(ConnectionConfig config) {
-        String raw = config.options().get(LockWaitOption.KEY);
-        return raw == null ? 0L : LockWaitOption.parseMillis(config.name(), LockWaitOption.KEY, raw);
+        Supplier<File> database = () -> new File(opened.getReadableDatabase().getPath());
+        if (waitMillis.isPresent()) {
+            long wait = waitMillis.getAsLong();
+            return Optional.of(new FileMigrationLock(database, wait, TimeUnit.MILLISECONDS));
+        }
+        return Optional.of(new FileMigrationLock(database));
     }
 
     private static boolean isNonExclusive(ConnectionConfig config) {
-        String raw = config.options().get(TRANSACTION_MODE);
-        if (raw == null) {
+        Optional<SqliteTransactionMode> mode =
+                config.option(SqliteTransactionMode.KEY, SqliteTransactionMode.class);
+        if (!mode.isPresent()) {
             return false;
         }
-        String mode = raw.trim().toLowerCase(Locale.ROOT);
-        if (mode.equals("exclusive")) {
-            return false;
+        switch (mode.get()) {
+            case EXCLUSIVE:
+                return false;
+            case IMMEDIATE:
+                return true;
+            default:
+                throw ConnectionErrors.invalidConfig(config.name(),
+                        config.key(SqliteTransactionMode.KEY), "must be immediate or exclusive: "
+                        + "Android cannot begin a deferred transaction");
         }
-        if (mode.equals("immediate")) {
-            return true;
-        }
-        String reason = mode.equals("deferred")
-                ? "Android cannot begin a deferred transaction; use immediate or exclusive"
-                : "must be one of immediate, exclusive";
-        throw new DatabaseConfigException("Connection [" + config.name() + "] option " + TRANSACTION_MODE + ": "
-                + reason, config.name(), TRANSACTION_MODE);
     }
 
     @Override

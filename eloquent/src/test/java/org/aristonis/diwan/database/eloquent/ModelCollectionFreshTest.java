@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests that ModelCollection.fresh() reloads every model unscoped, keeping trashed rows.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

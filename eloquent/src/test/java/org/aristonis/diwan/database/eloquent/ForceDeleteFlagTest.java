@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests that the force-delete flag clears on every outcome, so the next delete soft-deletes.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import org.aristonis.diwan.database.Rows;
@@ -10,8 +13,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.sql.SQLException;
 import java.util.Collections;
-import java.util.List;
-import java.util.Map;
 import org.aristonis.diwan.database.exception.QueryException;
 import org.aristonis.diwan.database.eloquent.SoftDeleteSeamTest.Probe;
 import org.junit.jupiter.api.AfterEach;

@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Provides the find-or-create methods of the through relations.
+// outline: findOrNew, firstOrCreate, firstOrNew, updateOrCreate, createOrFirst
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
 import java.util.Collections;
@@ -10,6 +14,7 @@ import org.aristonis.diwan.database.exception.UniqueConstraintViolationException
 import org.aristonis.diwan.database.eloquent.EloquentBuilder;
 import org.aristonis.diwan.database.eloquent.Model;
 import org.aristonis.diwan.database.eloquent.internal.Access;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 
 /**
  * The {@code findOrNew}, {@code firstOrNew}, {@code firstOrCreate}, {@code createOrFirst} and
@@ -42,7 +47,7 @@ abstract class ThroughCreators<R extends Model, S extends ThroughReads<R, S>> ex
      *
      * @param id the key of the related model
      * @return the model, never {@code null}
-     * @throws IllegalArgumentException if {@code id} is a collection
+     * @throws DiwanDatabaseException if {@code id} is a collection
      */
     public final R findOrNew(Object id) {
         Optional<R> found = find(id);
@@ -184,7 +189,8 @@ abstract class ThroughCreators<R extends Model, S extends ThroughReads<R, S>> ex
         for (Map.Entry<String, ?> entry : attributes.entrySet()) {
             qualified.put(getRelated().qualifyColumn(entry.getKey()), entry.getValue());
         }
-        return prepared(PivotReads.Select.REPLACE).where(qualified).first();
+        EloquentBuilder<R> related = prepared(PivotReads.Select.REPLACE);
+        return Access.eloquent().limiting(related, matching -> matching.where(qualified)).first();
     }
 
     private R make(Map<String, ?> values) {

@@ -1,20 +1,23 @@
+// --- about start ---
+// desc: Compiles a builder into SQL for one database and holds the quoting helpers.
+// outline: compileSelect, compileInsert, compileUpdate, compileDelete,
+//   compileTruncate, prepareBindings, substituteBindingsIntoRawSql, escape
+// --- about end ---
 package org.aristonis.diwan.database.query;
 
 import org.aristonis.diwan.database.Expression;
 import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.util.ArrayList;
-import java.util.Collection;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.EnumMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
-import java.util.Set;
-import java.util.regex.Pattern;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
+import org.aristonis.diwan.database.exception.internal.QueryErrors;
 
 /**
  * Compiles a {@link Builder} into SQL for one database, and holds the quoting helpers.
@@ -59,17 +62,6 @@ public abstract class QueryGrammar extends JoinUnionGrammar {
         return tablePrefix;
     }
 
-    /**
-     * Returns the operators this grammar accepts on top of the builder's own list.
-     *
-     * @implSpec The base returns an empty set.
-     *
-     * @return the lower-case operators, unmodifiable, never {@code null}
-     */
-    public Set<String> getOperators() {
-        return Collections.emptySet();
-    }
-
     // ---- select ----
 
     /**
@@ -80,7 +72,7 @@ public abstract class QueryGrammar extends JoinUnionGrammar {
      *
      * @param query the query, never {@code null}
      * @return the SQL, never {@code null}
-     * @throws UnsupportedOperationException if a clause is not supported
+     * @throws DiwanDatabaseException with code {@code UNSUPPORTED_BY_DRIVER} if a clause is not supported
      */
     public String compileSelect(Builder query) {
         if (query.getAggregate().isPresent() && (!query.getHavings().isEmpty() || !query.unions.isEmpty())) {
@@ -174,7 +166,7 @@ public abstract class QueryGrammar extends JoinUnionGrammar {
      */
     protected String compileUnionAggregate(Builder query) {
         Aggregate aggregate = query.getAggregate()
-                .orElseThrow(() -> new IllegalStateException("The query computes no aggregate"));
+                .orElseThrow(() -> QueryErrors.aggregateNotCompiled("The query computes no aggregate"));
         return compileAggregate(query, aggregate) + " from (" + compileSelect(query.withoutAggregate()) + ") as "
                 + wrapTable("temp_table");
     }
@@ -185,7 +177,7 @@ public abstract class QueryGrammar extends JoinUnionGrammar {
      *
      * @param query the query, never {@code null}, with at least one union
      * @return the SQL, never {@code null}
-     * @throws UnsupportedOperationException if the grammar does not support a clause
+     * @throws DiwanDatabaseException with code {@code UNSUPPORTED_BY_DRIVER} if the grammar does not support a clause
      */
     protected String compileUnions(Builder query) {
         StringBuilder sql = new StringBuilder();
@@ -257,7 +249,8 @@ public abstract class QueryGrammar extends JoinUnionGrammar {
         } else if (having instanceof Having.Basic) {
             return compileBasicHaving((Having.Basic) having);
         }
-        throw new IllegalStateException("Unknown having condition " + having.getClass().getName());
+        throw QueryErrors.unknownClauseType("Unknown having condition " + having.getClass().getName(),
+                having.getClass().getName());
     }
 
     /**
@@ -313,7 +306,8 @@ public abstract class QueryGrammar extends JoinUnionGrammar {
                 Order.Sub sub = (Order.Sub) order;
                 sql.add("(" + sub.sql() + ") " + sub.direction());
             } else {
-                throw new IllegalStateException("Unknown order " + order.getClass().getName());
+                throw QueryErrors.unknownClauseType("Unknown order " + order.getClass().getName(),
+                        order.getClass().getName());
             }
         }
         return "order by " + String.join(", ", sql);
@@ -370,7 +364,7 @@ public abstract class QueryGrammar extends JoinUnionGrammar {
      *     {@link Expression} is written as given
      * @return the SQL, or empty if there are no rows and nothing should run
      * @throws NullPointerException if an argument or row is {@code null}
-     * @throws IllegalArgumentException if the rows do not all have the same keys, or more than one
+     * @throws DiwanDatabaseException if the rows do not all have the same keys, or more than one
      *     row is empty
      */
     public Optional<String> compileInsert(Builder query, List<? extends Map<String, ?>> rows) {
@@ -383,7 +377,7 @@ public abstract class QueryGrammar extends JoinUnionGrammar {
         Map<String, ?> first = Objects.requireNonNull(rows.get(0), "row");
         if (first.isEmpty()) {
             if (rows.size() > 1) {
-                throw new IllegalArgumentException("Only a single empty row can be inserted");
+                throw QueryErrors.invalidInsertRows("Only a single empty row can be inserted");
             }
             return Optional.of("insert into " + table + " default values");
         }
@@ -391,7 +385,7 @@ public abstract class QueryGrammar extends JoinUnionGrammar {
         List<String> parameters = new ArrayList<>(rows.size());
         for (Map<String, ?> row : rows) {
             if (!Objects.requireNonNull(row, "row").keySet().equals(first.keySet())) {
-                throw new IllegalArgumentException("Every inserted row must have the same columns");
+                throw QueryErrors.invalidInsertRows("Every inserted row must have the same columns");
             }
             List<Object> values = new ArrayList<>(keys.size());
             for (String key : keys) {
@@ -435,7 +429,7 @@ public abstract class QueryGrammar extends JoinUnionGrammar {
         Objects.requireNonNull(row, "row");
         Objects.requireNonNull(sequence, "sequence");
         return compileInsert(query, Collections.singletonList(row))
-                .orElseThrow(() -> new IllegalStateException("An insert of one row always compiles"));
+                .orElseThrow(() -> QueryErrors.insertNotCompiled("An insert of one row always compiles"));
     }
 
     /**
@@ -446,15 +440,19 @@ public abstract class QueryGrammar extends JoinUnionGrammar {
      *     {@link Expression} is written as given, a {@link Builder} as {@code (select ...)}
      * @return the SQL, never {@code null}
      * @throws NullPointerException if an argument is {@code null}
-     * @throws IllegalArgumentException if {@code values} is empty
-     * @throws UnsupportedOperationException if the query has joins and the grammar cannot update
+     * @throws DiwanDatabaseException if {@code values} is empty
+     * @throws DiwanDatabaseException if the query has joins and the grammar cannot update
      *     with joins, as the base grammar cannot
+     * @throws DiwanDatabaseException with code {@code UNSUPPORTED_WRITE_CLAUSE} if the query has
+     *     no join, {@link #writesFullSelect} is {@code false} and it has an offset above 0, a
+     *     group, a having or a union; SQLite and PostgreSQL write a full select for a limit
      */
     public String compileUpdate(Builder query, Map<String, ?> values) {
         Objects.requireNonNull(query, "query");
         if (Objects.requireNonNull(values, "values").isEmpty()) {
-            throw new IllegalArgumentException("An update needs at least one column");
+            throw QueryErrors.emptyUpdate("An update needs at least one column");
         }
+        WriteClauseCheck.require(query, writesFullSelect(query));
         String table = wrapTable(query.getFrom());
         String columns = compileUpdateColumns(query, values);
         String where = compileWheres(query);
@@ -498,7 +496,7 @@ public abstract class QueryGrammar extends JoinUnionGrammar {
      * PostgreSQL rewrites put the joins in a subquery after {@code set}, so they come after the
      * values here. The buckets are every one but select when {@link #writesFullSelect} is
      * {@code true}, otherwise from, join and where only, since a plain {@code update ... set ...
-     * where} writes no group, having, order or union clause.
+     * where} writes no order; {@link #compileUpdate} refuses a group, having or union there.
      *
      * @param query the query, never {@code null}
      * @param values the columns and new values, never {@code null}; {@link Expression} values are
@@ -575,10 +573,14 @@ public abstract class QueryGrammar extends JoinUnionGrammar {
      *
      * @param query the query, never {@code null}, with a table
      * @return the SQL, never {@code null}
-     * @throws UnsupportedOperationException if the query has joins and the grammar cannot delete
+     * @throws DiwanDatabaseException if the query has joins and the grammar cannot delete
      *     with joins, as the base grammar cannot
+     * @throws DiwanDatabaseException with code {@code UNSUPPORTED_WRITE_CLAUSE} if the query has
+     *     no join, {@link #writesFullSelect} is {@code false} and it has an offset above 0, a
+     *     group, a having or a union; SQLite and PostgreSQL write a full select for a limit
      */
     public String compileDelete(Builder query) {
+        WriteClauseCheck.require(query, writesFullSelect(query));
         String table = wrapTable(query.getFrom());
         String where = compileWheres(query);
         return (query.joins.isEmpty() ? compileDeleteWithoutJoins(query, table, where)
@@ -616,7 +618,7 @@ public abstract class QueryGrammar extends JoinUnionGrammar {
      * Compiles the statements that empty several tables.
      *
      * @implSpec The base returns one {@code truncate table "t"} per table, and throws
-     *     {@link UnsupportedOperationException} when {@code cascade} is set.
+     *     {@link DiwanDatabaseException} when {@code cascade} is set.
      * @param tables the table names, never {@code null}, optionally {@code schema.table}
      * @param cascade whether tables that refer to these are emptied too
      * @return each statement mapped to its bindings, in run order, unmodifiable, never {@code null}
@@ -663,8 +665,8 @@ public abstract class QueryGrammar extends JoinUnionGrammar {
      * @param bindings the bindings, already prepared, never {@code null}
      * @return the SQL with literals, never {@code null}
      * @throws NullPointerException if an argument is {@code null}
-     * @throws IllegalArgumentException if a string binding holds a NUL character
-     * @throws UnsupportedOperationException if a binding cannot be written as a literal
+     * @throws DiwanDatabaseException with code {@code NUL_IN_STRING} if a string binding holds a NUL character
+     * @throws DiwanDatabaseException if a binding cannot be written as a literal
      */
     public String substituteBindingsIntoRawSql(String sql, List<?> bindings) {
         Objects.requireNonNull(sql, "sql");
@@ -725,8 +727,8 @@ public abstract class QueryGrammar extends JoinUnionGrammar {
      *
      * @param value the value, may be {@code null}
      * @return the literal, never {@code null}
-     * @throws IllegalArgumentException if a string holds a NUL character
-     * @throws UnsupportedOperationException if the value is binary and the grammar cannot write it
+     * @throws DiwanDatabaseException with code {@code NUL_IN_STRING} if a string holds a NUL character
+     * @throws DiwanDatabaseException if the value is binary and the grammar cannot write it
      */
     protected String escape(Object value) {
         if (value == null) {
@@ -747,7 +749,7 @@ public abstract class QueryGrammar extends JoinUnionGrammar {
         }
         String text = value.toString();
         if (text.indexOf('\0') >= 0) {
-            throw new IllegalArgumentException("Strings with NUL characters cannot be escaped");
+            throw QueryErrors.nulInString("Strings with NUL characters cannot be escaped");
         }
         return escapeString(text);
     }
@@ -783,7 +785,7 @@ public abstract class QueryGrammar extends JoinUnionGrammar {
      *
      * @param value the bytes, never {@code null}
      * @return the literal, never {@code null}
-     * @throws UnsupportedOperationException always, in the base
+     * @throws DiwanDatabaseException with code {@code UNSUPPORTED_BY_DRIVER} always, in the base
      */
     protected String escapeBinary(byte[] value) {
         throw unsupported("Escaping binary values");

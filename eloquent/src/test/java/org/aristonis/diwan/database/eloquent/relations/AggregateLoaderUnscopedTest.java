@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests that loadCount, loadSum and loadMissing ignore the model's own scopes.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

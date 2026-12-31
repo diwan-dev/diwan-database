@@ -1,6 +1,8 @@
+// --- about start ---
+// desc: Adds one aggregate subselect per relation to a query.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
-import org.aristonis.diwan.database.eloquent.exception.RelationNotFoundException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -12,12 +14,15 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.function.Consumer;
+import org.aristonis.diwan.database.Expression;
 import org.aristonis.diwan.database.eloquent.EloquentBuilder;
 import org.aristonis.diwan.database.eloquent.Model;
 import org.aristonis.diwan.database.eloquent.casts.Casts;
+import org.aristonis.diwan.database.eloquent.exception.RelationNotFoundException;
+import org.aristonis.diwan.database.eloquent.exception.internal.RelationErrors;
 import org.aristonis.diwan.database.eloquent.internal.Access;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.aristonis.diwan.database.query.Builder;
-import org.aristonis.diwan.database.Expression;
 
 /**
  * Adds one aggregate subselect per relation to a query.
@@ -81,7 +86,7 @@ final class RelationAggregates {
      *     exists, or {@code null} for one related row's column
      * @throws NullPointerException if {@code outer}, {@code relations} or {@code column} is
      *     {@code null}
-     * @throws IllegalArgumentException if the function is not one of the six, the column is
+     * @throws DiwanDatabaseException if the function is not one of the six, the column is
      *     neither a {@code String} nor an {@link Expression}, or a constraint adds a groupBy, having,
      *     {@code distinct} or union to a subselect other than {@code exists}
      * @throws RelationNotFoundException if a name is unknown, is a dot path, or has a malformed
@@ -127,7 +132,7 @@ final class RelationAggregates {
      * @param function the aggregate function, or {@code null} for one related row's column
      * @throws NullPointerException if an argument other than {@code function}, or a name, is
      *     {@code null}
-     * @throws IllegalArgumentException if the function is not one of the six, or the column is
+     * @throws DiwanDatabaseException if the function is not one of the six, or the column is
      *     neither a {@code String} nor an {@link Expression}
      * @throws RelationNotFoundException if a name is unknown or is a dot path
      */
@@ -168,8 +173,8 @@ final class RelationAggregates {
             String shown = function.length() > FUNCTION_SHOWN
                     ? function.substring(0, FUNCTION_SHOWN) + "..."
                     : function;
-            throw new IllegalArgumentException("Unknown aggregate function [" + shown + "] for ["
-                    + model.getClass().getName() + "]; use one of " + FUNCTIONS);
+            throw RelationErrors.unknownAggregateFunction("Unknown aggregate function [" + shown + "] for ["
+                    + model.getClass().getName() + "]; use one of " + FUNCTIONS, model.getClass().getName());
         }
         return fn;
     }
@@ -181,7 +186,7 @@ final class RelationAggregates {
         if (column instanceof String) {
             return (String) column;
         }
-        throw new IllegalArgumentException("An aggregate column is a String or an Expression, not ["
+        throw RelationErrors.invalidAggregateColumn("An aggregate column is a String or an Expression, not ["
                 + column.getClass().getName() + "]");
     }
 

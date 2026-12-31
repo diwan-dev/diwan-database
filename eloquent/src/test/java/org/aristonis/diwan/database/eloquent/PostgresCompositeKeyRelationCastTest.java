@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests date-time parent keys against timestamp and timestamptz child columns on PostgreSQL.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

@@ -1,6 +1,10 @@
+// --- about start ---
+// desc: Tests the with-aggregate methods of the Eloquent builder.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
 import org.aristonis.diwan.database.eloquent.exception.RelationNotFoundException;
+import static org.aristonis.diwan.database.eloquent.ErrorAsserts.assertCode;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -28,6 +32,7 @@ import org.aristonis.diwan.database.query.QueryFactory;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.aristonis.diwan.database.eloquent.exception.EloquentErrorCode;
 
 /** The {@code with*} aggregate methods of the Eloquent builder. */
 class WithAggregateTest {
@@ -217,7 +222,7 @@ class WithAggregateTest {
 
     @Test
     void badFunctionRejected() {
-        assertThrows(IllegalArgumentException.class, () -> users().withAggregate("posts", "id", "group_concat"));
+        assertCode(EloquentErrorCode.UNKNOWN_AGGREGATE_FUNCTION, () -> users().withAggregate("posts", "id", "group_concat"));
     }
 
     @Test

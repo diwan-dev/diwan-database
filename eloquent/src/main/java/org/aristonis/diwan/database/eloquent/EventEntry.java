@@ -1,11 +1,14 @@
+// --- about start ---
+// desc: Defines one registered listener and the deferred and routed wrappers that carry it.
+// outline: handle, isDeferred, afterCommit, canDefer, deferredObserver, Deferred, Routed
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
-import org.aristonis.diwan.database.Internal;
-import org.aristonis.diwan.database.eloquent.ModelObserver;
 import java.util.Objects;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
 import org.aristonis.diwan.database.Connection;
+import org.aristonis.diwan.database.eloquent.exception.internal.ModelErrors;
 
 /**
  * One registered listener: a callback that sees every event and reacts to the ones it was
@@ -221,7 +224,7 @@ interface EventEntry {
                     observer.replicating(model);
                     return true;
                 default:
-                    throw new IllegalStateException("Unhandled event " + e);
+                    throw ModelErrors.invariantBroken("Unhandled event " + e);
             }
         };
     }

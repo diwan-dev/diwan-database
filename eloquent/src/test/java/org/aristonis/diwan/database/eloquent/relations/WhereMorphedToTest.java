@@ -1,5 +1,9 @@
+// --- about start ---
+// desc: Tests whereMorphedTo and its morph comparisons: types, keys, collections and refusals.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
+import static org.aristonis.diwan.database.eloquent.ErrorAsserts.assertCode;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -21,6 +25,8 @@ import org.aristonis.diwan.database.eloquent.relations.MorphToModels.Video;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
+import org.aristonis.diwan.database.eloquent.exception.EloquentErrorCode;
 
 class WhereMorphedToTest {
 
@@ -150,7 +156,7 @@ class WhereMorphedToTest {
     void emptyCollectionIsRefused() {
         EloquentBuilder<Comment> query = comments();
 
-        assertThrows(IllegalArgumentException.class,
+        assertCode(EloquentErrorCode.EMPTY_MODEL_COLLECTION,
                 () -> query.whereMorphedTo("commentable", Collections.emptyList()));
 
         assertEquals("select * from \"morph_comments\"", query.toSql());
@@ -158,12 +164,12 @@ class WhereMorphedToTest {
 
     @Test
     void modelWithoutAKeyIsRefused() {
-        assertThrows(IllegalArgumentException.class, () -> comments().whereMorphedTo("commentable", new Post()));
+        assertCode(EloquentErrorCode.MODEL_KEY_MISSING, () -> comments().whereMorphedTo("commentable", new Post()));
     }
 
     @Test
     void unsupportedTargetIsRefused() {
-        assertThrows(IllegalArgumentException.class, () -> comments().whereMorphedTo("commentable", 5));
+        assertCode(EloquentErrorCode.INVALID_MORPH_TARGET, () -> comments().whereMorphedTo("commentable", 5));
     }
 
     @Test
@@ -219,7 +225,7 @@ class WhereMorphedToTest {
 
     @Test
     void dottedNameIsRefused() {
-        IllegalArgumentException thrown = assertThrows(IllegalArgumentException.class,
+        DiwanDatabaseException thrown = assertCode(EloquentErrorCode.INVALID_RELATION_NAME,
                 () -> comments().whereMorphedTo("commentable.author", post5));
 
         assertTrue(thrown.getMessage().contains("commentable.author"), thrown.getMessage());
@@ -227,7 +233,7 @@ class WhereMorphedToTest {
 
     @Test
     void nonMorphToRelationIsRefused() {
-        IllegalArgumentException thrown = assertThrows(IllegalArgumentException.class,
+        DiwanDatabaseException thrown = assertCode(EloquentErrorCode.INVALID_RELATION,
                 () -> Post.QUERY.on(db.db).query().whereMorphedTo("author", post5));
 
         assertTrue(thrown.getMessage().contains("author"), thrown.getMessage());

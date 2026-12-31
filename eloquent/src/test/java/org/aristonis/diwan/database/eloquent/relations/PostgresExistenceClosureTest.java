@@ -1,7 +1,11 @@
+// --- about start ---
+// desc: Tests has and whereHas closures against a throwaway PostgreSQL: grouping, limits, or-where
+//   and bindings.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
+import static org.aristonis.diwan.database.eloquent.ErrorAsserts.assertCode;
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.ArrayList;
@@ -17,6 +21,8 @@ import org.aristonis.diwan.database.pgsql.fixtures.PostgresServer;
 import org.aristonis.diwan.database.query.QueryFactory;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
+import org.aristonis.diwan.database.eloquent.exception.EloquentErrorCode;
 
 /**
  * The closure of {@code has} and {@code whereHas} on a throwaway PostgreSQL: grouping with having,
@@ -149,7 +155,7 @@ class PostgresExistenceClosureTest {
 
     @Test
     void countFormRefusesGroupByBeforeTheDatabaseIsReached() {
-        IllegalArgumentException e = assertThrows(IllegalArgumentException.class,
+        DiwanDatabaseException e = assertCode(EloquentErrorCode.UNSUPPORTED_RELATION_CONSTRAINT,
                 () -> users().whereHas("posts", q -> q.groupBy("user_id"), ">", 1));
 
         assertTrue(e.getMessage().contains("groupBy/having"), e.getMessage());

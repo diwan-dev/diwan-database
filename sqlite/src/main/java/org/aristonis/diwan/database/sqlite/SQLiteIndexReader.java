@@ -1,3 +1,8 @@
+// --- about start ---
+// desc: Reads the indexes of one SQLite table, with their columns, order, collation and partial
+//   condition.
+// outline: read, Entry, hasExpression
+// --- about end ---
 package org.aristonis.diwan.database.sqlite;
 
 import org.aristonis.diwan.database.Connection;

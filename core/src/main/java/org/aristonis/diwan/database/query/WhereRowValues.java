@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Holds a where condition that compares a row of columns with a row of values.
+// outline: columns, operator, values
+// --- about end ---
 package org.aristonis.diwan.database.query;
 
 import org.aristonis.diwan.database.Expression;

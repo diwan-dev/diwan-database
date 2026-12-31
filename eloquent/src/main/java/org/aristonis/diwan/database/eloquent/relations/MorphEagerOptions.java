@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Holds the eager options of one morph-to model class, such as relations and counts to load.
+// outline: constrain, morphWith, morphWithCount
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
 import java.util.ArrayList;
@@ -9,6 +13,8 @@ import java.util.Objects;
 import java.util.function.Consumer;
 import org.aristonis.diwan.database.eloquent.EloquentBuilder;
 import org.aristonis.diwan.database.eloquent.Model;
+import org.aristonis.diwan.database.eloquent.exception.internal.RelationErrors;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 
 /**
  * The per-class options of an eager loaded {@link MorphTo}: which relations and relation counts to
@@ -48,7 +54,7 @@ public final class MorphEagerOptions {
      * @param relations the relation paths to load on that class's owners, none {@code null}
      * @return this object
      * @throws NullPointerException if an argument or a path is {@code null}
-     * @throws IllegalArgumentException if the key is {@code "*"}, not a string or a model class
+     * @throws DiwanDatabaseException if the key is {@code "*"}, not a string or a model class
      * @throws org.aristonis.diwan.database.eloquent.exception.ClassMorphViolationException if the key names
      *     no model class in the morph map
      */
@@ -65,7 +71,7 @@ public final class MorphEagerOptions {
      * @param relations the relation names to count on that class's owners, none {@code null}
      * @return this object
      * @throws NullPointerException if an argument or a name is {@code null}
-     * @throws IllegalArgumentException if the key is {@code "*"}, not a string or a model class
+     * @throws DiwanDatabaseException if the key is {@code "*"}, not a string or a model class
      * @throws org.aristonis.diwan.database.eloquent.exception.ClassMorphViolationException if the key names
      *     no model class in the morph map
      */
@@ -82,7 +88,7 @@ public final class MorphEagerOptions {
      * @param constraint the constraint on that class's query, never {@code null}
      * @return this object
      * @throws NullPointerException if an argument is {@code null}
-     * @throws IllegalArgumentException if the key is {@code "*"}, not a string or a model class
+     * @throws DiwanDatabaseException if the key is {@code "*"}, not a string or a model class
      * @throws org.aristonis.diwan.database.eloquent.exception.ClassMorphViolationException if the key names
      *     no model class in the morph map
      */
@@ -125,7 +131,7 @@ public final class MorphEagerOptions {
         if (classOrAlias instanceof Class) {
             Class<?> type = (Class<?>) classOrAlias;
             if (!Model.class.isAssignableFrom(type)) {
-                throw new IllegalArgumentException("Morph option key [" + type.getName() + "] is not a model class");
+                throw RelationErrors.invalidMorphType("Morph option key [" + type.getName() + "] is not a model class");
             }
             // Throws when the morph map is required and the class has no alias.
             MorphMap.aliasOf(type.asSubclass(Model.class));
@@ -134,11 +140,12 @@ public final class MorphEagerOptions {
         if (classOrAlias instanceof String) {
             String alias = (String) classOrAlias;
             if (WILDCARD.equals(alias)) {
-                throw new IllegalArgumentException("A morph option needs a class or an alias, not [" + WILDCARD + "]");
+                throw RelationErrors.invalidMorphType(
+                        "A morph option needs a class or an alias, not [" + WILDCARD + "]");
             }
             return MorphMap.resolve(alias, loader()).getName();
         }
-        throw new IllegalArgumentException("Morph option key must be a model class or an alias, got ["
+        throw RelationErrors.invalidMorphType("Morph option key must be a model class or an alias, got ["
                 + classOrAlias.getClass().getName() + "]");
     }
 

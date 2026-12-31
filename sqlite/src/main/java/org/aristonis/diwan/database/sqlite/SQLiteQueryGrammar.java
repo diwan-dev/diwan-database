@@ -1,8 +1,13 @@
+// --- about start ---
+// desc: Compiles query builder statements into SQLite SQL, including upserts, locks and
+//   truncation.
+// outline: eagerKeyChunkSize, inlineKeyChunkSize, unsupportedOperators, compileUpsert, onConflict,
+//   compileUpdate, compileDelete, compileTruncate, prepareBindings, rowWrites
+// --- about end ---
 package org.aristonis.diwan.database.sqlite;
 
 import java.time.Instant;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -14,10 +19,14 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import org.aristonis.diwan.database.Connection;
 import org.aristonis.diwan.database.Row;
+import org.aristonis.diwan.database.exception.internal.ConnectionErrors;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
+import org.aristonis.diwan.database.exception.internal.QueryErrors;
 import org.aristonis.diwan.database.query.Builder;
 import org.aristonis.diwan.database.query.LockWait;
 import org.aristonis.diwan.database.query.QueryGrammar;
 import org.aristonis.diwan.database.query.RowLock;
+import org.aristonis.diwan.database.query.RowWrites;
 import org.aristonis.diwan.database.query.SearchOptions;
 import org.aristonis.diwan.database.query.SearchWhere;
 import org.aristonis.diwan.database.query.Where;
@@ -26,7 +35,7 @@ import org.aristonis.diwan.database.values.Instants;
 /**
  * Compiles queries into SQLite SQL.
  *
- * <p>Differences from the base grammar: SQLite's extra operators, case-sensitive {@code like}
+ * <p>Differences from the base grammar: its own operator list (no {@code ^} and no {@code ilike}), case-sensitive {@code like}
  * through {@code glob}, {@code is} as the null-safe comparison, date wheres through
  * {@code strftime}, an update or delete with joins or a limit through a {@code rowid} subselect,
  * each union part wrapped as {@code select * from (...)}, {@code insert or ignore} from a subquery,
@@ -41,19 +50,15 @@ import org.aristonis.diwan.database.values.Instants;
  *
  * <p>This grammar writes no lock clause for
  * every lock strength with {@link LockWait#WAIT}: SQLite has no row locks, so a locked select takes
- * no lock early. A wait that changes behaviour is refused with {@code UnsupportedOperationException}.
+ * no lock early. A wait that changes behaviour is refused with the code {@code UNSUPPORTED_BY_DRIVER}.
  *
  * <p>Instances are immutable and safe to share between threads.
  */
 public class SQLiteQueryGrammar extends QueryGrammar {
 
-    private static final Set<String> OPERATORS = Collections.unmodifiableSet(new LinkedHashSet<>(Arrays.asList(
-            "=", "<", ">", "<=", ">=", "<>", "!=",
-            "like", "not like", "ilike",
-            "&", "|", "<<", ">>")));
+    private static final Set<String> UNSUPPORTED_OPERATORS = Collections.singleton("^");
     private static final Pattern SEQUENCE_DELETE =
             Pattern.compile("^delete from ((?:\"(?:[^\"]|\"\")*\"\\.)?)sqlite_sequence where .*$", Pattern.DOTALL);
-    private static final Pattern ALIAS = Pattern.compile("\\s+as\\s+", Pattern.CASE_INSENSITIVE);
     private static final String ROWID = "rowid";
     /** The pragma that postpones foreign-key checks to the commit, shared with the schema grammar. */
     static final String DEFER_FOREIGN_KEYS = "PRAGMA defer_foreign_keys = ON";
@@ -114,14 +119,14 @@ public class SQLiteQueryGrammar extends QueryGrammar {
     }
 
     /**
-     * Returns SQLite's operators: the comparisons, {@code like}, {@code not like}, {@code ilike}
-     * and the bitwise {@code &}, {@code |}, {@code <<} and {@code >>}.
+     * Returns {@code ^}: SQLite has no such operator, so the builder refuses it. SQLite adds no
+     * operator of its own; it has no {@code ilike} either.
      *
-     * @return the lower-case operators, unmodifiable, never {@code null}
+     * @return the unsupported operators, never {@code null}
      */
     @Override
-    public Set<String> getOperators() {
-        return OPERATORS;
+    protected Set<String> unsupportedOperators() {
+        return UNSUPPORTED_OPERATORS;
     }
 
     /**
@@ -311,8 +316,12 @@ public class SQLiteQueryGrammar extends QueryGrammar {
      */
     @Override
     protected String compileInsertOrIgnore(Builder query, List<? extends Map<String, ?>> rows) {
-        return "insert or ignore" + compileInsert(query, rows).orElseThrow(IllegalStateException::new)
-                .substring("insert".length());
+        return "insert or ignore" + compiledInsert(query, rows).substring("insert".length());
+    }
+
+    private String compiledInsert(Builder query, List<? extends Map<String, ?>> rows) {
+        return compileInsert(query, rows).orElseThrow(() -> QueryErrors.insertNotCompiled(
+                "The insert of the SQLite statement compiled to no SQL for rows that are not empty"));
     }
 
     /**
@@ -329,8 +338,28 @@ public class SQLiteQueryGrammar extends QueryGrammar {
     @Override
     protected String compileUpsert(Builder query, List<? extends Map<String, ?>> rows, List<String> uniqueBy,
             List<String> excluded, Map<String, ?> values) {
-        return compileInsert(query, rows).orElseThrow(IllegalStateException::new) + " "
-                + compileOnConflict(uniqueBy, excluded, values);
+        return compiledInsert(query, rows) + " "
+                + onConflict(uniqueBy, excluded, values);
+    }
+
+    /**
+     * Writes {@code on conflict ("a") do update set "c" = "excluded"."c", "d" = ?}, or
+     * {@code do nothing} when there is nothing to set.
+     */
+    private String onConflict(List<String> uniqueBy, List<String> excluded, Map<String, ?> values) {
+        String target = "on conflict (" + columnize(uniqueBy) + ")";
+        List<String> assignments = new ArrayList<>(excluded.size() + values.size());
+        for (String column : excluded) {
+            String wrapped = wrap(column);
+            assignments.add(wrapped + " = " + wrap("excluded") + "." + wrapped);
+        }
+        for (Map.Entry<String, ?> entry : values.entrySet()) {
+            assignments.add(wrap(entry.getKey()) + " = " + parameter(entry.getValue()));
+        }
+        if (assignments.isEmpty()) {
+            return target + " do nothing";
+        }
+        return target + " do update set " + String.join(", ", assignments);
     }
 
     /**
@@ -338,16 +367,17 @@ public class SQLiteQueryGrammar extends QueryGrammar {
      * Android before API 30 ships such a SQLite. A version that cannot be read is refused with its own message.
      *
      * @param databaseVersion the version the driver reports, never {@code null}
-     * @throws UnsupportedOperationException if the version is older than 3.24 or unreadable
+     * @throws DiwanDatabaseException with code {@code UNSUPPORTED_SERVER_VERSION} if the version is older
+     *     than 3.24 or unreadable
      */
     @Override
     protected void checkUpsert(String databaseVersion) {
         if (!SQLiteVersion.isReadable(databaseVersion)) {
-            throw new UnsupportedOperationException("Cannot read the SQLite version '" + databaseVersion
+            throw ConnectionErrors.unsupportedServerVersion("Cannot read the SQLite version '" + databaseVersion
                     + "'; upsert needs SQLite 3.24 or later");
         }
         if (!SQLiteVersion.atLeast(databaseVersion, UPSERT_MAJOR, UPSERT_MINOR, 0)) {
-            throw new UnsupportedOperationException("Upsert needs SQLite 3.24 or later (Android API 30+); "
+            throw ConnectionErrors.unsupportedServerVersion("Upsert needs SQLite 3.24 or later (Android API 30+); "
                     + "this database is " + databaseVersion);
         }
     }
@@ -394,8 +424,8 @@ public class SQLiteQueryGrammar extends QueryGrammar {
      * @param query the query, never {@code null}
      * @param lock the lock, never {@code null}
      * @return the empty string, never {@code null}
-     * @throws IllegalArgumentException if the query has unions
-     * @throws UnsupportedOperationException if the wait is not {@link LockWait#WAIT}
+     * @throws DiwanDatabaseException with code {@code ROW_LOCK_IN_UNION} if the query has unions, or
+     *     {@code UNSUPPORTED_BY_DRIVER} if the wait is not {@link LockWait#WAIT}
      */
     @Override
     protected String compileLock(Builder query, RowLock lock) {
@@ -417,7 +447,9 @@ public class SQLiteQueryGrammar extends QueryGrammar {
      * @param values the columns and their new values, never {@code null} or empty
      * @return the SQL, never {@code null}
      * @throws NullPointerException if an argument is {@code null}
-     * @throws IllegalArgumentException if {@code values} is empty
+     * @throws DiwanDatabaseException with code {@code EMPTY_UPDATE} if {@code values} is empty
+     * @throws DiwanDatabaseException with code {@code UNSUPPORTED_WRITE_CLAUSE} if, without a
+     *     join or a limit, the query has an offset above 0, a group, a having or a union
      */
     @Override
     public String compileUpdate(Builder query, Map<String, ?> values) {
@@ -426,7 +458,7 @@ public class SQLiteQueryGrammar extends QueryGrammar {
             return super.compileUpdate(query, values);
         }
         if (Objects.requireNonNull(values, "values").isEmpty()) {
-            throw new IllegalArgumentException("An update needs at least one column");
+            throw QueryErrors.emptyUpdate("An update needs at least one column");
         }
         return "update " + wrapTable(query.getFrom()) + " set " + compileUpdateColumns(query, values) + " where "
                 + rowidIn(query);
@@ -438,6 +470,8 @@ public class SQLiteQueryGrammar extends QueryGrammar {
      *
      * @param query the query, never {@code null}, with a table; not changed
      * @return the SQL, never {@code null}
+     * @throws DiwanDatabaseException with code {@code UNSUPPORTED_WRITE_CLAUSE} if, without a
+     *     join or a limit, the query has an offset above 0, a group, a having or a union
      */
     @Override
     public String compileDelete(Builder query) {
@@ -462,7 +496,7 @@ public class SQLiteQueryGrammar extends QueryGrammar {
      * columns stay as they were.
      */
     private String rowidIn(Builder query) {
-        String[] parts = ALIAS.split(query.getFrom());
+        String[] parts = SQLiteRowKeys.ALIAS.split(query.getFrom());
         Builder rowids = query.clone().select(parts[parts.length - 1] + "." + ROWID);
         return wrap(ROWID) + " in (" + compileSelect(rowids) + ")";
     }
@@ -480,7 +514,7 @@ public class SQLiteQueryGrammar extends QueryGrammar {
      */
     @Override
     public Map<String, List<Object>> compileTruncate(Builder query) {
-        String table = ALIAS.split(query.getFrom())[0];
+        String table = SQLiteRowKeys.ALIAS.split(query.getFrom())[0];
         int dot = table.indexOf('.');
         String schema = dot < 0 ? "" : wrapValue(table.substring(0, dot)) + ".";
         String name = dot < 0 ? table : table.substring(dot + 1);
@@ -516,7 +550,7 @@ public class SQLiteQueryGrammar extends QueryGrammar {
         Map<String, List<Object>> counters = new LinkedHashMap<>();
         statements.put(DEFER_FOREIGN_KEYS, Collections.emptyList());
         for (String table : tables) {
-            String bare = ALIAS.split(table)[0];
+            String bare = SQLiteRowKeys.ALIAS.split(table)[0];
             int dot = bare.indexOf('.');
             String schema = dot < 0 ? "" : wrapValue(bare.substring(0, dot)) + ".";
             counters.computeIfAbsent(schema, key -> new ArrayList<>()).add(getTablePrefix() + bare.substring(dot + 1));
@@ -589,7 +623,7 @@ public class SQLiteQueryGrammar extends QueryGrammar {
         Set<String> known = new LinkedHashSet<>();
         Set<String> schemas = new LinkedHashSet<>();
         for (String table : tables) {
-            String bare = ALIAS.split(table)[0];
+            String bare = SQLiteRowKeys.ALIAS.split(table)[0];
             int dot = bare.indexOf('.');
             schemas.add(dot < 0 ? "" : bare.substring(0, dot));
             known.add(SQLiteForeignKeyOrder.key(dot < 0 ? null : bare.substring(0, dot),
@@ -637,7 +671,7 @@ public class SQLiteQueryGrammar extends QueryGrammar {
     private List<String> childrenFirst(List<String> tables, Connection connection) {
         List<SQLiteForeignKeyOrder.Ref> refs = new ArrayList<>(tables.size());
         for (String table : tables) {
-            String bare = ALIAS.split(table)[0];
+            String bare = SQLiteRowKeys.ALIAS.split(table)[0];
             int dot = bare.indexOf('.');
             refs.add(new SQLiteForeignKeyOrder.Ref(dot < 0 ? null : bare.substring(0, dot),
                     getTablePrefix() + bare.substring(dot + 1)));
@@ -678,7 +712,7 @@ public class SQLiteQueryGrammar extends QueryGrammar {
     private List<SQLiteForeignKeyOrder.Ref> refs(List<String> tables) {
         List<SQLiteForeignKeyOrder.Ref> refs = new ArrayList<>(tables.size());
         for (String table : tables) {
-            String bare = ALIAS.split(table.trim())[0];
+            String bare = SQLiteRowKeys.ALIAS.split(table.trim())[0];
             int dot = bare.indexOf('.');
             refs.add(new SQLiteForeignKeyOrder.Ref(dot < 0 ? null : bare.substring(0, dot),
                     getTablePrefix() + bare.substring(dot + 1)));
@@ -714,8 +748,8 @@ public class SQLiteQueryGrammar extends QueryGrammar {
      * @param bindings the bindings, never {@code null}, may contain {@code null}
      * @return the converted bindings, unmodifiable, never {@code null}
      * @throws NullPointerException if {@code bindings} is {@code null}
-     * @throws IllegalArgumentException if an {@code Instant} is finer than a microsecond or too far
-     *     from the epoch
+     * @throws DiwanDatabaseException with code {@code INSTANT_NOT_REPRESENTABLE} if an {@code Instant} is
+     *     finer than a microsecond or too far from the epoch
      */
     @Override
     public List<Object> prepareBindings(List<?> bindings) {
@@ -724,5 +758,15 @@ public class SQLiteQueryGrammar extends QueryGrammar {
             prepared.add(binding instanceof Instant ? (Object) Instants.toMicros((Instant) binding) : binding);
         }
         return Collections.unmodifiableList(prepared);
+    }
+
+    /**
+     * {@inheritDoc}
+     *
+     * @implNote The writes read each key with a select, so they need no {@code returning}.
+     */
+    @Override
+    protected RowWrites rowWrites() {
+        return new SQLiteRowWrites(this::compileWheres, this::compileUpdateColumns, this::writesFullSelect);
     }
 }

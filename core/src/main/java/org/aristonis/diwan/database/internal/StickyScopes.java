@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Tracks per-thread sticky scopes, so reads after a write stay on the write side until
+//   the outermost scope ends.
+// --- about end ---
 package org.aristonis.diwan.database.internal;
 
 import java.util.concurrent.atomic.LongAdder;

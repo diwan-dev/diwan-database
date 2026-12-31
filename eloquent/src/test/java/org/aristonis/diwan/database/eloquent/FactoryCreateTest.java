@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests that create and createMany store rows, set keys and honour vetoing hooks.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -16,10 +19,12 @@ import java.util.concurrent.atomic.AtomicInteger;
 import org.aristonis.diwan.database.eloquent.casts.Cast;
 import org.aristonis.diwan.database.eloquent.casts.Casts;
 import org.aristonis.diwan.database.eloquent.factory.Factory;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.aristonis.diwan.database.exception.UniqueConstraintViolationException;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.aristonis.diwan.database.eloquent.exception.EloquentErrorCode;
 
 /** Factory create, createMany, createQuietly, hooks and connection choice against SQLite. */
 class FactoryCreateTest {
@@ -168,7 +173,8 @@ class FactoryCreateTest {
     void aVetoingSavingHookMakesCreateThrow() {
         Article.QUERY.events().saving(m -> false);
 
-        IllegalStateException failure = assertThrows(IllegalStateException.class, () -> articles().create());
+        DiwanDatabaseException failure = assertThrows(DiwanDatabaseException.class, () -> articles().create());
+        assertEquals(EloquentErrorCode.FACTORY_SAVE_FAILED, failure.errorCode());
 
         assertTrue(failure.getMessage().contains("Article"), failure.getMessage());
         assertFalse(failure.getMessage().contains(SECRET_TITLE), failure.getMessage());
@@ -179,7 +185,8 @@ class FactoryCreateTest {
     void aNonIncrementingModelWithNoAttributesMakesCreateThrow() {
         Factory<Marker> markers = Factory.of(Marker.QUERY.on(database.db), LinkedHashMap::new);
 
-        IllegalStateException failure = assertThrows(IllegalStateException.class, markers::create);
+        DiwanDatabaseException failure = assertThrows(DiwanDatabaseException.class, markers::create);
+        assertEquals(EloquentErrorCode.FACTORY_SAVE_FAILED, failure.errorCode());
 
         assertTrue(failure.getMessage().contains("Marker"), failure.getMessage());
         assertEquals(0L, count(database, "markers"));
@@ -210,7 +217,8 @@ class FactoryCreateTest {
         AtomicInteger runs = new AtomicInteger();
         Article.QUERY.events().saving(m -> false);
 
-        assertThrows(IllegalStateException.class, () -> articles().afterCreating(m -> runs.incrementAndGet()).create());
+        assertEquals(EloquentErrorCode.FACTORY_SAVE_FAILED,
+                assertThrows(DiwanDatabaseException.class, () -> articles().afterCreating(m -> runs.incrementAndGet()).create()).errorCode());
 
         assertEquals(0, runs.get());
     }

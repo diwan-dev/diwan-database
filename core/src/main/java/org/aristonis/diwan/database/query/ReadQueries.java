@@ -1,6 +1,9 @@
+// --- about start ---
+// desc: Runs the query and reads its rows, a single value, or whether any rows exist.
+// outline: get, first, find, value, pluck, exists, doesntExist
+// --- about end ---
 package org.aristonis.diwan.database.query;
 
-import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -12,6 +15,8 @@ import org.aristonis.diwan.collection.EnumerableList;
 import org.aristonis.diwan.database.Connection;
 import org.aristonis.diwan.database.Row;
 import org.aristonis.diwan.database.Rows;
+import org.aristonis.diwan.database.exception.internal.ConnectionErrors;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 
 /**
  * The read layer of {@link Builder}: running the query and reading rows, single values and
@@ -28,7 +33,7 @@ abstract class ReadQueries extends SubqueryClauses {
      * @return the rows as {@link Processor#processSelect} returns them, read-only (rows a processor
      *     returns in a new list are copied), never {@code null}
      * @throws org.aristonis.diwan.database.exception.QueryException if the database refuses the query
-     * @throws UnsupportedOperationException if the grammar does not support a clause
+     * @throws DiwanDatabaseException with code {@code UNSUPPORTED_BY_DRIVER} if the grammar does not support a clause
      */
     public final Rows get() {
         Rows rows = runSelect();
@@ -48,17 +53,18 @@ abstract class ReadQueries extends SubqueryClauses {
     }
 
     /**
-     * Finds the row whose {@code id} equals the value, on a copy.
+     * Finds the row whose {@code id} equals the value, on a copy. The key limits every condition
+     * written before it, an {@code or} included.
      *
      * @param id the key, never {@code null}
      * @return the row, empty if there is none
      * @throws NullPointerException if {@code id} is {@code null}
-     * @throws IllegalArgumentException if {@code id} is a list, map, array or builder
+     * @throws DiwanDatabaseException if {@code id} is a list, map, array or builder
      * @throws org.aristonis.diwan.database.exception.QueryException if the database refuses the query
      */
     public final Optional<Row> find(Object id) {
         Objects.requireNonNull(id, "id");
-        return self().clone().where(DEFAULT_KEY, "=", id).first();
+        return self().clone().whereLimiting(query -> query.where(DEFAULT_KEY, "=", id)).first();
     }
 
     /**
@@ -95,11 +101,7 @@ abstract class ReadQueries extends SubqueryClauses {
     public final EnumerableList<Object> pluck(String column) {
         Objects.requireNonNull(column, "column");
         String name = Results.resultName(column);
-        List<Object> values = new ArrayList<>();
-        for (Row row : selectFor(column, null)) {
-            values.add(row.has(name) ? row.get(name) : null);
-        }
-        return EnumerableList.of(values);
+        return selectFor(column, null).pluck(row -> row.has(name) ? row.get(name) : null);
     }
 
     /**
@@ -161,7 +163,7 @@ abstract class ReadQueries extends SubqueryClauses {
             return runWithLockTimeout(lock.timeoutMillis().getAsLong(), statement);
         }
         if (lock != null && grammar.locksNeedTransaction() && connection.transactionLevel() == 0) {
-            throw new IllegalStateException(
+            throw ConnectionErrors.transactionRequired(
                     "A row lock outside a transaction is released at once; run the query inside transaction(...)");
         }
         return statement.get();
@@ -171,7 +173,7 @@ abstract class ReadQueries extends SubqueryClauses {
     private <T> T runWithLockTimeout(long millis, Supplier<T> statement) {
         toSql();
         if (connection.transactionLevel() == 0) {
-            throw new IllegalStateException(
+            throw ConnectionErrors.transactionRequired(
                     "A lock wait timeout on a statement needs an open transaction");
         }
         return connection.withStatementLockWait(millis, statement);

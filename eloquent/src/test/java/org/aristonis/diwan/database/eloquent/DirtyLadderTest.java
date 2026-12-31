@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests the dirty ladder with the built-in float and JSON casts and small class casts.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;

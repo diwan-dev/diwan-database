@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests the JDBC connection against SQLite for reads, writes, row counts and binding types.
+// --- about end ---
 package org.aristonis.diwan.database.jdbc;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
@@ -13,6 +16,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
@@ -20,6 +24,8 @@ import java.util.concurrent.TimeUnit;
 import org.aristonis.diwan.database.Rows;
 import org.aristonis.diwan.database.Row;
 import org.aristonis.diwan.database.Connection;
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.aristonis.diwan.database.exception.QueryException;
 import org.aristonis.diwan.database.exception.UniqueConstraintViolationException;
 import org.aristonis.diwan.database.driver.DriverCapability;
@@ -27,6 +33,7 @@ import org.aristonis.diwan.database.driver.DriverInfo;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.function.Executable;
 import org.junit.jupiter.api.io.TempDir;
 
 class JdbcSqliteTest {
@@ -136,9 +143,67 @@ class JdbcSqliteTest {
 
     @Test
     void refusesTwoColumnsWithTheSameLabel() {
-        QueryException error = assertThrows(QueryException.class, () -> db.select("select 1 as a, 2 as a"));
+        DiwanDatabaseException error = assertThrows(DiwanDatabaseException.class,
+                () -> db.select("select 1 as a, 2 as a"));
 
-        assertTrue(error.getCause().getMessage().contains("a"));
+        assertEquals(DiwanDatabaseErrorCode.DUPLICATE_COLUMN_LABEL, error.errorCode());
+        assertEquals(Map.of("column", "a"), error.context());
+        assertTrue(error.getMessage().contains("distinct aliases"), error.getMessage());
+    }
+
+    @Test
+    void refusesTwoColumnsWithTheSameLabelWhenACursorOpens() {
+        DiwanDatabaseException error = assertThrows(DiwanDatabaseException.class,
+                () -> db.cursor("select 1 as a, 2 as a"));
+
+        assertEquals(DiwanDatabaseErrorCode.DUPLICATE_COLUMN_LABEL, error.errorCode());
+    }
+
+    @Test
+    void refusesAnUpdateWithTooFewValuesWithoutRunningIt() {
+        db.insert("insert into users (email, note) values ('a@x', 'kept')");
+
+        assertBindingCount(2, 1,
+                () -> db.update("update users set note = ? where id = ?", "changed"));
+        assertEquals("kept", db.scalar("select note from users").orElseThrow());
+    }
+
+    @Test
+    void refusesAnUpdateWithTooManyValuesWithoutRunningIt() {
+        db.insert("insert into users (email, note) values ('a@x', 'kept')");
+
+        assertBindingCount(1, 2, () -> db.update("update users set note = ?", "changed", 1));
+        assertEquals("kept", db.scalar("select note from users").orElseThrow());
+    }
+
+    @Test
+    void refusesEveryKindOfCallWithAWrongNumberOfValues() {
+        String insert = "insert into users (email, note) values (?, ?)";
+        String select = "select * from users where id = ?";
+
+        assertBindingCount(2, 1, () -> db.insert(insert, "a@x"));
+        assertBindingCount(1, 0, () -> db.select(select));
+        assertBindingCount(1, 2, () -> db.select(select, 1, 2));
+        assertBindingCount(1, 0, () -> db.cursor(select));
+        assertBindingCount(1, 2, () -> db.cursor(select, 1, 2));
+        assertBindingCount(0, 1, () -> db.statement("delete from users", 1));
+
+        Object saved = db.scalar("select count(*) from users").orElseThrow();
+        assertEquals(0, ((Number) saved).intValue());
+    }
+
+    private static void assertBindingCount(int expected, int actual, Executable call) {
+        DiwanDatabaseException error = assertThrows(DiwanDatabaseException.class, call);
+        assertEquals(DiwanDatabaseErrorCode.BINDING_COUNT_MISMATCH, error.errorCode());
+        assertEquals(Map.of("expected", expected, "actual", actual), error.context());
+        assertTrue(error.getMessage().endsWith(
+                "Placeholders in the statement: " + expected + ", values given: " + actual),
+                error.getMessage());
+    }
+
+    @Test
+    void countsARepeatedNumberedPlaceholderOnce() {
+        assertEquals(2, ((Number) db.scalar("select ?1 + ?1", 1).orElseThrow()).intValue());
     }
 
     @Test
@@ -214,6 +279,9 @@ class JdbcSqliteTest {
 
     @Test
     void servesManyThreadsAtOnce() throws Exception {
+        // SQLite has one writer at a time and its busy wait is not fair. When every commit waits for
+        // a slow disk, one thread can be passed over for longer than any sensible wait.
+        dataSource.withoutDiskSync();
         ExecutorService pool = Executors.newFixedThreadPool(8);
         List<Future<?>> work = new ArrayList<>();
         for (int t = 0; t < 8; t++) {

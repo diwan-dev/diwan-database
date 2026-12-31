@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests one-of-many over morph relations on SQLite for each owner type.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

@@ -1,6 +1,10 @@
+// --- about start ---
+// desc: Tests polymorphic relation reads filtered by a morph type and a foreign key.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
 import org.aristonis.diwan.database.eloquent.exception.RelationNotFoundException;
+import static org.aristonis.diwan.database.eloquent.ErrorAsserts.assertCode;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -20,9 +24,12 @@ import org.aristonis.diwan.database.eloquent.ModelQuery;
 import org.aristonis.diwan.database.eloquent.relations.MorphToModels.Comment;
 import org.aristonis.diwan.database.eloquent.relations.MorphToModels.Post;
 import org.aristonis.diwan.database.eloquent.relations.MorphToModels.Video;
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
+import org.aristonis.diwan.database.eloquent.exception.EloquentErrorCode;
 
 class HasMorphTest {
 
@@ -231,7 +238,7 @@ class HasMorphTest {
 
     @Test
     void unknownOperatorIsRefused() {
-        assertThrows(IllegalArgumentException.class,
+        assertCode(DiwanDatabaseErrorCode.INVALID_WHERE_OPERATOR,
                 () -> comments().hasMorph("commentable", POST_AND_VIDEO, "~", 1));
     }
 
@@ -320,7 +327,7 @@ class HasMorphTest {
 
     @Test
     void dottedNameIsRefused() {
-        IllegalArgumentException thrown = assertThrows(IllegalArgumentException.class,
+        DiwanDatabaseException thrown = assertCode(EloquentErrorCode.INVALID_RELATION_NAME,
                 () -> comments().hasMorph("commentable.author", POST_AND_VIDEO));
 
         assertTrue(thrown.getMessage().contains("commentable.author"), thrown.getMessage());
@@ -328,7 +335,7 @@ class HasMorphTest {
 
     @Test
     void nonMorphToRelationIsRefused() {
-        IllegalArgumentException thrown = assertThrows(IllegalArgumentException.class,
+        DiwanDatabaseException thrown = assertCode(EloquentErrorCode.INVALID_RELATION,
                 () -> Post.QUERY.on(db.db).query().hasMorph("author", Collections.singletonList("post")));
 
         assertTrue(thrown.getMessage().contains("author"), thrown.getMessage());

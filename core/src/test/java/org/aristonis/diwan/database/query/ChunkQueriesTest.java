@@ -1,15 +1,20 @@
+// --- about start ---
+// desc: Tests chunk, each and chunkById paging: order checks, page visits and stop rules.
+// --- about end ---
 package org.aristonis.diwan.database.query;
 
+import static org.aristonis.diwan.database.query.ErrorAsserts.assertCode;
 import static org.aristonis.diwan.database.query.RecordingConnection.row;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
 import org.aristonis.diwan.database.Row;
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.junit.jupiter.api.Test;
 
 class ChunkQueriesTest {
@@ -44,20 +49,20 @@ class ChunkQueriesTest {
     void chunkWithoutAnOrderIsRefusedWithTheOrderMessage() {
         Builder query = db.db().table("users");
 
-        IllegalStateException error = assertThrows(IllegalStateException.class, () -> query.chunk(2, rows -> true));
+        DiwanDatabaseException error = assertCode(DiwanDatabaseErrorCode.ORDER_BY_REQUIRED, () -> query.chunk(2, rows -> true));
 
-        assertEquals(ORDER_MESSAGE, error.getMessage());
-        assertThrows(IllegalStateException.class, () -> query.each(row -> true));
-        assertThrows(IllegalStateException.class, () -> query.lazy(2));
+        assertEquals("diwan.database.ORDER_BY_REQUIRED: " + ORDER_MESSAGE, error.getMessage());
+        assertCode(DiwanDatabaseErrorCode.ORDER_BY_REQUIRED, () -> query.each(row -> true));
+        assertCode(DiwanDatabaseErrorCode.ORDER_BY_REQUIRED, () -> query.lazy(2));
         assertTrue(db.calls.isEmpty());
     }
 
     @Test
     void chunkSizeBelowOneIsRefused() {
-        assertThrows(IllegalArgumentException.class, () -> users().chunk(0, rows -> true));
-        assertThrows(IllegalArgumentException.class, () -> users().lazy(0));
-        assertThrows(IllegalArgumentException.class, () -> users().chunkById(0, rows -> true));
-        assertThrows(IllegalArgumentException.class, () -> users().lazyById(0));
+        assertCode(DiwanDatabaseErrorCode.INVALID_CHUNK_SIZE, () -> users().chunk(0, rows -> true));
+        assertCode(DiwanDatabaseErrorCode.INVALID_CHUNK_SIZE, () -> users().lazy(0));
+        assertCode(DiwanDatabaseErrorCode.INVALID_CHUNK_SIZE, () -> users().chunkById(0, rows -> true));
+        assertCode(DiwanDatabaseErrorCode.INVALID_CHUNK_SIZE, () -> users().lazyById(0));
     }
 
     @Test
@@ -179,7 +184,7 @@ class ChunkQueriesTest {
         String first = db.db().table("users").whereNotNull("id").orderBy("id").limit(2).toSql();
         db.returns(first, List.of(row("name", "a")));
 
-        IllegalStateException error = assertThrows(IllegalStateException.class,
+        DiwanDatabaseException error = assertCode(DiwanDatabaseErrorCode.KEY_COLUMN_MISSING,
                 () -> db.db().table("users").chunkById(2, rows -> true));
 
         assertTrue(error.getMessage().contains("[id]"));

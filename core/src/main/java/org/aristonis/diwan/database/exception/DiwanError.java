@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Describes a database failure in the same terms on every database, with a stable code.
+// outline: of, code, key, table, columns
+// --- about end ---
 package org.aristonis.diwan.database.exception;
 
 import java.io.IOException;
@@ -21,8 +25,9 @@ import org.aristonis.diwan.database.driver.DriverFailureKind;
  * <p>The code has the form {@code DWN-<group>-<number>}, for example {@code DWN-CST-0001} for a
  * unique violation. Codes are public API: they are never renumbered or reused, and a failure with
  * several kinds reports the code of the first kind in the order unique, foreign key, check, not
- * null, concurrency, commit outcome unknown, connection lost, cancelled. A failure Diwan does not
- * recognise has {@code DWN-UNK-0000}.
+ * null, commit outcome unknown, lock wait timeout, concurrency, connection lost, cancelled,
+ * corruption, I/O error, connection unavailable, insufficient resources, read-only, access denied,
+ * data exception. A failure Diwan does not recognise has {@code DWN-UNK-0000}.
  *
  * <p>The key and columns are schema names, never values. Instances are immutable and safe to share
  * between threads.

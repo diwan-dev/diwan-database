@@ -1,3 +1,9 @@
+// --- about start ---
+// desc: Adds the morph-to query methods of the Eloquent builder, such as hasMorph and
+//   whereMorphedTo.
+// outline: hasMorph, orHasMorph, doesntHaveMorph, whereHasMorph, whereMorphedTo,
+//   whereNotMorphedTo, withMorph
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import org.aristonis.diwan.database.eloquent.exception.ClassMorphViolationException;
@@ -41,7 +47,7 @@ abstract class EloquentMorphQueries<T extends Model> extends EloquentRelationQue
      * @param types the owner classes or morph aliases, or a list holding only {@code "*"}, never {@code null}
      * @return this builder
      * @throws NullPointerException if {@code relation} or {@code types} is {@code null}
-     * @throws IllegalArgumentException if the name is a dot path or not a morph-to relation, or a type is
+     * @throws org.aristonis.diwan.database.exception.DiwanDatabaseException if the name is a dot path or not a morph-to relation, or a type is
      *     neither a model class nor a string
      * @throws ClassMorphViolationException if a type cannot be resolved; no condition has been added
      */
@@ -59,7 +65,7 @@ abstract class EloquentMorphQueries<T extends Model> extends EloquentRelationQue
      * @param count the count compared with
      * @return this builder
      * @throws NullPointerException if {@code relation}, {@code types} or {@code operator} is {@code null}
-     * @throws IllegalArgumentException if the operator is not one of the seven, the name is a dot path or not a
+     * @throws org.aristonis.diwan.database.exception.DiwanDatabaseException if the operator is not one of the seven, the name is a dot path or not a
      *     morph-to relation, or a type is neither a model class nor a string
      * @throws ClassMorphViolationException if a type cannot be resolved; no condition has been added
      */
@@ -75,7 +81,7 @@ abstract class EloquentMorphQueries<T extends Model> extends EloquentRelationQue
      * @param types the owner classes or morph aliases, or a list holding only {@code "*"}, never {@code null}
      * @return this builder
      * @throws NullPointerException if {@code relation} or {@code types} is {@code null}
-     * @throws IllegalArgumentException if the name is a dot path or not a morph-to relation, or a type is
+     * @throws org.aristonis.diwan.database.exception.DiwanDatabaseException if the name is a dot path or not a morph-to relation, or a type is
      *     neither a model class nor a string
      * @throws ClassMorphViolationException if a type cannot be resolved; no condition has been added
      */
@@ -93,7 +99,7 @@ abstract class EloquentMorphQueries<T extends Model> extends EloquentRelationQue
      * @param count the count compared with
      * @return this builder
      * @throws NullPointerException if {@code relation}, {@code types} or {@code operator} is {@code null}
-     * @throws IllegalArgumentException if the operator is not one of the seven, the name is a dot path or not a
+     * @throws org.aristonis.diwan.database.exception.DiwanDatabaseException if the operator is not one of the seven, the name is a dot path or not a
      *     morph-to relation, or a type is neither a model class nor a string
      * @throws ClassMorphViolationException if a type cannot be resolved; no condition has been added
      */
@@ -110,7 +116,7 @@ abstract class EloquentMorphQueries<T extends Model> extends EloquentRelationQue
      * @param types the owner classes or morph aliases, or a list holding only {@code "*"}, never {@code null}
      * @return this builder
      * @throws NullPointerException if {@code relation} or {@code types} is {@code null}
-     * @throws IllegalArgumentException if the name is a dot path or not a morph-to relation, or a type is
+     * @throws org.aristonis.diwan.database.exception.DiwanDatabaseException if the name is a dot path or not a morph-to relation, or a type is
      *     neither a model class nor a string
      * @throws ClassMorphViolationException if a type cannot be resolved; no condition has been added
      */
@@ -126,7 +132,7 @@ abstract class EloquentMorphQueries<T extends Model> extends EloquentRelationQue
      * @param types the owner classes or morph aliases, or a list holding only {@code "*"}, never {@code null}
      * @return this builder
      * @throws NullPointerException if {@code relation} or {@code types} is {@code null}
-     * @throws IllegalArgumentException if the name is a dot path or not a morph-to relation, or a type is
+     * @throws org.aristonis.diwan.database.exception.DiwanDatabaseException if the name is a dot path or not a morph-to relation, or a type is
      *     neither a model class nor a string
      * @throws ClassMorphViolationException if a type cannot be resolved; no condition has been added
      */
@@ -143,7 +149,7 @@ abstract class EloquentMorphQueries<T extends Model> extends EloquentRelationQue
      * @param constraint the constraint on each owner query, given the owner class, never {@code null}
      * @return this builder
      * @throws NullPointerException if {@code relation}, {@code types} or {@code constraint} is {@code null}
-     * @throws IllegalArgumentException if the name is a dot path or not a morph-to relation, or a type is
+     * @throws org.aristonis.diwan.database.exception.DiwanDatabaseException if the name is a dot path or not a morph-to relation, or a type is
      *     neither a model class nor a string
      * @throws ClassMorphViolationException if a type cannot be resolved; no condition has been added
      */
@@ -162,7 +168,7 @@ abstract class EloquentMorphQueries<T extends Model> extends EloquentRelationQue
      * @param constraint the constraint on each owner query, never {@code null}
      * @return this builder
      * @throws NullPointerException if {@code relation}, {@code types} or {@code constraint} is {@code null}
-     * @throws IllegalArgumentException if the name is a dot path or not a morph-to relation, or a type is
+     * @throws org.aristonis.diwan.database.exception.DiwanDatabaseException if the name is a dot path or not a morph-to relation, or a type is
      *     neither a model class nor a string
      * @throws ClassMorphViolationException if a type cannot be resolved; no condition has been added
      */
@@ -181,7 +187,7 @@ abstract class EloquentMorphQueries<T extends Model> extends EloquentRelationQue
      * @param constraint the constraint on each owner query, given the owner class, never {@code null}
      * @return this builder
      * @throws NullPointerException if {@code relation}, {@code types} or {@code constraint} is {@code null}
-     * @throws IllegalArgumentException if the name is a dot path or not a morph-to relation, or a type is
+     * @throws org.aristonis.diwan.database.exception.DiwanDatabaseException if the name is a dot path or not a morph-to relation, or a type is
      *     neither a model class nor a string
      * @throws ClassMorphViolationException if a type cannot be resolved; no condition has been added
      */
@@ -200,7 +206,7 @@ abstract class EloquentMorphQueries<T extends Model> extends EloquentRelationQue
      * @param constraint the constraint on each owner query, never {@code null}
      * @return this builder
      * @throws NullPointerException if {@code relation}, {@code types} or {@code constraint} is {@code null}
-     * @throws IllegalArgumentException if the name is a dot path or not a morph-to relation, or a type is
+     * @throws org.aristonis.diwan.database.exception.DiwanDatabaseException if the name is a dot path or not a morph-to relation, or a type is
      *     neither a model class nor a string
      * @throws ClassMorphViolationException if a type cannot be resolved; no condition has been added
      */
@@ -219,7 +225,7 @@ abstract class EloquentMorphQueries<T extends Model> extends EloquentRelationQue
      * @param constraint the constraint on each owner query, given the owner class, never {@code null}
      * @return this builder
      * @throws NullPointerException if {@code relation}, {@code types} or {@code constraint} is {@code null}
-     * @throws IllegalArgumentException if the name is a dot path or not a morph-to relation, or a type is
+     * @throws org.aristonis.diwan.database.exception.DiwanDatabaseException if the name is a dot path or not a morph-to relation, or a type is
      *     neither a model class nor a string
      * @throws ClassMorphViolationException if a type cannot be resolved; no condition has been added
      */
@@ -238,7 +244,7 @@ abstract class EloquentMorphQueries<T extends Model> extends EloquentRelationQue
      * @param constraint the constraint on each owner query, never {@code null}
      * @return this builder
      * @throws NullPointerException if {@code relation}, {@code types} or {@code constraint} is {@code null}
-     * @throws IllegalArgumentException if the name is a dot path or not a morph-to relation, or a type is
+     * @throws org.aristonis.diwan.database.exception.DiwanDatabaseException if the name is a dot path or not a morph-to relation, or a type is
      *     neither a model class nor a string
      * @throws ClassMorphViolationException if a type cannot be resolved; no condition has been added
      */
@@ -257,7 +263,7 @@ abstract class EloquentMorphQueries<T extends Model> extends EloquentRelationQue
      * @param constraint the constraint on each owner query, given the owner class, never {@code null}
      * @return this builder
      * @throws NullPointerException if {@code relation}, {@code types} or {@code constraint} is {@code null}
-     * @throws IllegalArgumentException if the name is a dot path or not a morph-to relation, or a type is
+     * @throws org.aristonis.diwan.database.exception.DiwanDatabaseException if the name is a dot path or not a morph-to relation, or a type is
      *     neither a model class nor a string
      * @throws ClassMorphViolationException if a type cannot be resolved; no condition has been added
      */
@@ -276,7 +282,7 @@ abstract class EloquentMorphQueries<T extends Model> extends EloquentRelationQue
      * @param constraint the constraint on each owner query, never {@code null}
      * @return this builder
      * @throws NullPointerException if {@code relation}, {@code types} or {@code constraint} is {@code null}
-     * @throws IllegalArgumentException if the name is a dot path or not a morph-to relation, or a type is
+     * @throws org.aristonis.diwan.database.exception.DiwanDatabaseException if the name is a dot path or not a morph-to relation, or a type is
      *     neither a model class nor a string
      * @throws ClassMorphViolationException if a type cannot be resolved; no condition has been added
      */
@@ -296,7 +302,7 @@ abstract class EloquentMorphQueries<T extends Model> extends EloquentRelationQue
      * @param value the value
      * @return this builder
      * @throws NullPointerException if {@code relation}, {@code types} or {@code column} is {@code null}
-     * @throws IllegalArgumentException if the name is a dot path or not a morph-to relation, or a type is
+     * @throws org.aristonis.diwan.database.exception.DiwanDatabaseException if the name is a dot path or not a morph-to relation, or a type is
      *     neither a model class nor a string
      * @throws ClassMorphViolationException if a type cannot be resolved; no condition has been added
      */
@@ -319,7 +325,7 @@ abstract class EloquentMorphQueries<T extends Model> extends EloquentRelationQue
      * @return this builder
      * @throws NullPointerException if {@code relation}, {@code types}, {@code column} or {@code operator} is
      *     {@code null}
-     * @throws IllegalArgumentException if the name is a dot path or not a morph-to relation, or a type is
+     * @throws org.aristonis.diwan.database.exception.DiwanDatabaseException if the name is a dot path or not a morph-to relation, or a type is
      *     neither a model class nor a string
      * @throws ClassMorphViolationException if a type cannot be resolved; no condition has been added
      */
@@ -340,7 +346,7 @@ abstract class EloquentMorphQueries<T extends Model> extends EloquentRelationQue
      * @param value the value
      * @return this builder
      * @throws NullPointerException if {@code relation}, {@code types} or {@code column} is {@code null}
-     * @throws IllegalArgumentException if the name is a dot path or not a morph-to relation, or a type is
+     * @throws org.aristonis.diwan.database.exception.DiwanDatabaseException if the name is a dot path or not a morph-to relation, or a type is
      *     neither a model class nor a string
      * @throws ClassMorphViolationException if a type cannot be resolved; no condition has been added
      */
@@ -363,7 +369,7 @@ abstract class EloquentMorphQueries<T extends Model> extends EloquentRelationQue
      * @return this builder
      * @throws NullPointerException if {@code relation}, {@code types}, {@code column} or {@code operator} is
      *     {@code null}
-     * @throws IllegalArgumentException if the name is a dot path or not a morph-to relation, or a type is
+     * @throws org.aristonis.diwan.database.exception.DiwanDatabaseException if the name is a dot path or not a morph-to relation, or a type is
      *     neither a model class nor a string
      * @throws ClassMorphViolationException if a type cannot be resolved; no condition has been added
      */
@@ -384,7 +390,7 @@ abstract class EloquentMorphQueries<T extends Model> extends EloquentRelationQue
      * @param value the value
      * @return this builder
      * @throws NullPointerException if {@code relation}, {@code types} or {@code column} is {@code null}
-     * @throws IllegalArgumentException if the name is a dot path or not a morph-to relation, or a type is
+     * @throws org.aristonis.diwan.database.exception.DiwanDatabaseException if the name is a dot path or not a morph-to relation, or a type is
      *     neither a model class nor a string
      * @throws ClassMorphViolationException if a type cannot be resolved; no condition has been added
      */
@@ -407,7 +413,7 @@ abstract class EloquentMorphQueries<T extends Model> extends EloquentRelationQue
      * @return this builder
      * @throws NullPointerException if {@code relation}, {@code types}, {@code column} or {@code operator} is
      *     {@code null}
-     * @throws IllegalArgumentException if the name is a dot path or not a morph-to relation, or a type is
+     * @throws org.aristonis.diwan.database.exception.DiwanDatabaseException if the name is a dot path or not a morph-to relation, or a type is
      *     neither a model class nor a string
      * @throws ClassMorphViolationException if a type cannot be resolved; no condition has been added
      */
@@ -428,7 +434,7 @@ abstract class EloquentMorphQueries<T extends Model> extends EloquentRelationQue
      * @param value the value
      * @return this builder
      * @throws NullPointerException if {@code relation}, {@code types} or {@code column} is {@code null}
-     * @throws IllegalArgumentException if the name is a dot path or not a morph-to relation, or a type is
+     * @throws org.aristonis.diwan.database.exception.DiwanDatabaseException if the name is a dot path or not a morph-to relation, or a type is
      *     neither a model class nor a string
      * @throws ClassMorphViolationException if a type cannot be resolved; no condition has been added
      */
@@ -451,7 +457,7 @@ abstract class EloquentMorphQueries<T extends Model> extends EloquentRelationQue
      * @return this builder
      * @throws NullPointerException if {@code relation}, {@code types}, {@code column} or {@code operator} is
      *     {@code null}
-     * @throws IllegalArgumentException if the name is a dot path or not a morph-to relation, or a type is
+     * @throws org.aristonis.diwan.database.exception.DiwanDatabaseException if the name is a dot path or not a morph-to relation, or a type is
      *     neither a model class nor a string
      * @throws ClassMorphViolationException if a type cannot be resolved; no condition has been added
      */
@@ -471,7 +477,7 @@ abstract class EloquentMorphQueries<T extends Model> extends EloquentRelationQue
      *     {@code null} for a row with no type
      * @return this builder
      * @throws NullPointerException if {@code relation} is {@code null}
-     * @throws IllegalArgumentException if the name is a dot path or not a morph-to relation, a collection is empty,
+     * @throws org.aristonis.diwan.database.exception.DiwanDatabaseException if the name is a dot path or not a morph-to relation, a collection is empty,
      *     a model has no key, or the target is of another kind
      * @throws ClassMorphViolationException if a class or alias cannot be resolved
      */
@@ -488,7 +494,7 @@ abstract class EloquentMorphQueries<T extends Model> extends EloquentRelationQue
      *     {@code null} for a row with no type
      * @return this builder
      * @throws NullPointerException if {@code relation} is {@code null}
-     * @throws IllegalArgumentException if the name is a dot path or not a morph-to relation, a collection is empty,
+     * @throws org.aristonis.diwan.database.exception.DiwanDatabaseException if the name is a dot path or not a morph-to relation, a collection is empty,
      *     a model has no key, or the target is of another kind
      * @throws ClassMorphViolationException if a class or alias cannot be resolved
      */
@@ -504,7 +510,7 @@ abstract class EloquentMorphQueries<T extends Model> extends EloquentRelationQue
      *     {@code null} for a row with no type
      * @return this builder
      * @throws NullPointerException if {@code relation} is {@code null}
-     * @throws IllegalArgumentException if the name is a dot path or not a morph-to relation, a collection is empty,
+     * @throws org.aristonis.diwan.database.exception.DiwanDatabaseException if the name is a dot path or not a morph-to relation, a collection is empty,
      *     a model has no key, or the target is of another kind
      * @throws ClassMorphViolationException if a class or alias cannot be resolved
      */
@@ -521,7 +527,7 @@ abstract class EloquentMorphQueries<T extends Model> extends EloquentRelationQue
      *     {@code null} for a row with no type
      * @return this builder
      * @throws NullPointerException if {@code relation} is {@code null}
-     * @throws IllegalArgumentException if the name is a dot path or not a morph-to relation, a collection is empty,
+     * @throws org.aristonis.diwan.database.exception.DiwanDatabaseException if the name is a dot path or not a morph-to relation, a collection is empty,
      *     a model has no key, or the target is of another kind
      * @throws ClassMorphViolationException if a class or alias cannot be resolved
      */
@@ -539,7 +545,7 @@ abstract class EloquentMorphQueries<T extends Model> extends EloquentRelationQue
      * @return this builder
      * @throws NullPointerException if {@code relation} or {@code options} is {@code null}, or an option key
      *     is {@code null}
-     * @throws IllegalArgumentException if an option key is {@code "*"}, a class that is not a model, or
+     * @throws org.aristonis.diwan.database.exception.DiwanDatabaseException if an option key is {@code "*"}, a class that is not a model, or
      *     neither a class nor a string
      * @throws ClassMorphViolationException if an option key is an alias or class name that cannot be
      *     resolved, or a class without an alias while the morph map is required
@@ -559,7 +565,7 @@ abstract class EloquentMorphQueries<T extends Model> extends EloquentRelationQue
      * @return this builder
      * @throws NullPointerException if {@code relation} or {@code options} is {@code null}, or an option key
      *     is {@code null}
-     * @throws IllegalArgumentException if an option key is {@code "*"}, a class that is not a model, or
+     * @throws org.aristonis.diwan.database.exception.DiwanDatabaseException if an option key is {@code "*"}, a class that is not a model, or
      *     neither a class nor a string
      * @throws ClassMorphViolationException if an option key is an alias or class name that cannot be
      *     resolved, or a class without an alias while the morph map is required

@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests that reads move to the write side after a write in a scope and return after it ends.
+// --- about end ---
 package org.aristonis.diwan.database;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

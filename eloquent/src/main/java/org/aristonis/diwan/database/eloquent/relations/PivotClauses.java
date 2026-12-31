@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Declares the conditions on the pivot table of a many-to-many relation.
+// outline: orWherePivot, orderByPivot, wherePivot, wherePivotIn, withPivotValue
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
 import java.util.ArrayList;
@@ -9,6 +13,7 @@ import java.util.Map;
 import java.util.Objects;
 import org.aristonis.diwan.database.eloquent.EloquentBuilder;
 import org.aristonis.diwan.database.eloquent.Model;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 
 /**
  * The conditions on the pivot table of a belongsToMany relation.
@@ -81,7 +86,7 @@ abstract class PivotClauses<R extends Model> extends PivotConfig<R> {
      * @param value the value
      * @return this relation
      * @throws NullPointerException if {@code column} or {@code operator} is {@code null}
-     * @throws IllegalArgumentException if the query builder refuses the operator, when the query is built
+     * @throws DiwanDatabaseException if the query builder refuses the operator, when the query is built
      */
     public BelongsToMany<R> wherePivot(String column, String operator, Object value) {
         return addPivotWhere(PivotClause.basic(qualifyPivotColumn(column), operator, value, false));
@@ -107,7 +112,7 @@ abstract class PivotClauses<R extends Model> extends PivotConfig<R> {
      * @param value the value
      * @return this relation
      * @throws NullPointerException if {@code column} or {@code operator} is {@code null}
-     * @throws IllegalArgumentException if the query builder refuses the operator, when the query is built
+     * @throws DiwanDatabaseException if the query builder refuses the operator, when the query is built
      */
     public BelongsToMany<R> orWherePivot(String column, String operator, Object value) {
         return addPivotWhere(PivotClause.basic(qualifyPivotColumn(column), operator, value, true));
@@ -168,7 +173,7 @@ abstract class PivotClauses<R extends Model> extends PivotConfig<R> {
      * @param values the low and the high value, never {@code null}
      * @return this relation
      * @throws NullPointerException if {@code column} or {@code values} is {@code null}
-     * @throws IllegalArgumentException if the list does not hold exactly two values, when the query is built
+     * @throws DiwanDatabaseException if the list does not hold exactly two values, when the query is built
      */
     public BelongsToMany<R> wherePivotBetween(String column, List<?> values) {
         return addPivotWhere(PivotClause.between(qualifyPivotColumn(column), values, false, false));
@@ -181,7 +186,7 @@ abstract class PivotClauses<R extends Model> extends PivotConfig<R> {
      * @param values the low and the high value, never {@code null}
      * @return this relation
      * @throws NullPointerException if {@code column} or {@code values} is {@code null}
-     * @throws IllegalArgumentException if the list does not hold exactly two values, when the query is built
+     * @throws DiwanDatabaseException if the list does not hold exactly two values, when the query is built
      */
     public BelongsToMany<R> wherePivotNotBetween(String column, List<?> values) {
         return addPivotWhere(PivotClause.between(qualifyPivotColumn(column), values, false, true));
@@ -194,7 +199,7 @@ abstract class PivotClauses<R extends Model> extends PivotConfig<R> {
      * @param values the low and the high value, never {@code null}
      * @return this relation
      * @throws NullPointerException if {@code column} or {@code values} is {@code null}
-     * @throws IllegalArgumentException if the list does not hold exactly two values, when the query is built
+     * @throws DiwanDatabaseException if the list does not hold exactly two values, when the query is built
      */
     public BelongsToMany<R> orWherePivotBetween(String column, List<?> values) {
         return addPivotWhere(PivotClause.between(qualifyPivotColumn(column), values, true, false));
@@ -207,7 +212,7 @@ abstract class PivotClauses<R extends Model> extends PivotConfig<R> {
      * @param values the low and the high value, never {@code null}
      * @return this relation
      * @throws NullPointerException if {@code column} or {@code values} is {@code null}
-     * @throws IllegalArgumentException if the list does not hold exactly two values, when the query is built
+     * @throws DiwanDatabaseException if the list does not hold exactly two values, when the query is built
      */
     public BelongsToMany<R> orWherePivotNotBetween(String column, List<?> values) {
         return addPivotWhere(PivotClause.between(qualifyPivotColumn(column), values, true, true));
@@ -276,7 +281,7 @@ abstract class PivotClauses<R extends Model> extends PivotConfig<R> {
      * @param direction {@code asc} or {@code desc} in any case, never {@code null}
      * @return this relation
      * @throws NullPointerException if {@code column} or {@code direction} is {@code null}
-     * @throws IllegalArgumentException if the direction is neither {@code asc} nor {@code desc}, when
+     * @throws DiwanDatabaseException if the direction is neither {@code asc} nor {@code desc}, when
      *     the query is built
      */
     public BelongsToMany<R> orderByPivot(String column, String direction) {
@@ -302,7 +307,7 @@ abstract class PivotClauses<R extends Model> extends PivotConfig<R> {
      * @param value the value, never {@code null}
      * @return this relation
      * @throws NullPointerException if {@code column} is {@code null}
-     * @throws IllegalArgumentException if {@code value} is {@code null}; nothing is recorded
+     * @throws DiwanDatabaseException if {@code value} is {@code null}; nothing is recorded
      */
     public BelongsToMany<R> withPivotValue(String column, Object value) {
         PivotColumns.requireValue(column, value, describe());
@@ -320,7 +325,7 @@ abstract class PivotClauses<R extends Model> extends PivotConfig<R> {
      * @param values the column and value pairs, never {@code null}, no {@code null} key
      * @return this relation
      * @throws NullPointerException if {@code values} or one of its keys is {@code null}
-     * @throws IllegalArgumentException if a value is {@code null}; nothing is applied
+     * @throws DiwanDatabaseException if a value is {@code null}; nothing is applied
      */
     public BelongsToMany<R> withPivotValue(Map<String, ?> values) {
         Objects.requireNonNull(values, "values");

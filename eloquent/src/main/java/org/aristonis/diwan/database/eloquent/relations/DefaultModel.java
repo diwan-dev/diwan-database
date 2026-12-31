@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Holds the withDefault setting of a single relation and builds its default model.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
 import java.util.Collections;

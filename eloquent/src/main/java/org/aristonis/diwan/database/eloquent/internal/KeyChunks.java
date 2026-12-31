@@ -1,9 +1,15 @@
+// --- about start ---
+// desc: Splits a list of keys into consecutive chunks of a bounded size.
+// outline: chunks
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.internal;
 
 import org.aristonis.diwan.database.Internal;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
+import org.aristonis.diwan.database.exception.internal.QueryErrors;
 
 /**
  * Splits a list of keys into consecutive chunks, so a query can bind a bounded number of values.
@@ -23,11 +29,11 @@ public final class KeyChunks {
      * @param keys the keys, never {@code null}
      * @param size the largest chunk, at least 1
      * @return the chunks, each a new list, none empty; empty for no keys
-     * @throws IllegalArgumentException if {@code size} is below 1
+     * @throws DiwanDatabaseException with code {@code INVALID_CHUNK_SIZE} if {@code size} is below 1
      */
     public static <T> List<List<T>> chunks(List<T> keys, int size) {
         if (size < 1) {
-            throw new IllegalArgumentException("Chunk size must be at least 1: " + size);
+            throw QueryErrors.invalidChunkSize("Chunk size must be at least 1: " + size);
         }
         if (keys.isEmpty()) {
             return Collections.emptyList();

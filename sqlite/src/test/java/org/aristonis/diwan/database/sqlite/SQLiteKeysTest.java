@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Tests foreign keys, primary keys and index creation, dropping and renaming, and their
+//   refusals.
+// --- about end ---
 package org.aristonis.diwan.database.sqlite;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -10,6 +14,8 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import org.aristonis.diwan.database.Connection;
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.aristonis.diwan.database.exception.QueryException;
 import org.aristonis.diwan.database.exception.UniqueConstraintViolationException;
 import org.aristonis.diwan.database.schema.DatabaseVersion;
@@ -133,10 +139,11 @@ class SQLiteKeysTest {
 
     @Test
     void aPrimaryKeyBesideAnAutoIncrementColumnIsRefused() {
-        assertThrows(IllegalArgumentException.class, () -> schema.create("bad", table -> {
+        DiwanDatabaseException error = assertThrows(DiwanDatabaseException.class, () -> schema.create("bad", table -> {
             table.id();
             table.primary("id");
         }));
+        assertEquals(DiwanDatabaseErrorCode.AUTO_INCREMENT_PRIMARY_KEY_CONFLICT, error.errorCode());
     }
 
     @Test
@@ -165,8 +172,9 @@ class SQLiteKeysTest {
     void droppingAForeignKeyByNameIsRefused() {
         schema.create("posts", table -> table.foreignId("user_id").constrained());
 
-        UnsupportedOperationException thrown = assertThrows(UnsupportedOperationException.class,
+        DiwanDatabaseException thrown = assertThrows(DiwanDatabaseException.class,
                 () -> schema.table("posts", table -> table.dropForeign("posts_user_id_foreign")));
+        assertEquals(DiwanDatabaseErrorCode.UNSUPPORTED_SCHEMA_CHANGE, thrown.errorCode());
         assertTrue(thrown.getMessage().contains("dropForeign(List)"));
     }
 
@@ -174,8 +182,9 @@ class SQLiteKeysTest {
     void anIndexedColumnCannotBeDroppedButItsIndexFirstThenItCan() {
         schema.table("users", table -> table.index("email"));
 
-        IllegalArgumentException thrown = assertThrows(IllegalArgumentException.class,
+        DiwanDatabaseException thrown = assertThrows(DiwanDatabaseException.class,
                 () -> schema.table("users", table -> table.dropColumn("email")));
+        assertEquals(DiwanDatabaseErrorCode.COLUMN_IN_USE, thrown.errorCode());
         assertTrue(thrown.getMessage().contains("users_email_index"));
 
         schema.table("users", table -> {
@@ -192,8 +201,12 @@ class SQLiteKeysTest {
             table.foreignId("user_id").constrained();
         });
 
-        assertThrows(IllegalArgumentException.class, () -> schema.table("posts", table -> table.dropColumn("user_id")));
-        assertThrows(IllegalArgumentException.class, () -> schema.table("posts", table -> table.dropColumn("id")));
+        DiwanDatabaseException foreign = assertThrows(DiwanDatabaseException.class,
+                () -> schema.table("posts", table -> table.dropColumn("user_id")));
+        DiwanDatabaseException primary = assertThrows(DiwanDatabaseException.class,
+                () -> schema.table("posts", table -> table.dropColumn("id")));
+        assertEquals(DiwanDatabaseErrorCode.COLUMN_IN_USE, foreign.errorCode());
+        assertEquals(DiwanDatabaseErrorCode.COLUMN_IN_USE, primary.errorCode());
     }
 
     @Test

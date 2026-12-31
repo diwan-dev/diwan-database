@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Tests that table rebuilds keep rows, indexes, keys and counters across add, drop and
+//   rename changes.
+// --- about end ---
 package org.aristonis.diwan.database.sqlite;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -11,9 +15,12 @@ import java.util.List;
 import org.aristonis.diwan.database.Connection;
 import org.aristonis.diwan.database.LoggedQuery;
 import org.aristonis.diwan.database.Row;
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.aristonis.diwan.database.exception.QueryException;
 import org.aristonis.diwan.database.exception.UniqueConstraintViolationException;
 import org.aristonis.diwan.database.exception.ForeignKeyCheckException;
+import org.aristonis.diwan.database.exception.ForeignKeysOffRequiredException;
 import org.aristonis.diwan.database.schema.IndexInfo;
 import org.aristonis.diwan.database.schema.Schema;
 import org.junit.jupiter.api.BeforeEach;
@@ -213,16 +220,17 @@ class SQLiteRebuildTest {
 
     @Test
     void pretendOfATableThatDoesNotExistYetSaysSo() {
-        IllegalArgumentException thrown = assertThrows(IllegalArgumentException.class, () -> schema.pretend(s -> {
+        DiwanDatabaseException thrown = assertThrows(DiwanDatabaseException.class, () -> schema.pretend(s -> {
             s.create("later", table -> table.id());
             s.table("later", table -> table.dropPrimary());
         }));
+        assertEquals(DiwanDatabaseErrorCode.TABLE_NOT_FOUND, thrown.errorCode());
         assertTrue(thrown.getMessage().contains("pretend"));
     }
 
     @Test
     void insideACallersTransactionAReferencedTableIsNotRebuilt() {
-        IllegalStateException thrown = assertThrows(IllegalStateException.class, () -> db.transaction(tx -> {
+        ForeignKeysOffRequiredException thrown = assertThrows(ForeignKeysOffRequiredException.class, () -> db.transaction(tx -> {
             SQLiteSchema.of(tx).table("posts", table -> table.dropForeign(Arrays.asList("user_id")));
             return null;
         }));
@@ -248,10 +256,11 @@ class SQLiteRebuildTest {
 
         assertEquals(3, count("comments"));
         assertEquals(1, ((Number) db.scalar("pragma foreign_keys").get()).intValue());
-        assertThrows(IllegalStateException.class, () -> db.transaction(tx -> {
+        assertEquals(DiwanDatabaseErrorCode.FOREIGN_KEYS_TOGGLE_IN_TRANSACTION,
+                assertThrows(DiwanDatabaseException.class, () -> db.transaction(tx -> {
             SQLiteSchema.of(tx).withoutForeignKeyConstraints(s -> { });
             return null;
-        }));
+        })).errorCode());
     }
 
     @Test
@@ -261,30 +270,40 @@ class SQLiteRebuildTest {
         db.statement("create table viewed (n integer)");
         db.statement("create view v as select n from viewed");
 
-        assertThrows(UnsupportedOperationException.class, () -> schema.table("triggered", t -> t.primary("n")));
-        assertThrows(UnsupportedOperationException.class, () -> schema.table("viewed", t -> t.primary("n")));
+        assertEquals(DiwanDatabaseErrorCode.UNSUPPORTED_SCHEMA_CHANGE,
+                assertThrows(DiwanDatabaseException.class,
+                        () -> schema.table("triggered", t -> t.primary("n"))).errorCode());
+        assertEquals(DiwanDatabaseErrorCode.UNSUPPORTED_SCHEMA_CHANGE,
+                assertThrows(DiwanDatabaseException.class,
+                        () -> schema.table("viewed", t -> t.primary("n"))).errorCode());
     }
 
     @Test
     void keyChangesThatDoNotFitTheTableAreRefused() {
-        assertThrows(IllegalArgumentException.class, () -> schema.table("posts", t -> t.primary("title")));
-        assertThrows(IllegalArgumentException.class,
-                () -> schema.table("posts", t -> t.dropForeign(Arrays.asList("title"))));
-        assertThrows(IllegalArgumentException.class,
+        assertThrows(DiwanDatabaseException.class, () -> schema.table("posts", t -> t.primary("title")));
+        assertEquals(DiwanDatabaseErrorCode.FOREIGN_KEY_NOT_FOUND,
+                assertThrows(DiwanDatabaseException.class,
+                () -> schema.table("posts", t -> t.dropForeign(Arrays.asList("title")))).errorCode());
+        assertThrows(DiwanDatabaseException.class,
                 () -> schema.table("posts", t -> t.foreign("nope").references("id").on("users")));
-        assertThrows(IllegalArgumentException.class, () -> schema.table("posts", t -> t.renameIndex("nope", "x")));
-        assertThrows(IllegalArgumentException.class,
+        assertEquals(DiwanDatabaseErrorCode.INDEX_NOT_FOUND,
+                assertThrows(DiwanDatabaseException.class,
+                        () -> schema.table("posts", t -> t.renameIndex("nope", "x"))).errorCode());
+        assertEquals(DiwanDatabaseErrorCode.PRIMARY_KEY_NOT_FOUND,
+                assertThrows(DiwanDatabaseException.class,
                 () -> schema.table("categories", t -> {
                     t.dropPrimary();
                     t.dropPrimary();
-                }));
+                })).errorCode());
     }
 
     @Test
     void olderSQLiteRefusesToRenameAColumnAnotherTableReferences() {
         Schema old = Schema.of(db, new SQLiteSchemaGrammar("3.22.0"));
 
-        assertThrows(UnsupportedOperationException.class, () -> old.table("users", t -> t.renameColumn("id", "uid")));
+        assertEquals(DiwanDatabaseErrorCode.UNSUPPORTED_SCHEMA_CHANGE,
+                assertThrows(DiwanDatabaseException.class,
+                        () -> old.table("users", t -> t.renameColumn("id", "uid"))).errorCode());
         assertEquals(2, count("users"));
     }
 
@@ -296,8 +315,12 @@ class SQLiteRebuildTest {
         db.statement("create trigger on_audit after insert on audit begin insert into user values (1); end");
 
         schema.table("posts", t -> t.foreign("category_id").references("id").on("categories"));
-        assertThrows(UnsupportedOperationException.class, () -> schema.table("user", t -> t.primary("n")));
-        assertThrows(UnsupportedOperationException.class, () -> schema.table("users", t -> t.dropPrimary()));
+        assertEquals(DiwanDatabaseErrorCode.UNSUPPORTED_SCHEMA_CHANGE,
+                assertThrows(DiwanDatabaseException.class,
+                        () -> schema.table("user", t -> t.primary("n"))).errorCode());
+        assertEquals(DiwanDatabaseErrorCode.UNSUPPORTED_SCHEMA_CHANGE,
+                assertThrows(DiwanDatabaseException.class,
+                        () -> schema.table("users", t -> t.dropPrimary())).errorCode());
     }
 
     private List<Object> column(String table, String column) {

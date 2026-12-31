@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Provides the finder, iterator and page reads of a many-to-many relation.
+// outline: find, first, firstWhere, chunk, cursor, paginate, sole
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
 import java.util.Collection;
@@ -6,15 +10,19 @@ import java.util.Locale;
 import java.util.Optional;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import org.aristonis.diwan.collection.Enumerable;
-import org.aristonis.diwan.database.eloquent.page.CursorModelPage;
 import org.aristonis.diwan.database.eloquent.EloquentBuilder;
 import org.aristonis.diwan.database.eloquent.Model;
 import org.aristonis.diwan.database.eloquent.ModelCollection;
 import org.aristonis.diwan.database.eloquent.exception.ModelNotFoundException;
-import org.aristonis.diwan.database.eloquent.page.ModelPage;
 import org.aristonis.diwan.database.eloquent.exception.MultipleRecordsFoundException;
+import org.aristonis.diwan.database.eloquent.exception.internal.RelationErrors;
+import org.aristonis.diwan.database.eloquent.page.CursorModelPage;
+import org.aristonis.diwan.database.eloquent.page.ModelPage;
 import org.aristonis.diwan.database.eloquent.page.SimpleModelPage;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.aristonis.diwan.database.query.Builder;
 import org.aristonis.diwan.database.query.Cursor;
 import org.aristonis.diwan.database.query.Order;
@@ -77,7 +85,7 @@ abstract class PivotReads<R extends Model> extends PivotClauses<R> {
      *
      * @param id the key of the related model
      * @return the model with its pivot, or empty when the parent has no such related model
-     * @throws IllegalArgumentException if {@code id} is a {@link Collection}
+     * @throws DiwanDatabaseException if {@code id} is a {@link Collection}
      */
     public final Optional<R> find(Object id) {
         return prepared(Select.REPLACE).find(PivotRecords.findKey(id, getRelatedKeyName()));
@@ -321,7 +329,7 @@ abstract class PivotReads<R extends Model> extends PivotClauses<R> {
      * {@link EloquentBuilder#lazy(int)} for a slow loop or one that writes.
      *
      * @return the open cursor, never {@code null}
-     * @throws IllegalStateException if eager loads are set on the relation
+     * @throws DiwanDatabaseException if eager loads are set on the relation
      */
     public final QueryCursor<R> cursor() {
         return prepared(Select.APPEND).cursor();
@@ -398,7 +406,7 @@ abstract class PivotReads<R extends Model> extends PivotClauses<R> {
      * {@link EloquentBuilder#cursorPaginate()} does.
      *
      * @return the page with its pivots, never {@code null}
-     * @throws IllegalStateException if the relation orders by a column of the pivot table
+     * @throws DiwanDatabaseException if the relation orders by a column of the pivot table
      */
     public final CursorModelPage<R> cursorPaginate() {
         return cursorQuery().cursorPaginate();
@@ -410,7 +418,7 @@ abstract class PivotReads<R extends Model> extends PivotClauses<R> {
      *
      * @param perPage the models per page, at least 1
      * @return the page with its pivots, never {@code null}
-     * @throws IllegalStateException if the relation orders by a column of the pivot table
+     * @throws DiwanDatabaseException if the relation orders by a column of the pivot table
      */
     public final CursorModelPage<R> cursorPaginate(int perPage) {
         return cursorQuery().cursorPaginate(perPage);
@@ -423,7 +431,7 @@ abstract class PivotReads<R extends Model> extends PivotClauses<R> {
      * @param perPage the models per page, at least 1
      * @param cursor the cursor from an earlier page, or {@code null} for the first page
      * @return the page with its pivots, never {@code null}
-     * @throws IllegalStateException if the relation orders by a column of the pivot table
+     * @throws DiwanDatabaseException if the relation orders by a column of the pivot table
      */
     public final CursorModelPage<R> cursorPaginate(int perPage, Cursor cursor) {
         return cursorQuery().cursorPaginate(perPage, cursor);
@@ -439,28 +447,27 @@ abstract class PivotReads<R extends Model> extends PivotClauses<R> {
 
     private void refusePivotOrders(EloquentBuilder<R> query) {
         String prefix = getTable().toLowerCase(Locale.ROOT) + ".";
-        Builder base = query.toBase();
-        refuseOrders(base.getOrders(), prefix);
-        refuseOrders(base.getUnionOrders(), prefix);
-    }
-
-    private void refuseOrders(List<Order> orders, String prefix) {
-        for (Order order : orders) {
-            if (!(order instanceof Order.Column)) {
-                continue;
-            }
-            String column = ((Order.Column) order).column().replace("\"", "");
+        for (String column : orderedColumns(query.toBase())) {
             if (column.toLowerCase(Locale.ROOT).startsWith(prefix)) {
                 throw refusal(column, prefix.length());
             }
         }
     }
 
-    private IllegalStateException refusal(String column, int prefixLength) {
+    // The column names of the column orders, then of the union orders, without quotes.
+    static List<String> orderedColumns(Builder base) {
+        return Stream.concat(base.getOrders().stream(), base.getUnionOrders().stream())
+                .filter(Order.Column.class::isInstance)
+                .map(order -> ((Order.Column) order).column().replace("\"", ""))
+                .collect(Collectors.toList());
+    }
+
+    private DiwanDatabaseException refusal(String column, int prefixLength) {
         String pivotColumn = column.substring(prefixLength);
         String name = getRelationName() != null ? getRelationName() : getTable();
-        return new IllegalStateException("cursorPaginate cannot order relation [" + name + "] of ["
+        return RelationErrors.unsupportedCursorOrder("cursorPaginate cannot order relation [" + name + "] of ["
                 + getParent().getClass().getName() + "] by the pivot column [" + column + "]: the cursor reads "
-                + "its value from the related row; order by the alias pivot_" + pivotColumn + " instead");
+                + "its value from the related row; order by the alias pivot_" + pivotColumn + " instead",
+                getParent().getClass().getName());
     }
 }

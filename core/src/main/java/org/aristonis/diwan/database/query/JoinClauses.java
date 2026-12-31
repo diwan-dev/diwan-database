@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Adds inner, left, right and cross joins on a table or a subquery to the builder.
+// outline: join, joinWhere, joinSub, leftJoin, rightJoin, crossJoin, crossJoinSub
+// --- about end ---
 package org.aristonis.diwan.database.query;
 
 import org.aristonis.diwan.database.Expression;
@@ -6,6 +10,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.function.Consumer;
 import org.aristonis.diwan.database.Connection;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 
 /**
  * The join layer of {@link Builder}: inner, left, right and cross joins on a table or a subquery.
@@ -32,8 +37,8 @@ abstract class JoinClauses extends OrderClauses {
      *
      * @param table the table name, never {@code null}, optionally {@code "name as alias"}
      * @param first the first column name, never {@code null}
-     * @param operator the operator, never {@code null}; an unknown one is taken as the second
-     *     column, compared with {@code =}
+     * @param operator the operator, never {@code null}; one the database grammar does not support is
+     *     refused with {@code INVALID_WHERE_OPERATOR}
      * @param second the second column name, never {@code null}
      * @return this builder
      * @throws NullPointerException if an argument is {@code null}
@@ -64,7 +69,7 @@ abstract class JoinClauses extends OrderClauses {
      * @return this builder
      * @throws NullPointerException if {@code table}, {@code first} or {@code operator} is
      *     {@code null}
-     * @throws IllegalArgumentException if the value is not allowed, as for {@code where}
+     * @throws DiwanDatabaseException if the value is not allowed, as for {@code where}
      */
     public final Builder joinWhere(String table, String first, String operator, Object second) {
         return addJoin(requireTable(table), INNER, onValue(first, operator, second));
@@ -110,7 +115,7 @@ abstract class JoinClauses extends OrderClauses {
      * @param second the second column name, never {@code null}
      * @return this builder
      * @throws NullPointerException if an argument is {@code null}
-     * @throws IllegalArgumentException if {@code query} is blank
+     * @throws DiwanDatabaseException if {@code query} is blank
      */
     public final Builder joinSub(String query, String as, String first, String operator, String second) {
         return addJoinSub(SubQuery.of(query), as, INNER, onColumns(first, operator, second));
@@ -180,7 +185,7 @@ abstract class JoinClauses extends OrderClauses {
      * @return this builder
      * @throws NullPointerException if {@code table}, {@code first} or {@code operator} is
      *     {@code null}
-     * @throws IllegalArgumentException if the value is not allowed, as for {@code where}
+     * @throws DiwanDatabaseException if the value is not allowed, as for {@code where}
      */
     public final Builder leftJoinWhere(String table, String first, String operator, Object second) {
         return addJoin(requireTable(table), LEFT, onValue(first, operator, second));
@@ -253,7 +258,7 @@ abstract class JoinClauses extends OrderClauses {
      * @param second the second column name, never {@code null}
      * @return this builder
      * @throws NullPointerException if an argument is {@code null}
-     * @throws IllegalArgumentException if {@code query} is blank
+     * @throws DiwanDatabaseException if {@code query} is blank
      */
     public final Builder leftJoinSub(String query, String as, String first, String operator, String second) {
         return addJoinSub(SubQuery.of(query), as, LEFT, onColumns(first, operator, second));
@@ -297,7 +302,7 @@ abstract class JoinClauses extends OrderClauses {
      * @return this builder
      * @throws NullPointerException if {@code table}, {@code first} or {@code operator} is
      *     {@code null}
-     * @throws IllegalArgumentException if the value is not allowed, as for {@code where}
+     * @throws DiwanDatabaseException if the value is not allowed, as for {@code where}
      */
     public final Builder rightJoinWhere(String table, String first, String operator, Object second) {
         return addJoin(requireTable(table), RIGHT, onValue(first, operator, second));
@@ -370,7 +375,7 @@ abstract class JoinClauses extends OrderClauses {
      * @param second the second column name, never {@code null}
      * @return this builder
      * @throws NullPointerException if an argument is {@code null}
-     * @throws IllegalArgumentException if {@code query} is blank
+     * @throws DiwanDatabaseException if {@code query} is blank
      */
     public final Builder rightJoinSub(String query, String as, String first, String operator, String second) {
         return addJoinSub(SubQuery.of(query), as, RIGHT, onColumns(first, operator, second));
@@ -434,7 +439,7 @@ abstract class JoinClauses extends OrderClauses {
      * @param as the alias, never {@code null}
      * @return this builder
      * @throws NullPointerException if an argument is {@code null}
-     * @throws IllegalArgumentException if {@code query} is blank
+     * @throws DiwanDatabaseException if {@code query} is blank
      */
     public final Builder crossJoinSub(String query, String as) {
         return addJoinSub(SubQuery.of(query), as, CROSS, on -> { });

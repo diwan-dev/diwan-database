@@ -1,5 +1,10 @@
+// --- about start ---
+// desc: Tests the lock wait guard of a transaction: order, restore on every exit, and retries.
+// --- about end ---
 package org.aristonis.diwan.database;
 
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertSame;
@@ -169,11 +174,12 @@ class LockWaitTransactionTest {
     void aNestedTransactionWithALockWaitIsRefusedBeforeAnySql() {
         List<String> beforeNested = new ArrayList<>();
 
-        assertThrows(IllegalStateException.class, () -> connection().transaction(tx -> {
-            beforeNested.addAll(driver.log);
-            return tx.transaction(inner -> inner.update("update t set a = 1"),
-                    TransactionOptions.lockWait(WAIT));
-        }));
+        assertEquals(DiwanDatabaseErrorCode.TRANSACTION_SETTINGS_NOT_OUTERMOST,
+                assertThrows(DiwanDatabaseException.class, () -> connection().transaction(tx -> {
+                    beforeNested.addAll(driver.log);
+                    return tx.transaction(inner -> inner.update("update t set a = 1"),
+                            TransactionOptions.lockWait(WAIT));
+                })).errorCode());
 
         assertEquals(0, count("lockWait"));
         assertFalse(driver.log.contains("savepoint diwan_2"));
@@ -204,7 +210,8 @@ class LockWaitTransactionTest {
 
     @Test
     void attemptsBelowOneAreStillRefusedAsAnInt() {
-        assertThrows(IllegalArgumentException.class, () -> connection().transaction(tx -> 1, 0));
+        assertEquals(DiwanDatabaseErrorCode.INVALID_ATTEMPTS,
+                assertThrows(DiwanDatabaseException.class, () -> connection().transaction(tx -> 1, 0)).errorCode());
     }
 
     @Test
@@ -220,8 +227,8 @@ class LockWaitTransactionTest {
     void aDriverWithoutLockWaitRefusesTheOption() {
         driver.isLockWaitSupported = false;
 
-        assertThrows(UnsupportedOperationException.class,
-                () -> connection().transaction(tx -> 1, TransactionOptions.lockWait(WAIT)));
+        assertEquals(DiwanDatabaseErrorCode.UNSUPPORTED_BY_DRIVER, assertThrows(DiwanDatabaseException.class,
+                () -> connection().transaction(tx -> 1, TransactionOptions.lockWait(WAIT))).errorCode());
         assertFalse(driver.log.contains("begin"));
     }
 
@@ -229,10 +236,10 @@ class LockWaitTransactionTest {
     void aDriverWithoutTransactionSettingsRefusesAnIsolationLevel() {
         boolean[] isRun = {false};
 
-        assertThrows(UnsupportedOperationException.class, () -> connection().transaction(tx -> {
+        assertEquals(DiwanDatabaseErrorCode.UNSUPPORTED_BY_DRIVER, assertThrows(DiwanDatabaseException.class, () -> connection().transaction(tx -> {
             isRun[0] = true;
             return 1;
-        }, TransactionOptions.isolation(TransactionIsolation.SERIALIZABLE)));
+        }, TransactionOptions.isolation(TransactionIsolation.SERIALIZABLE))).errorCode());
 
         assertFalse(isRun[0]);
         assertFalse(driver.log.contains("begin"));
@@ -242,10 +249,10 @@ class LockWaitTransactionTest {
     void aDriverWithoutTransactionSettingsRefusesAReadOnlyTransaction() {
         boolean[] isRun = {false};
 
-        assertThrows(UnsupportedOperationException.class, () -> connection().transaction(tx -> {
+        assertEquals(DiwanDatabaseErrorCode.UNSUPPORTED_BY_DRIVER, assertThrows(DiwanDatabaseException.class, () -> connection().transaction(tx -> {
             isRun[0] = true;
             return 1;
-        }, TransactionOptions.readOnly()));
+        }, TransactionOptions.readOnly())).errorCode());
 
         assertFalse(isRun[0]);
         assertFalse(driver.log.contains("begin"));

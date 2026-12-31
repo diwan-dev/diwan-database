@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests the after-commit callbacks: when they run, when they are dropped, and how they fail.
+// --- about end ---
 package org.aristonis.diwan.database;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

@@ -1,12 +1,22 @@
+// --- about start ---
+// desc: Sends SQL to one database and manages transactions on it.
+// outline: builder, statement, affectingStatement, insert, select, transaction, beginTransaction,
+//   pretend, tablesChanged
+// --- about end ---
 package org.aristonis.diwan.database;
 
+import org.aristonis.diwan.database.exception.internal.ConnectionErrors;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.aristonis.diwan.database.event.ConnectionEvents;
+import org.aristonis.diwan.database.event.TableChangeKind;
 import org.aristonis.diwan.database.exception.MultipleColumnsSelectedException;
 import org.aristonis.diwan.database.exception.QueryException;
+import java.time.ZoneId;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.OptionalInt;
+import java.util.function.Consumer;
 import java.util.function.Supplier;
 import org.aristonis.diwan.database.driver.DriverInfo;
 import org.aristonis.diwan.database.query.QueryCursor;
@@ -20,6 +30,8 @@ import org.aristonis.diwan.database.query.QueryCursor;
  * {@link Float}, {@link Double}, {@link java.math.BigDecimal}, {@link java.math.BigInteger},
  * {@link String}, {@code byte[]}, {@link java.time.LocalDate}, {@link java.time.LocalTime},
  * {@link java.time.LocalDateTime}, {@link java.time.OffsetDateTime}, {@link java.time.OffsetTime} and {@link java.time.Instant}.
+ * In the varargs form a lone {@code String[]} or {@code Integer[]} spreads into separate bindings,
+ * one per element, because Java treats it as the varargs array itself.
  *
  * <p>A connection obtained from {@link #builder()} holds no session between calls and is safe to
  * share between threads, except that a thread inside a root {@code transaction(...)} is bound to
@@ -45,13 +57,11 @@ public interface Connection {
      * Runs any statement.
      *
      * @param sql the statement to run, never {@code null}
-     * @param bindings the positional binding values, elements may be {@code null}; a lone
-     *     {@code String[]} or {@code Integer[]} spreads into separate bindings, one per element,
-     *     because Java treats it as the varargs array itself
+     * @param bindings the positional binding values, elements may be {@code null}
      * @return {@code true} if the statement produced a result set
      * @throws NullPointerException if {@code sql} is {@code null}
-     * @throws IllegalArgumentException if {@code bindings} is a {@code null} array or holds a value
-     *     of an unsupported type
+     * @throws DiwanDatabaseException {@code NULL_BINDINGS}, {@code UNSUPPORTED_BINDING_TYPE} or
+     *     {@code BINDING_COUNT_MISMATCH} for null, unsupported or miscounted bindings
      * @throws QueryException if the database refuses the statement or no session can be opened
      */
     boolean statement(String sql, Object... bindings);
@@ -60,12 +70,11 @@ public interface Connection {
      * Runs any statement.
      *
      * @param sql the statement to run, never {@code null}
-     * @param bindings the positional binding values, never {@code null}, elements may be {@code
-     *     null}; the list is copied
+     * @param bindings the binding values, never {@code null}, elements may be {@code null}; copied
      * @return {@code true} if the statement produced a result set
      * @throws NullPointerException if {@code sql} is {@code null}
-     * @throws IllegalArgumentException if {@code bindings} is {@code null} or holds a value of an
-     *     unsupported type
+     * @throws DiwanDatabaseException {@code NULL_BINDINGS}, {@code UNSUPPORTED_BINDING_TYPE} or
+     *     {@code BINDING_COUNT_MISMATCH} for null, unsupported or miscounted bindings
      * @throws QueryException if the database refuses the statement or no session can be opened
      */
     boolean statement(String sql, List<?> bindings);
@@ -74,13 +83,11 @@ public interface Connection {
      * Runs a statement and returns the number of rows it affected.
      *
      * @param sql the statement to run, never {@code null}
-     * @param bindings the positional binding values, elements may be {@code null}; a lone
-     *     {@code String[]} or {@code Integer[]} spreads into separate bindings, one per element,
-     *     because Java treats it as the varargs array itself
+     * @param bindings the positional binding values, elements may be {@code null}
      * @return the number of affected rows
      * @throws NullPointerException if {@code sql} is {@code null}
-     * @throws IllegalArgumentException if {@code bindings} is a {@code null} array or holds a value
-     *     of an unsupported type
+     * @throws DiwanDatabaseException {@code NULL_BINDINGS}, {@code UNSUPPORTED_BINDING_TYPE} or
+     *     {@code BINDING_COUNT_MISMATCH} for null, unsupported or miscounted bindings
      * @throws QueryException if the database refuses the statement or no session can be opened
      */
     int affectingStatement(String sql, Object... bindings);
@@ -89,12 +96,11 @@ public interface Connection {
      * Runs a statement and returns the number of rows it affected.
      *
      * @param sql the statement to run, never {@code null}
-     * @param bindings the positional binding values, never {@code null}, elements may be {@code
-     *     null}; the list is copied
+     * @param bindings the binding values, never {@code null}, elements may be {@code null}; copied
      * @return the number of affected rows
      * @throws NullPointerException if {@code sql} is {@code null}
-     * @throws IllegalArgumentException if {@code bindings} is {@code null} or holds a value of an
-     *     unsupported type
+     * @throws DiwanDatabaseException {@code NULL_BINDINGS}, {@code UNSUPPORTED_BINDING_TYPE} or
+     *     {@code BINDING_COUNT_MISMATCH} for null, unsupported or miscounted bindings
      * @throws QueryException if the database refuses the statement or no session can be opened
      */
     int affectingStatement(String sql, List<?> bindings);
@@ -103,13 +109,11 @@ public interface Connection {
      * Runs an insert statement.
      *
      * @param sql the statement to run, never {@code null}
-     * @param bindings the positional binding values, elements may be {@code null}; a lone
-     *     {@code String[]} or {@code Integer[]} spreads into separate bindings, one per element,
-     *     because Java treats it as the varargs array itself
+     * @param bindings the positional binding values, elements may be {@code null}
      * @return {@code true} once the statement ran
      * @throws NullPointerException if {@code sql} is {@code null}
-     * @throws IllegalArgumentException if {@code bindings} is a {@code null} array or holds a value
-     *     of an unsupported type
+     * @throws DiwanDatabaseException {@code NULL_BINDINGS}, {@code UNSUPPORTED_BINDING_TYPE} or
+     *     {@code BINDING_COUNT_MISMATCH} for null, unsupported or miscounted bindings
      * @throws QueryException if the database refuses the statement or no session can be opened
      */
     boolean insert(String sql, Object... bindings);
@@ -118,12 +122,11 @@ public interface Connection {
      * Runs an insert statement.
      *
      * @param sql the statement to run, never {@code null}
-     * @param bindings the positional binding values, never {@code null}, elements may be {@code
-     *     null}; the list is copied
+     * @param bindings the binding values, never {@code null}, elements may be {@code null}; copied
      * @return {@code true} once the statement ran
      * @throws NullPointerException if {@code sql} is {@code null}
-     * @throws IllegalArgumentException if {@code bindings} is {@code null} or holds a value of an
-     *     unsupported type
+     * @throws DiwanDatabaseException {@code NULL_BINDINGS}, {@code UNSUPPORTED_BINDING_TYPE} or
+     *     {@code BINDING_COUNT_MISMATCH} for null, unsupported or miscounted bindings
      * @throws QueryException if the database refuses the statement or no session can be opened
      */
     boolean insert(String sql, List<?> bindings);
@@ -132,13 +135,11 @@ public interface Connection {
      * Runs an update statement and returns the number of rows it changed.
      *
      * @param sql the statement to run, never {@code null}
-     * @param bindings the positional binding values, elements may be {@code null}; a lone
-     *     {@code String[]} or {@code Integer[]} spreads into separate bindings, one per element,
-     *     because Java treats it as the varargs array itself
+     * @param bindings the positional binding values, elements may be {@code null}
      * @return the number of affected rows
      * @throws NullPointerException if {@code sql} is {@code null}
-     * @throws IllegalArgumentException if {@code bindings} is a {@code null} array or holds a value
-     *     of an unsupported type
+     * @throws DiwanDatabaseException {@code NULL_BINDINGS}, {@code UNSUPPORTED_BINDING_TYPE} or
+     *     {@code BINDING_COUNT_MISMATCH} for null, unsupported or miscounted bindings
      * @throws QueryException if the database refuses the statement or no session can be opened
      */
     int update(String sql, Object... bindings);
@@ -147,12 +148,11 @@ public interface Connection {
      * Runs an update statement and returns the number of rows it changed.
      *
      * @param sql the statement to run, never {@code null}
-     * @param bindings the positional binding values, never {@code null}, elements may be {@code
-     *     null}; the list is copied
+     * @param bindings the binding values, never {@code null}, elements may be {@code null}; copied
      * @return the number of affected rows
      * @throws NullPointerException if {@code sql} is {@code null}
-     * @throws IllegalArgumentException if {@code bindings} is {@code null} or holds a value of an
-     *     unsupported type
+     * @throws DiwanDatabaseException {@code NULL_BINDINGS}, {@code UNSUPPORTED_BINDING_TYPE} or
+     *     {@code BINDING_COUNT_MISMATCH} for null, unsupported or miscounted bindings
      * @throws QueryException if the database refuses the statement or no session can be opened
      */
     int update(String sql, List<?> bindings);
@@ -161,13 +161,11 @@ public interface Connection {
      * Runs a delete statement and returns the number of rows it removed.
      *
      * @param sql the statement to run, never {@code null}
-     * @param bindings the positional binding values, elements may be {@code null}; a lone
-     *     {@code String[]} or {@code Integer[]} spreads into separate bindings, one per element,
-     *     because Java treats it as the varargs array itself
+     * @param bindings the positional binding values, elements may be {@code null}
      * @return the number of affected rows
      * @throws NullPointerException if {@code sql} is {@code null}
-     * @throws IllegalArgumentException if {@code bindings} is a {@code null} array or holds a value
-     *     of an unsupported type
+     * @throws DiwanDatabaseException {@code NULL_BINDINGS}, {@code UNSUPPORTED_BINDING_TYPE} or
+     *     {@code BINDING_COUNT_MISMATCH} for null, unsupported or miscounted bindings
      * @throws QueryException if the database refuses the statement or no session can be opened
      */
     int delete(String sql, Object... bindings);
@@ -176,12 +174,11 @@ public interface Connection {
      * Runs a delete statement and returns the number of rows it removed.
      *
      * @param sql the statement to run, never {@code null}
-     * @param bindings the positional binding values, never {@code null}, elements may be {@code
-     *     null}; the list is copied
+     * @param bindings the binding values, never {@code null}, elements may be {@code null}; copied
      * @return the number of affected rows
      * @throws NullPointerException if {@code sql} is {@code null}
-     * @throws IllegalArgumentException if {@code bindings} is {@code null} or holds a value of an
-     *     unsupported type
+     * @throws DiwanDatabaseException {@code NULL_BINDINGS}, {@code UNSUPPORTED_BINDING_TYPE} or
+     *     {@code BINDING_COUNT_MISMATCH} for null, unsupported or miscounted bindings
      * @throws QueryException if the database refuses the statement or no session can be opened
      */
     int delete(String sql, List<?> bindings);
@@ -190,15 +187,13 @@ public interface Connection {
      * Runs a read and returns its rows.
      *
      * @param sql the statement to run, never {@code null}
-     * @param bindings the positional binding values, elements may be {@code null}; a lone
-     *     {@code String[]} or {@code Integer[]} spreads into separate bindings, one per element,
-     *     because Java treats it as the varargs array itself
+     * @param bindings the positional binding values, elements may be {@code null}
      * @return the rows in result order, read-only, each a {@link Row} whose columns are the column
      *     labels in select order, exactly as the database reports them; never {@code null}, possibly
      *     empty
      * @throws NullPointerException if {@code sql} is {@code null}
-     * @throws IllegalArgumentException if {@code bindings} is a {@code null} array or holds a value
-     *     of an unsupported type
+     * @throws DiwanDatabaseException {@code NULL_BINDINGS}, {@code UNSUPPORTED_BINDING_TYPE},
+     *     {@code BINDING_COUNT_MISMATCH} or, for equal labels, {@code DUPLICATE_COLUMN_LABEL}
      * @throws QueryException if the database refuses the statement or no session can be opened
      */
     Rows select(String sql, Object... bindings);
@@ -207,14 +202,13 @@ public interface Connection {
      * Runs a read and returns its rows.
      *
      * @param sql the statement to run, never {@code null}
-     * @param bindings the positional binding values, never {@code null}, elements may be {@code
-     *     null}; the list is copied
+     * @param bindings the binding values, never {@code null}, elements may be {@code null}; copied
      * @return the rows in result order, read-only, each a {@link Row} whose columns are the column
      *     labels in select order, exactly as the database reports them; never {@code null}, possibly
      *     empty
      * @throws NullPointerException if {@code sql} is {@code null}
-     * @throws IllegalArgumentException if {@code bindings} is {@code null} or holds a value of an
-     *     unsupported type
+     * @throws DiwanDatabaseException {@code NULL_BINDINGS}, {@code UNSUPPORTED_BINDING_TYPE},
+     *     {@code BINDING_COUNT_MISMATCH} or, for equal labels, {@code DUPLICATE_COLUMN_LABEL}
      * @throws QueryException if the database refuses the statement or no session can be opened
      */
     Rows select(String sql, List<?> bindings);
@@ -223,14 +217,12 @@ public interface Connection {
      * Runs a read and returns its first row.
      *
      * @param sql the statement to run, never {@code null}
-     * @param bindings the positional binding values, elements may be {@code null}; a lone
-     *     {@code String[]} or {@code Integer[]} spreads into separate bindings, one per element,
-     *     because Java treats it as the varargs array itself
+     * @param bindings the positional binding values, elements may be {@code null}
      * @return the first row, read-only, with its columns in select order, or an empty optional when
      *     there is no row
      * @throws NullPointerException if {@code sql} is {@code null}
-     * @throws IllegalArgumentException if {@code bindings} is a {@code null} array or holds a value
-     *     of an unsupported type
+     * @throws DiwanDatabaseException {@code NULL_BINDINGS}, {@code UNSUPPORTED_BINDING_TYPE},
+     *     {@code BINDING_COUNT_MISMATCH} or, for equal labels, {@code DUPLICATE_COLUMN_LABEL}
      * @throws QueryException if the database refuses the statement or no session can be opened
      */
     Optional<Row> selectOne(String sql, Object... bindings);
@@ -239,13 +231,12 @@ public interface Connection {
      * Runs a read and returns its first row.
      *
      * @param sql the statement to run, never {@code null}
-     * @param bindings the positional binding values, never {@code null}, elements may be {@code
-     *     null}; the list is copied
+     * @param bindings the binding values, never {@code null}, elements may be {@code null}; copied
      * @return the first row, read-only, with its columns in select order, or an empty optional when
      *     there is no row
      * @throws NullPointerException if {@code sql} is {@code null}
-     * @throws IllegalArgumentException if {@code bindings} is {@code null} or holds a value of an
-     *     unsupported type
+     * @throws DiwanDatabaseException {@code NULL_BINDINGS}, {@code UNSUPPORTED_BINDING_TYPE},
+     *     {@code BINDING_COUNT_MISMATCH} or, for equal labels, {@code DUPLICATE_COLUMN_LABEL}
      * @throws QueryException if the database refuses the statement or no session can be opened
      */
     Optional<Row> selectOne(String sql, List<?> bindings);
@@ -254,14 +245,12 @@ public interface Connection {
      * Runs a read and returns the single value of its first row.
      *
      * @param sql the statement to run, never {@code null}
-     * @param bindings the positional binding values, elements may be {@code null}; a lone
-     *     {@code String[]} or {@code Integer[]} spreads into separate bindings, one per element,
-     *     because Java treats it as the varargs array itself
+     * @param bindings the positional binding values, elements may be {@code null}
      * @return the value of the only column of the first row, or an empty optional when there is no
      *     row or the value is SQL {@code NULL}
      * @throws NullPointerException if {@code sql} is {@code null}
-     * @throws IllegalArgumentException if {@code bindings} is a {@code null} array or holds a value
-     *     of an unsupported type
+     * @throws DiwanDatabaseException {@code NULL_BINDINGS}, {@code UNSUPPORTED_BINDING_TYPE},
+     *     {@code BINDING_COUNT_MISMATCH} or, for equal labels, {@code DUPLICATE_COLUMN_LABEL}
      * @throws QueryException if the database refuses the statement or no session can be opened
      * @throws MultipleColumnsSelectedException if the first row has more than one column
      */
@@ -271,13 +260,12 @@ public interface Connection {
      * Runs a read and returns the single value of its first row.
      *
      * @param sql the statement to run, never {@code null}
-     * @param bindings the positional binding values, never {@code null}, elements may be {@code
-     *     null}; the list is copied
+     * @param bindings the binding values, never {@code null}, elements may be {@code null}; copied
      * @return the value of the only column of the first row, or an empty optional when there is no
      *     row or the value is SQL {@code NULL}
      * @throws NullPointerException if {@code sql} is {@code null}
-     * @throws IllegalArgumentException if {@code bindings} is {@code null} or holds a value of an
-     *     unsupported type
+     * @throws DiwanDatabaseException {@code NULL_BINDINGS}, {@code UNSUPPORTED_BINDING_TYPE},
+     *     {@code BINDING_COUNT_MISMATCH} or, for equal labels, {@code DUPLICATE_COLUMN_LABEL}
      * @throws QueryException if the database refuses the statement or no session can be opened
      * @throws MultipleColumnsSelectedException if the first row has more than one column
      */
@@ -319,21 +307,22 @@ public interface Connection {
      * second connection, and a pool of one deadlocks. For a slow loop or one that writes, read in
      * pages instead, as {@code lazy()} on the query builder does.
      *
-     * @implSpec The default throws {@link UnsupportedOperationException}; every connection of this
+     * @implSpec The default throws {@link DiwanDatabaseException}; every connection of this
      *     library overrides it.
      * @param sql the read to run, never {@code null}
      * @param bindings the positional binding values, as for {@link #select(String, Object...)}
      * @return the open cursor, never {@code null}
      * @throws NullPointerException if {@code sql} is {@code null}
-     * @throws IllegalArgumentException if {@code bindings} is a {@code null} array or holds a value
-     *     of an unsupported type
-     * @throws IllegalStateException if a cursor is already open on the borrowed session, or on the
-     *     root connection when this thread is inside a transaction it opened (strict mode)
-     * @throws UnsupportedOperationException in pretend mode, or if the driver cannot stream
+     * @throws DiwanDatabaseException {@code NULL_BINDINGS}, {@code UNSUPPORTED_BINDING_TYPE},
+     *     {@code BINDING_COUNT_MISMATCH} or, for equal labels, {@code DUPLICATE_COLUMN_LABEL}
+     * @throws DiwanDatabaseException with code {@code CURSOR_ALREADY_OPEN} if a cursor is already open on the
+     *     borrowed session, or on the root connection when this thread is inside a transaction it opened
+     *     (strict mode); {@code UNSUPPORTED_IN_PRETEND_MODE} in pretend mode; {@code UNSUPPORTED_BY_DRIVER}
+     *     if the driver cannot stream
      * @throws QueryException if the database refuses the read or no session can be opened
      */
     default QueryCursor<Row> cursor(String sql, Object... bindings) {
-        throw new UnsupportedOperationException("cursor");
+        throw ConnectionErrors.unsupportedByDriver("cursor");
     }
 
     /**
@@ -355,22 +344,22 @@ public interface Connection {
      * second connection, and a pool of one deadlocks. For a slow loop or one that writes, read in
      * pages instead, as {@code lazy()} on the query builder does.
      *
-     * @implSpec The default throws {@link UnsupportedOperationException}; every connection of this
+     * @implSpec The default throws {@link DiwanDatabaseException}; every connection of this
      *     library overrides it.
      * @param sql the read to run, never {@code null}
-     * @param bindings the positional binding values, never {@code null}, elements may be
-     *     {@code null}; the list is copied
+     * @param bindings the binding values, never {@code null}, elements may be {@code null}; copied
      * @return the open cursor, never {@code null}
      * @throws NullPointerException if {@code sql} is {@code null}
-     * @throws IllegalArgumentException if {@code bindings} is {@code null} or holds a value of an
-     *     unsupported type
-     * @throws IllegalStateException if a cursor is already open on the borrowed session, or on the
-     *     root connection when this thread is inside a transaction it opened (strict mode)
-     * @throws UnsupportedOperationException in pretend mode, or if the driver cannot stream
+     * @throws DiwanDatabaseException {@code NULL_BINDINGS}, {@code UNSUPPORTED_BINDING_TYPE},
+     *     {@code BINDING_COUNT_MISMATCH} or, for equal labels, {@code DUPLICATE_COLUMN_LABEL}
+     * @throws DiwanDatabaseException with code {@code CURSOR_ALREADY_OPEN} if a cursor is already open on the
+     *     borrowed session, or on the root connection when this thread is inside a transaction it opened
+     *     (strict mode); {@code UNSUPPORTED_IN_PRETEND_MODE} in pretend mode; {@code UNSUPPORTED_BY_DRIVER}
+     *     if the driver cannot stream
      * @throws QueryException if the database refuses the read or no session can be opened
      */
     default QueryCursor<Row> cursor(String sql, List<?> bindings) {
-        throw new UnsupportedOperationException("cursor");
+        throw ConnectionErrors.unsupportedByDriver("cursor");
     }
 
     /**
@@ -389,12 +378,13 @@ public interface Connection {
      * a coroutine that resumes on another thread runs outside the transaction. With
      * {@link ConnectionBuilder#threadBoundTransactions(boolean)} turned off the thread is not bound,
      * and a root call from inside its own transaction is refused in strict mode or borrows a session
-     * of its own.
+     * of its own. A transaction of a {@link #session} connection never binds the thread.
      *
      * @param <T> the type of the result
      * @param callback the work to run, never {@code null}
      * @return the result of the callback, may be {@code null}
      * @throws NullPointerException if {@code callback} is {@code null}
+     * @throws DiwanDatabaseException {@code TRANSACTION_ALREADY_ACTIVE} if this session runs one
      * @throws QueryException if the database refuses to start, commit or roll back the transaction
      * @throws RuntimeException any failure of the callback, rethrown after the rollback
      */
@@ -414,7 +404,8 @@ public interface Connection {
      * @param attempts the most times to run the callback, at least 1
      * @return the result of the successful attempt, may be {@code null}
      * @throws NullPointerException if {@code callback} is {@code null}
-     * @throws IllegalArgumentException if {@code attempts} is below 1
+     * @throws DiwanDatabaseException with code {@code INVALID_ATTEMPTS} if {@code attempts} is below 1
+     * @throws DiwanDatabaseException {@code TRANSACTION_ALREADY_ACTIVE} if this session runs one
      * @throws QueryException if the database refuses to start, commit or roll back the transaction
      * @throws RuntimeException the failure of the last attempt, rethrown after the rollback
      */
@@ -437,7 +428,7 @@ public interface Connection {
      *
      * <p>The isolation level ({@code TransactionOptions.isolation(..)}) and read-only
      * ({@code readOnly()}) apply to the outermost transaction only. A nested transaction that asks
-     * for either is refused with an {@link IllegalStateException}. Inside an external transaction
+     * for either is refused with a {@link DiwanDatabaseException}. Inside an external transaction
      * Diwan Database did not begin, asking for either is refused the same way, while the lock wait is
      * still ignored there as before. {@link #beginTransaction()} carries none of these settings.
      *
@@ -445,7 +436,7 @@ public interface Connection {
      * always runs transactions serializable, which meets every level, and enforces read-only by
      * refusing writes. Android behaves as SQLite: every level is accepted and read-only refuses
      * writes. A driver that cannot apply a requested setting throws an
-     * {@link UnsupportedOperationException}.
+     * {@link DiwanDatabaseException}.
      *
      * <p>A serialization failure at {@code COMMIT} (SQLSTATE {@code 40001}) is retried like a failed
      * statement when the attempts allow, because the server has already rolled the transaction back.
@@ -460,10 +451,12 @@ public interface Connection {
      * @param options the lock wait, isolation level, read-only flag and attempts, never {@code null}
      * @return the result of the successful attempt, may be {@code null}
      * @throws NullPointerException if {@code callback} or {@code options} is {@code null}
-     * @throws IllegalStateException if called inside a transaction with a lock wait, or if a nested
-     *     or external transaction asks for an isolation level or read-only; no SQL is sent
-     * @throws UnsupportedOperationException if the driver cannot limit the wait for a lock, or cannot
-     *     apply the isolation level or read-only
+     * @throws DiwanDatabaseException with code {@code TRANSACTION_SETTINGS_NOT_OUTERMOST} if called inside a
+     *     transaction with a lock wait, or if a nested transaction asks for an isolation level or
+     *     read-only; {@code EXTERNAL_TRANSACTION_SETTINGS} if an external transaction does; no SQL is
+     *     sent. With code {@code UNSUPPORTED_BY_DRIVER} if the driver cannot limit the wait for a lock, or
+     *     cannot apply the isolation level or read-only
+     * @throws DiwanDatabaseException {@code TRANSACTION_ALREADY_ACTIVE} if this session runs one
      * @throws QueryException if the database refuses to start, commit or roll back the transaction
      * @throws RuntimeException the failure of the last attempt, rethrown after the rollback
      */
@@ -510,7 +503,7 @@ public interface Connection {
      * That is why the hook exists: a test cannot wrap its body in a {@code transaction(...)}
      * callback, and an outermost {@link #beginTransaction()} does not bind its thread. A
      * {@link #transaction(TransactionCallback)} from that thread becomes a savepoint inside the
-     * joined transaction, so a {@code lockWait} option fails with {@link IllegalStateException} and
+     * joined transaction, so a {@code lockWait} option fails with {@link DiwanDatabaseException} and
      * attempts are ignored, as for any nested transaction; {@link #beginTransaction()} from that
      * thread opens a nested scope the same way, and fails while an inner scope is still open. Other
      * threads are not affected and use sessions of their own. Ending the scope always releases the
@@ -525,16 +518,17 @@ public interface Connection {
      *
      * @implSpec The default always throws; only the root connection of a builder supports joining.
      * @return the open scope, never {@code null}; the caller must close it
-     * @throws UnsupportedOperationException if this connection is not a root connection, such as a
-     *     connection inside a transaction, a session or a pretend callback
-     * @throws IllegalStateException if the calling thread is already bound to a transaction of this
-     *     connection, joined or root, or is inside a transaction callback of it in strict mode with
-     *     the binding turned off
+     * @throws DiwanDatabaseException with code {@code JOINED_TRANSACTION_UNSUPPORTED} if this connection is
+     *     not a root connection, such as a connection inside a transaction, a session or a pretend
+     *     callback; {@code TRANSACTION_ALREADY_BOUND} if the calling thread is already bound to a
+     *     transaction of this connection, joined or root, or is inside a transaction callback of it in
+     *     strict mode with the binding turned off
      * @throws QueryException if the database refuses to start the transaction
      */
     @Internal
     default TransactionScope beginJoinedTransaction() {
-        throw new UnsupportedOperationException("beginJoinedTransaction is only available on the root connection");
+        throw ConnectionErrors.joinedTransactionUnsupported(
+                "beginJoinedTransaction is only available on the root connection");
     }
 
     /**
@@ -555,7 +549,12 @@ public interface Connection {
      * <p>Every statement and transaction the callback runs on the connection it is given uses the
      * same physical connection, so a session setting such as SQLite's {@code PRAGMA foreign_keys}
      * stays in force for all of it, even when this connection borrows from a pool. No transaction
-     * is started; start one inside with {@link #transaction(TransactionCallback)}.
+     * is started; start one inside with {@link #transaction(TransactionCallback)}. While it runs,
+     * another on the same connection is refused (nest with the connection the transaction callback
+     * receives), and so are {@link #afterCommit(Runnable)} and {@link #afterRollback(Runnable)}
+     * ({@code CALLBACK_ON_WRONG_CONNECTION}); a table change reported here waits for the commit. In
+     * strict mode, root calls from that thread, reads included, are then refused too
+     * ({@code ROOT_CONNECTION_IN_TRANSACTION}).
      *
      * <p>When the callback throws, the session is discarded rather than closed
      * ({@code DriverSession.discard}), so a pool that the driver can tell drops the connection, and a
@@ -623,20 +622,20 @@ public interface Connection {
      * previous wait is not restored, because the database may have aborted the transaction; ending
      * the transaction takes the limit back. Query builders call it around a timed locking select.
      *
-     * @implSpec The default throws {@link IllegalStateException}, because a connection outside a
+     * @implSpec The default throws {@link DiwanDatabaseException}, because a connection outside a
      *     transaction has no statement the limit could stay with. A transaction connection forwards
      *     to its driver session and a pretend connection runs the statement without a limit.
      * @param <T> the type the statement returns
      * @param millis the longest wait in milliseconds, more than zero
      * @param statement the statement to run under the limit, never {@code null}
      * @return what {@code statement} returned
-     * @throws IllegalStateException if no transaction is open
-     * @throws UnsupportedOperationException if the driver cannot limit the wait for a lock
+     * @throws DiwanDatabaseException with code {@code TRANSACTION_REQUIRED} if no transaction is open, or
+     *     {@code UNSUPPORTED_BY_DRIVER} if the driver cannot limit the wait for a lock
      * @throws org.aristonis.diwan.database.exception.DriverException if the limit cannot be applied
      *     or put back
      */
     default <T> T withStatementLockWait(long millis, Supplier<T> statement) {
-        throw new IllegalStateException("A lock wait timeout on a statement needs an open transaction");
+        throw ConnectionErrors.transactionRequired("A lock wait timeout on a statement needs an open transaction");
     }
 
     /**
@@ -668,13 +667,16 @@ public interface Connection {
      * throws never causes a rollback; the first failure is rethrown to the caller of the outermost
      * transaction with later ones attached as suppressed failures.
      *
-     * <p>Inside a transaction that the caller opened outside this library the outermost level is only
-     * a savepoint, so the library cannot know when the caller commits and registration is refused.
+     * <p>Registration is refused where the commit cannot be seen from this connection: inside a
+     * transaction the caller opened outside this library, on a {@link #session} connection whose own
+     * transaction runs, and, in strict mode, on an unbound root whose thread is inside a transaction
+     * of it. With strict mode off that root runs the callback at once, as its writes commit alone.
      *
      * @param callback the work to run after the commit, never {@code null}
      * @throws NullPointerException if {@code callback} is {@code null}
-     * @throws IllegalStateException if this connection runs inside a transaction opened outside this
-     *     library, or its transaction or scope already ended
+     * @throws DiwanDatabaseException {@code AFTER_COMMIT_IN_EXTERNAL_TRANSACTION},
+     *     {@code CALLBACK_ON_WRONG_CONNECTION} or {@code ROOT_CONNECTION_IN_TRANSACTION} for those
+     *     three refusals, or {@code CALLBACK_CONNECTION_ENDED} if the transaction or scope ended
      * @throws RuntimeException any failure of the callback when it runs at once outside a transaction
      */
     void afterCommit(Runnable callback);
@@ -683,17 +685,12 @@ public interface Connection {
      * Tells whether {@link #afterCommit(Runnable)} can wait for a commit on this connection.
      *
      * <p>A caller of a model event or a similar feature asks before it writes, so it can refuse the
-     * write instead of failing after the rows are already changed. Inside a transaction the caller
-     * opened outside this library the commit is not known, so a callback cannot wait for it.
-     *
-     * <p>On a thread bound to a transaction of this root connection, the answer is the one for that
-     * transaction: {@code false} when it runs over an external transaction the caller owns, and
-     * {@code true} otherwise. See {@link #transaction(TransactionCallback)} for the binding.
+     * write instead of failing after the rows are already changed. It is {@code false} where
+     * {@code afterCommit} refuses a callback because it cannot see the commit.
      *
      * @implSpec The default returns {@code true}. An implementation whose {@code afterCommit} refuses
      *     registration for a reason that does not depend on the callback must return {@code false}.
-     * @return {@code true} when {@code afterCommit} accepts a callback on this connection now,
-     *     {@code false} when it refuses it because the surrounding transaction belongs to the caller
+     * @return {@code true} when {@code afterCommit} accepts a callback on this connection now
      */
     default boolean canDeferUntilCommit() {
         return true;
@@ -714,15 +711,61 @@ public interface Connection {
      *
      * <p>The callback may run even though the commit landed: when the connection dropped during the
      * COMMIT, its outcome is unknown and the library reports a failed commit. Undo logic must check
-     * the database before it compensates, for example before it refunds an order. A callback that throws never
-     * changes the transaction's outcome; the first failure is attached to the failure that caused
-     * the rollback as a suppressed failure, or rethrown when the transaction itself succeeded.
+     * the database before it compensates, for example before it refunds an order. A callback that
+     * throws never changes the transaction's outcome; the first failure is attached to the failure
+     * that caused the rollback as a suppressed failure, or rethrown when the transaction succeeded.
      *
      * @param callback the work to run after the rollback, never {@code null}
      * @throws NullPointerException if {@code callback} is {@code null}
-     * @throws IllegalStateException if this connection's transaction or scope already ended
+     * @throws DiwanDatabaseException {@code CALLBACK_ON_WRONG_CONNECTION} or
+     *     {@code ROOT_CONNECTION_IN_TRANSACTION} where {@code afterCommit} raises them, or
+     *     {@code CALLBACK_CONNECTION_ENDED} if the transaction or scope already ended
      */
     void afterRollback(Runnable callback);
+
+    /**
+     * Keeps a step that puts an owner's memory back if a transaction level rolls back.
+     *
+     * <p>The step runs at once when that level, or one around it, rolls back, before anything else
+     * reacts to the rollback. It may only change memory and sends no SQL. The first step kept for
+     * an owner in a level wins. The owner is held weakly and compared by {@code equals}, so it
+     * must not override it, and the step must not hold the owner.
+     *
+     * @implSpec The default does nothing, as outside a transaction and in pretend mode.
+     * @param <K> the type of the owner
+     * @param level a {@link #transactionLevel()}; deeper counts as the current one, below 1 as none
+     * @param owner the object the step puts back, never {@code null}
+     * @param restore the step, given the owner, never {@code null}
+     * @throws NullPointerException if {@code owner} or {@code restore} is {@code null}
+     * @throws DiwanDatabaseException with code {@code CALLBACK_CONNECTION_ENDED} if this connection's
+     *     transaction or scope already ended
+     */
+    @Internal
+    default <K> void keepForRollback(int level, K owner, Consumer<? super K> restore) {
+        Objects.requireNonNull(owner, "owner");
+        Objects.requireNonNull(restore, "restore");
+    }
+
+    /**
+     * Reports that raw SQL changed a table, so row hooks and table-change listeners hear of it.
+     *
+     * <p>Call it in the same transaction as the raw SQL, else the app can stop between the two. Row
+     * hooks get no keys and {@code isEveryRowKnown()} false; one distinct kind is passed on, none or
+     * several become {@code AFFECTED}, and with none the table event gets all three. Hooks that
+     * watch run in a new transaction or savepoint; pretend mode does nothing.
+     *
+     * @implSpec The default always throws; only this library's connections can take the report.
+     * @param table the changed table, never {@code null} or blank; an alias is removed
+     * @param kinds how the rows changed, never {@code null}; none when not known
+     * @throws NullPointerException if {@code table}, {@code kinds} or a kind is {@code null}
+     * @throws DiwanDatabaseException {@code INVALID_TABLE_NAME}, {@code UNSUPPORTED_BY_DRIVER} or
+     *     {@code ROOT_CONNECTION_IN_TRANSACTION} (blank table, foreign connection, in transaction)
+     * @throws QueryException if the database refuses the transaction of the hooks
+     * @throws RuntimeException the failure of a row hook, which undoes what the hooks wrote
+     */
+    default void tablesChanged(String table, TableChangeKind... kinds) {
+        throw ConnectionErrors.unsupportedByDriver("tablesChanged needs one of Diwan Database's own connections");
+    }
 
     /**
      * Returns the name the connection was built with.
@@ -737,6 +780,15 @@ public interface Connection {
      * @return the prefix, never {@code null}, empty when none was configured
      */
     String getTablePrefix();
+
+    /**
+     * Returns the zone this database's wall-time values are in.
+     *
+     * <p>Models use it to read and write wall-time values; the connection itself converts nothing.
+     *
+     * @return the zone, empty when none was set
+     */
+    Optional<ZoneId> getTimeZone();
 
     /**
      * Describes the database behind this connection.

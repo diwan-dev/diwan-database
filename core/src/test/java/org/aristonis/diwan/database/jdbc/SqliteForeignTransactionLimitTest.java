@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Tests that a raw BEGIN on SQLite JDBC is not detected, so the session closes the
+//   connection normally.
+// --- about end ---
 package org.aristonis.diwan.database.jdbc;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;

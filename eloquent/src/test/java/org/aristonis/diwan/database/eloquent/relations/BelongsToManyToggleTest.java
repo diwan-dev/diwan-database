@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests toggle on a belongsToMany relation: linked ids are detached, others attached.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

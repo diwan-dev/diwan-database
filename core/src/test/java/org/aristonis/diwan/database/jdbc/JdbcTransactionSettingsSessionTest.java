@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests transaction settings inside a held session, with refusals under auto-commit off.
+// --- about end ---
 package org.aristonis.diwan.database.jdbc;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -8,6 +11,8 @@ import java.sql.SQLException;
 import org.aristonis.diwan.database.Connection;
 import org.aristonis.diwan.database.TransactionIsolation;
 import org.aristonis.diwan.database.TransactionOptions;
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -49,10 +54,11 @@ class JdbcTransactionSettingsSessionTest {
         source.withAutoCommitOff();
         Connection db = externalConnection();
 
-        IllegalStateException failure = assertThrows(IllegalStateException.class, () -> db.transaction(
+        DiwanDatabaseException failure = assertThrows(DiwanDatabaseException.class, () -> db.transaction(
                 tx -> tx.select("select 1"), TransactionOptions.isolation(TransactionIsolation.SERIALIZABLE)));
+        assertEquals(DiwanDatabaseErrorCode.EXTERNAL_TRANSACTION_SETTINGS, failure.errorCode());
 
-        assertEquals(REFUSED, failure.getMessage());
+        assertEquals("diwan.database.EXTERNAL_TRANSACTION_SETTINGS: " + REFUSED, failure.getMessage());
         assertEquals(0, source.openBorrows());
     }
 
@@ -61,10 +67,11 @@ class JdbcTransactionSettingsSessionTest {
         source.withAutoCommitOff();
         Connection db = externalConnection();
 
-        IllegalStateException failure = assertThrows(IllegalStateException.class,
+        DiwanDatabaseException failure = assertThrows(DiwanDatabaseException.class,
                 () -> db.transaction(tx -> tx.select("select 1"), TransactionOptions.readOnly()));
+        assertEquals(DiwanDatabaseErrorCode.EXTERNAL_TRANSACTION_SETTINGS, failure.errorCode());
 
-        assertEquals(REFUSED, failure.getMessage());
+        assertEquals("diwan.database.EXTERNAL_TRANSACTION_SETTINGS: " + REFUSED, failure.getMessage());
         assertEquals(0, source.openBorrows());
     }
 

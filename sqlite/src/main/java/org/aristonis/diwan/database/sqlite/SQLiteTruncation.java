@@ -1,3 +1,8 @@
+// --- about start ---
+// desc: Empties tables with foreign key enforcement switched off, and refuses a truncate that
+//   leaves violations.
+// outline: run
+// --- about end ---
 package org.aristonis.diwan.database.sqlite;
 
 import java.util.AbstractMap;
@@ -60,7 +65,7 @@ final class SQLiteTruncation {
                     refuseNewViolations(tx, before);
                     return null;
                 });
-            } catch (RuntimeException | Error failure) {
+            } catch (Throwable failure) {
                 try {
                     session.statement(KEYS_ON);
                 } catch (RuntimeException restoreFailure) {
@@ -71,8 +76,8 @@ final class SQLiteTruncation {
             try {
                 session.statement(KEYS_ON);
             } catch (RuntimeException failure) {
-                throw new IllegalStateException("The tables were emptied, but foreign key enforcement could not be"
-                        + " switched back on; the database connection was discarded", failure);
+                throw SqliteErrors.foreignKeysRestoreFailed("The tables were emptied, but foreign key enforcement"
+                        + " could not be switched back on; the database connection was discarded", failure);
             }
             return null;
         });

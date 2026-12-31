@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Applies a per-transaction setting, such as a lock wait, to a driver session.
+// outline: beforeBegin, afterBegin, restore
+// --- about end ---
 package org.aristonis.diwan.database.driver;
 
 import org.aristonis.diwan.database.Internal;

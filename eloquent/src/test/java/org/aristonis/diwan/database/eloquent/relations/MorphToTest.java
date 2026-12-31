@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests lazy reads of morph-to relations, their defaults and the morph map.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

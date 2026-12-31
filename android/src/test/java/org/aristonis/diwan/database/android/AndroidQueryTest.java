@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Tests query building and execution over Android's SQLiteDatabase: writes, reads and
+//   truncation.
+// --- about end ---
 package org.aristonis.diwan.database.android;
 
 import static org.junit.Assert.assertEquals;

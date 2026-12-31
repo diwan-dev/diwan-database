@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests the exception kind Diwan raises for each PostgreSQL failure class.
+// --- about end ---
 package org.aristonis.diwan.database.pgsql;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -74,6 +77,8 @@ class PostgresFailureKindsTest {
             done.countDown();
             holder.get(10, TimeUnit.SECONDS);
             assertTrue(driverFailure(error).isConcurrencyFailure());
+            assertTrue(driverFailure(error).kinds().contains(DriverFailureKind.LOCK_WAIT_TIMEOUT));
+            assertEquals("DWN-TXN-0002", driverFailure(error).error().code());
         } finally {
             done.countDown();
             pool.shutdownNow();
@@ -116,7 +121,7 @@ class PostgresFailureKindsTest {
 
         QueryException error = assertThrows(QueryException.class, () -> db.insert("insert into u values (?)", 1));
 
-        assertEquals("Database failure (SQL state 23505, vendor code 0): unique violation"
+        assertEquals("diwan.database.UNIQUE_VIOLATION: Database failure (SQL state 23505, vendor code 0): unique violation"
                 + " [DWN-CST-0001 unique violation: u_pkey]",
                 driverFailure(error).getMessage());
     }

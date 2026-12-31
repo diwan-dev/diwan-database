@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Tests the write SQL of pivots that select their row by the original values of their key
+//   columns.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

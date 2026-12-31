@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests the Java types that aggregate and numeric columns read back as on PostgreSQL.
+// --- about end ---
 package org.aristonis.diwan.database.pgsql;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -10,6 +13,8 @@ import java.util.List;
 import java.util.Map;
 import org.aristonis.diwan.database.Connection;
 import org.aristonis.diwan.database.Row;
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.aristonis.diwan.database.pgsql.fixtures.PostgresServer;
 import org.aristonis.diwan.database.query.QueryFactory;
 import org.junit.jupiter.api.Test;
@@ -83,7 +88,8 @@ class PostgresRowValuesTest {
         Row row = one(connection, "select r from " + TABLE + " where n = 3");
 
         assertEquals(1.5, row.getDouble("r"));
-        assertThrows(IllegalArgumentException.class, () -> row.getLong("r"));
+        assertEquals(DiwanDatabaseErrorCode.ROW_VALUE_TYPE_MISMATCH,
+                assertThrows(DiwanDatabaseException.class, () -> row.getLong("r")).errorCode());
     }
 
     @Test

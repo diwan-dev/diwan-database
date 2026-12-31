@@ -29,13 +29,14 @@ found.delete();
 | Configure a model | override `table`, `primaryKey`, `keyType`, `incrementing`, `connectionName`, `timestamps`, `createdAtColumn`, `updatedAtColumn`, `fillable`, `guarded`, `perPage`, `dateFormat`, `timestampFormat`, `uniqueIdKind`, `casts`, `accessors`, `hidden`, `visible`, `appends`, `jsonCodec`, `attributeEncrypter`, `attributeHasher` |
 | Cast attributes | `Casts.of("decimal:2")`, `Casts.decimal`, `Casts.date`, `Casts.datetime`, `Casts.timestamp`, `Casts.json`, `Casts.collection`, `Casts.object`, `Casts.encrypted`, `Casts.hashed`, `Casts.binaryUuid`, `Casts.binaryUlid`, `BinaryIds`, `Casts.enumOf`, `CastMap`, a user `Cast`; `getCasts`, `hasCast`, `getRawAttribute`, `getRawOriginal` |
 | Compute or normalise attributes | `Attribute.of`, `Attribute.get`, `Attribute.set`, `shouldCache`, `withoutObjectCaching` |
-| Serialize | `toMap`, `toJson`, `setHidden`, `makeHidden`, `setVisible`, `makeVisible`, `append`, `setAppends`, `withoutAppends` |
+| Serialize | `toMap`, `toJson`, `toPrettyJson`, `setHidden`, `makeHidden`, `setVisible`, `makeVisible`, `append`, `setAppends`, `withoutAppends` |
 | Pick a connection | `ModelQuery.on(QueryFactory)`, `on(Connection)` inside a transaction, `using(ConnectionResolver)`, `ConnectionResolver.setDefault` |
 | Read and change attributes | `getAttribute`, `setAttribute`, `getString`, `getLong`, `getInteger`, `getDouble`, `getBigDecimal`, `getBoolean`, `getInstant` |
 | See what changed | `isDirty`, `isClean`, `wasChanged`, `getDirty`, `getChanges`, `getOriginal`, `getPrevious`, `syncOriginal`, `discardChanges` |
 | Fill from input | `fill`, `forceFill`, `Model.unguarded`, `Model.preventSilentlyDiscardingAttributes` |
 | Write | `save`, `saveOrFail`, `update`, `delete`, `destroy`, `increment`, `decrement`, `touch` |
-| Reload or copy | `refresh`, `fresh`, `replicate`, `is`, `isNot` |
+| Reload or copy | `refresh`, `fresh`, `replicate`, `is`, `isNot`; see [which row a model is](#which-row-a-model-is) |
+| Work with a result list | `ModelCollection`: `find`, `contains`, `unique`, `diff`, `intersection`; see [model lists](#model-lists) |
 | Find | `find`, `findMany`, `findOrFail`, `first`, `firstOrFail`, `sole`, `firstWhere`, `value`, `all` |
 | Find or make | `firstOrNew`, `firstOrCreate`, `updateOrCreate`, `create`, `forceCreate` |
 | Write many rows at once | `upsert`, `insertOrIgnore` on the model query; see [bulk upsert](#bulk-upsert-and-insert-or-ignore) |
@@ -47,6 +48,7 @@ found.delete();
 | Filter by related rows | `has`, `orHas`, `doesntHave`, `orDoesntHave`, `whereHas`, `orWhereHas`, `whereDoesntHave`, `orWhereDoesntHave`, `whereRelation`, `orWhereRelation`, `whereGroup` |
 | Write through a relation | `make`, `save`, `saveMany`, `create`, `createMany`, `associate`, `dissociate`, `withDefault` |
 | Refuse lazy loading | `ModelQuery.preventLazyLoading` |
+| Automatic eager loading | `ModelQuery.automaticallyEagerLoadRelationships`, `ModelCollection.withRelationshipAutoloading` |
 | Count or sum related rows in a query | `withCount`, `withMax`, `withMin`, `withSum`, `withAvg`, `withExists`, `withAggregate` |
 | Count or sum related rows of loaded models | `loadCount`, `loadMax`, `loadMin`, `loadSum`, `loadAvg`, `loadExists`, `loadAggregate` on a model or a `ModelCollection` |
 | Add casts to one instance or one query | `mergeCasts`, `withCasts` |
@@ -65,6 +67,123 @@ found.delete();
 | Eager load per parent class | `withMorph` with `morphWith`, `morphWithCount`, `constrain`; `loadMorph`, `loadMorphCount` |
 | Share one joining table across parent types | `morphToMany`, `morphedByMany`, `MorphPivot`; see [morph relations](morph-relations.md) |
 | Pick one related row per parent | `latestOfMany`, `oldestOfMany`, `ofMany`, `one()`; see [one of many](one-of-many.md) |
+
+## Which connection a model uses
+
+A model that gets its connection from a `ConnectionResolver` stays on the connection it was loaded
+on or first inserted on. `save`, `delete`, `refresh`, `fresh`, relations, and children created or
+saved through a relation use it, also after a `usingConnection` block ends or the default changes.
+
+- A new model that is not saved yet follows the default at the moment of the save.
+- A query keeps the connection it was built on, also when it runs later.
+- `replicate()` keeps the connection of its source.
+- `setConnection` and `on(...)` win. A class with `connectionName()` always uses that name.
+- `save` of a new child through a relation, such as `parent.posts().save(new Post())`, writes it to
+  the parent's connection, also for a parent bound with `on(...)` or one with its own resolver
+  (`using(resolver)`). A child you bound yourself, or whose class names a connection, stays where
+  it is. A child of a parent you bound to a transaction (`on(tx)`) cannot be saved after the
+  transaction ends; load it again.
+- In a hook that runs inside `parent.saveOrFail()`, a model made, created or read through a
+  relation of the parent, a pivot, and a `fresh()` or `replicate()` copy use the transaction while
+  it is open and the parent's own connection afterwards. After a rollback, a model made or read in
+  the hook refuses `save()`, `refresh()` and every other use of the database
+  (`CALLBACK_CONNECTION_ENDED`): load it again, or `replicate()` it for a new row.
+- A related model whose class names a connection is looked up in the parent's resolver
+  (`using(resolver)`), also after `on(tx)`; a name it does not have fails with `UNKNOWN_CONNECTION`.
+  `on(factory)` keeps a resolver
+  too; a parent that never had one uses the default resolver.
+- A parent whose class has `connectionName()` passes nothing on: its relations and new children use
+  the default, unless the related class names the same connection.
+- Automatic eager loading runs one query per connection. `create` and `fillAndInsert` on a query
+  convert dates in the time zone of the query's connection.
+- A resolver installed later that does not know the kept name fails with `UNKNOWN_CONNECTION`.
+
+## Which time zone a model reads its dates in
+
+Stored wall-time text is in the zone of the model's connection, or UTC when it has none, unless the
+class overrides `timeZone()`, which always wins. A model that was loaded or saved keeps that zone,
+so `toMap()`, `toJson()` and `getInstant` still work after the database manager is closed or the
+default resolver is reset. `replicate()` and `withoutRelations()` copy it, a rollback puts it back,
+`setConnection` drops it and `refresh()` takes it again from the connection it reads.
+A model writes its dates in that zone too: after switching the default resolver, load the model
+again.
+
+## When a transaction rolls back
+
+A rolled-back transaction or savepoint puts each model written in it back, at once, to what it had
+before its first write at that level: `exists()`, `wasRecentlyCreated()`, id, attributes,
+originals, unsaved changes and connection.
+
+- It covers `save`, `saveOrFail`, a save through a relation, `touch`, `increment`, `decrement`,
+  `delete`, `forceDelete`, soft delete and `restore`.
+- A value set after that write and not saved is dropped. A model that ran no statement is left as
+  it is.
+- A later `save()` writes the right row. With `transaction(callback, attempts)`, a model made
+  outside the callback is inserted again on the next try.
+- A savepoint puts back only its own writes. When it is released and the outer transaction rolls
+  back, the model goes back to before both.
+- A model made or read in a `saveOrFail()` hook still refuses the database after a rollback. One
+  that the hook inserted also has no id any more, so a relation write on it fails with
+  `MODEL_KEY_MISSING`.
+
+Limits:
+
+- A rollback by an outside owner of the transaction (Spring, a raw JDBC connection) is not seen.
+- A model that was only read or refreshed, a copy made with `withoutRelations()` and a foreign key
+  set with `associate()` are not put back.
+- On a retry, a value set before the save inside the callback is still set, so adding 10 to a model
+  made outside the callback adds 20. Load the model inside the callback.
+- A write made directly on a `session(...)` connection while its own transaction is open is not
+  tracked. Save through the connection the callback gives you.
+- A commit whose outcome is unknown counts as a rollback, as in `saveOrFail()`; the row may exist.
+- A `beginTransaction()` scope that is never closed runs no rollback in Diwan, so its models are not
+  put back. Use try-with-resources.
+- A `Connection` wrapper of your own must forward every method. Kotlin's `by` does not forward Java
+  default methods, so models saved through such a wrapper are not put back.
+- A cast object that keeps a reference to its model keeps that model in memory until the
+  transaction ends.
+
+## Which row a model is
+
+`a.is(b)` is `true` when both have the same key, table and connection name. Other attributes do not
+count. Whole numbers compare by value (`Integer` 1 and `Long` 1). `1` and `"1"` differ, as do
+`BigDecimal` `1.0` and `1.00`, and a `byte[]` key never matches. A model is always itself, saved or
+not. Two models without a key never match; two unsaved models with the same key set by hand do.
+The connection is the bound one, else the one the model was loaded or inserted on, else its class's
+name or the default. Two connections given one name count as one, so name them differently. `is`
+runs no SQL and opens no connection.
+
+`equals` and `hashCode` compare objects, on purpose: a model has no key before its insert, so a
+hash made from the key would change while the model sits in a `HashSet`. So `HashSet`, `HashMap`,
+`toSet()`, `stream().distinct()` and `List.equals` treat two loads of one row as two. To look
+models up by key, use `users.toMap(User::getKey)`.
+
+## Model lists
+
+- `contains`, `indexOf`, `lastIndexOf`, `unique`, `duplicates`, `diff`, `intersection` and `mode`
+  compare rows with the rule of `is`. `unique()` keeps the first copy and the order of the list,
+  and never drops a model without a key.
+- `contains`, `indexOf` and `lastIndexOf` also take a key, matched as `find` does (`1`, `1L`,
+  `"1"`). `diff` and `intersection` take models, not keys; for keys use
+  `reject(u -> ids.contains(u.getKey()))`.
+- `filter`, `reject`, `sortBy`, `take`, `skip`, the `where` methods, `concat`, `partition`,
+  `chunk`, the `groupBy` groups and `subList` return a model list, so
+  `users.filter(...).contains(1L)` works and the result can be passed to `setRelation`. The
+  declared type is `EnumerableList`. A `concat` with a `null` gives a plain list.
+- `map`, `flatMap` and `pluck` return plain lists, which compare with `equals`.
+- `fresh()` on a list of two model classes throws `DiwanDatabaseException` with
+  `MODEL_CLASS_MISMATCH` before any query, as `load` does.
+- `load`, `loadMissing`, `loadMorph`, the aggregates and `fresh` run once per connection, so each
+  model of a list gets the rows of its own database. A callback given to them runs once per
+  connection too.
+
+## Mass assignment and row ids
+
+On a model that guards any key, `fill`, `create` and the other mass-assignment calls set `rowid`
+and `oid`, in any letter case, only when `fillable()` names them, because SQLite takes both for the
+primary key. A table with a real column of one of these names has to list it. A model with an empty
+`guarded()` takes both, as it takes the primary key itself. Like other refused keys, they are dropped, or
+refused when the model is totally guarded or prevents silent discards.
 
 ## Casts, accessors and serialization
 
@@ -151,6 +270,14 @@ reads a lower-case 26-character `String` and writes a strict 26-character ULID i
 column compares bytes, so pass `BinaryIds.uuidBytes(uuid)` or `BinaryIds.ulidBytes(text)`. `toMap()`
 and `toJson()` give the text form. Null stays SQL NULL. The key of a model with a binary key is not
 generated as bytes; set it yourself or use a text key.
+
+## Exact matches on moments
+
+`where`, `whereIn` and the other exact matches refuse a moment that the stored text cannot express
+exactly, with `DATE_VALUE_NOT_STORABLE`. In the local hour that repeats when summer time ends, a
+date format without an offset writes both moments as the same text: a match on the first occurrence
+works and one on the second is refused, naming the repeated time. A format that holds an offset,
+such as `yyyy-MM-dd HH:mm:ssxxx`, matches each of them. Such a format cannot be used for a range.
 
 ## Relations
 
@@ -362,6 +489,12 @@ The database rules are the query builder's: `upsert` needs a unique index on the
 SQLite 3.24 or later (Android API 30+). See the
 [query builder](../query/README.md#insert-or-ignore-upsert-and-update-or-insert).
 
+`save`, `saveMany`, `create` and `createMany` save the related model and link it in one
+transaction. When it rolls back, every model saved in it goes back to its state before the call:
+`exists()`, `wasRecentlyCreated()`, id, attributes, unsaved changes and connection. A model on
+another connection than the parent is saved outside that transaction and is left saved. Nothing is
+put back once the commit went through, such as when an after-commit listener throws.
+
 ## Limits
 
 - Models are not thread-safe. Share the `ModelQuery`; give each thread its own model instances.
@@ -370,6 +503,12 @@ SQLite 3.24 or later (Android API 30+). See the
 - Date formats in casts and `dateFormat` are Java patterns. A pattern such as `Y-m-d` compiles
   with another meaning (`Y` is the week-based year, `m` the minute).
 - Bad stored data under a cast throws `InvalidCastException`.
+- The standard JSON codec refuses a number literal longer than 10,000 characters with
+  `JSON_DECODE_FAILED`.
+- The JSON casts (`json`, `array`, `collection`, `object`) write non-ASCII text as it is. A row written by an older version has escapes
+  (`\u00e9`) and a new row has the letter, so a text comparison on the column sees them as
+  different, though both read the same. A value that cannot be written (for example a lone UTF-16
+  surrogate, or NaN) throws `InvalidCastException` with the JSON exception as its cause.
 - A `collection` cast reads only a JSON array and an `object` cast only a JSON object; a row of
   the other shape throws `InvalidCastException`, so `getAttribute`, `toMap` and `toJson` of that
   model throw too. Null, an empty string and the JSON text `null` read as `null`, and writing
@@ -413,8 +552,14 @@ SQLite 3.24 or later (Android API 30+). See the
 - A relation instance is single-use and not thread-safe. Call the relation method again for a new
   query.
 - An eager constraint runs once per chunk plus once, and an `or` in it is not grouped. It may not set `limit` or `offset`.
+- Automatic eager loading keeps the plain lazy read for a relation whose query sets a `limit` or an
+  `offset`. A relation whose method puts an attribute of its parent into a condition, such as
+  `h.where("title", getString("name"))`, does not work when grouped, as with an explicit `with()`:
+  the group's query is built from a model without attributes, so the value is `null` there and the
+  condition matches only rows without a title, usually none.
 - `with` given the same relation twice runs both constraints.
-- Writes through a relation run without a transaction.
+- `save` and `create` through a has-one, has-many or morph-one/many relation run without a
+  transaction.
 - Two-way relations loaded on both sides make `toMap()` output grow with the product of both
   sides.
 - The default foreign key comes from the class name, which R8 renames on Android; pass keys or

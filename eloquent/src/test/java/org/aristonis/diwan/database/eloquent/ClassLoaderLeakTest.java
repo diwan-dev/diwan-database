@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests that a model class loaded by a throw-away class loader is garbage collected.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

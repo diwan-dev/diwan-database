@@ -1,7 +1,12 @@
+// --- about start ---
+// desc: Builds the queries and listings that read a database's schema.
+// outline: indexes, columns, foreignKeys, compileTableExists, compileTables, compileViews
+// --- about end ---
 package org.aristonis.diwan.database.schema.grammar;
 
 import java.util.List;
 import org.aristonis.diwan.database.Connection;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.aristonis.diwan.database.schema.ColumnInfo;
 import org.aristonis.diwan.database.schema.ForeignKeyInfo;
 import org.aristonis.diwan.database.schema.IndexInfo;
@@ -26,7 +31,8 @@ abstract class InspectionGrammar extends ConstraintGrammar {
      * @param connection the connection to read with, never {@code null}
      * @param table the full table name, prefix included, never {@code null}
      * @return the indexes, unmodifiable, never {@code null}
-     * @throws UnsupportedOperationException if the grammar does not support the listing
+     * @throws DiwanDatabaseException with code {@code UNSUPPORTED_BY_DRIVER} if the grammar does not
+     *     support the listing
      */
     public List<IndexInfo> indexes(Connection connection, String table) {
         throw unsupported("Listing indexes");
@@ -40,7 +46,8 @@ abstract class InspectionGrammar extends ConstraintGrammar {
      * @param connection the connection to read with, never {@code null}
      * @param table the full table name, prefix included, never {@code null}
      * @return the columns, unmodifiable, never {@code null}; empty if the table does not exist
-     * @throws UnsupportedOperationException if the grammar does not support the listing
+     * @throws DiwanDatabaseException with code {@code UNSUPPORTED_BY_DRIVER} if the grammar does not
+     *     support the listing
      */
     public List<ColumnInfo> columns(Connection connection, String table) {
         throw unsupported("Listing column details");
@@ -54,7 +61,8 @@ abstract class InspectionGrammar extends ConstraintGrammar {
      * @param connection the connection to read with, never {@code null}
      * @param table the full table name, prefix included, never {@code null}
      * @return the foreign keys, unmodifiable, never {@code null}
-     * @throws UnsupportedOperationException if the grammar does not support the listing
+     * @throws DiwanDatabaseException with code {@code UNSUPPORTED_BY_DRIVER} if the grammar does not
+     *     support the listing
      */
     public List<ForeignKeyInfo> foreignKeys(Connection connection, String table) {
         throw unsupported("Listing foreign keys");
@@ -69,7 +77,8 @@ abstract class InspectionGrammar extends ConstraintGrammar {
      *     or database as well
      * @param table the full table name, prefix included, never {@code null}
      * @return the query, never {@code null}; its single value is the count
-     * @throws UnsupportedOperationException if the grammar does not support the check
+     * @throws DiwanDatabaseException with code {@code UNSUPPORTED_BY_DRIVER} if the grammar does not
+     *     support the check
      */
     public SchemaQuery compileTableExists(Connection connection, String table) {
         throw unsupported("Checking for a table");
@@ -84,7 +93,8 @@ abstract class InspectionGrammar extends ConstraintGrammar {
      *     or database as well
      * @param table the full table name, prefix included, never {@code null}
      * @return the query, never {@code null}
-     * @throws UnsupportedOperationException if the grammar does not support the listing
+     * @throws DiwanDatabaseException with code {@code UNSUPPORTED_BY_DRIVER} if the grammar does not
+     *     support the listing
      */
     public SchemaQuery compileColumnNames(Connection connection, String table) {
         throw unsupported("Listing columns");
@@ -98,7 +108,8 @@ abstract class InspectionGrammar extends ConstraintGrammar {
      *
      * @param connection the connection, never {@code null}; lets a grammar choose by database version
      * @return the query, never {@code null}; ordered by schema, then name
-     * @throws UnsupportedOperationException if the grammar does not support the listing
+     * @throws DiwanDatabaseException with code {@code UNSUPPORTED_BY_DRIVER} if the grammar does not
+     *     support the listing
      */
     public SchemaQuery compileTables(Connection connection) {
         throw unsupported("Listing tables");
@@ -112,7 +123,8 @@ abstract class InspectionGrammar extends ConstraintGrammar {
      *
      * @param connection the connection, never {@code null}; lets a grammar choose by database version
      * @return the query, never {@code null}; ordered by schema, then name
-     * @throws UnsupportedOperationException if the grammar does not support the listing
+     * @throws DiwanDatabaseException with code {@code UNSUPPORTED_BY_DRIVER} if the grammar does not
+     *     support the listing
      */
     public SchemaQuery compileViews(Connection connection) {
         throw unsupported("Listing views");

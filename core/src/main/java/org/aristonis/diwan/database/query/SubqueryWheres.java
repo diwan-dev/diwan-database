@@ -1,12 +1,18 @@
+// --- about start ---
+// desc: Adds where conditions that compare with a subquery, with in and exists subqueries, and row
+//   values.
+// outline: whereIn, whereNotIn, whereExists, whereNotExists, whereRowValues, orWhereRowValues
+// --- about end ---
 package org.aristonis.diwan.database.query;
 
 import org.aristonis.diwan.database.Expression;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
-import java.util.Optional;
 import java.util.function.Consumer;
 import org.aristonis.diwan.database.Connection;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
+import org.aristonis.diwan.database.exception.internal.QueryErrors;
 
 /**
  * The subquery where layer of {@link Builder}: a column against a subquery, a subquery against a
@@ -30,12 +36,13 @@ abstract class SubqueryWheres extends DateWheres {
      * {@code "a" = (select ...)}.
      *
      * @param column the column name, never {@code null}
-     * @param operator the operator, never {@code null}; an unknown one is taken as the value
+     * @param operator the operator, never {@code null}; one the database grammar does not support is
+     *     refused with {@code INVALID_WHERE_OPERATOR}
      * @param query fills a fresh builder with the subquery; {@code null} compares with
      *     {@code null}, as {@link Builder#where(String, String, Object)} does
      * @return this builder
      * @throws NullPointerException if {@code column} or {@code operator} is {@code null}
-     * @throws IllegalArgumentException if {@code query} is {@code null} with an operator that
+     * @throws DiwanDatabaseException if {@code query} is {@code null} with an operator that
      *     cannot compare with {@code null}
      */
     public final Builder where(String column, String operator, Consumer<Builder> query) {
@@ -51,7 +58,7 @@ abstract class SubqueryWheres extends DateWheres {
      *     {@link Builder#where(String, String, Consumer)}
      * @return this builder
      * @throws NullPointerException if {@code column} or {@code operator} is {@code null}
-     * @throws IllegalArgumentException if {@code query} is {@code null} with an operator that
+     * @throws DiwanDatabaseException if {@code query} is {@code null} with an operator that
      *     cannot compare with {@code null}
      */
     public final Builder orWhere(String column, String operator, Consumer<Builder> query) {
@@ -65,12 +72,13 @@ abstract class SubqueryWheres extends DateWheres {
      * {@code (select ...) > ?}. The subquery's bindings come before the value's.
      *
      * @param query the subquery, never {@code null}; a private copy is taken now
-     * @param operator the operator, never {@code null}; an unknown one is taken as the value
+     * @param operator the operator, never {@code null}; one the database grammar does not support is
+     *     refused with {@code INVALID_WHERE_OPERATOR}
      * @param value the value, may be {@code null} with {@code =} or {@code !=} (compiles to
      *     {@code is null} or {@code is not null}), or an {@link Expression}
      * @return this builder
      * @throws NullPointerException if {@code query} or {@code operator} is {@code null}
-     * @throws IllegalArgumentException if the value is {@code null} with another known operator,
+     * @throws DiwanDatabaseException if the value is {@code null} with another known operator,
      *     or is a list, map, array or builder
      */
     public final Builder where(Builder query, String operator, Object value) {
@@ -85,7 +93,7 @@ abstract class SubqueryWheres extends DateWheres {
      * @param value the value, as for {@link Builder#where(Builder, String, Object)}
      * @return this builder
      * @throws NullPointerException if {@code query} or {@code operator} is {@code null}
-     * @throws IllegalArgumentException if the value is {@code null} with another known operator,
+     * @throws DiwanDatabaseException if the value is {@code null} with another known operator,
      *     or is a list, map, array or builder
      */
     public final Builder where(Consumer<Builder> query, String operator, Object value) {
@@ -100,7 +108,7 @@ abstract class SubqueryWheres extends DateWheres {
      * @param value the value, as for {@link Builder#where(Builder, String, Object)}
      * @return this builder
      * @throws NullPointerException if {@code query} or {@code operator} is {@code null}
-     * @throws IllegalArgumentException if the value is {@code null} with another known operator,
+     * @throws DiwanDatabaseException if the value is {@code null} with another known operator,
      *     or is a list, map, array or builder
      */
     public final Builder orWhere(Builder query, String operator, Object value) {
@@ -116,7 +124,7 @@ abstract class SubqueryWheres extends DateWheres {
      * @param value the value, as for {@link Builder#where(Builder, String, Object)}
      * @return this builder
      * @throws NullPointerException if {@code query} or {@code operator} is {@code null}
-     * @throws IllegalArgumentException if the value is {@code null} with another known operator,
+     * @throws DiwanDatabaseException if the value is {@code null} with another known operator,
      *     or is a list, map, array or builder
      */
     public final Builder orWhere(Consumer<Builder> query, String operator, Object value) {
@@ -325,7 +333,7 @@ abstract class SubqueryWheres extends DateWheres {
      *     {@link Expression} is written as given
      * @return this builder
      * @throws NullPointerException if an argument or a column is {@code null}
-     * @throws IllegalArgumentException if the counts differ, the operator is unknown, or a value
+     * @throws DiwanDatabaseException if the counts differ, the operator is unknown, or a value
      *     is a list, map, array or builder; nothing is added then
      */
     public final Builder whereRowValues(List<String> columns, String operator, List<?> values) {
@@ -340,7 +348,7 @@ abstract class SubqueryWheres extends DateWheres {
      * @param values the values, as for {@link Builder#whereRowValues}
      * @return this builder
      * @throws NullPointerException if an argument or a column is {@code null}
-     * @throws IllegalArgumentException if the counts differ, the operator is unknown, or a value
+     * @throws DiwanDatabaseException if the counts differ, the operator is unknown, or a value
      *     is a list, map, array or builder; nothing is added then
      */
     public final Builder orWhereRowValues(List<String> columns, String operator, List<?> values) {
@@ -349,19 +357,11 @@ abstract class SubqueryWheres extends DateWheres {
 
     Builder addWhereSubValue(Builder query, String operator, Object value, String conjunction) {
         Objects.requireNonNull(operator, "operator");
-        Clauses.checkNullOperator(operator, value);
-        String checkedOperator = "=";
-        Object checkedValue = operator;
-        // The same shortcut as a plain where: an operator nobody knows is the value.
-        Optional<String> canonical = Clauses.canonicalOperator(operator, grammar);
-        if (canonical.isPresent()) {
-            checkedOperator = canonical.get();
-            checkedValue = value;
-        }
-        checkedValue = Clauses.checkValue(checkedValue);
+        String checkedOperator = Clauses.checkedOperator(operator, value, grammar);
+        Object checkedValue = Clauses.checkValue(value);
         bindings.get(BindingType.WHERE).addAll(query.getBindings());
         if (checkedValue == null) {
-            boolean isEquality = "=".equals(checkedOperator) || "<=>".equals(checkedOperator);
+            boolean isEquality = "=".equals(checkedOperator);
             wheres.add(new WhereSubValue(conjunction, query, isEquality ? "is" : "is not", Expression.raw("null")));
             return self();
         }
@@ -387,10 +387,9 @@ abstract class SubqueryWheres extends DateWheres {
         Objects.requireNonNull(operator, "operator");
         Objects.requireNonNull(values, "values");
         if (columns.size() != values.size()) {
-            throw new IllegalArgumentException("The number of columns must match the number of values");
+            throw QueryErrors.rowValueCountMismatch("The number of columns must match the number of values");
         }
-        String canonical = Clauses.canonicalOperator(operator, grammar)
-                .orElseThrow(() -> new IllegalArgumentException("Unknown operator for row values: " + operator));
+        String canonical = Clauses.supportedOperator(operator, grammar);
         for (String column : columns) {
             Objects.requireNonNull(column, "column");
         }

@@ -1,6 +1,8 @@
+// --- about start ---
+// desc: Eager loads relations onto parent models, including the loadMissing variant.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
-import org.aristonis.diwan.database.eloquent.exception.RelationNotFoundException;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
@@ -13,7 +15,10 @@ import java.util.Set;
 import java.util.function.Consumer;
 import org.aristonis.diwan.database.eloquent.EloquentBuilder;
 import org.aristonis.diwan.database.eloquent.Model;
+import org.aristonis.diwan.database.eloquent.exception.RelationNotFoundException;
 import org.aristonis.diwan.database.eloquent.internal.Access;
+import org.aristonis.diwan.database.eloquent.internal.ModelClasses;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 
 /**
  * Eager loads relations onto parent models, plus {@code loadMissing}.
@@ -25,6 +30,9 @@ import org.aristonis.diwan.database.eloquent.internal.Access;
  * Nested paths run once over the results of all chunks, grouped by result class, and the eager
  * loads a constraint set with {@code with(...)} join them.
  *
+ * <p>When the parents belong to an automatic eager loading group, the models a load returns
+ * form the next group.
+ *
  * <p>Stateless; safe to use from any thread. The models it is given are not.
  */
 final class EagerLoader {
@@ -34,6 +42,9 @@ final class EagerLoader {
         // Nothing to add: the relation's own eager filter is the whole query.
     };
 
+    private static final String CLASS_MISMATCH =
+            "Cannot eager load onto models of different classes";
+
     private EagerLoader() {
     }
 
@@ -42,9 +53,9 @@ final class EagerLoader {
      *
      * @param parents the parent models, never {@code null}; empty does nothing
      * @param eager the constraints by dot path, never {@code null}; empty does nothing
-     * @throws IllegalArgumentException if the parents are not all of one class
+     * @throws DiwanDatabaseException if the parents are not all of one class
      * @throws RelationNotFoundException if a path names an unknown relation; no query has run
-     * @throws IllegalStateException if a constraint sets a limit or an offset
+     * @throws DiwanDatabaseException if a constraint sets a limit or an offset
      */
     static void load(List<? extends Model> parents, Map<String, Consumer<EloquentBuilder<?>>> eager) {
         Objects.requireNonNull(parents, "parents");
@@ -52,7 +63,7 @@ final class EagerLoader {
         if (parents.isEmpty() || eager.isEmpty()) {
             return;
         }
-        Model sample = requireOneClass(parents);
+        Model sample = ModelClasses.requireOne(parents, CLASS_MISMATCH, "parent");
         validate(sample, eager.keySet());
         for (String name : topLevelNames(eager.keySet())) {
             loadOne(parents, sample, name, constraintOf(eager, name), nestedUnder(eager, name));
@@ -65,9 +76,9 @@ final class EagerLoader {
      *
      * @param parents the parent models, never {@code null}; empty does nothing
      * @param eager the constraints by dot path, never {@code null}; empty does nothing
-     * @throws IllegalArgumentException if the parents are not all of one class
+     * @throws DiwanDatabaseException if the parents are not all of one class
      * @throws RelationNotFoundException if a path names an unknown relation; no query has run
-     * @throws IllegalStateException if a constraint sets a limit or an offset
+     * @throws DiwanDatabaseException if a constraint sets a limit or an offset
      */
     static void loadMissing(List<? extends Model> parents, Map<String, Consumer<EloquentBuilder<?>>> eager) {
         Objects.requireNonNull(parents, "parents");
@@ -75,7 +86,7 @@ final class EagerLoader {
         if (parents.isEmpty() || eager.isEmpty()) {
             return;
         }
-        Model sample = requireOneClass(parents);
+        Model sample = ModelClasses.requireOne(parents, CLASS_MISMATCH, "parent");
         validate(sample, eager.keySet());
         for (String name : topLevelNames(eager.keySet())) {
             List<Model> missing = new ArrayList<>();
@@ -113,6 +124,10 @@ final class EagerLoader {
         }
         EagerContext context = new EagerContext();
         List<R> results = relation.eagerResults(keys, constraint, context);
+        if (Access.eloquent().isAutoloading(parents)) {
+            // The related models of a grouped load form the next group, one over all chunks.
+            Access.eloquent().autoload(results);
+        }
         Map<String, Consumer<EloquentBuilder<?>>> deeper = merge(nested, context.eagerLoads());
         if (!deeper.isEmpty() && !results.isEmpty()) {
             // Once over every chunk's results, not per chunk.
@@ -182,19 +197,6 @@ final class EagerLoader {
                     : MorphEagerConstraint.combine(existing, entry.getValue()));
         }
         return merged;
-    }
-
-    private static Model requireOneClass(List<? extends Model> parents) {
-        Model sample = Objects.requireNonNull(parents.get(0), "parent");
-        Class<?> type = sample.getClass();
-        for (Model parent : parents) {
-            Objects.requireNonNull(parent, "parent");
-            if (parent.getClass() != type) {
-                throw new IllegalArgumentException("Cannot eager load onto models of different classes: ["
-                        + type.getName() + "] and [" + parent.getClass().getName() + "]");
-            }
-        }
-        return sample;
     }
 
     private static List<List<Model>> byClass(List<? extends Model> models) {

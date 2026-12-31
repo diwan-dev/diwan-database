@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests truncating tables when no table uses auto-increment.
+// --- about end ---
 package org.aristonis.diwan.database.sqlite;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

@@ -1,3 +1,8 @@
+// --- about start ---
+// desc: Forwards the order, select, join and limit clauses of the Eloquent builder to the query
+//   builder.
+// outline: latest, oldest, query, toBase, toSql, orderBy, select, join
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import java.time.Duration;
@@ -124,7 +129,7 @@ abstract class EloquentClauses<T extends Model> extends EloquentScopes<T> {
      * @param column the column
      * @return this builder
      * @throws NullPointerException if a required argument is {@code null}
-     * @throws IllegalArgumentException if the base builder refuses an argument
+     * @throws org.aristonis.diwan.database.exception.DiwanDatabaseException if the base builder refuses an argument
      */
     public final EloquentBuilder<T> orderBy(String column) {
         query.orderBy(column);
@@ -138,7 +143,7 @@ abstract class EloquentClauses<T extends Model> extends EloquentScopes<T> {
      * @param direction {@code asc} or {@code desc}
      * @return this builder
      * @throws NullPointerException if a required argument is {@code null}
-     * @throws IllegalArgumentException if the base builder refuses an argument
+     * @throws org.aristonis.diwan.database.exception.DiwanDatabaseException if the base builder refuses an argument
      */
     public final EloquentBuilder<T> orderBy(String column, String direction) {
         query.orderBy(column, direction);
@@ -151,7 +156,7 @@ abstract class EloquentClauses<T extends Model> extends EloquentScopes<T> {
      * @param column the column
      * @return this builder
      * @throws NullPointerException if a required argument is {@code null}
-     * @throws IllegalArgumentException if the base builder refuses an argument
+     * @throws org.aristonis.diwan.database.exception.DiwanDatabaseException if the base builder refuses an argument
      */
     public final EloquentBuilder<T> orderByDesc(String column) {
         query.orderByDesc(column);
@@ -164,7 +169,7 @@ abstract class EloquentClauses<T extends Model> extends EloquentScopes<T> {
      * @param sql the SQL
      * @return this builder
      * @throws NullPointerException if a required argument is {@code null}
-     * @throws IllegalArgumentException if the base builder refuses an argument
+     * @throws org.aristonis.diwan.database.exception.DiwanDatabaseException if the base builder refuses an argument
      */
     public final EloquentBuilder<T> orderByRaw(String sql) {
         query.orderByRaw(sql);
@@ -198,7 +203,7 @@ abstract class EloquentClauses<T extends Model> extends EloquentScopes<T> {
      * @param direction {@code asc} or {@code desc}
      * @return this builder
      * @throws NullPointerException if a required argument is {@code null}
-     * @throws IllegalArgumentException if the base builder refuses an argument
+     * @throws org.aristonis.diwan.database.exception.DiwanDatabaseException if the base builder refuses an argument
      */
     public final EloquentBuilder<T> reorder(String column, String direction) {
         query.reorder(column, direction);
@@ -211,7 +216,7 @@ abstract class EloquentClauses<T extends Model> extends EloquentScopes<T> {
      * @param columns the columns
      * @return this builder
      * @throws NullPointerException if a required argument is {@code null}
-     * @throws IllegalArgumentException if the base builder refuses an argument
+     * @throws org.aristonis.diwan.database.exception.DiwanDatabaseException if the base builder refuses an argument
      */
     public final EloquentBuilder<T> select(Object... columns) {
         query.select(columns);
@@ -224,7 +229,7 @@ abstract class EloquentClauses<T extends Model> extends EloquentScopes<T> {
      * @param columns the columns
      * @return this builder
      * @throws NullPointerException if a required argument is {@code null}
-     * @throws IllegalArgumentException if the base builder refuses an argument
+     * @throws org.aristonis.diwan.database.exception.DiwanDatabaseException if the base builder refuses an argument
      */
     public final EloquentBuilder<T> addSelect(Object... columns) {
         query.addSelect(columns);
@@ -237,7 +242,7 @@ abstract class EloquentClauses<T extends Model> extends EloquentScopes<T> {
      * @param sql the SQL
      * @return this builder
      * @throws NullPointerException if a required argument is {@code null}
-     * @throws IllegalArgumentException if the base builder refuses an argument
+     * @throws org.aristonis.diwan.database.exception.DiwanDatabaseException if the base builder refuses an argument
      */
     public final EloquentBuilder<T> selectRaw(String sql) {
         query.selectRaw(sql);
@@ -260,7 +265,7 @@ abstract class EloquentClauses<T extends Model> extends EloquentScopes<T> {
      * @param columns the columns
      * @return this builder
      * @throws NullPointerException if a required argument is {@code null}
-     * @throws IllegalArgumentException if the base builder refuses an argument
+     * @throws org.aristonis.diwan.database.exception.DiwanDatabaseException if the base builder refuses an argument
      */
     public final EloquentBuilder<T> groupBy(String... columns) {
         query.groupBy(columns);
@@ -275,7 +280,7 @@ abstract class EloquentClauses<T extends Model> extends EloquentScopes<T> {
      * @param value the value, as the base builder accepts it
      * @return this builder
      * @throws NullPointerException if a required argument is {@code null}
-     * @throws IllegalArgumentException if the base builder refuses an argument
+     * @throws org.aristonis.diwan.database.exception.DiwanDatabaseException if the base builder refuses an argument
      */
     public final EloquentBuilder<T> having(String column, String operator, Object value) {
         query.having(column, operator, value);
@@ -291,7 +296,7 @@ abstract class EloquentClauses<T extends Model> extends EloquentScopes<T> {
      * @param second the second column
      * @return this builder
      * @throws NullPointerException if a required argument is {@code null}
-     * @throws IllegalArgumentException if the base builder refuses an argument
+     * @throws org.aristonis.diwan.database.exception.DiwanDatabaseException if the base builder refuses an argument
      */
     public final EloquentBuilder<T> join(String table, String first, String operator, String second) {
         query.join(table, first, operator, second);
@@ -307,7 +312,7 @@ abstract class EloquentClauses<T extends Model> extends EloquentScopes<T> {
      * @param second the second column
      * @return this builder
      * @throws NullPointerException if a required argument is {@code null}
-     * @throws IllegalArgumentException if the base builder refuses an argument
+     * @throws org.aristonis.diwan.database.exception.DiwanDatabaseException if the base builder refuses an argument
      */
     public final EloquentBuilder<T> leftJoin(String table, String first, String operator, String second) {
         query.leftJoin(table, first, operator, second);
@@ -320,7 +325,7 @@ abstract class EloquentClauses<T extends Model> extends EloquentScopes<T> {
      * @param value the count
      * @return this builder
      * @throws NullPointerException if a required argument is {@code null}
-     * @throws IllegalArgumentException if the base builder refuses an argument
+     * @throws org.aristonis.diwan.database.exception.DiwanDatabaseException if the base builder refuses an argument
      */
     public final EloquentBuilder<T> limit(int value) {
         query.limit(value);
@@ -333,7 +338,7 @@ abstract class EloquentClauses<T extends Model> extends EloquentScopes<T> {
      * @param value the count
      * @return this builder
      * @throws NullPointerException if a required argument is {@code null}
-     * @throws IllegalArgumentException if the base builder refuses an argument
+     * @throws org.aristonis.diwan.database.exception.DiwanDatabaseException if the base builder refuses an argument
      */
     public final EloquentBuilder<T> take(int value) {
         query.take(value);
@@ -346,7 +351,7 @@ abstract class EloquentClauses<T extends Model> extends EloquentScopes<T> {
      * @param value the count
      * @return this builder
      * @throws NullPointerException if a required argument is {@code null}
-     * @throws IllegalArgumentException if the base builder refuses an argument
+     * @throws org.aristonis.diwan.database.exception.DiwanDatabaseException if the base builder refuses an argument
      */
     public final EloquentBuilder<T> offset(int value) {
         query.offset(value);
@@ -359,7 +364,7 @@ abstract class EloquentClauses<T extends Model> extends EloquentScopes<T> {
      * @param value the count
      * @return this builder
      * @throws NullPointerException if a required argument is {@code null}
-     * @throws IllegalArgumentException if the base builder refuses an argument
+     * @throws org.aristonis.diwan.database.exception.DiwanDatabaseException if the base builder refuses an argument
      */
     public final EloquentBuilder<T> skip(int value) {
         query.skip(value);
@@ -372,7 +377,7 @@ abstract class EloquentClauses<T extends Model> extends EloquentScopes<T> {
      * @param page the page number, from 1
      * @param perPage the rows per page
      * @return this builder
-     * @throws IllegalArgumentException if the base builder refuses an argument
+     * @throws org.aristonis.diwan.database.exception.DiwanDatabaseException if the base builder refuses an argument
      */
     public final EloquentBuilder<T> forPage(int page, int perPage) {
         query.forPage(page, perPage);
@@ -418,7 +423,7 @@ abstract class EloquentClauses<T extends Model> extends EloquentScopes<T> {
      * @param timeout the longest wait, never {@code null}, more than zero
      * @return this builder
      * @throws NullPointerException if an argument is {@code null}
-     * @throws IllegalArgumentException if {@code timeout} is zero, negative or too long
+     * @throws org.aristonis.diwan.database.exception.DiwanDatabaseException with code {@code INVALID_TIMEOUT} if {@code timeout} is zero, negative or too long
      */
     public final EloquentBuilder<T> lock(LockStrength strength, Duration timeout) {
         query.lock(strength, timeout);

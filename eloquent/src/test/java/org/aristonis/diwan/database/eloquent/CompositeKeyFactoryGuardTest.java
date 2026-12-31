@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests that a factory refuses a composite-key model before any insert.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import static org.aristonis.diwan.database.eloquent.FakeDb.row;
@@ -16,9 +19,11 @@ import org.aristonis.diwan.database.eloquent.factory.Factory;
 import org.aristonis.diwan.database.eloquent.relations.BelongsTo;
 import org.aristonis.diwan.database.eloquent.relations.HasMany;
 import org.aristonis.diwan.database.eloquent.relations.RelationMap;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.function.Executable;
+import org.aristonis.diwan.database.eloquent.exception.EloquentErrorCode;
 
 /** A factory refuses a composite-key model where it would bind one key value, before any insert. */
 class CompositeKeyFactoryGuardTest {
@@ -171,11 +176,13 @@ class CompositeKeyFactoryGuardTest {
 
     // A relation refusal arrives wrapped by the relation check, with the composite refusal as cause.
     private void assertRefused(Executable call) {
-        Throwable refusal = assertThrows(IllegalStateException.class, call);
+        Throwable refusal = assertThrows(RuntimeException.class, call);
         while (refusal instanceof InvalidRelationException) {
             refusal = refusal.getCause();
         }
 
+        assertTrue(refusal instanceof DiwanDatabaseException,
+                String.valueOf(refusal));
         assertTrue(refusal.getMessage().contains(ProductLevelPrice.class.getName()), refusal.getMessage());
         assertTrue(refusal.getMessage().contains("use getKeyNames()"), refusal.getMessage());
     }
@@ -353,7 +360,8 @@ class CompositeKeyFactoryGuardTest {
     void rawKeepsTheDatabaseFreeErrorForTwoNestedFactories() {
         Factory<Book> book = booksWith("author_id", authors(), "price_id", prices());
 
-        IllegalStateException error = assertThrows(IllegalStateException.class, book::raw);
+        DiwanDatabaseException error = assertThrows(DiwanDatabaseException.class, book::raw);
+        assertEquals(EloquentErrorCode.RAW_CANNOT_CREATE_RELATED, error.errorCode());
 
         assertTrue(error.getMessage().contains("use make() or create()"), error.getMessage());
         assertTrue(fake.calls.isEmpty(), fake.calls.toString());

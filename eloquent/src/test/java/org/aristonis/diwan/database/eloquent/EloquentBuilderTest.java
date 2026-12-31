@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests the eloquent builder's forwarders, hydration, find and first helpers.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import org.aristonis.diwan.database.eloquent.exception.ModelNotFoundException;
@@ -21,12 +24,15 @@ import java.util.List;
 import org.aristonis.diwan.database.eloquent.ScopeFixtures.Tag;
 import org.aristonis.diwan.database.eloquent.TestModels.Note;
 import org.aristonis.diwan.database.eloquent.TestModels.User;
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.aristonis.diwan.database.query.Builder;
 import org.aristonis.diwan.database.query.LockStrength;
 import org.aristonis.diwan.database.query.LockWait;
 import org.aristonis.diwan.database.query.QueryCursor;
 import org.aristonis.diwan.database.query.internal.MappingCursor;
 import org.junit.jupiter.api.Test;
+import org.aristonis.diwan.database.eloquent.exception.EloquentErrorCode;
 
 class EloquentBuilderTest {
 
@@ -77,7 +83,9 @@ class EloquentBuilderTest {
         assertSame(query, query.lock(LockStrength.UPDATE));
         assertSame(query, query.lock(LockStrength.UPDATE, LockWait.WAIT));
         assertEquals("select * from \"users\"", query.toSql());
-        assertThrows(UnsupportedOperationException.class, () -> users.query().lock(LockStrength.KEY_SHARE).toSql());
+        DiwanDatabaseException unsupported = assertThrows(DiwanDatabaseException.class,
+                () -> users.query().lock(LockStrength.KEY_SHARE).toSql());
+        assertEquals(DiwanDatabaseErrorCode.UNSUPPORTED_BY_DRIVER, unsupported.errorCode());
         assertTrue(query.toBase().getLock().isPresent());
     }
 
@@ -125,17 +133,17 @@ class EloquentBuilderTest {
     @Test
     void missingModelsThrowNoQueryResultsMessage() {
         ModelNotFoundException one = assertThrows(ModelNotFoundException.class, () -> users.findOrFail(5));
-        assertEquals("No query results for model [" + User.class.getName() + "] 5", one.getMessage());
+        assertEquals("diwan.database.MODEL_NOT_FOUND: No query results for model [" + User.class.getName() + "] (1 id).", one.getMessage());
         assertEquals(Collections.singletonList("5"), one.getIds());
         assertEquals(User.class.getName(), one.getModel());
 
         fake.returns("select * from \"users\" where \"users\".\"id\" in (?, ?, ?)", row("id", 2L));
         ModelNotFoundException many = assertThrows(ModelNotFoundException.class,
                 () -> users.query().findOrFail(Arrays.asList(1, 2, 3)));
-        assertEquals("No query results for model [" + User.class.getName() + "] 1, 3", many.getMessage());
+        assertEquals("diwan.database.MODEL_NOT_FOUND: No query results for model [" + User.class.getName() + "] (2 ids).", many.getMessage());
 
         ModelNotFoundException first = assertThrows(ModelNotFoundException.class, () -> users.query().firstOrFail());
-        assertEquals("No query results for model [" + User.class.getName() + "].", first.getMessage());
+        assertEquals("diwan.database.MODEL_NOT_FOUND: No query results for model [" + User.class.getName() + "].", first.getMessage());
         assertThrows(ModelNotFoundException.class, () -> users.query().sole());
     }
 
@@ -145,7 +153,7 @@ class EloquentBuilderTest {
 
         MultipleRecordsFoundException e = assertThrows(MultipleRecordsFoundException.class,
                 () -> users.query().sole());
-        assertEquals("2 records were found.", e.getMessage());
+        assertEquals("diwan.database.MULTIPLE_RECORDS_FOUND: 2 records were found.", e.getMessage());
         assertEquals(2, e.getCount());
     }
 
@@ -391,7 +399,8 @@ class EloquentBuilderTest {
     void findOfAnObjectRefusesACollection() {
         Object ids = Arrays.asList(1, 2);
 
-        IllegalArgumentException e = assertThrows(IllegalArgumentException.class, () -> users.query().find(ids));
+        DiwanDatabaseException e = assertThrows(DiwanDatabaseException.class, () -> users.query().find(ids));
+        assertEquals(EloquentErrorCode.SINGLE_KEY_REQUIRED, e.errorCode());
 
         assertTrue(e.getMessage().contains("findMany"));
         assertTrue(fake.calls.isEmpty());

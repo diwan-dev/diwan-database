@@ -10,7 +10,7 @@ description: Read and write rows with Diwan's query builder (table, where, join,
 1. Start from the manager: `QueryFactory db = manager.query();` then `db.table("orders")`. Use
    `SQLiteQuery.of(connection)` only when there is no manager.
 2. Filter with `where(column, value)` or `where(column, operator, value)`, with an operator such as
-   `">="`, `"<"`, `"<>"`, `"like"`. Page with `limit(n)`/`take(n)`, `offset(n)`/`skip(n)`, or
+   `">="`, `"<"`, `"<>"`, `"like"` (an unsupported operator is refused). Page with `limit(n)`/`take(n)`, `offset(n)`/`skip(n)`, or
    `forPage(page, perPage)`. All return the same builder. Then end with `get()`, `first()`,
    `find(id)`, `value(col)`, `exists()`, `count()`, or a write (`insert`, `update`, `delete`,
    `upsert`).
@@ -28,8 +28,8 @@ LengthAwarePage page = query.table("orders")
         .orderBy(column).orderBy("id")
         .paginate(20, 1);
 
-try (QueryCursor<Map<String, Object>> rows = query.table("orders").orderBy("id").cursor()) {
-    for (Map<String, Object> row : rows) {
+try (QueryCursor<Row> rows = query.table("orders").orderBy("id").cursor()) {
+    for (Row row : rows) {
         export(row);
     }
 }
@@ -62,27 +62,37 @@ connection.transaction { c -> db.on(c).table("accounts")   // inside a transacti
 ## Pitfalls
 
 - Close every `QueryCursor` in try-with-resources. An unclosed cursor keeps its pooled connection.
-  `stream()` and `iterator()` are single use, and closing the stream closes the cursor.
+  `stream()` and `iterator()` are single use, and closing the stream closes the cursor. `map` on a
+  cursor returns a cursor, not a list: collect it inside the block.
 - Column and direction names are quoted, not bound. An allowlist is your job.
 - Raw methods (`selectRaw`, `whereRaw`, `orderByRaw`, `groupByRaw`, `havingRaw`, `fromRaw`,
   `Expression.raw`) take SQL as given. Put values in the bindings list:
   `whereRaw("total > ? and status = ?", List.of(100, status))`. The SQL text comes from constants.
-- An unknown operator is taken as the value: `where("total", "=>", 10)` compares `total = '=>'`.
-  Use the listed operators.
+- An `or` inside `whereRaw` text is not bracketed: write the parentheses yourself. `find(id)`, `delete(id)`,
+  `forPageBeforeId`, `forPageAfterId`, `chunkById`, `lazyById` and `cursorPaginate` do group a normal
+  `orWhere` written before them, so it cannot leak into their key condition.
+- An operator the database does not support, or an unknown one, throws `INVALID_WHERE_OPERATOR`:
+  `where("total", "=>", 10)` is refused. A `null` value goes only with `=`, `<>` and `!=`; for a
+  null-safe comparison use `whereNullSafeEquals`, not `<=>`.
 - An empty `whereIn` matches no row; an empty `whereNotIn` matches every row. Check
   the list before a delete.
+- `update` and `delete` refuse an offset, `groupBy`, `having` or a union (`UNSUPPORTED_WRITE_CLAUSE`) unless
+  the query has a `limit` or a join. For a partial delete or update, add `limit(n)`. A plain `orderBy` is fine.
+  Docs: Query builder, https://aristonis.org/open-source/diwan-database/docs/main/home
 - User text goes through `whereContains`, `whereStartsWith` or `whereEndsWith`, which escape `%`
   and `_`. Never build a `whereLike` pattern from user input: `whereLike` takes `%` and `_` as
-  wildcards and escapes nothing. Pass `SearchOptions.caseSensitive()` as a third argument for a
-  case-sensitive match; the boolean form is deprecated.
-- Row locks need a transaction on PostgreSQL, which throws `IllegalStateException` outside one.
+  wildcards and escapes nothing. Pass `SearchOptions.caseSensitive()` as a third argument to
+  `whereContains`, `whereStartsWith` or `whereEndsWith` for a case-sensitive match.
+- Row locks need a transaction on PostgreSQL, which throws a coded `DiwanDatabaseException` outside one.
   SQLite has no row locks: every strength is a no-op there, and `NOWAIT` and `SKIP_LOCKED` are refused.
 - `lock(LockStrength.UPDATE, Duration.ofSeconds(2))` is a timed row lock: PostgreSQL only, inside a
-  transaction, that statement only. SQLite and Android throw `UnsupportedOperationException`.
+  transaction, that statement only. SQLite and Android throw a coded `DiwanDatabaseException`.
 - For money totals use `sumDecimal(column, scale)`: exact on PostgreSQL, a rounded double on SQLite
   (approximate for very large sums). `sum` returns a `Number`.
 - `upsert` needs a unique index on exactly the `uniqueBy` columns, and SQLite 3.24 (Android API 30).
   `updateOrInsert` reads then writes and is not atomic.
+- With a row hook on the table (`onRowsChanged`), name the `upsert` update columns without the key:
+  `upsert(rows, List.of("email"), List.of("name"))` (see `diwan-change-events`).
 - `chunk` pages by offset and can skip rows on a changing table. Use `chunkById`.
 - `cursorPaginate` needs an `orderBy` on columns that are never null. Cursor tokens are not signed.
 - Batched `insert`, `upsert` and `insertOrIgnore` must stay under the binding limit (999 on SQLite

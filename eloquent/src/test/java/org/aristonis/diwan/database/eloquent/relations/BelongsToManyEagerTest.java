@@ -1,5 +1,9 @@
+// --- about start ---
+// desc: Tests eager loading of belongsToMany: one query per load, key matching and refusals.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
+import static org.aristonis.diwan.database.eloquent.ErrorAsserts.assertCode;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -24,6 +28,7 @@ import org.aristonis.diwan.database.sqlite.SQLiteSchema;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.aristonis.diwan.database.eloquent.exception.EloquentErrorCode;
 
 /**
  * Eager loading of belongsToMany: the one query per load, the match by key, the select the
@@ -72,6 +77,15 @@ class BelongsToManyEagerTest {
         assertEquals(ids(1, 2), idSet(loaded(byId(users, 1), "roles")));
         assertEquals(ids(1), idSet(loaded(byId(users, 2), "roles")));
         assertTrue(loaded(byId(users, 3), "roles").isEmpty());
+    }
+
+    @Test
+    void eagerValueRefusesChanges() {
+        ModelCollection<ScopedUser> users = ScopedUser.QUERY.on(db.db).with("roles").where("id", "<=", 3).get();
+        ModelCollection<BtmModels.Role> roles = loaded(byId(users, 1), "roles");
+        BtmModels.Role role = roles.get(0);
+
+        assertThrows(UnsupportedOperationException.class, () -> roles.add(role));
     }
 
     @Test
@@ -200,13 +214,13 @@ class BelongsToManyEagerTest {
 
     @Test
     void closureLimitIsRefused() {
-        assertThrows(IllegalStateException.class,
+        assertCode(EloquentErrorCode.LIMIT_IN_EAGER_CONSTRAINT,
                 () -> ScopedUser.QUERY.on(db.db).with("roles", q -> q.limit(2)).get());
     }
 
     @Test
     void relationLimitIsRefused() {
-        assertThrows(IllegalStateException.class, () -> ScopedUser.QUERY.on(db.db).with("limitedRoles").get());
+        assertCode(EloquentErrorCode.LIMIT_IN_EAGER_CONSTRAINT, () -> ScopedUser.QUERY.on(db.db).with("limitedRoles").get());
     }
 
     @Test
@@ -309,7 +323,7 @@ class BelongsToManyEagerTest {
         List<Model> parents = Arrays.asList(ScopedUser.QUERY.on(db.db).findOrFail(1),
                 BtmModels.Role.QUERY.on(db.db).findOrFail(1));
 
-        assertThrows(IllegalArgumentException.class,
+        assertCode(EloquentErrorCode.MODEL_CLASS_MISMATCH,
                 () -> EagerLoader.load(parents, Collections.singletonMap("roles", EagerLoader.NO_OP)));
     }
 

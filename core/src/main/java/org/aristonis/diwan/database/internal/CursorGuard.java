@@ -1,4 +1,10 @@
+// --- about start ---
+// desc: Keeps the one cursor that may be open on a borrowed session, shared by every connection
+//   on it.
+// --- about end ---
 package org.aristonis.diwan.database.internal;
+
+import org.aristonis.diwan.database.exception.internal.ConnectionErrors;
 
 /**
  * Keeps the one cursor that may be open on a borrowed session, shared by every connection that
@@ -18,7 +24,7 @@ final class CursorGuard {
     /** Fails when a cursor is open on the session. */
     void check() {
         if (open != null) {
-            throw new IllegalStateException(OPEN_MESSAGE);
+            throw ConnectionErrors.cursorAlreadyOpen(OPEN_MESSAGE);
         }
     }
 

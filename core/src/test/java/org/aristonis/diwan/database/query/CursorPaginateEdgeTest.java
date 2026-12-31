@@ -1,14 +1,19 @@
+// --- about start ---
+// desc: Tests cursor pagination SQL for mixed orders, expressions, empty pages and unions.
+// --- about end ---
 package org.aristonis.diwan.database.query;
 
+import static org.aristonis.diwan.database.query.ErrorAsserts.assertCode;
 import static org.aristonis.diwan.database.query.RecordingConnection.row;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.junit.jupiter.api.Test;
 
 /** Cursor pagination golden SQL for mixed orders, expression names, empty pages and unions with joins. */
@@ -165,7 +170,7 @@ class CursorPaginateEdgeTest {
     void aNullFirstCursorValueFailsWithTheChainsMessage() {
         Builder query = db.db().table("t").orderBy("a").orderBy("b");
 
-        IllegalArgumentException error = assertThrows(IllegalArgumentException.class,
+        DiwanDatabaseException error = assertCode(DiwanDatabaseErrorCode.INVALID_WHERE_OPERATOR,
                 () -> query.cursorPaginate(2, new Cursor(params("a", null, "b", 2), true)));
 
         assertTrue(error.getMessage().contains("> null"), error.getMessage());

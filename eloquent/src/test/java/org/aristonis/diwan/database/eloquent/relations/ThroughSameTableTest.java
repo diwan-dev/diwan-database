@@ -1,7 +1,11 @@
+// --- about start ---
+// desc: Tests that a through relation whose tables repeat is refused, naming the relation before
+//   any query runs.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
+import static org.aristonis.diwan.database.eloquent.ErrorAsserts.assertCode;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.sql.SQLException;
 import org.aristonis.diwan.database.eloquent.Model;
@@ -9,6 +13,8 @@ import org.aristonis.diwan.database.eloquent.ModelQuery;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
+import org.aristonis.diwan.database.eloquent.exception.EloquentErrorCode;
 
 /**
  * The refusal of a through relation whose related table is its through table, or whose three tables
@@ -36,7 +42,7 @@ class ThroughSameTableTest {
         hub.setAttribute("id", 1);
 
         // Act
-        IllegalStateException refusal = assertThrows(IllegalStateException.class,
+        DiwanDatabaseException refusal = assertCode(EloquentErrorCode.INVALID_THROUGH_MODEL,
                 () -> hub.getRelationValue("hops"));
 
         // Assert
@@ -52,7 +58,7 @@ class ThroughSameTableTest {
         hop.setAttribute("id", 1);
 
         // Act
-        IllegalStateException refusal = assertThrows(IllegalStateException.class,
+        DiwanDatabaseException refusal = assertCode(EloquentErrorCode.INVALID_THROUGH_MODEL,
                 () -> hop.getRelationValue("peers"));
 
         // Assert

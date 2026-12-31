@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests model events on PostgreSQL, with the same flows as on SQLite.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import java.sql.SQLException;

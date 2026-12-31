@@ -1,5 +1,11 @@
+// --- about start ---
+// desc: Runs one seed run and keeps the record of the seeders that ran.
+// outline: run
+// --- about end ---
 package org.aristonis.diwan.database.seeding;
 
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
+import org.aristonis.diwan.database.migrations.internal.MigrationErrors;
 import java.time.Duration;
 import java.util.ArrayDeque;
 import java.util.Deque;
@@ -21,10 +27,9 @@ import org.aristonis.diwan.database.schema.Schema;
  * <p>A seeder is recorded when it starts, not when it finishes, so {@code callOnce} skips a seeder
  * that already started in this run even if it failed.
  *
- * @apiNote Callers use {@code DatabaseManager.seed}; this class is public only because the manager
- *     lives in another package.
+ * @apiNote Callers use {@link Seeding}.
  */
-public final class SeedRunner {
+final class SeedRunner {
 
     private static final String CHAIN_SEPARATOR = " -> ";
 
@@ -50,10 +55,10 @@ public final class SeedRunner {
      * @param root creates the first seeder, never {@code null}
      * @param options the run options, never {@code null}
      * @throws NullPointerException if an argument is {@code null}
-     * @throws IllegalStateException if a seeder cycle is found
+     * @throws DiwanDatabaseException with code {@code SEEDER_CYCLE} if a seeder cycle is found
      * @throws RuntimeException any failure of a seeder, rethrown after the rollback
      */
-    public static void run(DatabaseManager manager, Connection connection,
+    static void run(DatabaseManager manager, Connection connection,
             Function<Connection, QueryFactory> queryOf, Function<Connection, Schema> schemaOf,
             Supplier<? extends Seeder> root, SeedOptions options) {
         Objects.requireNonNull(manager, "manager");
@@ -90,7 +95,7 @@ public final class SeedRunner {
             return;
         }
         if (active.contains(type)) {
-            throw new IllegalStateException("Seeder cycle: " + chain(type));
+            throw MigrationErrors.seederCycle("Seeder cycle: " + chain(type), type.getName());
         }
         called.add(type);
         active.addLast(type);
@@ -100,7 +105,7 @@ public final class SeedRunner {
                 listener.started(type);
             }
             seeder.run(context);
-        } catch (RuntimeException | Error failure) {
+        } catch (Throwable failure) {
             if (!isSilent) {
                 listener.failed(type, failure);
             }

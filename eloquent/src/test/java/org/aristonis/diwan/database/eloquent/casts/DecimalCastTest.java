@@ -1,6 +1,10 @@
+// --- about start ---
+// desc: Tests the decimal cast: scale, rounding, plain text output and bad data.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.casts;
 
 import org.aristonis.diwan.database.eloquent.exception.InvalidCastException;
+import static org.aristonis.diwan.database.eloquent.ErrorAsserts.assertCode;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -14,6 +18,7 @@ import java.time.Duration;
 import java.util.Collections;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
+import org.aristonis.diwan.database.eloquent.exception.EloquentErrorCode;
 
 class DecimalCastTest {
 
@@ -56,8 +61,8 @@ class DecimalCastTest {
         assertEquals(30, DecimalCast.MAX_SCALE);
         assertEquals(30, new DecimalCast(30).scale());
         assertEquals(0, new DecimalCast(0).scale());
-        assertThrows(IllegalArgumentException.class, () -> new DecimalCast(31));
-        assertThrows(IllegalArgumentException.class, () -> new DecimalCast(-1));
+        assertCode(EloquentErrorCode.INVALID_CAST_DEFINITION, () -> new DecimalCast(31));
+        assertCode(EloquentErrorCode.INVALID_CAST_DEFINITION, () -> new DecimalCast(-1));
     }
 
     @Test

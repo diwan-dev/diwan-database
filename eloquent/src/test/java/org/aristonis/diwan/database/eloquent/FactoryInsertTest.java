@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests the bulk insert path, which writes rows in one statement without model events.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -16,6 +19,8 @@ import java.util.concurrent.atomic.AtomicInteger;
 import org.aristonis.diwan.database.eloquent.casts.Cast;
 import org.aristonis.diwan.database.eloquent.casts.Casts;
 import org.aristonis.diwan.database.eloquent.factory.Factory;
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -201,7 +206,9 @@ class FactoryInsertTest {
     void rowsWithDifferentKeySetsThrowIllegalArgumentFromFillAndInsert() {
         Factory<Item> uneven = items().sequence(map("name", "a"), map("tags", List.of("x")));
 
-        assertThrows(IllegalArgumentException.class, () -> uneven.insert(2));
+        DiwanDatabaseException failure = assertThrows(DiwanDatabaseException.class, () -> uneven.insert(2));
+
+        assertEquals(DiwanDatabaseErrorCode.INVALID_INSERT_ROWS, failure.errorCode());
 
         assertEquals(0L, count("items"));
     }

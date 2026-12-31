@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Moves the sequences owned by table columns just past their highest committed value.
+// --- about end ---
 package org.aristonis.diwan.database.pgsql;
 
 import java.util.ArrayList;
@@ -5,6 +8,8 @@ import java.util.Collections;
 import java.util.List;
 import org.aristonis.diwan.database.Connection;
 import org.aristonis.diwan.database.Row;
+import org.aristonis.diwan.database.exception.internal.ConnectionErrors;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.aristonis.diwan.database.schema.DatabaseVersion;
 
 /**
@@ -42,7 +47,8 @@ final class PostgresIdentityRestart {
      * @param grammar the grammar that quotes the table names and adds the prefix, never {@code null}
      * @param tables the table names, never {@code null} or empty, none {@code null} or blank,
      *     optionally {@code schema.table}
-     * @throws UnsupportedOperationException if the server is older than PostgreSQL 10
+     * @throws DiwanDatabaseException with code {@code UNSUPPORTED_SERVER_VERSION} if the server is older than
+     *     PostgreSQL 10
      * @throws org.aristonis.diwan.database.exception.QueryException if a table does not exist or
      *     the database refuses a statement
      */
@@ -52,7 +58,7 @@ final class PostgresIdentityRestart {
         }
         String version = PostgresVersion.of(connection);
         if (!DatabaseVersion.atLeast(version, SEQUENCE_CATALOG_SINCE)) {
-            throw new UnsupportedOperationException(
+            throw ConnectionErrors.unsupportedServerVersion(
                     "restartIdentities needs PostgreSQL 10 or later, found " + version);
         }
         List<Object> names = new ArrayList<>();

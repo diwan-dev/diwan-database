@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests that reads retry and writes do not after the server ends the session.
+// --- about end ---
 package org.aristonis.diwan.database.pgsql;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

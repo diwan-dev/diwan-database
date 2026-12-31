@@ -1,5 +1,10 @@
+// --- about start ---
+// desc: Tests seeder ordering, nested calls, cycle detection and the seeding listener callbacks.
+// --- about end ---
 package org.aristonis.diwan.database.seeding;
 
+import org.aristonis.diwan.database.migrations.MigrationErrorCode;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertSame;
@@ -137,14 +142,14 @@ class SeederTest {
 
     @Test
     void callRunsTheSeedersInOrderInsideTheParent() {
-        plainManager().seed(Parent::new);
+        Seeding.run(plainManager(), Parent::new);
 
         assertEquals(Arrays.asList("Parent", "Leaf", "OtherLeaf"), log);
     }
 
     @Test
     void callOnceSkipsASeederThatAlreadyRanInTheSameRun() {
-        plainManager().seed(OnceTwice::new);
+        Seeding.run(plainManager(), OnceTwice::new);
 
         assertEquals(Arrays.asList("OnceTwice", "Leaf"), log);
     }
@@ -153,15 +158,15 @@ class SeederTest {
     void callOnceRunsAgainInASecondRun() {
         DatabaseManager manager = plainManager();
 
-        manager.seed(OnceTwice::new);
-        manager.seed(OnceTwice::new);
+        Seeding.run(manager, OnceTwice::new);
+        Seeding.run(manager, OnceTwice::new);
 
         assertEquals(Arrays.asList("OnceTwice", "Leaf", "OnceTwice", "Leaf"), log);
     }
 
     @Test
     void plainCallRunsTheSameSeederEachTime() {
-        plainManager().seed(CallTwice::new);
+        Seeding.run(plainManager(), CallTwice::new);
 
         assertEquals(Arrays.asList("CallTwice", "Leaf", "Leaf"), log);
     }
@@ -170,23 +175,25 @@ class SeederTest {
     void aCycleIsDetectedAndNamesTheChain() {
         DatabaseManager manager = plainManager();
 
-        IllegalStateException failure = assertThrows(IllegalStateException.class, () -> manager.seed(CycleA::new));
+        DiwanDatabaseException failure = assertThrows(DiwanDatabaseException.class, () -> Seeding.run(manager, CycleA::new));
+        assertEquals(MigrationErrorCode.SEEDER_CYCLE, failure.errorCode());
 
-        assertEquals("Seeder cycle: CycleA -> CycleB -> CycleA", failure.getMessage());
+        assertEquals("diwan.database.SEEDER_CYCLE: Seeder cycle: CycleA -> CycleB -> CycleA", failure.getMessage());
     }
 
     @Test
     void aSeederCallingItselfIsACycle() {
         DatabaseManager manager = plainManager();
 
-        IllegalStateException failure = assertThrows(IllegalStateException.class, () -> manager.seed(SelfCall::new));
+        DiwanDatabaseException failure = assertThrows(DiwanDatabaseException.class, () -> Seeding.run(manager, SelfCall::new));
+        assertEquals(MigrationErrorCode.SEEDER_CYCLE, failure.errorCode());
 
-        assertEquals("Seeder cycle: SelfCall -> SelfCall", failure.getMessage());
+        assertEquals("diwan.database.SEEDER_CYCLE: Seeder cycle: SelfCall -> SelfCall", failure.getMessage());
     }
 
     @Test
     void theListenerSeesStartAndFinishInOrder() {
-        plainManager().seed(Parent::new, SeedOptions.defaults().listener(new RecordingListener()));
+        Seeding.run(plainManager(), Parent::new, SeedOptions.defaults().listener(new RecordingListener()));
 
         assertEquals(Arrays.asList("started Parent", "started Leaf", "finished Leaf", "started OtherLeaf",
                 "finished OtherLeaf", "finished Parent"), events);
@@ -194,7 +201,7 @@ class SeederTest {
 
     @Test
     void callSilentHidesTheSeederFromTheListener() {
-        plainManager().seed(Silent::new, SeedOptions.defaults().listener(new RecordingListener()));
+        Seeding.run(plainManager(), Silent::new, SeedOptions.defaults().listener(new RecordingListener()));
 
         assertEquals(Arrays.asList("Silent", "Leaf"), log);
         assertEquals(Arrays.asList("started Silent", "finished Silent"), events);
@@ -205,7 +212,7 @@ class SeederTest {
         DatabaseManager manager = plainManager();
 
         IllegalStateException failure = assertThrows(IllegalStateException.class,
-                () -> manager.seed(WritesThenBooms::new, SeedOptions.defaults().listener(new RecordingListener())));
+                () -> Seeding.run(manager, WritesThenBooms::new, SeedOptions.defaults().listener(new RecordingListener())));
 
         assertEquals("boom", failure.getMessage());
         assertEquals(Arrays.asList("started WritesThenBooms", "started Leaf", "finished Leaf", "started Boom",
@@ -217,7 +224,7 @@ class SeederTest {
     void withoutATransactionEarlierWorkStaysAndNoTransactionIsOpened() {
         DatabaseManager manager = transactionalManager();
 
-        assertThrows(IllegalStateException.class, () -> manager.seed(WritesThenBooms::new));
+        assertThrows(IllegalStateException.class, () -> Seeding.run(manager, WritesThenBooms::new));
 
         assertEquals(Arrays.asList("WritesThenBooms", "Leaf", "Boom"), log);
         assertTrue(!log.contains("begin main"));
@@ -228,7 +235,7 @@ class SeederTest {
     void inATransactionEverySeederGetsTheTransactionsConnection() {
         DatabaseManager manager = transactionalManager();
 
-        manager.seed(Parent::new, SeedOptions.defaults().inTransaction(true));
+        Seeding.run(manager, Parent::new, SeedOptions.defaults().inTransaction(true));
 
         Connection root = manager.connection("main");
         assertEquals(3, seen.size());
@@ -251,7 +258,7 @@ class SeederTest {
             }
         };
 
-        manager.seed(() -> probe, SeedOptions.defaults().inTransaction(true));
+        Seeding.run(manager, () -> probe, SeedOptions.defaults().inTransaction(true));
 
         assertNotSame(manager.connection("main"), bound.get(0));
         assertSame(bound.get(0), bound.get(1));
@@ -263,7 +270,7 @@ class SeederTest {
         DatabaseManager manager = transactionalManager();
 
         assertThrows(IllegalStateException.class,
-                () -> manager.seed(WritesThenBooms::new, SeedOptions.defaults().inTransaction(true)));
+                () -> Seeding.run(manager, WritesThenBooms::new, SeedOptions.defaults().inTransaction(true)));
 
         assertEquals(Arrays.asList("begin main", "WritesThenBooms", "Leaf", "Boom", "rollback main"), log);
     }
@@ -272,7 +279,7 @@ class SeederTest {
     void seedsTheConnectionNamedInTheOptions() {
         DatabaseManager manager = plainManager();
 
-        manager.seed(Leaf::new, SeedOptions.defaults().connection("other"));
+        Seeding.run(manager, Leaf::new, SeedOptions.defaults().connection("other"));
 
         assertSame(manager.connection("other"), seen.get(0));
     }
@@ -281,7 +288,7 @@ class SeederTest {
     void seedsTheManagersCurrentDefaultWhenNoNameIsGiven() {
         DatabaseManager manager = plainManager();
 
-        manager.usingConnection("other", () -> manager.seed(Leaf::new));
+        manager.usingConnection("other", () -> Seeding.run(manager, Leaf::new));
 
         assertSame(manager.connection("other"), seen.get(0));
     }
@@ -297,7 +304,7 @@ class SeederTest {
             }
         };
 
-        manager.seed(root);
+        Seeding.run(manager, root);
 
         assertSame(manager, found.get(0));
     }
@@ -307,7 +314,7 @@ class SeederTest {
         DatabaseManager manager = plainManager();
         Supplier<Seeder> nothing = () -> null;
 
-        assertThrows(NullPointerException.class, () -> manager.seed(nothing));
+        assertThrows(NullPointerException.class, () -> Seeding.run(manager, nothing));
     }
 
     @Test

@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Test helper that opens the shared database and models for the scope and soft-delete tests.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import java.lang.reflect.InvocationTargetException;

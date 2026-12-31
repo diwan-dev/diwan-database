@@ -1,7 +1,9 @@
+// --- about start ---
+// desc: Tests running, stepping, failing and rolling back migrations on SQLite.
+// --- about end ---
 package org.aristonis.diwan.database.migrations;
 
-import org.aristonis.diwan.database.exception.MigrationFailedException;
-import org.aristonis.diwan.database.exception.MissingMigrationsException;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -20,7 +22,9 @@ import java.util.function.Consumer;
 import org.aristonis.diwan.database.Connection;
 import org.aristonis.diwan.database.exception.UniqueConstraintViolationException;
 import org.aristonis.diwan.database.schema.Schema;
+import org.aristonis.diwan.database.sqlite.FileMigrationLock;
 import org.aristonis.diwan.database.sqlite.SQLiteSchema;
+import org.aristonis.diwan.database.manager.MigrationLock;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -137,6 +141,18 @@ class MigratorSqliteTest {
         assertEquals(Collections.emptyList(), second);
         assertTrue(schema.hasTable("a") && schema.hasTable("b") && schema.hasTable("c"));
         assertEquals(Arrays.asList("2026_01_a", "2026_02_b", "2026_03_c"), migrator.repository().getRan());
+    }
+
+    @Test
+    void aMigrationsTableNameLongerThanPostgresAllowsIsAcceptedOnSqlite() {
+        String table = MigrationEntryTest.repeat('m', 100);
+        Migrator migrator = Migrator.builder(schema).table(table)
+                .migrations(Arrays.asList(createTable("a", "a"))).build();
+
+        List<MigrationResult> results = migrator.run();
+
+        assertEquals(Arrays.asList("a:RAN:1"), names(results));
+        assertTrue(schema.hasTable(table));
     }
 
     @Test
@@ -420,7 +436,7 @@ class MigratorSqliteTest {
         migrator(createTable("a", "a")).run();
         db.insert("insert into migrations (migration, batch) values (?, ?)", "evil\nline", 1);
 
-        assertThrows(IllegalArgumentException.class, () -> migrator(createTable("a", "a")).rollback());
+        assertEquals(MigrationErrorCode.INVALID_MIGRATION_NAME, assertThrows(DiwanDatabaseException.class, () -> migrator(createTable("a", "a")).rollback()).errorCode());
         assertTrue(schema.hasTable("a"));
     }
 }

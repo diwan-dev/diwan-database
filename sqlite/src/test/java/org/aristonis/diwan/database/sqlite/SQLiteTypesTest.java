@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Tests that each column type maps to its SQLite type, with defaults, increments and enum
+//   refusals.
+// --- about end ---
 package org.aristonis.diwan.database.sqlite;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -18,6 +22,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.sqlite.SQLiteDataSource;
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 
 class SQLiteTypesTest {
 
@@ -135,8 +141,9 @@ class SQLiteTypesTest {
 
     @Test
     void setIsRefusedOnSqlite() {
-        UnsupportedOperationException thrown = assertThrows(UnsupportedOperationException.class,
+        DiwanDatabaseException thrown = assertThrows(DiwanDatabaseException.class,
                 () -> schema.create("tags", t -> t.set("flags", Arrays.asList("a", "b"))));
+        assertEquals(DiwanDatabaseErrorCode.UNSUPPORTED_BY_DRIVER, thrown.errorCode());
         assertTrue(thrown.getMessage().contains("SET"));
     }
 

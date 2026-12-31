@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Holds one page of models read by key position, with its next and previous cursors.
+// outline: items, perPage, nextCursor, previousCursor
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.page;
 
 import org.aristonis.diwan.database.Internal;

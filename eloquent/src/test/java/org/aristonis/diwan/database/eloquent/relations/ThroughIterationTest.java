@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Tests the iterators and simple pages of a hasManyThrough relation, which hide the through
+//   key.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

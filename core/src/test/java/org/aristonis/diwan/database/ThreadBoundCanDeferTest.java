@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests that a root call on a thread joined to a caller transaction refuses to defer.
+// --- about end ---
 package org.aristonis.diwan.database;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;

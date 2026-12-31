@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Decides whether a cast attribute still equals its original, for dirty detection.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import java.util.Arrays;
@@ -48,7 +51,8 @@ final class DirtyLadder {
             return true;
         }
         if (cast == null) {
-            return AttributeValues.equivalent(current, original, model.getDateFormat());
+            return AttributeValues.equivalent(
+                    current, original, model.getDateFormat(), model::getTimeZone);
         }
         if (current == null) {
             return false;

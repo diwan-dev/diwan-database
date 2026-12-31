@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Creates the children of a saved model for has and has-attached links, after checking
+//   every link.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.factory;
 
 import java.util.Collections;
@@ -13,6 +17,8 @@ import org.aristonis.diwan.database.eloquent.relations.HasOneOrMany;
 import org.aristonis.diwan.database.eloquent.relations.MorphOneOrMany;
 import org.aristonis.diwan.database.eloquent.relations.MorphTo;
 import org.aristonis.diwan.database.eloquent.relations.Relation;
+import org.aristonis.diwan.database.eloquent.exception.internal.RelationErrors;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 
 /**
  * The has and has-attached flows: creates the children of a saved model, and checks every link
@@ -30,8 +36,8 @@ final class FactoryChildren {
      * @param saved the model that was just saved, never {@code null}
      * @param spec the settings of the factory that created it, never {@code null}
      * @param frame the frame the model was created in, never {@code null}
-     * @throws IllegalArgumentException if a relation is not of the kind the link needs
-     * @throws IllegalStateException if the parent has no value for the key a child needs, or the
+     * @throws DiwanDatabaseException if a relation is not of the kind the link needs
+     *     or if the parent has no value for the key a child needs, or the
      *     nesting is too deep
      */
     static void createFor(Model saved, FactorySpec<?> spec, FactoryRun frame) {
@@ -54,7 +60,7 @@ final class FactoryChildren {
      *
      * @param spec the settings of the factory the call was made on, never {@code null}
      * @param hasToo whether has and has-attached links run in this call
-     * @throws IllegalArgumentException if a relation is not of the kind the link needs
+     * @throws DiwanDatabaseException if a relation is not of the kind the link needs
      */
     static void validate(FactorySpec<?> spec, boolean hasToo) {
         if (spec.relations().forLinks().isEmpty() && (!hasToo || spec.relations().hasLinks().isEmpty())) {
@@ -87,24 +93,25 @@ final class FactoryChildren {
     private static void requireForKind(Model probe, String name) {
         Relation<?, ?> relation = probe.relation(name);
         if (!(relation instanceof BelongsTo) && !(relation instanceof MorphTo)) {
-            throw new IllegalArgumentException("forParent() needs a belongs-to or morph-to relation, but [" + name
-                    + "] of model [" + probe.getClass().getName() + "] is a [" + relation.getClass().getName()
-                    + "]");
+            throw FactoryErrors.relationTypeMismatch("forParent() needs a belongs-to or morph-to relation, but ["
+                    + name + "] of model [" + probe.getClass().getName() + "] is a ["
+                    + relation.getClass().getName() + "]", probe.getClass().getName(), name);
         }
     }
 
     private static void requireHasKind(Relation<?, ?> relation, String name, Model model) {
         if (!(relation instanceof HasOneOrMany)) {
-            throw new IllegalArgumentException("has() cannot fill relation [" + name + "] of model ["
-                    + model.getClass().getName() + "]: it is a [" + relation.getClass().getName() + "]");
+            throw FactoryErrors.relationTypeMismatch("has() cannot fill relation [" + name + "] of model ["
+                    + model.getClass().getName() + "]: it is a [" + relation.getClass().getName() + "]",
+                    model.getClass().getName(), name);
         }
     }
 
     private static void requireAttachKind(Relation<?, ?> relation, String name, Model model) {
         if (!(relation instanceof BelongsToMany)) {
-            throw new IllegalArgumentException("hasAttached() needs a many-to-many relation, but [" + name
-                    + "] of model [" + model.getClass().getName() + "] is a [" + relation.getClass().getName()
-                    + "]");
+            throw FactoryErrors.relationTypeMismatch("hasAttached() needs a many-to-many relation, but ["
+                    + name + "] of model [" + model.getClass().getName() + "] is a ["
+                    + relation.getClass().getName() + "]", model.getClass().getName(), name);
         }
     }
 
@@ -118,9 +125,9 @@ final class FactoryChildren {
             Object value = hasMany.getParent().getAttribute(pairs.other().get(i));
             if (value == null) {
                 String childClass = link.factory().bound().query().getModelClass().getName();
-                throw new IllegalStateException("Cannot create [" + childClass + "] under ["
+                throw RelationErrors.modelKeyMissing("Cannot create [" + childClass + "] under ["
                         + saved.getClass().getName() + "]: the parent has no value for ["
-                        + pairs.other().get(i) + "]");
+                        + pairs.other().get(i) + "]", saved.getClass().getName());
             }
             columns.put(pairs.foreign().get(i), value);
         }

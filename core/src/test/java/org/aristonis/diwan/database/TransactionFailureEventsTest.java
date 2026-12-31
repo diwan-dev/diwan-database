@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests that events and callbacks report the truth when COMMIT or ROLLBACK itself fails.
+// --- about end ---
 package org.aristonis.diwan.database;
 
 import org.aristonis.diwan.database.exception.QueryException;

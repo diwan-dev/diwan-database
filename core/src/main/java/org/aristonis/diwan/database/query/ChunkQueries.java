@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Reads a large result in pages through the chunk, each, lazy and cursor methods.
+// outline: chunk, each, chunkMap, lazy, chunkById, eachById, lazyById, cursor
+// --- about end ---
 package org.aristonis.diwan.database.query;
 
 import java.util.ArrayList;
@@ -12,6 +16,8 @@ import org.aristonis.diwan.collection.Enumerable;
 import org.aristonis.diwan.database.Connection;
 import org.aristonis.diwan.database.Row;
 import org.aristonis.diwan.database.Rows;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
+import org.aristonis.diwan.database.exception.internal.QueryErrors;
 
 /**
  * The chunking layer of {@link Builder}: reading a large result in pages ({@code chunk},
@@ -44,8 +50,8 @@ abstract class ChunkQueries extends WriteQueries {
      *     never {@code null}
      * @return {@code false} if the callback stopped the run, else {@code true}
      * @throws NullPointerException if {@code callback} is {@code null}
-     * @throws IllegalArgumentException if {@code count} is below 1
-     * @throws IllegalStateException if the query has no order: "You must specify an orderBy
+     * @throws DiwanDatabaseException if {@code count} is below 1
+     * @throws DiwanDatabaseException if the query has no order: "You must specify an orderBy
      *     clause when using this function."
      * @throws org.aristonis.diwan.database.exception.QueryException if the database refuses a page
      */
@@ -62,7 +68,7 @@ abstract class ChunkQueries extends WriteQueries {
      * @param callback receives each {@link Row} in order; returns {@code false} to stop, never {@code null}
      * @return {@code false} if the callback stopped the run, else {@code true}
      * @throws NullPointerException if {@code callback} is {@code null}
-     * @throws IllegalStateException if the query has no order
+     * @throws DiwanDatabaseException with code {@code ORDER_BY_REQUIRED} if the query has no order
      * @throws org.aristonis.diwan.database.exception.QueryException if the database refuses a page
      */
     public final boolean each(Predicate<Row> callback) {
@@ -77,8 +83,8 @@ abstract class ChunkQueries extends WriteQueries {
      * @param count the rows per page, at least 1
      * @return {@code false} if the callback stopped the run, else {@code true}
      * @throws NullPointerException if {@code callback} is {@code null}
-     * @throws IllegalArgumentException if {@code count} is below 1
-     * @throws IllegalStateException if the query has no order
+     * @throws DiwanDatabaseException if {@code count} is below 1
+     * @throws DiwanDatabaseException with code {@code ORDER_BY_REQUIRED} if the query has no order
      * @throws org.aristonis.diwan.database.exception.QueryException if the database refuses a page
      */
     public final boolean each(Predicate<Row> callback, int count) {
@@ -93,7 +99,7 @@ abstract class ChunkQueries extends WriteQueries {
      * @param callback maps one {@link Row}, never {@code null}
      * @return the results in row order, unmodifiable, never {@code null}, may contain {@code null}
      * @throws NullPointerException if {@code callback} is {@code null}
-     * @throws IllegalStateException if the query has no order
+     * @throws DiwanDatabaseException with code {@code ORDER_BY_REQUIRED} if the query has no order
      * @throws org.aristonis.diwan.database.exception.QueryException if the database refuses a page
      */
     public final <T> List<T> chunkMap(Function<Row, T> callback) {
@@ -108,8 +114,8 @@ abstract class ChunkQueries extends WriteQueries {
      * @param count the rows per page, at least 1
      * @return the results in row order, unmodifiable, never {@code null}, may contain {@code null}
      * @throws NullPointerException if {@code callback} is {@code null}
-     * @throws IllegalArgumentException if {@code count} is below 1
-     * @throws IllegalStateException if the query has no order
+     * @throws DiwanDatabaseException if {@code count} is below 1
+     * @throws DiwanDatabaseException with code {@code ORDER_BY_REQUIRED} if the query has no order
      * @throws org.aristonis.diwan.database.exception.QueryException if the database refuses a page
      */
     public final <T> List<T> chunkMap(Function<Row, T> callback, int count) {
@@ -129,7 +135,7 @@ abstract class ChunkQueries extends WriteQueries {
      *
      * @apiNote See {@link Builder#lazy(int)} for reading the result more than once.
      * @return the rows, as for {@link Builder#lazy(int)}
-     * @throws IllegalStateException if the query has no order
+     * @throws DiwanDatabaseException with code {@code ORDER_BY_REQUIRED} if the query has no order
      */
     public final Enumerable<Row> lazy() {
         return lazy(ChunkSupport.DEFAULT_COUNT);
@@ -146,8 +152,8 @@ abstract class ChunkQueries extends WriteQueries {
      * @param chunkSize the rows per page, at least 1
      * @return the rows in order, never {@code null}; the iterator's {@code hasNext} and
      *     {@code next} may throw {@link org.aristonis.diwan.database.exception.QueryException}
-     * @throws IllegalArgumentException if {@code chunkSize} is below 1
-     * @throws IllegalStateException if the query has no order
+     * @throws DiwanDatabaseException with code {@code INVALID_CHUNK_SIZE} if {@code chunkSize} is below 1
+     * @throws DiwanDatabaseException with code {@code ORDER_BY_REQUIRED} if the query has no order
      */
     public final Enumerable<Row> lazy(int chunkSize) {
         ChunkSupport.requirePositive(chunkSize);
@@ -166,8 +172,8 @@ abstract class ChunkQueries extends WriteQueries {
      * @param callback receives each page, as for {@link Builder#chunk}, never {@code null}
      * @return {@code false} if the callback stopped the run, else {@code true}
      * @throws NullPointerException if {@code callback} is {@code null}
-     * @throws IllegalArgumentException if {@code count} is below 1
-     * @throws IllegalStateException if a page's last row has no {@code id} value
+     * @throws DiwanDatabaseException if {@code count} is below 1
+     * @throws DiwanDatabaseException with code {@code KEY_COLUMN_MISSING} if a page's last row has no {@code id} value
      * @throws org.aristonis.diwan.database.exception.QueryException if the database refuses a page
      */
     public final boolean chunkById(int count, Predicate<Rows> callback) {
@@ -182,8 +188,8 @@ abstract class ChunkQueries extends WriteQueries {
      * @param column the key column, never {@code null}
      * @return {@code false} if the callback stopped the run, else {@code true}
      * @throws NullPointerException if an argument is {@code null}
-     * @throws IllegalArgumentException if {@code count} is below 1
-     * @throws IllegalStateException if a page's last row has no value under {@code column}
+     * @throws DiwanDatabaseException if {@code count} is below 1
+     * @throws DiwanDatabaseException if a page's last row has no value under {@code column}
      * @throws org.aristonis.diwan.database.exception.QueryException if the database refuses a page
      */
     public final boolean chunkById(int count, Predicate<Rows> callback, String column) {
@@ -202,8 +208,8 @@ abstract class ChunkQueries extends WriteQueries {
      * @param alias the key's name in the rows, never {@code null}
      * @return {@code false} if the callback stopped the run, else {@code true}
      * @throws NullPointerException if an argument is {@code null}
-     * @throws IllegalArgumentException if {@code count} is below 1
-     * @throws IllegalStateException if a page's last row has no value under {@code alias}
+     * @throws DiwanDatabaseException if {@code count} is below 1
+     * @throws DiwanDatabaseException if a page's last row has no value under {@code alias}
      * @throws org.aristonis.diwan.database.exception.QueryException if the database refuses a page
      */
     public final boolean chunkById(int count, Predicate<Rows> callback, String column,
@@ -235,9 +241,9 @@ abstract class ChunkQueries extends WriteQueries {
      *     is read back under the part after the last dot when the row has no key of the full name
      * @return {@code false} if the callback stopped the run, else {@code true}
      * @throws NullPointerException if an argument is {@code null}
-     * @throws IllegalArgumentException if {@code count} is below 1, or {@code columns} is empty or holds
+     * @throws DiwanDatabaseException if {@code count} is below 1, or {@code columns} is empty or holds
      *     a blank or duplicate name
-     * @throws IllegalStateException if the last row of a page has no value in a key column
+     * @throws DiwanDatabaseException if the last row of a page has no value in a key column
      * @throws org.aristonis.diwan.database.exception.QueryException if the database refuses a page
      */
     public final boolean chunkById(int count, Predicate<Rows> callback,
@@ -259,8 +265,8 @@ abstract class ChunkQueries extends WriteQueries {
      * @param callback receives each page, never {@code null}
      * @return {@code false} if the callback stopped the run, else {@code true}
      * @throws NullPointerException if {@code callback} is {@code null}
-     * @throws IllegalArgumentException if {@code count} is below 1
-     * @throws IllegalStateException if a page's last row has no {@code id} value
+     * @throws DiwanDatabaseException if {@code count} is below 1
+     * @throws DiwanDatabaseException with code {@code KEY_COLUMN_MISSING} if a page's last row has no {@code id} value
      * @throws org.aristonis.diwan.database.exception.QueryException if the database refuses a page
      */
     public final boolean chunkByIdDesc(int count, Predicate<Rows> callback) {
@@ -275,8 +281,8 @@ abstract class ChunkQueries extends WriteQueries {
      * @param column the key column, never {@code null}
      * @return {@code false} if the callback stopped the run, else {@code true}
      * @throws NullPointerException if an argument is {@code null}
-     * @throws IllegalArgumentException if {@code count} is below 1
-     * @throws IllegalStateException if a page's last row has no value under {@code column}
+     * @throws DiwanDatabaseException if {@code count} is below 1
+     * @throws DiwanDatabaseException if a page's last row has no value under {@code column}
      * @throws org.aristonis.diwan.database.exception.QueryException if the database refuses a page
      */
     public final boolean chunkByIdDesc(int count, Predicate<Rows> callback, String column) {
@@ -293,8 +299,8 @@ abstract class ChunkQueries extends WriteQueries {
      * @param alias the key's name in the rows, never {@code null}
      * @return {@code false} if the callback stopped the run, else {@code true}
      * @throws NullPointerException if an argument is {@code null}
-     * @throws IllegalArgumentException if {@code count} is below 1
-     * @throws IllegalStateException if a page's last row has no value under {@code alias}
+     * @throws DiwanDatabaseException if {@code count} is below 1
+     * @throws DiwanDatabaseException if a page's last row has no value under {@code alias}
      * @throws org.aristonis.diwan.database.exception.QueryException if the database refuses a page
      */
     public final boolean chunkByIdDesc(int count, Predicate<Rows> callback, String column,
@@ -315,9 +321,9 @@ abstract class ChunkQueries extends WriteQueries {
      *     is read back under the part after the last dot when the row has no key of the full name
      * @return {@code false} if the callback stopped the run, else {@code true}
      * @throws NullPointerException if an argument is {@code null}
-     * @throws IllegalArgumentException if {@code count} is below 1, or {@code columns} is empty or holds
+     * @throws DiwanDatabaseException if {@code count} is below 1, or {@code columns} is empty or holds
      *     a blank or duplicate name
-     * @throws IllegalStateException if the last row of a page has no value in a key column
+     * @throws DiwanDatabaseException if the last row of a page has no value in a key column
      * @throws org.aristonis.diwan.database.exception.QueryException if the database refuses a page
      */
     public final boolean chunkByIdDesc(int count, Predicate<Rows> callback,
@@ -339,7 +345,7 @@ abstract class ChunkQueries extends WriteQueries {
      *     {@code null}
      * @return {@code false} if the callback stopped the run, else {@code true}
      * @throws NullPointerException if {@code callback} is {@code null}
-     * @throws IllegalStateException if a page's last row has no {@code id} value
+     * @throws DiwanDatabaseException with code {@code KEY_COLUMN_MISSING} if a page's last row has no {@code id} value
      * @throws org.aristonis.diwan.database.exception.QueryException if the database refuses a page
      */
     public final boolean eachById(Predicate<Row> callback) {
@@ -355,8 +361,8 @@ abstract class ChunkQueries extends WriteQueries {
      * @param count the rows per page, at least 1
      * @return {@code false} if the callback stopped the run, else {@code true}
      * @throws NullPointerException if {@code callback} is {@code null}
-     * @throws IllegalArgumentException if {@code count} is below 1
-     * @throws IllegalStateException if a page's last row has no {@code id} value
+     * @throws DiwanDatabaseException if {@code count} is below 1
+     * @throws DiwanDatabaseException with code {@code KEY_COLUMN_MISSING} if a page's last row has no {@code id} value
      * @throws org.aristonis.diwan.database.exception.QueryException if the database refuses a page
      */
     public final boolean eachById(Predicate<Row> callback, int count) {
@@ -373,8 +379,8 @@ abstract class ChunkQueries extends WriteQueries {
      * @param alias the key's name in the rows, never {@code null}
      * @return {@code false} if the callback stopped the run, else {@code true}
      * @throws NullPointerException if an argument is {@code null}
-     * @throws IllegalArgumentException if {@code count} is below 1
-     * @throws IllegalStateException if a page's last row has no value under {@code alias}
+     * @throws DiwanDatabaseException if {@code count} is below 1
+     * @throws DiwanDatabaseException if a page's last row has no value under {@code alias}
      * @throws org.aristonis.diwan.database.exception.QueryException if the database refuses a page
      */
     public final boolean eachById(Predicate<Row> callback, int count, String column, String alias) {
@@ -394,9 +400,9 @@ abstract class ChunkQueries extends WriteQueries {
      *     is read back under the part after the last dot when the row has no key of the full name
      * @return {@code false} if the callback stopped the run, else {@code true}
      * @throws NullPointerException if an argument is {@code null}
-     * @throws IllegalArgumentException if {@code count} is below 1, or {@code columns} is empty or holds
+     * @throws DiwanDatabaseException if {@code count} is below 1, or {@code columns} is empty or holds
      *     a blank or duplicate name
-     * @throws IllegalStateException if the last row of a page has no value in a key column
+     * @throws DiwanDatabaseException if the last row of a page has no value in a key column
      * @throws org.aristonis.diwan.database.exception.QueryException if the database refuses a page
      */
     public final boolean eachById(Predicate<Row> callback, int count, List<String> columns) {
@@ -409,7 +415,7 @@ abstract class ChunkQueries extends WriteQueries {
      *
      * @param chunkSize the rows per page, at least 1
      * @return the rows in key order, as for {@link Builder#lazyById(int, String, String)}
-     * @throws IllegalArgumentException if {@code chunkSize} is below 1
+     * @throws DiwanDatabaseException with code {@code INVALID_CHUNK_SIZE} if {@code chunkSize} is below 1
      */
     public final Enumerable<Row> lazyById(int chunkSize) {
         return lazyById(chunkSize, DEFAULT_KEY, DEFAULT_KEY);
@@ -422,7 +428,7 @@ abstract class ChunkQueries extends WriteQueries {
      * @param column the key column, never {@code null}
      * @return the rows in key order, as for {@link Builder#lazyById(int, String, String)}
      * @throws NullPointerException if {@code column} is {@code null}
-     * @throws IllegalArgumentException if {@code chunkSize} is below 1
+     * @throws DiwanDatabaseException with code {@code INVALID_CHUNK_SIZE} if {@code chunkSize} is below 1
      */
     public final Enumerable<Row> lazyById(int chunkSize, String column) {
         return lazyById(chunkSize, column, column);
@@ -437,10 +443,10 @@ abstract class ChunkQueries extends WriteQueries {
      * @param column the key column, never {@code null}
      * @param alias the key's name in the rows, never {@code null}
      * @return the rows in key order, never {@code null}; the iterator throws
-     *     {@link IllegalStateException} when a full page's last row has no value under
+     *     {@link DiwanDatabaseException} when a full page's last row has no value under
      *     {@code alias}, and may throw {@link org.aristonis.diwan.database.exception.QueryException}
      * @throws NullPointerException if {@code column} or {@code alias} is {@code null}
-     * @throws IllegalArgumentException if {@code chunkSize} is below 1
+     * @throws DiwanDatabaseException with code {@code INVALID_CHUNK_SIZE} if {@code chunkSize} is below 1
      */
     public final Enumerable<Row> lazyById(int chunkSize, String column, String alias) {
         return lazyByKey(chunkSize, column, alias, false);
@@ -457,9 +463,9 @@ abstract class ChunkQueries extends WriteQueries {
      *     is read back under the part after the last dot when the row has no key of the full name
      * @return the rows in key order, read page by page each time a loop or conversion runs
      * @throws NullPointerException if {@code columns} is {@code null}
-     * @throws IllegalArgumentException if {@code chunkSize} is below 1, or {@code columns} is empty or holds
+     * @throws DiwanDatabaseException if {@code chunkSize} is below 1, or {@code columns} is empty or holds
      *     a blank or duplicate name
-     * @throws IllegalStateException if the last row of a page has no value in a key column, raised while
+     * @throws DiwanDatabaseException if the last row of a page has no value in a key column, raised while
      *     iterating
      * @throws org.aristonis.diwan.database.exception.QueryException if the database refuses a page, raised
      *     while iterating
@@ -479,7 +485,7 @@ abstract class ChunkQueries extends WriteQueries {
      *
      * @param chunkSize the rows per page, at least 1
      * @return the rows in descending key order, as for {@link Builder#lazyById(int, String, String)}
-     * @throws IllegalArgumentException if {@code chunkSize} is below 1
+     * @throws DiwanDatabaseException with code {@code INVALID_CHUNK_SIZE} if {@code chunkSize} is below 1
      */
     public final Enumerable<Row> lazyByIdDesc(int chunkSize) {
         return lazyByIdDesc(chunkSize, DEFAULT_KEY, DEFAULT_KEY);
@@ -492,7 +498,7 @@ abstract class ChunkQueries extends WriteQueries {
      * @param column the key column, never {@code null}
      * @return the rows in descending key order, as for {@link Builder#lazyById(int, String, String)}
      * @throws NullPointerException if {@code column} is {@code null}
-     * @throws IllegalArgumentException if {@code chunkSize} is below 1
+     * @throws DiwanDatabaseException with code {@code INVALID_CHUNK_SIZE} if {@code chunkSize} is below 1
      */
     public final Enumerable<Row> lazyByIdDesc(int chunkSize, String column) {
         return lazyByIdDesc(chunkSize, column, column);
@@ -507,7 +513,7 @@ abstract class ChunkQueries extends WriteQueries {
      * @param alias the key's name in the rows, never {@code null}
      * @return the rows in descending key order, as for {@link Builder#lazyById(int, String, String)}
      * @throws NullPointerException if {@code column} or {@code alias} is {@code null}
-     * @throws IllegalArgumentException if {@code chunkSize} is below 1
+     * @throws DiwanDatabaseException with code {@code INVALID_CHUNK_SIZE} if {@code chunkSize} is below 1
      */
     public final Enumerable<Row> lazyByIdDesc(int chunkSize, String column, String alias) {
         return lazyByKey(chunkSize, column, alias, true);
@@ -524,9 +530,9 @@ abstract class ChunkQueries extends WriteQueries {
      *     is read back under the part after the last dot when the row has no key of the full name
      * @return the rows in key order, read page by page each time a loop or conversion runs
      * @throws NullPointerException if {@code columns} is {@code null}
-     * @throws IllegalArgumentException if {@code chunkSize} is below 1, or {@code columns} is empty or holds
+     * @throws DiwanDatabaseException if {@code chunkSize} is below 1, or {@code columns} is empty or holds
      *     a blank or duplicate name
-     * @throws IllegalStateException if the last row of a page has no value in a key column, raised while
+     * @throws DiwanDatabaseException if the last row of a page has no value in a key column, raised while
      *     iterating
      * @throws org.aristonis.diwan.database.exception.QueryException if the database refuses a page, raised
      *     while iterating
@@ -563,9 +569,9 @@ abstract class ChunkQueries extends WriteQueries {
      * }</pre>
      *
      * @return the open cursor, never {@code null}
-     * @throws IllegalStateException if a cursor is already open on the connection's session, or the
+     * @throws DiwanDatabaseException if a cursor is already open on the connection's session, or the
      *     query has a row lock that needs a transaction and none is open
-     * @throws UnsupportedOperationException in pretend mode, or if the driver cannot stream
+     * @throws DiwanDatabaseException in pretend mode, or if the driver cannot stream
      * @throws org.aristonis.diwan.database.exception.QueryException if the database refuses the query
      */
     public final QueryCursor<Row> cursor() {
@@ -621,15 +627,15 @@ abstract class ChunkQueries extends WriteQueries {
     private static List<String> checkedColumns(List<String> columns) {
         Objects.requireNonNull(columns, "columns");
         if (columns.isEmpty()) {
-            throw new IllegalArgumentException("columns must not be empty");
+            throw QueryErrors.invalidColumnList("columns must not be empty");
         }
         List<String> seen = new ArrayList<>(columns.size());
         for (String name : columns) {
             if (name == null || name.trim().isEmpty()) {
-                throw new IllegalArgumentException("columns must not hold a null or blank name");
+                throw QueryErrors.invalidColumnList("columns must not hold a null or blank name");
             }
             if (seen.contains(name)) {
-                throw new IllegalArgumentException("columns must not hold a duplicate name [" + name + "]");
+                throw QueryErrors.invalidColumnList("columns must not hold a duplicate name [" + name + "]");
             }
             seen.add(name);
         }

@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Adds a filter that matches a list of composite keys to a query.
+// outline: whereTuples, MAX_GROUPS_PER_STATEMENT
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.internal;
 
 import org.aristonis.diwan.database.Internal;

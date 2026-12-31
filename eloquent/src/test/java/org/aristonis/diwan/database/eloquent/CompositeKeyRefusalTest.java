@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests that a composite-key model refuses each path needing one key column before SQL.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import static org.aristonis.diwan.database.eloquent.FakeDb.row;
@@ -21,9 +24,11 @@ import org.aristonis.diwan.database.eloquent.relations.MorphOne;
 import org.aristonis.diwan.database.eloquent.relations.MorphMap;
 import org.aristonis.diwan.database.eloquent.relations.MorphTo;
 import org.aristonis.diwan.database.eloquent.relations.RelationMap;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.function.Executable;
+import org.aristonis.diwan.database.eloquent.exception.EloquentErrorCode;
 
 /** A composite-key model refuses every path that needs one key column, before any SQL runs. */
 class CompositeKeyRefusalTest {
@@ -127,9 +132,11 @@ class CompositeKeyRefusalTest {
     }
 
     private void assertRefused(Executable call) {
-        IllegalStateException thrown = assertThrows(IllegalStateException.class, call);
+        DiwanDatabaseException thrown = assertThrows(DiwanDatabaseException.class, call);
+        assertEquals(EloquentErrorCode.MODEL_HAS_COMPOSITE_KEY, thrown.errorCode());
 
-        assertEquals("Model [" + Link.class.getName() + "] has a composite key; use getKeyNames()",
+        assertEquals("diwan.database.MODEL_HAS_COMPOSITE_KEY: Model [" + Link.class.getName()
+                + "] has a composite key; use getKeyNames()",
                 thrown.getMessage());
         assertTrue(fake.calls.isEmpty(), fake.calls.toString());
     }

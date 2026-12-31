@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Tests one-of-many relations on SQLite: lazy, eager, existence, count, self, through and
+//   morph reads.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

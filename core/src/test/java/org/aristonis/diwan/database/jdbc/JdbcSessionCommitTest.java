@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Tests the session commit path on SQLite and on a dialect with its own commit flow,
+//   including failure kinds and messages.
+// --- about end ---
 package org.aristonis.diwan.database.jdbc;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -13,11 +17,13 @@ import java.util.Collections;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Supplier;
 import org.aristonis.diwan.database.driver.DriverCapability;
 import org.aristonis.diwan.database.driver.DriverFailureKind;
 import org.aristonis.diwan.database.driver.DriverFailureMessages;
 import org.aristonis.diwan.database.driver.DriverInfo;
 import org.aristonis.diwan.database.exception.DriverException;
+import org.aristonis.diwan.database.jdbc.spi.JdbcDialects;
 import org.junit.jupiter.api.Test;
 
 /** How a session ends its own transaction, per database family, against a recording connection. */
@@ -30,6 +36,10 @@ class JdbcSessionCommitTest {
     private SQLException setAutoCommitFailure;
 
     private JdbcSession session(String product) throws SQLException {
+        return session(product, CoreDialects::registry);
+    }
+
+    private JdbcSession session(String product, Supplier<JdbcDialects> registry) throws SQLException {
         AtomicReference<DriverInfo> info = new AtomicReference<>(
                 new DriverInfo(product, "1", EnumSet.of(DriverCapability.SAVEPOINT_RELEASE)));
         java.sql.Connection connection = (java.sql.Connection) Proxy.newProxyInstance(getClass().getClassLoader(),
@@ -74,7 +84,7 @@ class JdbcSessionCommitTest {
                 // The recording connection has nothing to release.
             }
         };
-        return JdbcSession.open(provider, connection, info);
+        return JdbcSession.open(provider, connection, info, new AtomicReference<>(), registry);
     }
 
     @Test
@@ -89,8 +99,8 @@ class JdbcSessionCommitTest {
     }
 
     @Test
-    void postgresCommitPathIsUnchanged() throws SQLException {
-        JdbcSession session = session("PostgreSQL");
+    void aDialectThatDoesNotSwitchAutoCommitCommitsThenSwitchesItBackOn() throws SQLException {
+        JdbcSession session = session(HookTestDialect.PRODUCT, HookTestDialect::registry);
         session.begin();
         events.clear();
 
@@ -109,7 +119,7 @@ class JdbcSessionCommitTest {
 
         assertTrue(failure.isConcurrencyFailure());
         assertTrue(failure.kinds().contains(DriverFailureKind.CONCURRENCY));
-        assertEquals(DriverFailureMessages.message(failure.kinds(), failure.sqlState().orElse(null), SQLITE_BUSY,
+        assertEquals("diwan.database.LOCK_WAIT_TIMEOUT: " + DriverFailureMessages.message(failure.kinds(), failure.sqlState().orElse(null), SQLITE_BUSY,
                 "SQLITE_BUSY", failure.error()), failure.getMessage());
         assertFalse(isAutoCommit);
         session.rollback();

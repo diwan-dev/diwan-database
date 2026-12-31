@@ -1,5 +1,9 @@
+// --- about start ---
+// desc: Runs one migrator call while holding the migration lock.
+// --- about end ---
 package org.aristonis.diwan.database.migrations;
 
+import org.aristonis.diwan.database.manager.MigrationLock;
 import java.util.function.Supplier;
 
 /** Runs one migrator call while holding the migration lock. */
@@ -24,7 +28,7 @@ final class LockedCall {
         T results;
         try {
             results = work.get();
-        } catch (RuntimeException | Error failure) {
+        } catch (Throwable failure) {
             explainQuietly(lock, failure);
             try {
                 lock.release();

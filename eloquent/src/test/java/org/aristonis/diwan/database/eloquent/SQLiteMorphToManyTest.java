@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Tests morph many-to-many on SQLite, where posts and videos share tags through one pivot
+//   table.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

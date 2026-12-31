@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Keeps the settings given to the template-mode factory of the refresh extension as a
+//   value.
+// --- about end ---
 package org.aristonis.diwan.database.testing;
 
 import java.nio.file.Path;
@@ -5,6 +9,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.function.Function;
 import javax.sql.DataSource;
 import org.aristonis.diwan.database.Connection;
@@ -12,6 +17,8 @@ import org.aristonis.diwan.database.manager.DatabaseManager;
 import org.aristonis.diwan.database.migrations.Migration;
 import org.aristonis.diwan.database.schema.CopyStrategy;
 import org.aristonis.diwan.database.schema.Schema;
+import org.aristonis.diwan.database.testing.spi.TemplateName;
+import org.aristonis.diwan.database.testing.spi.TemplateRequest;
 
 /**
  * What {@link RefreshDatabase} in template mode was given: the arguments of its factory and its
@@ -27,11 +34,11 @@ final class TemplateSettings {
     private final CopyStrategy strategy;
     private final Path directory;
     private final boolean isDroppingStale;
-    private final TemplateCopies.Factory copies;
+    private final TemplateCopiesFactory copies;
 
     private TemplateSettings(DataSource root, Function<String, DatabaseManager> perDatabase,
             Function<Connection, Schema> schema, List<Migration> migrations, TemplateName name,
-            CopyStrategy strategy, Path directory, boolean isDroppingStale, TemplateCopies.Factory copies) {
+            CopyStrategy strategy, Path directory, boolean isDroppingStale, TemplateCopiesFactory copies) {
         this.root = root;
         this.perDatabase = perDatabase;
         this.schema = schema;
@@ -63,7 +70,7 @@ final class TemplateSettings {
             Objects.requireNonNull(migration, "A migration is null");
         }
         return new TemplateSettings(root, perDatabase, schema, Collections.unmodifiableList(copy),
-                TemplateName.of(copy), null, null, false, TemplateCopiesSelector::choose);
+                TemplateName.of(copy), null, null, false, TemplateProviders::choose);
     }
 
     TemplateSettings withStrategy(CopyStrategy value) {
@@ -83,7 +90,7 @@ final class TemplateSettings {
     }
 
     /** Swaps the engine-specific copies, so tests can run the extension without a real engine. */
-    TemplateSettings withCopies(TemplateCopies.Factory value) {
+    TemplateSettings withCopies(TemplateCopiesFactory value) {
         Objects.requireNonNull(value, "copies");
         return new TemplateSettings(root, perDatabase, schema, migrations, name, strategy, directory,
                 isDroppingStale, value);
@@ -115,21 +122,13 @@ final class TemplateSettings {
         return name;
     }
 
-    /** Returns the explicit copy strategy, or {@code null} for the engine's default. */
-    CopyStrategy strategy() {
-        return strategy;
+    /** Builds the request a template engine gets, with the options as {@link Optional}s. */
+    TemplateRequest request(Connection rootConnection) {
+        return new TemplateRequest(name, rootConnection, schema, Optional.ofNullable(strategy),
+                Optional.ofNullable(directory), isDroppingStale);
     }
 
-    /** Returns the directory of SQLite file copies, or {@code null} when none was set. */
-    Path directory() {
-        return directory;
-    }
-
-    boolean isDroppingStale() {
-        return isDroppingStale;
-    }
-
-    TemplateCopies.Factory copies() {
+    TemplateCopiesFactory copies() {
         return copies;
     }
 }

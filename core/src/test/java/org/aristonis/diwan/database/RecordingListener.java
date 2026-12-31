@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Test helper that records every event a listener receives, across threads.
+// --- about end ---
 package org.aristonis.diwan.database;
 
 import org.aristonis.diwan.database.event.ConnectionListener;

@@ -113,7 +113,7 @@ isolation level changes nothing there; it enforces read-only with `PRAGMA query_
 of the transaction and never leaves it on the connection.
 
 FR41. A nested transaction and a transaction inside an external one refuse these settings, before
-any savepoint is taken. A driver that cannot apply them throws `UnsupportedOperationException`
+any savepoint is taken. A driver that cannot apply them throws a coded `DiwanDatabaseException`
 before the transaction begins.
 
 FR42. A serialization failure (SQLSTATE `40001`) raised at commit is retried under `attempts` like
@@ -153,7 +153,9 @@ the result into a failure. It goes to the connection's cleanup-failure handler (
 warning through `java.util.logging`), and the result is returned.
 
 FR29. With strict transactions on (the default), a call on the root connection from a thread
-inside a transaction that root opened fails at once. Strict mode can be switched off.
+inside a transaction of that connection it is not bound to fails at once, `afterCommit` and
+`afterRollback` included. A transaction started on a session connection counts. Strict mode can be
+switched off.
 
 ### Transactions Diwan Database does not own
 
@@ -172,7 +174,7 @@ FR32. Inside pretend, reads return no rows, row counts are 0, `statement`, `inse
 ### Errors
 
 FR33. Any database failure, including a failure to obtain a connection, is raised as an unchecked
-`QueryException` carrying the connection name, the SQL, the bindings, the SQL state, the vendor
+`QueryException`, a `DiwanDatabaseDriverException` with an error code, carrying the connection name, the SQL, the bindings, the SQL state, the vendor
 code, whether it is a concurrency failure, and the original cause.
 
 FR34. A unique-key violation is raised as `UniqueConstraintViolationException`, a subtype of
@@ -219,7 +221,7 @@ write side until the scope ends. Rolling back does not clear the mark.
 A failed attempt to open the read side is never retried. A read side connection lost while a read
 runs is retried once on the same side.
 
-Android refuses a read side with an `IllegalArgumentException` that names the connection. SQLite
+Android refuses a read side with a coded `DiwanDatabaseException` that names the connection. SQLite
 refuses an in-memory database as a read side in the same way.
 
 ## Values

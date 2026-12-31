@@ -1,3 +1,8 @@
+// --- about start ---
+// desc: Holds the shared part of the morph-one and morph-many relations, with a type and an id
+//   column.
+// outline: getMorphClass, getMorphType, getMorphTypeName
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
 import java.util.ArrayList;
@@ -5,6 +10,7 @@ import java.util.List;
 import java.util.Objects;
 import org.aristonis.diwan.database.eloquent.EloquentBuilder;
 import org.aristonis.diwan.database.eloquent.Model;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 
 /**
  * A polymorphic has-one or has-many: the related rows hold the parent's key in an id column and
@@ -96,7 +102,7 @@ public abstract class MorphOneOrMany<R extends Model, S extends MorphOneOrMany<R
      * Sets the foreign key and then the type column to the parent's morph class.
      *
      * @param child the related model to fill, never {@code null}
-     * @throws IllegalStateException if the parent has no local key value
+     * @throws DiwanDatabaseException if the parent has no local key value
      */
     @Override
     void setForeignAttributes(Model child) {

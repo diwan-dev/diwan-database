@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Implements a polymorphic one-to-one relation, such as a post's image.
+// outline: first, getResults, latestOfMany, ofMany, oldestOfMany, withDefault
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
 import java.util.Collections;
@@ -8,6 +12,8 @@ import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import org.aristonis.diwan.database.eloquent.EloquentBuilder;
 import org.aristonis.diwan.database.eloquent.Model;
+import org.aristonis.diwan.database.eloquent.internal.Access;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 
 /**
  * A polymorphic one-to-one relation, such as a post's image.
@@ -108,7 +114,7 @@ public final class MorphOne<R extends Model> extends MorphOneOrMany<R, MorphOne<
      * subqueries are added when the query is built, so clauses and scopes added later are seen.
      *
      * @return this relation
-     * @throws IllegalStateException if the relation already built its query
+     * @throws DiwanDatabaseException if the relation already built its query
      */
     public MorphOne<R> latestOfMany() {
         useOneOfMany(OneOfMany.uniform(OneOfMany.MAX, getRelated().getKeyName()), null);
@@ -122,8 +128,8 @@ public final class MorphOne<R extends Model> extends MorphOneOrMany<R, MorphOne<
      * @param columns the columns to order by, never {@code null} or empty, plain column names
      * @return this relation
      * @throws NullPointerException if {@code columns} or a column is {@code null}
-     * @throws IllegalArgumentException if {@code columns} is empty or a column is not a plain name
-     * @throws IllegalStateException if the relation already built its query
+     * @throws DiwanDatabaseException if {@code columns} is empty or a column is not a plain name
+     * @throws DiwanDatabaseException if the relation already built its query
      */
     public MorphOne<R> latestOfMany(String... columns) {
         useOneOfMany(OneOfMany.uniform(OneOfMany.MAX, columns), null);
@@ -134,7 +140,7 @@ public final class MorphOne<R extends Model> extends MorphOneOrMany<R, MorphOne<
      * Turns the relation into the oldest related row of each parent, by the primary key.
      *
      * @return this relation
-     * @throws IllegalStateException if the relation already built its query
+     * @throws DiwanDatabaseException if the relation already built its query
      */
     public MorphOne<R> oldestOfMany() {
         useOneOfMany(OneOfMany.uniform(OneOfMany.MIN, getRelated().getKeyName()), null);
@@ -148,8 +154,8 @@ public final class MorphOne<R extends Model> extends MorphOneOrMany<R, MorphOne<
      * @param columns the columns to order by, never {@code null} or empty, plain column names
      * @return this relation
      * @throws NullPointerException if {@code columns} or a column is {@code null}
-     * @throws IllegalArgumentException if {@code columns} is empty or a column is not a plain name
-     * @throws IllegalStateException if the relation already built its query
+     * @throws DiwanDatabaseException if {@code columns} is empty or a column is not a plain name
+     * @throws DiwanDatabaseException if the relation already built its query
      */
     public MorphOne<R> oldestOfMany(String... columns) {
         useOneOfMany(OneOfMany.uniform(OneOfMany.MIN, columns), null);
@@ -164,9 +170,9 @@ public final class MorphOne<R extends Model> extends MorphOneOrMany<R, MorphOne<
      * @param aggregate {@code min} or {@code max}, in any case, never {@code null}
      * @return this relation
      * @throws NullPointerException if {@code column} is {@code null}
-     * @throws IllegalArgumentException if the column is not a plain name or the aggregate is
+     * @throws DiwanDatabaseException if the column is not a plain name or the aggregate is
      *     neither {@code min} nor {@code max}
-     * @throws IllegalStateException if the relation already built its query
+     * @throws DiwanDatabaseException if the relation already built its query
      */
     public MorphOne<R> ofMany(String column, String aggregate) {
         return ofMany(column, aggregate, null);
@@ -181,9 +187,9 @@ public final class MorphOne<R extends Model> extends MorphOneOrMany<R, MorphOne<
      * @param constraint adds clauses to each subquery, such as a date limit, or {@code null} for none
      * @return this relation
      * @throws NullPointerException if {@code column} is {@code null}
-     * @throws IllegalArgumentException if the column is not a plain name or the aggregate is
+     * @throws DiwanDatabaseException if the column is not a plain name or the aggregate is
      *     neither {@code min} nor {@code max}
-     * @throws IllegalStateException if the relation already built its query
+     * @throws DiwanDatabaseException if the relation already built its query
      */
     public MorphOne<R> ofMany(String column, String aggregate, Consumer<EloquentBuilder<R>> constraint) {
         useOneOfMany(Collections.singletonMap(column, aggregate), constraint);
@@ -201,9 +207,9 @@ public final class MorphOne<R extends Model> extends MorphOneOrMany<R, MorphOne<
      *     or empty
      * @return this relation
      * @throws NullPointerException if {@code columns} is {@code null}
-     * @throws IllegalArgumentException if {@code columns} is empty, a column is not a plain name or
+     * @throws DiwanDatabaseException if {@code columns} is empty, a column is not a plain name or
      *     an aggregate is neither {@code min} nor {@code max}
-     * @throws IllegalStateException if the relation already built its query
+     * @throws DiwanDatabaseException if the relation already built its query
      */
     public MorphOne<R> ofMany(Map<String, String> columns) {
         return ofMany(columns, null);
@@ -217,9 +223,9 @@ public final class MorphOne<R extends Model> extends MorphOneOrMany<R, MorphOne<
      * @param constraint adds clauses to each subquery, or {@code null} for none
      * @return this relation
      * @throws NullPointerException if {@code columns} is {@code null}
-     * @throws IllegalArgumentException if {@code columns} is empty, a column is not a plain name or
+     * @throws DiwanDatabaseException if {@code columns} is empty, a column is not a plain name or
      *     an aggregate is neither {@code min} nor {@code max}
-     * @throws IllegalStateException if the relation already built its query
+     * @throws DiwanDatabaseException if the relation already built its query
      */
     public MorphOne<R> ofMany(Map<String, String> columns, Consumer<EloquentBuilder<R>> constraint) {
         useOneOfMany(columns, constraint);
@@ -234,8 +240,8 @@ public final class MorphOne<R extends Model> extends MorphOneOrMany<R, MorphOne<
      * @param alias the alias, never {@code null} or blank
      * @return this relation
      * @throws NullPointerException if {@code alias} is {@code null}
-     * @throws IllegalArgumentException if {@code alias} is blank
-     * @throws IllegalStateException if the relation already built its query
+     * @throws DiwanDatabaseException if {@code alias} is blank
+     * @throws DiwanDatabaseException if the relation already built its query
      */
     public MorphOne<R> ofManyAs(String alias) {
         useOneOfManyAlias(alias);
@@ -271,7 +277,7 @@ public final class MorphOne<R extends Model> extends MorphOneOrMany<R, MorphOne<
     }
 
     private R newRelatedFor(Model parent) {
-        R instance = getRelated().newInstance();
+        R instance = Access.eloquent().newRelated(getRelated(), parent);
         instance.setAttribute(getForeignKeyName(), parent.getAttribute(getLocalKeyName()));
         instance.setAttribute(getMorphTypeName(), parent.getMorphClass());
         // Linked before a withDefault callback runs.

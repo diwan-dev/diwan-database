@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests the hashed cast: hashing on write, per-model hashers and no plain-text leaks.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import static org.aristonis.diwan.database.eloquent.FakeDb.row;
@@ -19,8 +22,10 @@ import org.aristonis.diwan.database.eloquent.casts.AttributeHasher;
 import org.aristonis.diwan.database.eloquent.casts.Cast;
 import org.aristonis.diwan.database.eloquent.casts.Casts;
 import org.aristonis.diwan.database.eloquent.exception.InvalidCastException;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.aristonis.diwan.database.eloquent.exception.EloquentErrorCode;
 
 /** The hashed cast on a model: the hook, null handling, strings only, storage, serialization and failures. */
 class HashedCastTest {
@@ -117,7 +122,9 @@ class HashedCastTest {
 
     private static void assertNoLeak(InvalidCastException e, String text) {
         assertFalse(e.getMessage().contains(text), e.getMessage());
-        assertFalse(String.valueOf(e.getCause().getMessage()).contains(text), String.valueOf(e.getCause()));
+        if (e.getCause() != null) {
+            assertFalse(String.valueOf(e.getCause().getMessage()).contains(text), String.valueOf(e.getCause()));
+        }
     }
 
     @Test
@@ -202,8 +209,8 @@ class HashedCastTest {
                     () -> vault.setAttribute("password", value), value.getClass().getName());
 
             assertHashedFailure(e, "password");
-            assertInstanceOf(IllegalArgumentException.class, e.getCause());
-            assertTrue(e.getCause().getMessage().contains(value.getClass().getName()), e.getCause().getMessage());
+            assertEquals(EloquentErrorCode.CAST_FAILED, e.errorCode());
+            assertTrue(e.getMessage().contains(value.getClass().getName()), e.getMessage());
             assertNoLeak(e, "424242");
             assertEquals(0, fake.hashCalls);
             assertEquals(0, fake.isHashedCalls);
@@ -215,10 +222,10 @@ class HashedCastTest {
     void aNonStringOnAModelWithoutAHasherFailsOnTheMissingHasher() {
         Bare bare = new Bare();
 
-        InvalidCastException e = assertThrows(InvalidCastException.class, () -> bare.setAttribute("password", 424242));
+        DiwanDatabaseException e = assertThrows(DiwanDatabaseException.class,
+                () -> bare.setAttribute("password", 424242));
 
-        assertHashedFailure(e, "password");
-        assertInstanceOf(IllegalStateException.class, e.getCause());
+        assertEquals(EloquentErrorCode.CAST_HOOK_MISSING, e.errorCode());
     }
 
     @Test
@@ -284,8 +291,8 @@ class HashedCastTest {
                 () -> vault.setAttribute("password", hash), label);
 
         assertHashedFailure(e, "password");
-        assertInstanceOf(IllegalStateException.class, e.getCause());
-        assertEquals("Could not verify the hashed value's configuration.", e.getCause().getMessage(), label);
+        assertEquals(EloquentErrorCode.CAST_FAILED, e.errorCode());
+        assertTrue(e.getMessage().endsWith(": Could not verify the hashed value's configuration."), label);
         assertNoLeak(e, hash);
         assertEquals(original, vault.getRawAttribute("password"), label);
         assertEquals(0, fake.hashCalls, label);
@@ -329,15 +336,14 @@ class HashedCastTest {
     void writingWithoutAHasherNamesTheModelAndKey() {
         Bare bare = new Bare();
 
-        InvalidCastException e = assertThrows(InvalidCastException.class,
+        DiwanDatabaseException e = assertThrows(DiwanDatabaseException.class,
                 () -> bare.setAttribute("password", PLAIN));
 
-        assertHashedFailure(e, "password");
-        assertInstanceOf(IllegalStateException.class, e.getCause());
-        assertEquals("Model [" + Bare.class.getName()
+        assertEquals(EloquentErrorCode.CAST_HOOK_MISSING, e.errorCode());
+        assertEquals("diwan.database.CAST_HOOK_MISSING: Model [" + Bare.class.getName()
                 + "] has no attribute hasher for hashed attribute [password]; override attributeHasher()",
-                e.getCause().getMessage());
-        assertNoLeak(e, PLAIN);
+                e.getMessage());
+        assertFalse(e.getMessage().contains(PLAIN), e.getMessage());
         assertFalse(bare.getAttributes().containsKey("password"));
     }
 
@@ -389,9 +395,8 @@ class HashedCastTest {
                 () -> vault.setAttribute("password", PLAIN));
 
         assertHashedFailure(e, "password");
-        assertInstanceOf(IllegalStateException.class, e.getCause());
-        assertEquals("Hasher for [" + Vault.class.getName() + "] returned null for hashed attribute [password]",
-                e.getCause().getMessage());
+        assertEquals(EloquentErrorCode.CAST_FAILED, e.errorCode());
+        assertTrue(e.getMessage().endsWith(": Hasher returned null"), e.getMessage());
         assertFalse(vault.getAttributes().containsKey("password"));
     }
 
@@ -440,7 +445,8 @@ class HashedCastTest {
         InvalidCastException e = assertThrows(InvalidCastException.class, () -> vault.getAttribute("password"));
 
         assertHashedFailure(e, "password");
-        assertInstanceOf(IllegalArgumentException.class, e.getCause());
-        assertEquals("column holds unsupported type Long", e.getCause().getMessage());
+        assertInstanceOf(DiwanDatabaseException.class, e.getCause());
+        assertEquals("diwan.database.VALUE_NOT_CONVERTIBLE: column holds unsupported type Long",
+                e.getCause().getMessage());
     }
 }

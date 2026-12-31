@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Replaces driver exceptions in a failure with safe copies, so the cause chain drops
+//   their text.
+// --- about end ---
 package org.aristonis.diwan.database.internal;
 
 import java.sql.SQLException;
@@ -10,7 +14,8 @@ import org.aristonis.diwan.database.exception.DriverException;
 
 /**
  * Replaces the driver's own exceptions in a failure with {@link SafeDriverCause} copies, so the cause
- * chain no longer carries the database's error text. A failure with no raw driver
+ * chain no longer carries the database's error text. Everything below a driver failure is the
+ * driver's, so its whole cause chain is copied. Any other failure with no raw driver
  * exception in its cause chain is returned unchanged. Every walk over a chain is bounded.
  */
 final class DriverCauseSanitizer {
@@ -20,8 +25,6 @@ final class DriverCauseSanitizer {
 
     /** Bounds the number of throwables one copy may visit, however the failure branches. */
     private static final int MAX_NODES = 64;
-
-    private static final String ANDROID_DATABASE_PREFIX = "android.database.";
 
     // The copies this class built. DriverException cannot carry a marker of its own, so they are
     // remembered by identity; weak keys let a copy go once the failure is unreachable.
@@ -71,9 +74,28 @@ final class DriverCauseSanitizer {
         if (failure instanceof DriverException) {
             return rebuild((DriverException) failure, walk);
         }
-        SafeDriverCause copy = single(failure, walk);
+        return copyOf(failure, walk, false);
+    }
+
+    // Everything below a driver failure is the driver's, so its cause chain is copied whether or
+    // not a raw driver type shows up in it.
+    private static Throwable safeCause(Throwable cause, Walk walk) {
+        if (cause == null || BUILT.containsKey(cause) || cause instanceof SafeDriverCause) {
+            return cause;
+        }
+        if (!walk.admit(cause)) {
+            return null;
+        }
+        if (cause instanceof DriverException) {
+            return rebuild((DriverException) cause, walk);
+        }
+        return copyOf(cause, walk, true);
+    }
+
+    private static SafeDriverCause copyOf(Throwable failure, Walk walk, boolean isForced) {
+        SafeDriverCause copy = single(failure, walk, isForced);
         if (failure instanceof SQLException) {
-            appendNext((SQLException) failure, copy, walk);
+            appendNext((SQLException) failure, copy, walk, isForced);
         }
         return copy;
     }
@@ -96,14 +118,11 @@ final class DriverCauseSanitizer {
         if (failure instanceof SQLException) {
             return !(failure instanceof SafeDriverCause);
         }
-        return failure.getClass().getName().startsWith(ANDROID_DATABASE_PREFIX);
+        return false;
     }
 
     private static DriverException rebuild(DriverException failure, Walk walk) {
-        DriverException copy = new DriverException(failure.getMessage(), failure.sqlState().orElse(null),
-                failure.vendorCode(), failure.databaseMessage().orElse(null), safe(failure.getCause(), walk),
-                failure.kinds(), failure.error().key().orElse(null), failure.error().table().orElse(null),
-                failure.error().columns(), failure.isFromServer());
+        DriverException copy = failure.withCause(safeCause(failure.getCause(), walk));
         copy.setStackTrace(failure.getStackTrace());
         BUILT.put(copy, Boolean.TRUE);
         for (Throwable suppressed : failure.getSuppressed()) {
@@ -115,7 +134,7 @@ final class DriverCauseSanitizer {
         return copy;
     }
 
-    private static SafeDriverCause single(Throwable failure, Walk walk) {
+    private static SafeDriverCause single(Throwable failure, Walk walk, boolean isForced) {
         String state = null;
         int code = 0;
         if (failure instanceof SQLException) {
@@ -123,23 +142,24 @@ final class DriverCauseSanitizer {
             code = ((SQLException) failure).getErrorCode();
         }
         SafeDriverCause copy = new SafeDriverCause(failure.getClass().getName(), state, code,
-                safe(failure.getCause(), walk));
+                isForced ? safeCause(failure.getCause(), walk) : safe(failure.getCause(), walk));
         copy.setStackTrace(failure.getStackTrace());
         return copy;
     }
 
-    private static void appendNext(SQLException original, SafeDriverCause copy, Walk walk) {
+    private static void appendNext(SQLException original, SafeDriverCause copy, Walk walk,
+            boolean isForced) {
         SQLException tail = copy;
         for (SQLException next = original.getNextException(); next != null && walk.admit(next);
                 next = next.getNextException()) {
-            SafeDriverCause nextCopy = single(next, walk);
+            SafeDriverCause nextCopy = single(next, walk, isForced);
             tail.setNextException(nextCopy);
             tail = nextCopy;
         }
     }
 
     /** The visited set and node budget shared by one whole copy. */
-    private static final class Walk {
+    static final class Walk {
 
         private final Set<Throwable> visited = Collections.newSetFromMap(new IdentityHashMap<>());
         private int remaining = MAX_NODES;

@@ -1,5 +1,10 @@
+// --- about start ---
+// desc: Tests the pivot accessor name and pivot class of a belongsToMany relation, and where each
+//   accessor puts the pivot.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
+import static org.aristonis.diwan.database.eloquent.ErrorAsserts.assertCode;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -18,6 +23,7 @@ import org.aristonis.diwan.database.eloquent.relations.BtmModels.User;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.aristonis.diwan.database.eloquent.exception.EloquentErrorCode;
 
 /**
  * The pivot accessor name and the pivot class of a belongsToMany relation, and where each
@@ -141,7 +147,7 @@ class PivotAccessorTest {
 
     @Test
     void emptyAccessorRejected() {
-        assertThrows(IllegalArgumentException.class, () -> user.roles().as(""));
+        assertCode(EloquentErrorCode.INVALID_PIVOT_ACCESSOR, () -> user.roles().as(""));
     }
 
     @Test

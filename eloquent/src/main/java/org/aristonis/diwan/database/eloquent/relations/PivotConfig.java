@@ -1,3 +1,8 @@
+// --- about start ---
+// desc: Holds the configuration of a many-to-many relation: pivot table, keys, columns and
+//   accessor.
+// outline: getPivotAccessor, getPivotClass, getPivotColumns, getTable, withPivot, withTimestamps
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
 import java.util.ArrayList;
@@ -6,7 +11,9 @@ import java.util.List;
 import java.util.Objects;
 import org.aristonis.diwan.database.eloquent.EloquentBuilder;
 import org.aristonis.diwan.database.eloquent.Model;
+import org.aristonis.diwan.database.eloquent.exception.internal.RelationErrors;
 import org.aristonis.diwan.database.eloquent.internal.Access;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 
 /**
  * The configuration half of a belongsToMany relation: the pivot table and its keys, the extra pivot
@@ -215,7 +222,7 @@ abstract class PivotConfig<R extends Model> extends Relation<R, BelongsToMany<R>
      * @param columns the pivot columns, never {@code null}, no {@code null} element
      * @return this relation
      * @throws NullPointerException if {@code columns} or one of its elements is {@code null}
-     * @throws IllegalArgumentException if a column contains a dot; nothing is added
+     * @throws DiwanDatabaseException if a column contains a dot; nothing is added
      */
     public BelongsToMany<R> withPivot(String... columns) {
         Objects.requireNonNull(columns, "columns");
@@ -246,7 +253,7 @@ abstract class PivotConfig<R extends Model> extends Relation<R, BelongsToMany<R>
      * @param createdAt the pivot's creation column, {@code null} for the parent's, empty for none
      * @param updatedAt the pivot's update column, {@code null} for the parent's, empty for none
      * @return this relation
-     * @throws IllegalArgumentException if a name contains a dot; nothing is changed
+     * @throws DiwanDatabaseException if a name contains a dot; nothing is changed
      */
     public BelongsToMany<R> withTimestamps(String createdAt, String updatedAt) {
         Model parent = getParent();
@@ -267,12 +274,12 @@ abstract class PivotConfig<R extends Model> extends Relation<R, BelongsToMany<R>
      * @param accessor the attribute name, never {@code null} or empty
      * @return this relation
      * @throws NullPointerException if {@code accessor} is {@code null}
-     * @throws IllegalArgumentException if {@code accessor} is empty
+     * @throws DiwanDatabaseException if {@code accessor} is empty
      */
     public BelongsToMany<R> as(String accessor) {
         Objects.requireNonNull(accessor, "accessor");
         if (accessor.isEmpty()) {
-            throw new IllegalArgumentException("The pivot accessor of " + describe() + " may not be empty");
+            throw RelationErrors.invalidPivotAccessor("The pivot accessor of " + describe() + " may not be empty");
         }
         this.pivotAccessor = accessor;
         return self();

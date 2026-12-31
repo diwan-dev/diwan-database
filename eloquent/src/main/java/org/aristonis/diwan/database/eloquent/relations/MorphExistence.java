@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Adds morph-to existence conditions such as hasMorph and whereMorphedTo to a query.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
 import java.util.ArrayList;
@@ -12,7 +15,9 @@ import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import org.aristonis.diwan.database.eloquent.EloquentBuilder;
 import org.aristonis.diwan.database.eloquent.Model;
+import org.aristonis.diwan.database.eloquent.exception.internal.RelationErrors;
 import org.aristonis.diwan.database.eloquent.internal.Access;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.aristonis.diwan.database.query.Builder;
 
 /**
@@ -46,7 +51,7 @@ final class MorphExistence {
      * @param or {@code true} to join the group with {@code or}
      * @param constraint the constraint on each owner query, given the owner class, or {@code null}
      * @throws NullPointerException if an argument other than {@code constraint} is {@code null}
-     * @throws IllegalArgumentException if the operator is unknown, the name is a dot path or not a
+     * @throws DiwanDatabaseException if the operator is unknown, the name is a dot path or not a
      *     morph-to relation, or a type is neither a model class nor a string
      * @throws org.aristonis.diwan.database.eloquent.exception.ClassMorphViolationException if a type cannot
      *     be resolved; nothing has been added
@@ -94,7 +99,7 @@ final class MorphExistence {
      * @param not {@code true} to negate; a null type or key then counts as not pointing at the target
      * @param or {@code true} to join the condition with {@code or}
      * @throws NullPointerException if {@code outer} or {@code relation} is {@code null}
-     * @throws IllegalArgumentException if the name is a dot path or not a morph-to relation, the
+     * @throws DiwanDatabaseException if the name is a dot path or not a morph-to relation, the
      *     collection is empty or holds a non-model, a model has no key, or the target is of another
      *     kind
      * @throws org.aristonis.diwan.database.eloquent.exception.ClassMorphViolationException if a class or
@@ -168,18 +173,18 @@ final class MorphExistence {
                 }
             };
         }
-        throw new IllegalArgumentException("whereMorphedTo takes a model, a model class, a morph alias or a"
+        throw RelationErrors.invalidMorphTarget("whereMorphedTo takes a model, a model class, a morph alias or a"
                 + " collection of models, not " + target.getClass().getName());
     }
 
     private static Map<String, List<Object>> keysByType(Collection<?> models, MorphTo<?> morphTo) {
         if (models.isEmpty()) {
-            throw new IllegalArgumentException("The collection given to whereMorphedTo may not be empty");
+            throw RelationErrors.emptyModelCollection("The collection given to whereMorphedTo may not be empty");
         }
         Map<String, List<Object>> keysByType = new LinkedHashMap<>();
         for (Object element : models) {
             if (!(element instanceof Model)) {
-                throw new IllegalArgumentException("whereMorphedTo collections hold models, not "
+                throw RelationErrors.invalidMorphTarget("whereMorphedTo collections hold models, not "
                         + (element == null ? "null" : element.getClass().getName()));
             }
             Model model = (Model) element;
@@ -199,8 +204,8 @@ final class MorphExistence {
         String keyName = morphTo.getOwnerKeyName().orElse(model.getKeyName());
         Object key = keyName == null ? null : EagerKeys.stored(model, keyName);
         if (key == null) {
-            throw new IllegalArgumentException("Model [" + model.getClass().getName()
-                    + "] has no key to compare with");
+            throw RelationErrors.modelKeyMissing("Model [" + model.getClass().getName()
+                    + "] has no key to compare with", model.getClass().getName());
         }
         return key;
     }
@@ -226,13 +231,14 @@ final class MorphExistence {
     private static MorphTo<?> morphToOf(EloquentBuilder<?> outer, String relation) {
         Objects.requireNonNull(relation, "relation");
         if (relation.indexOf('.') >= 0) {
-            throw new IllegalArgumentException("A morph query takes one relation name, not the path [" + relation
+            throw RelationErrors.invalidRelationName("A morph query takes one relation name, not the path [" + relation
                     + "]");
         }
         Relation<?, ?> resolved = outer.getModel().relation(relation);
         if (!(resolved instanceof MorphTo)) {
-            throw new IllegalArgumentException("Relation [" + relation + "] is a "
-                    + resolved.getClass().getSimpleName() + ", not a morphTo relation");
+            throw RelationErrors.invalidRelation("Relation [" + relation + "] is a "
+                    + resolved.getClass().getSimpleName() + ", not a morphTo relation",
+                    outer.getModel().getClass().getName());
         }
         return (MorphTo<?>) resolved;
     }
@@ -274,7 +280,7 @@ final class MorphExistence {
         if (type instanceof Class && Model.class.isAssignableFrom((Class<?>) type)) {
             return ((Class<?>) type).asSubclass(Model.class);
         }
-        throw new IllegalArgumentException("A morph type is a model class or an alias, not " + type);
+        throw RelationErrors.invalidMorphType("A morph type is a model class or an alias, not " + type);
     }
 
     // Whether a parent with no related row passes the comparison "0 operator count".

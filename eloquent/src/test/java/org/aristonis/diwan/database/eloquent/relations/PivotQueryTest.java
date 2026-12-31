@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Tests the pivot table query and statement of a belongsToMany relation, read from the built
+//   SQL and bindings.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

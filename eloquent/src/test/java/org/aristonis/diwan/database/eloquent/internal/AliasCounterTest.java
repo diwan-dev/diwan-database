@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests the alias counter: numbering from zero, copies and independence.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.internal;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

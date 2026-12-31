@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Holds one named connection of a DatabaseManager, built on first use and closed once.
+// --- about end ---
 package org.aristonis.diwan.database.manager;
 
 import java.util.Objects;
@@ -8,7 +11,7 @@ import java.util.function.Supplier;
 import javax.sql.DataSource;
 import org.aristonis.diwan.database.Connection;
 import org.aristonis.diwan.database.event.ConnectionListener;
-import org.aristonis.diwan.database.migrations.MigrationLock;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.aristonis.diwan.database.query.QueryFactory;
 import org.aristonis.diwan.database.schema.Schema;
 
@@ -106,8 +109,8 @@ final class ManagedConnection {
      *
      * @return the parts, or {@code null} when the holder was retired and the caller must ask the
      *     manager for a fresh one
-     * @throws IllegalStateException if a listener running inside the build asks for this same
-     *     connection on the building thread
+     * @throws DiwanDatabaseException with code {@code CONNECTION_REQUESTED_WHILE_BUILDING} if a listener running
+     *     inside the build asks for this same connection on the building thread
      */
     Parts parts() {
         Parts ready = parts;
@@ -118,8 +121,8 @@ final class ManagedConnection {
         try {
             // The lock is reentrant, so without this check the listener's call would build a second time.
             if (builder == Thread.currentThread()) {
-                throw new IllegalStateException("A listener asked for connection [" + config.name()
-                        + "] while it was being built; use the connection of the event instead");
+                throw ManagerErrors.connectionRequestedWhileBuilding("A listener asked for connection [" + config.name()
+                        + "] while it was being built; use the connection of the event instead", config.name());
             }
             if (isRetired) {
                 return null;
@@ -174,10 +177,14 @@ final class ManagedConnection {
         Connection connection = null;
         try {
             if (dataSourceSupplier != null) {
+                // Read first, so a bad setting does not open and close a pool on every call.
+                config.timeZone();
+                config.lockWaitMillis();
                 source = dataSourceSupplier.get();
                 if (source == null) {
-                    throw new IllegalStateException(
-                            "The data source supplier of connection [" + config.name() + "] returned null");
+                    throw ManagerErrors.dataSourceSupplierReturnedNull(
+                            "The data source supplier of connection [" + config.name() + "] returned null",
+                            config.name());
                 }
                 userDataSource = source;
             }
@@ -195,7 +202,7 @@ final class ManagedConnection {
                 listener.connectionEstablished(event);
             }
             return built;
-        } catch (RuntimeException | Error failure) {
+        } catch (Throwable failure) {
             userDataSource = null;
             RuntimeException closing = release(connection, source);
             if (closing != null) {
@@ -221,8 +228,9 @@ final class ManagedConnection {
             } catch (Exception e) {
                 RuntimeException wrapped = e instanceof RuntimeException
                         ? (RuntimeException) e
-                        : new IllegalStateException(
-                                "Failed to close the data source of connection [" + config.name() + "]", e);
+                        : ManagerErrors.dataSourceCloseFailed(
+                                "Failed to close the data source of connection [" + config.name() + "]",
+                                config.name(), e);
                 if (first == null) {
                     first = wrapped;
                 } else {

@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Tests that a model read through a hasManyThrough relation can be replicated and saved as a
+//   new row.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

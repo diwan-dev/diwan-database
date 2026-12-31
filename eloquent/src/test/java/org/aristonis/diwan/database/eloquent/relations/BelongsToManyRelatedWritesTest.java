@@ -1,5 +1,9 @@
+// --- about start ---
+// desc: Tests saving and creating related roles from the user side, with their link rows.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
+import static org.aristonis.diwan.database.eloquent.ErrorAsserts.assertCode;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -31,6 +35,7 @@ import org.aristonis.diwan.database.eloquent.relations.BtmWriteModels.TsUser;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.aristonis.diwan.database.eloquent.exception.EloquentErrorCode;
 
 /**
  * The related-side writes of a belongsToMany relation: saving, creating and finding related roles
@@ -165,7 +170,7 @@ class BelongsToManyRelatedWritesTest {
         db.queryLog().clear();
 
         // Act
-        assertThrows(IllegalArgumentException.class,
+        assertCode(EloquentErrorCode.INVALID_PIVOT_ATTRIBUTES,
                 () -> user.roles().saveMany(roles, pivots(1)));
 
         // Assert
@@ -207,8 +212,8 @@ class BelongsToManyRelatedWritesTest {
         db.queryLog().clear();
 
         // Act and Assert
-        assertThrows(IllegalStateException.class, () -> unsaved.roles().save(role, attrs("status", "active")));
-        assertThrows(IllegalStateException.class,
+        assertCode(EloquentErrorCode.MODEL_KEY_MISSING, () -> unsaved.roles().save(role, attrs("status", "active")));
+        assertCode(EloquentErrorCode.MODEL_KEY_MISSING,
                 () -> unsaved.roles().create(attrs("name", "y"), attrs("status", "active")));
         assertTrue(db.queryLog().writes().isEmpty());
         assertEquals(2, scalarCount("select count(*) from roles"));

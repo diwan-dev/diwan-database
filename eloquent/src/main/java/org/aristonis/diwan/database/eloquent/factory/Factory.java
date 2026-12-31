@@ -1,3 +1,8 @@
+// --- about start ---
+// desc: Defines the immutable fluent model factory that makes, creates and inserts models from
+//   a definition and states.
+// outline: of, definition, state, sequence, make, create, raw, insert
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.factory;
 
 import java.time.Instant;
@@ -17,6 +22,7 @@ import java.util.function.UnaryOperator;
 import org.aristonis.diwan.database.Connection;
 import org.aristonis.diwan.database.eloquent.Model;
 import org.aristonis.diwan.database.eloquent.ModelQuery;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 
 /**
  * Builds models, or raw attribute rows, from a base definition and layered states.
@@ -31,8 +37,8 @@ import org.aristonis.diwan.database.eloquent.ModelQuery;
  * is called with a read-only snapshot of the attributes built so far; the result is used as is and
  * is not resolved again, except that a result that is a factory or a model is expanded as a nested
  * value. A {@link ClassCastException} thrown while a value is resolved is rethrown
- * as an {@link IllegalArgumentException} that names the attribute and the model class, never the
- * value, with the original as its cause.
+ * as a {@link DiwanDatabaseException} with code {@code INVALID_FACTORY_ATTRIBUTE} that names the
+ * attribute and the model class, never the value, with the original as its cause.
  *
  * <p>{@code make}, {@code create}, {@code createQuietly} and {@code raw} build exactly one and
  * ignore {@link #count(int)}. The {@code *Many()} methods and {@code insert()} build as many as
@@ -43,7 +49,7 @@ import org.aristonis.diwan.database.eloquent.ModelQuery;
  * {@code create} throws when a save is stopped or stores no row, where
  * {@link ModelQuery#create(Map)} returns the unsaved model. {@code insert} sends one statement, so
  * the binding limit of the database applies (999 on SQLite before 3.32), and rows with different
- * key sets make it throw an {@link IllegalArgumentException}.
+ * key sets make it throw a {@link DiwanDatabaseException}.
  *
  * <p>Relations: {@link #has(Factory, String)} and {@link #hasAttached(Factory, String)} create
  * children after each created model is saved, and {@link #forParent(Factory, String)} gives a model
@@ -156,7 +162,7 @@ public abstract class Factory<M extends Model> {
      * @param entries the entries, as for {@link Sequence#of(Map[])}
      * @return a new factory, never {@code null}
      * @throws NullPointerException if {@code entries} or an entry is {@code null}
-     * @throws IllegalArgumentException if there are no entries
+     * @throws DiwanDatabaseException if there are no entries
      */
     @SafeVarargs
     public final Factory<M> sequence(Map<String, Object>... entries) {
@@ -174,7 +180,7 @@ public abstract class Factory<M extends Model> {
      * @param entries the entries, as for {@link Sequence#of(Map[])}
      * @return a new factory with its count set to the number of entries, never {@code null}
      * @throws NullPointerException if {@code entries} or an entry is {@code null}
-     * @throws IllegalArgumentException if there are no entries
+     * @throws DiwanDatabaseException if there are no entries
      */
     @SafeVarargs
     public final Factory<M> forEachSequence(Map<String, Object>... entries) {
@@ -290,11 +296,10 @@ public abstract class Factory<M extends Model> {
      * @param relation the relation name on this model, never {@code null}
      * @return a new factory, never {@code null}
      * @throws NullPointerException if an argument is {@code null}
-     * @throws IllegalArgumentException when a create call runs, if the relation is not one of the four kinds
+     * @throws DiwanDatabaseException when a create call runs, if the relation is not one of the four kinds
+     *     or the saved model has no value for the local key
      * @throws org.aristonis.diwan.database.eloquent.exception.RelationNotFoundException when a create
      *     call runs, if the model has no relation of that name
-     * @throws IllegalStateException when a create call runs, if the saved model has no value for the
-     *     local key
      */
     public Factory<M> has(Factory<? extends Model> child, String relation) {
         Objects.requireNonNull(child, "child");
@@ -310,8 +315,8 @@ public abstract class Factory<M extends Model> {
      * @param relation the many-to-many relation name on this model, never {@code null}
      * @return a new factory, never {@code null}
      * @throws NullPointerException if an argument is {@code null}
-     * @throws IllegalArgumentException when a create call runs, if the relation is not many-to-many
-     * @throws IllegalStateException when a create call runs, if the saved model has no key
+     * @throws DiwanDatabaseException when a create call runs, if the relation is not many-to-many
+     *     or when a create call runs, if the saved model has no key
      */
     public Factory<M> hasAttached(Factory<? extends Model> related, String relation) {
         Objects.requireNonNull(related, "related");
@@ -327,8 +332,8 @@ public abstract class Factory<M extends Model> {
      * @param relation the many-to-many relation name on this model, never {@code null}
      * @return a new factory, never {@code null}
      * @throws NullPointerException if an argument is {@code null}
-     * @throws IllegalArgumentException when a create call runs, if the relation is not many-to-many
-     * @throws IllegalStateException when a create call runs, if the saved model has no key
+     * @throws DiwanDatabaseException when a create call runs, if the relation is not many-to-many
+     *     or when a create call runs, if the saved model has no key
      */
     public Factory<M> hasAttached(Factory<? extends Model> related, Map<String, Object> pivot, String relation) {
         Objects.requireNonNull(related, "related");
@@ -346,8 +351,8 @@ public abstract class Factory<M extends Model> {
      * @param relation the many-to-many relation name on this model, never {@code null}
      * @return a new factory, never {@code null}
      * @throws NullPointerException if an argument is {@code null}
-     * @throws IllegalArgumentException when a create call runs, if the relation is not many-to-many
-     * @throws IllegalStateException when a create call runs, if the saved model has no key
+     * @throws DiwanDatabaseException when a create call runs, if the relation is not many-to-many
+     *     or when a create call runs, if the saved model has no key
      */
     public Factory<M> hasAttached(
             Factory<? extends Model> related, Function<Model, Map<String, Object>> pivot, String relation) {
@@ -366,9 +371,9 @@ public abstract class Factory<M extends Model> {
      * @param relation the many-to-many relation name on this model, never {@code null}
      * @return a new factory, never {@code null}
      * @throws NullPointerException if an argument is {@code null}
-     * @throws IllegalArgumentException if {@code pivots} is empty, or when a create call runs, if
+     * @throws DiwanDatabaseException if {@code pivots} is empty, or when a create call runs, if
      *     the relation is not many-to-many
-     * @throws IllegalStateException when a create call runs, if the saved model has no key
+     *     or when a create call runs, if the saved model has no key
      */
     public Factory<M> hasAttached(
             Factory<? extends Model> related, List<Map<String, Object>> pivots, String relation) {
@@ -389,9 +394,9 @@ public abstract class Factory<M extends Model> {
      * @param relation the many-to-many relation name on this model, never {@code null}
      * @return a new factory, never {@code null}
      * @throws NullPointerException if an argument is {@code null}
-     * @throws IllegalArgumentException when a create call runs, if the relation is not many-to-many
+     * @throws DiwanDatabaseException when a create call runs, if the relation is not many-to-many
      *     or an attached model is not saved
-     * @throws IllegalStateException when a create call runs, if the saved model has no key
+     *     or when a create call runs, if the saved model has no key
      */
     public Factory<M> hasAttached(List<? extends Model> existing, Map<String, Object> pivot, String relation) {
         Objects.requireNonNull(relation, "relation");
@@ -412,9 +417,9 @@ public abstract class Factory<M extends Model> {
      * @param relation the belongs-to or morph-to relation name on this model, never {@code null}
      * @return a new factory, never {@code null}
      * @throws NullPointerException if an argument is {@code null}
-     * @throws IllegalArgumentException when a terminal call runs, if the relation is not belongs-to
+     * @throws DiwanDatabaseException when a terminal call runs, if the relation is not belongs-to
      *     or morph-to
-     * @throws IllegalStateException when {@code raw} or {@code rawMany} runs
+     *     or when {@code raw} or {@code rawMany} runs
      */
     public Factory<M> forParent(Factory<? extends Model> parent, String relation) {
         Objects.requireNonNull(parent, "parent");
@@ -430,9 +435,9 @@ public abstract class Factory<M extends Model> {
      * @param relation the belongs-to or morph-to relation name on this model, never {@code null}
      * @return a new factory, never {@code null}
      * @throws NullPointerException if an argument is {@code null}
-     * @throws IllegalArgumentException when a terminal call runs, if the relation is not belongs-to
+     * @throws DiwanDatabaseException when a terminal call runs, if the relation is not belongs-to
      *     or morph-to
-     * @throws IllegalStateException when a terminal call runs, if the parent is not saved
+     *     or when a terminal call runs, if the parent is not saved
      */
     public Factory<M> forParent(Model parent, String relation) {
         Objects.requireNonNull(parent, "parent");
@@ -484,7 +489,7 @@ public abstract class Factory<M extends Model> {
      * their exact class. Models are added to the pool, one entry per instance.
      *
      * <p>Only the pool of the factory a terminal call is made on counts, and a recycled model must
-     * be saved or the call throws {@link IllegalStateException}.
+     * be saved or the call throws a {@link DiwanDatabaseException} with code {@code MODEL_NOT_PERSISTED}.
      *
      * @param models the saved models, never {@code null} and without {@code null} entries
      * @return a new factory, never {@code null}
@@ -617,7 +622,7 @@ public abstract class Factory<M extends Model> {
      * Makes, saves and returns one model, ignoring the count.
      *
      * @return the model, never {@code null}
-     * @throws IllegalStateException if a model event hook stopped the save or no row was stored
+     * @throws DiwanDatabaseException if a model event hook stopped the save or no row was stored
      */
     public M create() {
         return createList(1).get(0);
@@ -627,7 +632,7 @@ public abstract class Factory<M extends Model> {
      * Creates as many models as the count says, or one.
      *
      * @return a new mutable list the caller owns, empty when the count is below 1
-     * @throws IllegalStateException if a model event hook stopped a save or no row was stored
+     * @throws DiwanDatabaseException if a model event hook stopped a save or no row was stored
      */
     public List<M> createMany() {
         return createList(bound().effectiveCount());
@@ -638,7 +643,7 @@ public abstract class Factory<M extends Model> {
      *
      * @param count the number of models, below 1 for none
      * @return a new mutable list the caller owns, empty when {@code count} is below 1
-     * @throws IllegalStateException if a model event hook stopped a save or no row was stored
+     * @throws DiwanDatabaseException if a model event hook stopped a save or no row was stored
      */
     public List<M> createMany(int count) {
         return createList(count);
@@ -648,7 +653,7 @@ public abstract class Factory<M extends Model> {
      * Creates one model with the registered listeners silenced, ignoring the count.
      *
      * @return the model, never {@code null}
-     * @throws IllegalStateException if a model's own hook stopped the save or no row was stored
+     * @throws DiwanDatabaseException if a model's own hook stopped the save or no row was stored
      */
     public M createQuietly() {
         return createListQuietly(1).get(0);
@@ -659,7 +664,7 @@ public abstract class Factory<M extends Model> {
      * for the whole batch.
      *
      * @return a new mutable list the caller owns, empty when the count is below 1
-     * @throws IllegalStateException if a model's own hook stopped a save or no row was stored
+     * @throws DiwanDatabaseException if a model's own hook stopped a save or no row was stored
      */
     public List<M> createManyQuietly() {
         return createListQuietly(bound().effectiveCount());
@@ -670,7 +675,7 @@ public abstract class Factory<M extends Model> {
      *
      * @param count the number of models, below 1 for none
      * @return a new mutable list the caller owns, empty when {@code count} is below 1
-     * @throws IllegalStateException if a model's own hook stopped a save or no row was stored
+     * @throws DiwanDatabaseException if a model's own hook stopped a save or no row was stored
      */
     public List<M> createManyQuietly(int count) {
         return createListQuietly(count);
@@ -681,7 +686,7 @@ public abstract class Factory<M extends Model> {
      * never touched.
      *
      * @return a new mutable map the caller owns, never {@code null}
-     * @throws IllegalStateException if a nested factory value or a {@code forParent} factory would
+     * @throws DiwanDatabaseException if a nested factory value or a {@code forParent} factory would
      *     have to create a model; a model value gives its key
      */
     public Map<String, Object> raw() {
@@ -693,7 +698,7 @@ public abstract class Factory<M extends Model> {
      * database.
      *
      * @return a new mutable list of new mutable maps, empty when the count is below 1
-     * @throws IllegalStateException if a nested factory value or a {@code forParent} factory would
+     * @throws DiwanDatabaseException if a nested factory value or a {@code forParent} factory would
      *     have to create a model
      */
     public List<Map<String, Object>> rawMany() {
@@ -705,7 +710,7 @@ public abstract class Factory<M extends Model> {
      *
      * @param count the number of models, below 1 for none
      * @return a new mutable list of new mutable maps, empty when {@code count} is below 1
-     * @throws IllegalStateException if a nested factory value or a {@code forParent} factory would
+     * @throws DiwanDatabaseException if a nested factory value or a {@code forParent} factory would
      *     have to create a model
      */
     public List<Map<String, Object>> rawMany(int count) {
@@ -716,7 +721,7 @@ public abstract class Factory<M extends Model> {
      * Inserts as many rows as the count says, or one, in one statement. No after-making or
      * after-creating hook and no model event runs, though {@code beforeWrite()} runs on each row, and no row is sent when the count is below 1.
      *
-     * @throws IllegalArgumentException if the rows do not have the same keys
+     * @throws DiwanDatabaseException if the rows do not have the same keys
      * @throws org.aristonis.diwan.database.exception.QueryException if the database refuses the insert
      */
     public void insert() {
@@ -729,7 +734,7 @@ public abstract class Factory<M extends Model> {
      * number is below 1.
      *
      * @param count the number of rows, below 1 for none
-     * @throws IllegalArgumentException if the rows do not have the same keys
+     * @throws DiwanDatabaseException if the rows do not have the same keys
      * @throws org.aristonis.diwan.database.exception.QueryException if the database refuses the insert
      */
     public void insert(int count) {

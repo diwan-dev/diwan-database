@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests the temporary connection override: scope, nesting, restore and thread isolation.
+// --- about end ---
 package org.aristonis.diwan.database.manager;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -10,6 +13,8 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Supplier;
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.junit.jupiter.api.Test;
 
 class UsingConnectionTest {
@@ -90,7 +95,8 @@ class UsingConnectionTest {
         boolean[] ran = new boolean[1];
         Runnable work = () -> ran[0] = true;
 
-        assertThrows(IllegalArgumentException.class, () -> manager.usingConnection("zzz", work));
+        assertEquals(DiwanDatabaseErrorCode.UNKNOWN_CONNECTION,
+                assertThrows(DiwanDatabaseException.class, () -> manager.usingConnection("zzz", work)).errorCode());
 
         assertEquals(false, ran[0]);
     }

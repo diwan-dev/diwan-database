@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Tests belongsToMany reads against a throwaway PostgreSQL, including eager loads and pivot
+//   driver types.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

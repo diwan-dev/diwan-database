@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests the detection of SQL statements that start with SELECT as reads.
+// --- about end ---
 package org.aristonis.diwan.database.internal;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;

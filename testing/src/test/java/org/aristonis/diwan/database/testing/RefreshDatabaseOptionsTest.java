@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests the option rules of the refresh extension that need no PostgreSQL server.
+// --- about end ---
 package org.aristonis.diwan.database.testing;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -11,8 +14,10 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import org.aristonis.diwan.database.Connection;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.aristonis.diwan.database.migrations.Migration;
-import org.aristonis.diwan.database.schema.CopyStrategy;
+import org.aristonis.diwan.database.pgsql.PostgresSchema;
+import org.aristonis.diwan.database.schema.StandardCopyStrategy;
 import org.aristonis.diwan.database.sqlite.SQLiteQuery;
 import org.aristonis.diwan.database.sqlite.SQLiteSchema;
 import org.junit.jupiter.api.Test;
@@ -20,6 +25,7 @@ import org.junit.jupiter.api.condition.EnabledIf;
 import org.junit.jupiter.api.extension.RegisterExtension;
 import org.junit.platform.engine.TestExecutionResult;
 import org.junit.platform.testkit.engine.EngineExecutionResults;
+import org.postgresql.ds.PGSimpleDataSource;
 import org.sqlite.SQLiteDataSource;
 
 /** The option rules of {@link RefreshDatabase} that do not need PostgreSQL. */
@@ -41,6 +47,19 @@ class RefreshDatabaseOptionsTest {
         List<String> messages = failureMessages(results);
         assertTrue(messages.stream().anyMatch(m -> m.contains("restartingIdentities() cannot run tests in parallel")),
                 messages.toString());
+        assertTrue(failureCodes(results).contains(TestingErrorCode.PARALLEL_RUN_UNSUPPORTED));
+    }
+
+    @Test
+    void truncateModeRefusesAParallelRun() {
+        connection = Fixtures.sqlite("sqlite-options-truncate-parallel");
+
+        EngineExecutionResults results = KitRun.runParallel(TruncateInParallel.class);
+
+        results.testEvents().assertStatistics(stats -> stats.started(0));
+        assertTrue(failureCodes(results).contains(TestingErrorCode.PARALLEL_RUN_UNSUPPORTED));
+        assertTrue(failureMessages(results).stream()
+                .anyMatch(m -> m.contains("Truncate mode cannot run tests in parallel")), failureMessages(results).toString());
     }
 
     @Test
@@ -48,7 +67,8 @@ class RefreshDatabaseOptionsTest {
         RefreshDatabase truncate = RefreshDatabase.truncate(() -> SQLiteQuery.of(connection), SQLiteSchema::of,
                 Fixtures.base());
 
-        IllegalStateException error = assertThrows(IllegalStateException.class, truncate::restartingIdentities);
+        DiwanDatabaseException error = assertThrows(DiwanDatabaseException.class, truncate::restartingIdentities);
+        assertEquals(TestingErrorCode.OPTION_NOT_APPLICABLE, error.errorCode());
 
         assertTrue(error.getMessage().contains("already restarts identities"), error.getMessage());
     }
@@ -68,7 +88,7 @@ class RefreshDatabaseOptionsTest {
     void strategyReturnsANewExtension() {
         RefreshDatabase original = template();
 
-        RefreshDatabase derived = original.strategy(CopyStrategy.WAL_LOG);
+        RefreshDatabase derived = original.strategy(StandardCopyStrategy.FILE_COPY);
 
         assertNotSame(original, derived);
     }
@@ -82,8 +102,18 @@ class RefreshDatabaseOptionsTest {
     }
 
     @Test
+    void directoryIsAcceptedOnAPostgresTemplateExtension() {
+        RefreshDatabase postgres = RefreshDatabase.template(new PGSimpleDataSource(), Fixtures::fileManager,
+                PostgresSchema::of, Fixtures.base());
+
+        RefreshDatabase derived = postgres.directory(Paths.get("templates"));
+
+        assertNotSame(postgres, derived);
+    }
+
+    @Test
     void optionsChainOnTheTemplateExtension() {
-        RefreshDatabase chained = template().strategy(CopyStrategy.FILE_COPY).directory(Paths.get("templates"))
+        RefreshDatabase chained = template().strategy(StandardCopyStrategy.FILE_COPY).directory(Paths.get("templates"))
                 .dropStaleTemplates();
 
         assertNotNull(chained);
@@ -93,7 +123,7 @@ class RefreshDatabaseOptionsTest {
     void templateOptionsNeedTemplateMode() {
         for (RefreshDatabase other : new RefreshDatabase[] {ORIGINAL, RefreshDatabase.truncate(
                 () -> SQLiteQuery.of(connection), SQLiteSchema::of, Fixtures.base())}) {
-            assertAppliesToTemplate("strategy", () -> other.strategy(CopyStrategy.FILE_COPY));
+            assertAppliesToTemplate("strategy", () -> other.strategy(StandardCopyStrategy.FILE_COPY));
             assertAppliesToTemplate("directory", () -> other.directory(Paths.get("templates")));
             assertAppliesToTemplate("dropStaleTemplates", other::dropStaleTemplates);
         }
@@ -101,7 +131,8 @@ class RefreshDatabaseOptionsTest {
 
     @Test
     void templateModeRefusesRestartingIdentities() {
-        IllegalStateException error = assertThrows(IllegalStateException.class, template()::restartingIdentities);
+        DiwanDatabaseException error = assertThrows(DiwanDatabaseException.class, template()::restartingIdentities);
+        assertEquals(TestingErrorCode.OPTION_NOT_APPLICABLE, error.errorCode());
 
         assertTrue(error.getMessage().contains("fresh copy"), error.getMessage());
     }
@@ -119,26 +150,28 @@ class RefreshDatabaseOptionsTest {
         SQLiteDataSource root = new SQLiteDataSource();
 
         assertThrows(NullPointerException.class,
-                () -> RefreshDatabase.template(null, FakeCopies::manager, SQLiteSchema::of, Fixtures.base()));
+                () -> RefreshDatabase.template(null, Fixtures::fileManager, SQLiteSchema::of, Fixtures.base()));
         assertThrows(NullPointerException.class,
                 () -> RefreshDatabase.template(root, null, SQLiteSchema::of, Fixtures.base()));
         assertThrows(NullPointerException.class,
-                () -> RefreshDatabase.template(root, FakeCopies::manager, null, Fixtures.base()));
+                () -> RefreshDatabase.template(root, Fixtures::fileManager, null, Fixtures.base()));
         assertThrows(NullPointerException.class,
-                () -> RefreshDatabase.template(root, FakeCopies::manager, SQLiteSchema::of, null));
-        assertThrows(NullPointerException.class, () -> RefreshDatabase.template(root, FakeCopies::manager,
+                () -> RefreshDatabase.template(root, Fixtures::fileManager, SQLiteSchema::of, null));
+        assertThrows(NullPointerException.class, () -> RefreshDatabase.template(root, Fixtures::fileManager,
                 SQLiteSchema::of, Arrays.asList((Migration) null)));
     }
 
     private static RefreshDatabase template() {
-        return RefreshDatabase.template(new SQLiteDataSource(), FakeCopies::manager, SQLiteSchema::of,
+        return RefreshDatabase.template(new SQLiteDataSource(), Fixtures::fileManager, SQLiteSchema::of,
                 Fixtures.base());
     }
 
     private static void assertAppliesToTemplate(String option, Runnable call) {
-        IllegalStateException error = assertThrows(IllegalStateException.class, call::run);
+        DiwanDatabaseException error = assertThrows(DiwanDatabaseException.class, call::run);
+        assertEquals(TestingErrorCode.OPTION_NOT_APPLICABLE, error.errorCode());
 
-        assertEquals(option + "() applies to template mode", error.getMessage());
+        assertEquals("diwan.database.OPTION_NOT_APPLICABLE: " + option + "() applies to template mode",
+                error.getMessage());
     }
 
     private static List<String> failureMessages(EngineExecutionResults results) {
@@ -147,6 +180,28 @@ class RefreshDatabaseOptionsTest {
                 .flatMap(TestExecutionResult::getThrowable)
                 .ifPresent(failure -> messages.add(String.valueOf(failure.getMessage()))));
         return messages;
+    }
+
+    private static List<Object> failureCodes(EngineExecutionResults results) {
+        List<Object> codes = new ArrayList<>();
+        results.containerEvents().failed().stream().forEach(event -> event.getPayload(TestExecutionResult.class)
+                .flatMap(TestExecutionResult::getThrowable)
+                .filter(DiwanDatabaseException.class::isInstance)
+                .ifPresent(failure -> codes.add(((DiwanDatabaseException) failure).errorCode())));
+        return codes;
+    }
+
+    /** A fixture: truncate mode, which cannot share a database between parallel tests. */
+    @EnabledIf(ONLY_IN_KIT)
+    static class TruncateInParallel {
+        @RegisterExtension
+        static final RefreshDatabase DB = RefreshDatabase.truncate(() -> SQLiteQuery.of(connection),
+                SQLiteSchema::of, Fixtures.base());
+
+        @Test
+        void neverRuns() {
+            throw new AssertionError("The test body must not run when truncate mode is refused");
+        }
     }
 
     /** A fixture: rollback with the option on. */

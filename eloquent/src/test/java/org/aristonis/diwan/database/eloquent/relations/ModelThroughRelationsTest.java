@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests the declaration and key resolution of has-through relations.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

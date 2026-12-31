@@ -1,6 +1,12 @@
+// --- about start ---
+// desc: Tests index names, primary keys, foreign keys and drop commands built by Blueprint.
+// --- about end ---
 package org.aristonis.diwan.database.schema;
 
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.aristonis.diwan.database.schema.grammar.Command;
+import static org.aristonis.diwan.database.schema.ErrorAsserts.assertCode;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertSame;
@@ -28,13 +34,23 @@ class BlueprintKeysTest {
     }
 
     @Test
+    void defaultIndexNamesLowerOnlyAsciiLetters() {
+        Blueprint table = new Blueprint("Posts\u212A", "", false);
+        table.index("Slug");
+
+        table.prepare(63, String::length);
+
+        assertEquals("posts\u212A_slug_index", table.commands().get(0).string(Command.INDEX));
+    }
+
+    @Test
     void indexesGetTableColumnTypeDefaultNames() {
         Blueprint table = altering();
         table.index("user_id", "created_at");
         table.unique("slug");
         table.primary("id");
 
-        table.prepare(63);
+        table.prepare(63, String::length);
 
         assertEquals("posts_user_id_created_at_index", table.commands().get(0).string(Command.INDEX));
         assertEquals(Arrays.asList("user_id", "created_at"), table.commands().get(0).strings(Command.COLUMNS));
@@ -49,7 +65,7 @@ class BlueprintKeysTest {
         table.unique(Arrays.asList("c"), "c_u");
         table.primary(Arrays.asList("id"), "pk");
 
-        table.prepare(63);
+        table.prepare(63, String::length);
 
         assertEquals(Arrays.asList("ab", "c_u", "pk"), Arrays.asList(table.commands().get(0).string(Command.INDEX),
                 table.commands().get(1).string(Command.INDEX), table.commands().get(2).string(Command.INDEX)));
@@ -63,7 +79,7 @@ class BlueprintKeysTest {
         table.string("tag").index("tag_idx");
         table.dropColumn("old");
 
-        table.prepare(63);
+        table.prepare(63, String::length);
 
         assertEquals(Arrays.asList("add", "add", "dropColumn", "index", "index"), names(table));
         assertEquals("posts_code_index", table.commands().get(3).string(Command.INDEX));
@@ -75,7 +91,7 @@ class BlueprintKeysTest {
         Blueprint table = new Blueprint("tags", "", true);
         ColumnDefinition code = table.string("code").primary();
 
-        table.prepare(63);
+        table.prepare(63, String::length);
 
         assertTrue(code.isPrimary());
         assertEquals(Arrays.asList("primary"), names(table));
@@ -89,7 +105,7 @@ class BlueprintKeysTest {
         ForeignKeyDefinition key = table.foreign("user_id").references("id").on("users").cascadeOnDelete()
                 .restrictOnUpdate();
 
-        table.prepare(63);
+        table.prepare(63, String::length);
 
         Command command = table.commands().get(0);
         assertEquals(Command.FOREIGN, command.name());
@@ -100,7 +116,7 @@ class BlueprintKeysTest {
         assertEquals(Arrays.asList("id"), key.referencedColumns());
         assertEquals(ForeignKeyAction.CASCADE, key.deleteAction().get());
         assertEquals(ForeignKeyAction.RESTRICT, key.updateAction().get());
-        assertThrows(IllegalStateException.class, key::cascadeOnUpdate);
+        assertCode(DiwanDatabaseErrorCode.DEFINITION_FROZEN, key::cascadeOnUpdate);
     }
 
     @Test
@@ -123,8 +139,8 @@ class BlueprintKeysTest {
         Blueprint table = altering();
         ForeignKeyDefinition key = table.foreign(Arrays.asList("user_id"), "fk_user").references("id").on("users");
 
-        assertThrows(IllegalStateException.class, key::name);
-        table.prepare(63);
+        assertCode(DiwanDatabaseErrorCode.INVALID_FOREIGN_KEY_DEFINITION, key::name);
+        table.prepare(63, String::length);
         assertEquals("fk_user", key.name());
     }
 
@@ -132,27 +148,27 @@ class BlueprintKeysTest {
     void incompleteForeignKeysAreRefused() {
         Blueprint noTable = altering();
         noTable.foreign("user_id").references("id");
-        assertThrows(IllegalArgumentException.class, () -> noTable.prepare(63));
+        assertCode(DiwanDatabaseErrorCode.INVALID_FOREIGN_KEY_DEFINITION, () -> noTable.prepare(63, String::length));
 
         Blueprint mismatch = altering();
         mismatch.foreign("a", "b").references("id").on("users");
-        assertThrows(IllegalArgumentException.class, () -> mismatch.prepare(63));
+        assertCode(DiwanDatabaseErrorCode.INVALID_FOREIGN_KEY_DEFINITION, () -> mismatch.prepare(63, String::length));
 
         Blueprint noReference = altering();
         noReference.foreign("a").on("users");
-        assertThrows(IllegalArgumentException.class, () -> noReference.prepare(63));
+        assertCode(DiwanDatabaseErrorCode.INVALID_FOREIGN_KEY_DEFINITION, () -> noReference.prepare(63, String::length));
     }
 
     @Test
     void emptyOrRepeatedColumnListsAreRefused() {
         Blueprint table = altering();
-        assertThrows(IllegalArgumentException.class, () -> table.index());
-        assertThrows(IllegalArgumentException.class, () -> table.unique("a", "A"));
-        assertThrows(IllegalArgumentException.class, () -> table.foreign("a").references());
-        assertThrows(IllegalArgumentException.class, () -> table.dropColumn());
-        assertThrows(IllegalArgumentException.class, () -> table.dropForeign(Collections.<String>emptyList()));
+        assertCode(DiwanDatabaseErrorCode.INVALID_COLUMN_LIST, () -> table.index());
+        assertCode(DiwanDatabaseErrorCode.INVALID_COLUMN_LIST, () -> table.unique("a", "A"));
+        assertCode(DiwanDatabaseErrorCode.INVALID_COLUMN_LIST, () -> table.foreign("a").references());
+        assertCode(DiwanDatabaseErrorCode.INVALID_COLUMN_LIST, () -> table.dropColumn());
+        assertCode(DiwanDatabaseErrorCode.INVALID_COLUMN_LIST, () -> table.dropForeign(Collections.<String>emptyList()));
         assertThrows(NullPointerException.class, () -> table.index((String[]) null));
-        assertThrows(IllegalArgumentException.class, () -> table.renameColumn("a", ""));
+        assertCode(DiwanDatabaseErrorCode.INVALID_SCHEMA_NAME, () -> table.renameColumn("a", ""));
     }
 
     @Test
@@ -165,7 +181,7 @@ class BlueprintKeysTest {
         ForeignKeyDefinition codeKey = table.foreignId("tag_code").constrained("tags", "code");
         ForeignKeyDefinition plainKey = table.foreignId("owner").references("uid").on("owners");
 
-        table.prepare(63);
+        table.prepare(63, String::length);
 
         assertEquals(ColumnType.BIG_INTEGER, user.type());
         assertTrue(user.isUnsigned());
@@ -201,7 +217,7 @@ class BlueprintKeysTest {
         table.dropPrimary();
         table.dropPrimary("pk");
 
-        table.prepare(63);
+        table.prepare(63, String::length);
 
         List<Command> commands = table.commands();
         assertEquals("posts_a_b_index", commands.get(0).string(Command.INDEX));
@@ -220,7 +236,7 @@ class BlueprintKeysTest {
         table.renameIndex("old", "new");
         table.renameColumn("title", "headline");
 
-        table.prepare(63);
+        table.prepare(63, String::length);
 
         assertEquals(Arrays.asList("dropForeign", "dropColumn", "renameIndex", "renameColumn"), names(table));
         assertEquals(Arrays.asList("user_id"), table.commands().get(1).strings(Command.COLUMNS));
@@ -231,26 +247,26 @@ class BlueprintKeysTest {
     @Test
     void aCheckedBlueprintRefusesNewCommands() {
         Blueprint table = altering();
-        table.prepare(63);
+        table.prepare(63, String::length);
 
-        assertThrows(IllegalStateException.class, () -> table.index("a"));
-        assertThrows(IllegalStateException.class, () -> table.foreign("a"));
-        assertThrows(IllegalStateException.class, () -> table.dropColumn("a"));
-        assertThrows(IllegalStateException.class, () -> table.dropIndex("a"));
-        assertThrows(IllegalStateException.class, () -> table.renameIndex("a", "b"));
-        assertThrows(IllegalStateException.class, () -> table.foreignId("a"));
+        assertCode(DiwanDatabaseErrorCode.DEFINITION_FROZEN, () -> table.index("a"));
+        assertCode(DiwanDatabaseErrorCode.DEFINITION_FROZEN, () -> table.foreign("a"));
+        assertCode(DiwanDatabaseErrorCode.DEFINITION_FROZEN, () -> table.dropColumn("a"));
+        assertCode(DiwanDatabaseErrorCode.DEFINITION_FROZEN, () -> table.dropIndex("a"));
+        assertCode(DiwanDatabaseErrorCode.DEFINITION_FROZEN, () -> table.renameIndex("a", "b"));
+        assertCode(DiwanDatabaseErrorCode.DEFINITION_FROZEN, () -> table.foreignId("a"));
     }
 
     @Test
     void longGeneratedNamesAskForAName() {
         Blueprint table = altering();
         table.index("a_long_column_name");
-        IllegalArgumentException thrown = assertThrows(IllegalArgumentException.class, () -> table.prepare(10));
+        DiwanDatabaseException thrown = assertCode(DiwanDatabaseErrorCode.INVALID_INDEX_DEFINITION, () -> table.prepare(10, String::length));
         assertTrue(thrown.getMessage().contains("pass a name"));
 
         Blueprint foreign = altering();
         foreign.foreign("a_long_column_name").references("id").on("t");
-        assertThrows(IllegalArgumentException.class, () -> foreign.prepare(10));
+        assertCode(DiwanDatabaseErrorCode.INVALID_INDEX_DEFINITION, () -> foreign.prepare(10, String::length));
     }
 
     @Test
@@ -259,7 +275,7 @@ class BlueprintKeysTest {
         table.index(Arrays.asList("a"), "same");
         table.string("b").unique("SAME");
 
-        assertThrows(IllegalArgumentException.class, () -> table.prepare(63));
+        assertCode(DiwanDatabaseErrorCode.INVALID_INDEX_DEFINITION, () -> table.prepare(63, String::length));
     }
 
     @Test
@@ -267,7 +283,7 @@ class BlueprintKeysTest {
         Blueprint table = altering();
         ForeignKeyDefinition key = table.foreignId("user_id").constrained("users", "id", "fk_posts_user");
 
-        table.prepare(63);
+        table.prepare(63, String::length);
 
         assertEquals("fk_posts_user", key.name());
         assertEquals("users", key.referencedTable());
@@ -279,7 +295,7 @@ class BlueprintKeysTest {
         Blueprint table = altering();
         ForeignKeyDefinition key = table.foreignId("owner").references("uid", "fk_owner").on("owners");
 
-        table.prepare(63);
+        table.prepare(63, String::length);
 
         assertEquals("fk_owner", key.name());
         assertEquals(Arrays.asList("uid"), key.referencedColumns());
@@ -291,7 +307,7 @@ class BlueprintKeysTest {
         table.foreignId("user_id").constrained("users", "id", "fk_posts_user");
         table.dropForeign("fk_posts_user");
 
-        table.prepare(63);
+        table.prepare(63, String::length);
 
         Command drop = table.commands().get(table.commands().size() - 1);
         assertEquals("dropForeign", drop.name());
@@ -303,7 +319,7 @@ class BlueprintKeysTest {
         Blueprint table = altering();
         table.foreignId("user_id").constrained("users", "id", "a_name_that_is_too_long");
 
-        assertThrows(IllegalArgumentException.class, () -> table.prepare(10));
+        assertCode(DiwanDatabaseErrorCode.INVALID_INDEX_DEFINITION, () -> table.prepare(10, String::length));
     }
 
     @Test
@@ -321,7 +337,7 @@ class BlueprintKeysTest {
         Blueprint table = altering();
         table.unique("email", "name").where("deleted", false).whereNull("gone").desc("name").collate("email", "nocase");
 
-        table.prepare(63);
+        table.prepare(63, String::length);
 
         Command command = table.commands().get(0);
         assertEquals("posts_email_name_unique", command.string(Command.INDEX));
@@ -335,7 +351,7 @@ class BlueprintKeysTest {
         Blueprint table = altering();
         table.index("a");
 
-        table.prepare(63);
+        table.prepare(63, String::length);
 
         Command command = table.commands().get(0);
         assertFalse(command.has(Command.WHERE));
@@ -347,15 +363,15 @@ class BlueprintKeysTest {
     void whereRefusesATypeOutsideTheAllowedValues() {
         IndexDefinition index = altering().index("a");
 
-        assertThrows(IllegalArgumentException.class, () -> index.where("a", java.time.LocalDate.of(2026, 1, 1)));
+        assertCode(DiwanDatabaseErrorCode.INVALID_INDEX_DEFINITION, () -> index.where("a", java.time.LocalDate.of(2026, 1, 1)));
     }
 
     @Test
     void whereRefusesNotFiniteNumbers() {
         IndexDefinition index = altering().index("a");
 
-        assertThrows(IllegalArgumentException.class, () -> index.where("a", Double.NaN));
-        assertThrows(IllegalArgumentException.class, () -> index.where("a", Float.POSITIVE_INFINITY));
+        assertCode(DiwanDatabaseErrorCode.INVALID_INDEX_DEFINITION, () -> index.where("a", Double.NaN));
+        assertCode(DiwanDatabaseErrorCode.INVALID_INDEX_DEFINITION, () -> index.where("a", Float.POSITIVE_INFINITY));
     }
 
     @Test
@@ -363,7 +379,7 @@ class BlueprintKeysTest {
         Blueprint table = altering();
         table.index("a").where("b", null);
 
-        table.prepare(63);
+        table.prepare(63, String::length);
 
         assertEquals(1, ((List<?>) table.commands().get(0).get(Command.WHERE).get()).size());
     }
@@ -372,9 +388,9 @@ class BlueprintKeysTest {
     void orderAndCollationNeedAnIndexedColumn() {
         IndexDefinition index = altering().index("a");
 
-        assertThrows(IllegalArgumentException.class, () -> index.desc("other"));
-        assertThrows(IllegalArgumentException.class, () -> index.asc("other"));
-        assertThrows(IllegalArgumentException.class, () -> index.collate("other", "nocase"));
+        assertCode(DiwanDatabaseErrorCode.INVALID_INDEX_DEFINITION, () -> index.desc("other"));
+        assertCode(DiwanDatabaseErrorCode.INVALID_INDEX_DEFINITION, () -> index.asc("other"));
+        assertCode(DiwanDatabaseErrorCode.INVALID_INDEX_DEFINITION, () -> index.collate("other", "nocase"));
     }
 
     @Test
@@ -382,7 +398,7 @@ class BlueprintKeysTest {
         Blueprint table = altering();
         table.index("a", "b").desc("a").collate("b", "nocase");
 
-        table.prepare(63);
+        table.prepare(63, String::length);
 
         assertEquals("posts_a_b_index", table.commands().get(0).string(Command.INDEX));
     }
@@ -391,9 +407,9 @@ class BlueprintKeysTest {
     void definitionRefusesChangesAfterTheBlueprintIsPrepared() {
         Blueprint table = altering();
         IndexDefinition index = table.index("a");
-        table.prepare(63);
+        table.prepare(63, String::length);
 
-        assertThrows(IllegalStateException.class, () -> index.where("a", 1));
-        assertThrows(IllegalStateException.class, () -> index.desc("a"));
+        assertCode(DiwanDatabaseErrorCode.DEFINITION_FROZEN, () -> index.where("a", 1));
+        assertCode(DiwanDatabaseErrorCode.DEFINITION_FROZEN, () -> index.desc("a"));
     }
 }

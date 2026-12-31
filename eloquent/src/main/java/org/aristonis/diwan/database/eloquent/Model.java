@@ -1,9 +1,13 @@
+// --- about start ---
+// desc: Is the base class of every model, one row of one table with its persistence.
+// outline: save, update, delete, refresh, fresh, replicate, touch, is
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import org.aristonis.diwan.database.eloquent.exception.MassAssignmentException;
 import org.aristonis.diwan.database.eloquent.exception.ModelNotFoundException;
 import java.time.Instant;
-import java.time.ZoneOffset;
+import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.Collections;
 import java.util.LinkedHashMap;
@@ -12,10 +16,16 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Supplier;
 import org.aristonis.diwan.contracts.support.Arrayable;
+import org.aristonis.diwan.contracts.support.Jsonable;
 import org.aristonis.diwan.database.Connection;
 import org.aristonis.diwan.database.Row;
+import org.aristonis.diwan.database.eloquent.exception.UnregisteredModelException;
+import org.aristonis.diwan.database.eloquent.exception.internal.ModelErrors;
+import org.aristonis.diwan.database.eloquent.internal.FactoryLoan;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.aristonis.diwan.database.query.Builder;
 import org.aristonis.diwan.database.query.QueryFactory;
 
@@ -26,7 +36,7 @@ import org.aristonis.diwan.database.query.QueryFactory;
  * methods it needs ({@code table()}, {@code fillable()}, {@code timestamps()} and the rest). Every
  * statement goes through the core query builder of the model's {@link QueryFactory}, found in this
  * order: the factory the model was bound to, the {@link ConnectionResolver} it was bound to, then
- * the process-wide default resolver.
+ * the process-wide default resolver. A model once loaded or inserted stays on its connection name.
  *
  * <p>Saving writes only dirty attributes, finds the row by the key as it was last read, and keeps
  * {@code created_at}/{@code updated_at} as {@link TimestampFormat} says. Before-hooks
@@ -34,20 +44,19 @@ import org.aristonis.diwan.database.query.QueryFactory;
  * operation by returning {@code false}: no SQL runs and the method returns {@code false}. An
  * exception from a hook propagates; one thrown before the statement leaves the model unsaved.
  *
- * <p>A model is an {@link Arrayable}: {@code toMap()} returns a new map on each call.
- *
- * <p>Instances are not safe to share across threads.
+ * <p>{@code toMap()} returns a new map on each call; {@code toJson()} is that map as JSON text.
+ * Instances are not safe to share across threads.
  */
-public abstract class Model extends ModelSoftDeletes implements Arrayable<String, Object> {
+public abstract class Model extends ModelSoftDeletes
+        implements Arrayable<String, Object>, Jsonable {
 
     private static final ThreadLocal<int[]> TIMESTAMPS_OFF = ThreadLocal.withInitial(() -> new int[1]);
 
-    private boolean exists;
-    private boolean wasRecentlyCreated;
-    private QueryFactory factory;
-    private ConnectionResolver resolver;
+    boolean exists;
+    boolean wasRecentlyCreated;
     private ModelClock clock;
     private ModelQuery<?> source;
+    final KeptConnection kept = new KeptConnection();
 
     /**
      * Creates a model that is not yet in the database.
@@ -58,14 +67,15 @@ public abstract class Model extends ModelSoftDeletes implements Arrayable<String
     // ---- connection ----
 
     /**
-     * Binds this model to a query factory, which then wins over any resolver.
+     * Binds this model to a query factory, which then wins over any resolver. A resolver the model
+     * already has stays: related models whose class names a connection are still looked up in it.
      *
      * @param queryFactory the factory, never {@code null}
      * @return this model
      * @throws NullPointerException if {@code queryFactory} is {@code null}
      */
     public Model setConnection(QueryFactory queryFactory) {
-        this.factory = Objects.requireNonNull(queryFactory, "queryFactory");
+        kept.bindByUser(Objects.requireNonNull(queryFactory, "queryFactory"));
         return this;
     }
 
@@ -81,16 +91,10 @@ public abstract class Model extends ModelSoftDeletes implements Arrayable<String
         return this;
     }
 
-    final QueryFactory swapFactory(QueryFactory next) {
-        QueryFactory prior = factory;
-        factory = next;
-        return prior;
-    }
-
     final void bind(QueryFactory queryFactory, ConnectionResolver connections, ModelClock modelClock,
             ModelQuery<?> query) {
-        this.factory = queryFactory;
-        this.resolver = connections;
+        kept.factory = queryFactory;
+        kept.resolver = connections;
         this.clock = modelClock;
         this.source = query;
     }
@@ -99,29 +103,19 @@ public abstract class Model extends ModelSoftDeletes implements Arrayable<String
      * Returns the query factory this model uses.
      *
      * @return the factory, never {@code null}
-     * @throws IllegalStateException if the model is bound to no factory and no resolver and no
-     *     default resolver is installed, or the resolver has no connection of the model's name
+     * @throws DiwanDatabaseException with code {@code NO_CONNECTION_FOR_MODEL} if the model is bound to no
+     *     factory and no resolver and no default resolver is installed, or with code
+     *     {@code UNKNOWN_CONNECTION} if the resolver has no connection of the model's name
      */
     public QueryFactory getQueryFactory() {
-        if (factory != null) {
-            return factory;
-        }
-        if (resolver != null) {
-            return resolver.resolve(getConnectionName());
-        }
-        Optional<ConnectionResolver> fallback = ConnectionResolver.getDefault();
-        if (!fallback.isPresent()) {
-            throw new IllegalStateException("No connection for model [" + getClass().getName()
-                    + "]: use ModelQuery.on(...) or ModelQuery.using(...), or install ConnectionResolver.setDefault(...)");
-        }
-        return fallback.get().resolve(getConnectionName());
+        return kept.resolve(this);
     }
 
     /**
      * Returns the connection this model uses.
      *
      * @return the connection, never {@code null}
-     * @throws IllegalStateException as {@link #getQueryFactory()}
+     * @throws DiwanDatabaseException as {@link #getQueryFactory()}
      */
     public Connection getConnection() {
         return getQueryFactory().connection();
@@ -131,7 +125,7 @@ public abstract class Model extends ModelSoftDeletes implements Arrayable<String
      * Returns a new query builder on this model's table, outside any model mapping.
      *
      * @return the builder, never {@code null}
-     * @throws IllegalStateException as {@link #getQueryFactory()}
+     * @throws DiwanDatabaseException as {@link #getQueryFactory()}
      */
     public Builder newBaseQuery() {
         return getQueryFactory().table(getTable());
@@ -159,6 +153,7 @@ public abstract class Model extends ModelSoftDeletes implements Arrayable<String
 
     final void markExisting() {
         exists = true;
+        kept.rememberZone(this);
     }
 
     // Whether getQueryFactory() has something to resolve from; it does not check the name resolves.
@@ -167,13 +162,19 @@ public abstract class Model extends ModelSoftDeletes implements Arrayable<String
         return isBound() || ConnectionResolver.getDefault().isPresent();
     }
 
+    @Override
+    final ZoneId rememberedZone() {
+        return kept.zone;
+    }
+
     final boolean isBound() {
-        return factory != null || resolver != null;
+        return kept.current() != null || kept.resolver != null;
     }
 
     final void hydrateFrom(Map<String, Object> row) {
         setRawAttributes(row, true);
         exists = true;
+        kept.rememberZone(this);
         fire(ModelEvent.RETRIEVED);
     }
 
@@ -222,16 +223,22 @@ public abstract class Model extends ModelSoftDeletes implements Arrayable<String
      * Saves the model: inserts it when new, else updates its dirty attributes, then makes every
      * attribute original. A clean existing model runs no SQL.
      *
+     * <p>When the transaction or a savepoint around a write rolls back, the model gets back what
+     * it had before its first write at that level: {@link #exists()},
+     * {@link #wasRecentlyCreated()}, attributes, originals, changes and connection. Values set
+     * later are dropped. This covers every write of a model's own row, through a relation too.
+     * A rollback by an outside owner of the transaction is not seen.
+     *
      * <p><strong>Warning:</strong> a new non-incrementing model with no attributes
      * at all inserts nothing, stays non-existent, and still returns {@code true}. Use
      * {@link #saveOrFail()} to have that case fail.
      *
      * @return {@code true} when saved or already clean, {@code false} when a hook vetoed it
-     * @throws IllegalStateException if the model has no connection
+     * @throws DiwanDatabaseException with code {@code NO_CONNECTION_FOR_MODEL} if the model has no connection
      * @throws org.aristonis.diwan.database.exception.QueryException if the database refuses the statement
      */
     public boolean save() {
-        return save(null);
+        return save(null, null);
     }
 
     /**
@@ -242,10 +249,10 @@ public abstract class Model extends ModelSoftDeletes implements Arrayable<String
      * <p>When anything throws, a hook after the SQL or the commit itself, the model is put back
      * as it was before the call: its attributes, originals, changes, {@link #exists()} and
      * {@link #wasRecentlyCreated()}, so a generated key or timestamp does not outlive the rolled
-     * back row. Only this model is restored: another model saved by a nested {@code saveOrFail}
-     * from a hook keeps its saved state when the outer transaction later rolls its row back. That
-     * nested model must be bound to {@link #getConnection()} as seen inside the hook; one bound to
-     * the root connection is refused while strict transactions are on.
+     * back row. A model saved by a nested {@code saveOrFail} from a hook goes back by the rule of
+     * {@link #save()} when the outer transaction rolls its row back. That nested model must be
+     * bound to {@link #getConnection()} as seen inside the hook; one bound to the root connection
+     * is refused while strict transactions are on.
      *
      * <p>A failure after the commit, such as an after-commit listener that throws, is rethrown
      * without that restore: the row is committed, so the model keeps its key, attributes and
@@ -253,17 +260,17 @@ public abstract class Model extends ModelSoftDeletes implements Arrayable<String
      * When the connection cannot report its commit, the failure is treated as a rollback.
      *
      * @return {@code true} when saved or already clean, {@code false} when a hook vetoed it
-     * @throws IllegalStateException if the model has no connection, or it is a new
-     *     non-incrementing model with no attributes and no key
+     * @throws DiwanDatabaseException with code {@code NO_CONNECTION_FOR_MODEL} if the model has no
+     *     connection, or with code {@code EMPTY_INSERT} if it is a new non-incrementing model with
+     *     no attributes and no key
      * @throws org.aristonis.diwan.database.exception.QueryException if the database refuses a statement
      */
     public boolean saveOrFail() {
         QueryFactory outer = getQueryFactory();
-        QueryFactory bound = factory;
-        boolean existed = exists;
-        boolean wasCreated = wasRecentlyCreated;
-        Snapshot before = snapshotAttributes();
+        Runnable putBack = RememberedState.of(this);
+        String connection = kept.nameToKeep(this);
         AtomicBoolean isCommitted = new AtomicBoolean();
+        AtomicReference<FactoryLoan> lent = new AtomicReference<>();
         try {
             return outer.connection().transaction(c -> {
                 // Registered before the save, so it runs ahead of every listener callback that
@@ -272,36 +279,35 @@ public abstract class Model extends ModelSoftDeletes implements Arrayable<String
                     c.afterCommit(() -> isCommitted.set(true));
                 }
                 // Strict transactions refuse the root connection, so the save runs on the callback's.
-                factory = QueryFactory.of(c, outer.grammar(), outer.processor());
-                try {
-                    return save(outer);
-                } finally {
-                    factory = bound;
-                }
+                QueryFactory inside = QueryFactory.of(c, outer.grammar(), outer.processor());
+                lent.set(new FactoryLoan(inside, outer.connection(), kept.liveLoan(), connection)
+                        .tiedTo(c));
+                return lent.get().settleAfter(
+                        () -> kept.runLent(lent.get(), () -> save(outer, connection)));
             });
-        } catch (RuntimeException | Error e) {
+        } catch (Throwable e) {
             // A committed row stays backed by the database, so only a rollback undoes the model:
             // it must not keep a key, timestamps or an exists flag the database no longer backs.
             if (!isCommitted.get()) {
-                exists = existed;
-                wasRecentlyCreated = wasCreated;
-                restoreAttributes(before);
+                putBack.run();
+                Optional.ofNullable(lent.get()).ifPresent(FactoryLoan::rollBack);
             }
             throw e;
         }
     }
 
-    // A non-null outer is the factory a saveOrFail() transaction was opened on.
-    private boolean save(QueryFactory outer) {
+    // A non-null outer is the factory of the saveOrFail() transaction, connection its name.
+    private boolean save(QueryFactory outer, String connection) {
         requireDeferrable();
-        if (!fireHalting(ModelEvent.SAVING)) {
-            return false;
-        }
+        return asWrite(() -> fireHalting(ModelEvent.SAVING) && saveRow(outer, connection));
+    }
+
+    private boolean saveRow(QueryFactory outer, String connection) {
         boolean saved;
         if (exists) {
             saved = !isDirty() || performUpdate();
         } else {
-            saved = performInsert(outer != null);
+            saved = performInsert(outer != null, connection);
         }
         if (saved) {
             fire(ModelEvent.SAVED);
@@ -331,14 +337,15 @@ public abstract class Model extends ModelSoftDeletes implements Arrayable<String
         Map<String, Object> dirty = getDirty();
         if (!dirty.isEmpty()) {
             beforeWrite();
-            setKeysForSaveQuery(newBaseQuery()).update(dirty);
+            beforeSql(setKeysForSaveQuery(newBaseQuery())).update(dirty);
+            kept.rememberZone(this);
             syncChanges();
             fire(ModelEvent.UPDATED);
         }
         return true;
     }
 
-    private boolean performInsert(boolean strict) {
+    private boolean performInsert(boolean strict, String connection) {
         if (getUniqueIdKind() != UniqueIdKind.NONE) {
             setUniqueIds();
         }
@@ -349,25 +356,29 @@ public abstract class Model extends ModelSoftDeletes implements Arrayable<String
             updateTimestamps();
         }
         beforeWrite();
+        // Read next to the insert: a listener may have changed the default before it.
+        String target = strict ? connection : kept.nameToKeep(this);
         Map<String, Object> attributes = getAttributes();
         if (isCompositeKey()) {
             CompositeKeys.requireInsertValues(this, attributes);
         }
         if (getIncrementing()) {
-            Object id = newBaseQuery().insertGetId(attributes, getKeyName());
+            Object id = beforeSql(newBaseQuery()).insertGetId(attributes, getKeyName());
             setAttribute(getKeyName(), id);
         } else {
             if (attributes.isEmpty()) {
                 if (strict) {
-                    throw new IllegalStateException("Cannot insert model [" + getClass().getName()
-                            + "]: it has no attributes and no key");
+                    throw ModelErrors.emptyInsert("Cannot insert model [" + getClass().getName()
+                            + "]: it has no attributes and no key", getClass().getName());
                 }
                 return true;
             }
-            newBaseQuery().insert(attributes);
+            beforeSql(newBaseQuery()).insert(attributes);
         }
         exists = true;
         wasRecentlyCreated = true;
+        kept.keep(target);
+        kept.rememberZone(this);
         fire(ModelEvent.CREATED);
         return true;
     }
@@ -385,7 +396,7 @@ public abstract class Model extends ModelSoftDeletes implements Arrayable<String
      * Returns a new unique id for the primary key, of the model's {@link UniqueIdKind}.
      *
      * @return the id, never {@code null}
-     * @throws IllegalStateException if the model's kind is {@link UniqueIdKind#NONE}
+     * @throws DiwanDatabaseException with code {@code UNIQUE_ID_NOT_ENABLED} if the kind is {@link UniqueIdKind#NONE}
      */
     protected String newUniqueId() {
         switch (getUniqueIdKind()) {
@@ -394,7 +405,7 @@ public abstract class Model extends ModelSoftDeletes implements Arrayable<String
             case ULID:
                 return uniqueIdGenerator().ulid();
             default:
-                throw new IllegalStateException("The model generates no unique ids");
+                throw ModelErrors.uniqueIdNotEnabled("The model generates no unique ids");
         }
     }
 
@@ -430,13 +441,13 @@ public abstract class Model extends ModelSoftDeletes implements Arrayable<String
      *
      * @return {@code true} when deleted; {@code false} when the model does not exist
      *     or a hook vetoed it
-     * @throws IllegalStateException if the model has no primary key: "No primary key defined on
-     *     model."; also if the model has a composite key and a key column has neither an original
-     *     nor a current value
+     * @throws DiwanDatabaseException with code {@code NO_PRIMARY_KEY} if the model has no primary key, or
+     *     with code {@code COMPOSITE_KEY_VALUE_MISSING} if the model has a composite key and a key
+     *     column has neither an original nor a current value
      */
     public boolean delete() {
         if (!isCompositeKey() && getKeyName() == null) {
-            throw new IllegalStateException("No primary key defined on model.");
+            throw ModelErrors.noPrimaryKey("No primary key defined on model.", getClass().getName());
         }
         if (!exists) {
             return false;
@@ -445,12 +456,13 @@ public abstract class Model extends ModelSoftDeletes implements Arrayable<String
             CompositeKeys.requireSaveValues(this);
         }
         requireDeferrable();
-        if (!fireHalting(ModelEvent.DELETING)) {
-            return false;
-        }
+        return asWrite(() -> fireHalting(ModelEvent.DELETING) && deleteRow());
+    }
+
+    private boolean deleteRow() {
         touchOwnersBeforeDelete();
         if (!runSoftDelete()) {
-            setKeysForSaveQuery(newBaseQuery()).delete();
+            beforeSql(setKeysForSaveQuery(newBaseQuery())).delete();
             exists = false;
         }
         fire(ModelEvent.DELETED);
@@ -464,7 +476,7 @@ public abstract class Model extends ModelSoftDeletes implements Arrayable<String
      *
      * @param column the column, never {@code null}
      * @return the affected rows, 0 when a hook vetoed it
-     * @throws IllegalStateException if the model does not exist
+     * @throws DiwanDatabaseException with code {@code MODEL_NOT_PERSISTED} if the model does not exist
      */
     public int increment(String column) {
         return increment(column, 1, new LinkedHashMap<String, Object>());
@@ -476,7 +488,7 @@ public abstract class Model extends ModelSoftDeletes implements Arrayable<String
      * @param column the column, never {@code null}
      * @param amount the amount, never {@code null}
      * @return the affected rows, 0 when a hook vetoed it
-     * @throws IllegalStateException if the model does not exist
+     * @throws DiwanDatabaseException with code {@code MODEL_NOT_PERSISTED} if the model does not exist
      */
     public int increment(String column, Number amount) {
         return increment(column, amount, new LinkedHashMap<String, Object>());
@@ -494,10 +506,10 @@ public abstract class Model extends ModelSoftDeletes implements Arrayable<String
      * @param extra other columns to set, never {@code null}
      * @return the affected rows, 0 when the {@code updating()} hook vetoed it, in which case the
      *     attributes are put back
-     * @throws IllegalStateException if the model does not exist
+     * @throws DiwanDatabaseException with code {@code MODEL_NOT_PERSISTED} if the model does not exist
      */
     public int increment(String column, Number amount, Map<String, ?> extra) {
-        return incrementOrDecrement(column, amount, extra, true);
+        return ModelIncrements.apply(this, column, amount, extra, true);
     }
 
     /**
@@ -505,7 +517,7 @@ public abstract class Model extends ModelSoftDeletes implements Arrayable<String
      *
      * @param column the column, never {@code null}
      * @return the affected rows, 0 when a hook vetoed it
-     * @throws IllegalStateException if the model does not exist
+     * @throws DiwanDatabaseException with code {@code MODEL_NOT_PERSISTED} if the model does not exist
      */
     public int decrement(String column) {
         return decrement(column, 1, new LinkedHashMap<String, Object>());
@@ -518,7 +530,7 @@ public abstract class Model extends ModelSoftDeletes implements Arrayable<String
      * @param column the column, never {@code null}
      * @param amount the amount, never {@code null}
      * @return the affected rows, 0 when a hook vetoed it
-     * @throws IllegalStateException if the model does not exist
+     * @throws DiwanDatabaseException with code {@code MODEL_NOT_PERSISTED} if the model does not exist
      */
     public int decrement(String column, Number amount) {
         return decrement(column, amount, new LinkedHashMap<String, Object>());
@@ -532,44 +544,10 @@ public abstract class Model extends ModelSoftDeletes implements Arrayable<String
      * @param amount the amount, never {@code null}
      * @param extra other columns to set, never {@code null}
      * @return the affected rows, 0 when a hook vetoed it
-     * @throws IllegalStateException if the model does not exist
+     * @throws DiwanDatabaseException with code {@code MODEL_NOT_PERSISTED} if the model does not exist
      */
     public int decrement(String column, Number amount, Map<String, ?> extra) {
-        return incrementOrDecrement(column, amount, extra, false);
-    }
-
-    private int incrementOrDecrement(String column, Number amount, Map<String, ?> extra, boolean up) {
-        Objects.requireNonNull(column, "column");
-        Objects.requireNonNull(amount, "amount");
-        Objects.requireNonNull(extra, "extra");
-        if (!exists) {
-            throw new IllegalStateException("Cannot increment or decrement a model that is not in the database");
-        }
-        requireDeferrable();
-        Map<String, Object> before = getAttributes();
-        Map<String, Object> written = new LinkedHashMap<>(extra);
-        if (usesTimestamps() && getUpdatedAtColumn() != null && !written.containsKey(getUpdatedAtColumn())) {
-            written.put(getUpdatedAtColumn(), freshTimestampValue());
-        }
-        putRawAttribute(column, ModelNumbers.add(getRawAttribute(column), amount, up));
-        forceFill(written);
-        Map<String, Object> stored = new LinkedHashMap<>(written);
-        for (String key : written.keySet()) {
-            stored.put(key, getRawAttribute(key));
-        }
-        if (!fireHalting(ModelEvent.UPDATING)) {
-            setRawAttributes(before);
-            return 0;
-        }
-        beforeWrite();
-        Builder query = setKeysForSaveQuery(newBaseQuery());
-        int affected = up ? query.increment(column, amount, stored) : query.decrement(column, amount, stored);
-        syncChanges();
-        fire(ModelEvent.UPDATED);
-        String[] synced = written.keySet().toArray(new String[written.size() + 1]);
-        synced[written.size()] = column;
-        syncOriginalAttributes(synced);
-        return affected;
+        return ModelIncrements.apply(this, column, amount, extra, false);
     }
 
     // ---- reloading and copying ----
@@ -592,6 +570,8 @@ public abstract class Model extends ModelSoftDeletes implements Arrayable<String
             throw new ModelNotFoundException(getClass(), Collections.<Object>emptyList());
         }
         setRawAttributes(row.get().toMap(), true);
+        kept.zone = null;
+        kept.rememberZone(this);
         return reloadLoadedRelations();
     }
 
@@ -601,7 +581,7 @@ public abstract class Model extends ModelSoftDeletes implements Arrayable<String
      * @param <M> the model's own class, inferred from the assignment
      * @return the new instance, or empty when this model does not exist or its row is gone
      * @throws ClassCastException at the call site if {@code M} is not this model's class
-     * @throws IllegalStateException if the model class declares no {@link ModelQuery} entry
+     * @throws UnregisteredModelException if the model class declares no {@link ModelQuery} entry
      */
     @SuppressWarnings("unchecked")
     public <M extends Model> Optional<M> fresh() {
@@ -625,7 +605,7 @@ public abstract class Model extends ModelSoftDeletes implements Arrayable<String
      * @param except further attributes to leave out
      * @return the copy, bound to the same connection, never {@code null}
      * @throws ClassCastException at the call site if {@code M} is not this model's class
-     * @throws IllegalStateException if the model class declares no {@link ModelQuery} entry
+     * @throws UnregisteredModelException if the model class declares no {@link ModelQuery} entry
      */
     @SuppressWarnings("unchecked")
     public <M extends Model> M replicate(String... except) {
@@ -636,8 +616,10 @@ public abstract class Model extends ModelSoftDeletes implements Arrayable<String
         for (String key : except) {
             attributes.remove(key);
         }
-        Model copy = newInstanceLike();
+        Model copy = KeptConnection.unlent(newInstanceLike());
         copy.setRawAttributes(attributes);
+        // The attributes are still in the form this model read them in.
+        copy.kept.zone = kept.zone;
         copy.fire(ModelEvent.REPLICATING);
         return (M) copy;
     }
@@ -650,29 +632,40 @@ public abstract class Model extends ModelSoftDeletes implements Arrayable<String
     final Model newInstanceLike() {
         ModelQuery<?> query = source != null ? source : ModelQuery.registered(getClass());
         if (query == null) {
-            throw new IllegalStateException("Model [" + getClass().getName()
-                    + "] has no ModelQuery.of(...) entry to create instances with");
+            throw new UnregisteredModelException(getClass());
         }
         Model copy = query.newBareModel();
-        copy.bind(factory, resolver, clock, query);
+        copy.bind(kept.factory, kept.resolver, clock, query);
+        KeptConnection.lendOn(this, copy);
         return copy;
     }
 
     /**
-     * Returns whether another model is the same row: same key, table and connection name. Whole
-     * number keys compare by value, so {@code 1} and {@code 1L} match.
+     * Returns whether another model is this one or the same row: same key, table and connection.
+     * Whole number keys compare by value, so {@code 1} and {@code 1L} match. The connection is
+     * the bound factory's, else the one behind the class's, kept or default name; two of one name
+     * count as the same. Without a key, as is usual before an insert, only itself matches.
      *
      * @param other the other model, may be {@code null}
      * @return whether both are the same row
      */
     public boolean is(Model other) {
-        return other != null && AttributeValues.sameKey(getKey(), other.getKey())
-                && getTable().equals(other.getTable())
-                && Objects.equals(getConnectionName(), other.getConnectionName());
+        if (other == this) {
+            return true;
+        }
+        if (other == null) {
+            return false;
+        }
+        Object mine = getKey();
+        Object theirs = other.getKey();
+        // Keys first: a row identity is only worth building when they match.
+        return mine != null && theirs != null && AttributeValues.sameKey(mine, theirs)
+                && RowIdentity.of(this).equals(RowIdentity.of(other));
     }
 
     /**
-     * Returns whether another model is not the same row, as the negation of {@link #is(Model)}.
+     * Returns the negation of {@link #is(Model)}: {@code false} for this model itself, and
+     * {@code true} between two models without a key.
      *
      * @param other the other model, may be {@code null}
      * @return whether they differ
@@ -744,8 +737,10 @@ public abstract class Model extends ModelSoftDeletes implements Arrayable<String
         if (!usesTimestamps() || getUpdatedAtColumn() == null) {
             return false;
         }
-        updateTimestamps();
-        return save();
+        return asWrite(() -> {
+            updateTimestamps();
+            return save();
+        });
     }
 
     /**
@@ -755,8 +750,10 @@ public abstract class Model extends ModelSoftDeletes implements Arrayable<String
      * @return {@code false} when a hook vetoed the save
      */
     public boolean touch(String column) {
-        setAttribute(column, freshTimestampValue());
-        return save();
+        return asWrite(() -> {
+            setAttribute(column, freshTimestampValue());
+            return save();
+        });
     }
 
     /**
@@ -769,8 +766,8 @@ public abstract class Model extends ModelSoftDeletes implements Arrayable<String
     }
 
     /**
-     * Returns the current moment as the model stores it: text in the date format in UTC, or an
-     * {@code Instant}, as {@code getTimestampFormat()} says.
+     * Returns the current moment as the model stores it: text in the date format in the model's
+     * time zone, or an {@code Instant}, as {@code getTimestampFormat()} says.
      *
      * @return the value, never {@code null}
      */
@@ -789,6 +786,6 @@ public abstract class Model extends ModelSoftDeletes implements Arrayable<String
         if (getTimestampFormat() == TimestampFormat.INSTANT) {
             return moment;
         }
-        return DateTimeFormatter.ofPattern(getDateFormat(), Locale.ROOT).withZone(ZoneOffset.UTC).format(moment);
+        return DateTimeFormatter.ofPattern(getDateFormat(), Locale.ROOT).withZone(getTimeZone()).format(moment);
     }
 }

@@ -1,9 +1,12 @@
+// --- about start ---
+// desc: Tests associate and dissociate writes on morph-to relations.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
+import static org.aristonis.diwan.database.eloquent.ErrorAsserts.assertCode;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.sql.SQLException;
@@ -15,6 +18,7 @@ import org.aristonis.diwan.database.eloquent.relations.MorphToModels.Video;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.aristonis.diwan.database.eloquent.exception.EloquentErrorCode;
 
 class MorphToWriteTest {
 
@@ -57,7 +61,7 @@ class MorphToWriteTest {
         Comment comment = comment(1);
         Video unsaved = new Video();
 
-        assertThrows(IllegalStateException.class, () -> comment.commentable().associate(unsaved));
+        assertCode(EloquentErrorCode.MODEL_KEY_MISSING, () -> comment.commentable().associate(unsaved));
     }
 
     @Test

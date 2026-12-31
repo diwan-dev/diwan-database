@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Runs work whose SQL is recorded instead of sent to the database.
+// outline: run
+// --- about end ---
 package org.aristonis.diwan.database;
 
 /**

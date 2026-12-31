@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Holds where one migration stands, as Migrator status reports it.
+// outline: name, state, batch, State
+// --- about end ---
 package org.aristonis.diwan.database.migrations;
 
 import java.util.Objects;

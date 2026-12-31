@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests relation aggregate SQL on a composite-key parent and refusal of default keys.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -10,11 +13,13 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import org.aristonis.diwan.database.eloquent.exception.InvalidRelationException;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.aristonis.diwan.database.eloquent.relations.HasMany;
 import org.aristonis.diwan.database.eloquent.relations.RelationMap;
 import org.aristonis.diwan.database.query.QueryFactory;
 import org.aristonis.diwan.database.sqlite.SQLiteQuery;
 import org.junit.jupiter.api.Test;
+import org.aristonis.diwan.database.eloquent.exception.EloquentErrorCode;
 
 /** The SQL of relation aggregates on a composite-key parent, and the refusal of default-key relations. */
 class CompositeKeyAggregateShapeTest {
@@ -117,7 +122,8 @@ class CompositeKeyAggregateShapeTest {
         while (refusal instanceof InvalidRelationException) {
             refusal = refusal.getCause();
         }
-        assertEquals("Model [" + DefaultKeyPrice.class.getName() + "] has a composite key; use getKeyNames()",
+        assertEquals(EloquentErrorCode.MODEL_HAS_COMPOSITE_KEY, ((DiwanDatabaseException) refusal).errorCode());
+        assertEquals("diwan.database.MODEL_HAS_COMPOSITE_KEY: Model [" + DefaultKeyPrice.class.getName() + "] has a composite key; use getKeyNames()",
                 refusal.getMessage());
         assertTrue(fake.calls.isEmpty(), fake.calls.toString());
     }

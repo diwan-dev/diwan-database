@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests the UUID and ULID byte helpers, strict ULID text and null argument handling.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.casts;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
@@ -10,7 +13,9 @@ import java.util.Arrays;
 import java.util.Locale;
 import java.util.Random;
 import java.util.UUID;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.junit.jupiter.api.Test;
+import org.aristonis.diwan.database.eloquent.exception.EloquentErrorCode;
 
 /** The id byte helpers: UUID and ULID to 16 bytes and back, strict ULID text, null arguments. */
 class BinaryIdsTest {
@@ -93,22 +98,25 @@ class BinaryIdsTest {
             "Z" + tail, " " + tail, tail + " ", " " + SPEC_TEXT.substring(1), SPEC_TEXT.substring(1) + " "
         };
         for (String text : broken) {
-            IllegalArgumentException e = assertThrows(IllegalArgumentException.class,
+            DiwanDatabaseException e = assertThrows(DiwanDatabaseException.class,
                     () -> BinaryIds.ulidBytes(text), "[" + text + "]");
 
-            assertEquals(BinaryIds.BAD_ULID, e.getMessage());
+            assertEquals(EloquentErrorCode.INVALID_BINARY_ID, e.errorCode());
+            assertEquals("diwan.database.INVALID_BINARY_ID: " + BinaryIds.BAD_ULID, e.getMessage());
         }
     }
 
     @Test
     void nullArgumentsThrowIllegalArgument() {
-        IllegalArgumentException uuid = assertThrows(IllegalArgumentException.class,
+        DiwanDatabaseException uuid = assertThrows(DiwanDatabaseException.class,
                 () -> BinaryIds.uuidBytes(null));
-        IllegalArgumentException ulid = assertThrows(IllegalArgumentException.class,
+        DiwanDatabaseException ulid = assertThrows(DiwanDatabaseException.class,
                 () -> BinaryIds.ulidBytes(null));
 
-        assertEquals("uuid must not be null", uuid.getMessage());
-        assertEquals("ulid must not be null", ulid.getMessage());
+        assertEquals(EloquentErrorCode.INVALID_BINARY_ID, uuid.errorCode());
+        assertEquals(EloquentErrorCode.INVALID_BINARY_ID, ulid.errorCode());
+        assertEquals("diwan.database.INVALID_BINARY_ID: uuid must not be null", uuid.getMessage());
+        assertEquals("diwan.database.INVALID_BINARY_ID: ulid must not be null", ulid.getMessage());
     }
 
     @Test

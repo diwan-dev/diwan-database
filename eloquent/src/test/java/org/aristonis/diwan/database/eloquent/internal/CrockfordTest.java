@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests the Crockford base-32 encoding, bounds, strict decoding and locale independence.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.internal;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
@@ -11,7 +14,9 @@ import java.util.Arrays;
 import java.util.Locale;
 import java.util.Random;
 import org.aristonis.diwan.database.eloquent.UniqueIds;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.junit.jupiter.api.Test;
+import org.aristonis.diwan.database.eloquent.exception.EloquentErrorCode;
 
 /** The Crockford base-32 holder: the 128-bit text form, its bounds, strict decoding and locale independence. */
 class CrockfordTest {
@@ -118,9 +123,12 @@ class CrockfordTest {
 
     @Test
     void encodeRejectsOtherLengths() {
-        assertThrows(IllegalArgumentException.class, () -> Crockford.encode128(new byte[BYTES - 1]));
-        assertThrows(IllegalArgumentException.class, () -> Crockford.encode128(new byte[BYTES + 1]));
-        assertThrows(IllegalArgumentException.class, () -> Crockford.encode128(new byte[0]));
+        assertEquals(EloquentErrorCode.INVALID_BINARY_ID,
+                assertThrows(DiwanDatabaseException.class, () -> Crockford.encode128(new byte[BYTES - 1])).errorCode());
+        assertEquals(EloquentErrorCode.INVALID_BINARY_ID,
+                assertThrows(DiwanDatabaseException.class, () -> Crockford.encode128(new byte[BYTES + 1])).errorCode());
+        assertEquals(EloquentErrorCode.INVALID_BINARY_ID,
+                assertThrows(DiwanDatabaseException.class, () -> Crockford.encode128(new byte[0])).errorCode());
     }
 
     @Test

@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests that column collation is written, reported and kept through a rebuild.
+// --- about end ---
 package org.aristonis.diwan.database.sqlite;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -10,6 +13,8 @@ import java.util.Arrays;
 import java.util.List;
 import org.aristonis.diwan.database.Connection;
 import org.aristonis.diwan.database.LoggedQuery;
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.aristonis.diwan.database.schema.Collation;
 import org.aristonis.diwan.database.schema.Schema;
 import org.junit.jupiter.api.BeforeEach;
@@ -110,8 +115,9 @@ class SQLiteCollationTest {
     void tableConstraintCollateStillRefused() {
         db.statement("create table t (email text, owner_id integer, unique (email collate nocase))");
 
-        assertThrows(UnsupportedOperationException.class,
-                () -> schema.table("t", table -> table.foreign("owner_id").references("id").on("owners")));
+        assertEquals(DiwanDatabaseErrorCode.UNSUPPORTED_SCHEMA_CHANGE,
+                assertThrows(DiwanDatabaseException.class,
+                () -> schema.table("t", table -> table.foreign("owner_id").references("id").on("owners"))).errorCode());
     }
 
     @Test

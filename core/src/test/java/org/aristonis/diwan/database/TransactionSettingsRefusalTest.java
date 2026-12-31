@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests that isolation and read-only are refused on nested or externally begun transactions.
+// --- about end ---
 package org.aristonis.diwan.database;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -12,6 +15,8 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.TreeSet;
 import java.util.concurrent.atomic.AtomicInteger;
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.junit.jupiter.api.Test;
 
 /** An isolation level and read-only are refused on a nested or externally begun transaction, before any savepoint. */
@@ -43,20 +48,22 @@ class TransactionSettingsRefusalTest {
     private void assertNestedRefused(Connection connection, TransactionOptions options) {
         AtomicInteger ran = new AtomicInteger();
 
-        IllegalStateException error = assertThrows(IllegalStateException.class, () ->
+        DiwanDatabaseException error = assertThrows(DiwanDatabaseException.class, () ->
                 connection.transaction(tx -> connection.transaction(inner -> ran.incrementAndGet(), options)));
 
-        assertEquals(NESTED_MESSAGE, error.getMessage());
+        assertEquals(DiwanDatabaseErrorCode.TRANSACTION_SETTINGS_NOT_OUTERMOST, error.errorCode());
+        assertEquals("diwan.database.TRANSACTION_SETTINGS_NOT_OUTERMOST: " + NESTED_MESSAGE, error.getMessage());
         assertEquals(0, ran.get());
         assertFalse(hasCall("savepoint"), driver.calls().toString());
         assertEquals(0, driver.openSessions());
     }
 
     private void assertNestedOnTxRefused(TransactionOptions options) {
-        IllegalStateException error = assertThrows(IllegalStateException.class, () ->
+        DiwanDatabaseException error = assertThrows(DiwanDatabaseException.class, () ->
                 connection().transaction(tx -> tx.transaction(inner -> 1, options)));
 
-        assertEquals(NESTED_MESSAGE, error.getMessage());
+        assertEquals(DiwanDatabaseErrorCode.TRANSACTION_SETTINGS_NOT_OUTERMOST, error.errorCode());
+        assertEquals("diwan.database.TRANSACTION_SETTINGS_NOT_OUTERMOST: " + NESTED_MESSAGE, error.getMessage());
         assertFalse(hasCall("savepoint"), driver.calls().toString());
     }
 
@@ -77,10 +84,11 @@ class TransactionSettingsRefusalTest {
 
     @Test
     void refusesANestedTransactionWhoseSettingEqualsTheOuterOne() {
-        IllegalStateException error = assertThrows(IllegalStateException.class, () ->
+        DiwanDatabaseException error = assertThrows(DiwanDatabaseException.class, () ->
                 connection().transaction(tx -> tx.transaction(inner -> 1, ISOLATION), ISOLATION));
 
-        assertEquals(NESTED_MESSAGE, error.getMessage());
+        assertEquals(DiwanDatabaseErrorCode.TRANSACTION_SETTINGS_NOT_OUTERMOST, error.errorCode());
+        assertEquals("diwan.database.TRANSACTION_SETTINGS_NOT_OUTERMOST: " + NESTED_MESSAGE, error.getMessage());
         assertFalse(hasCall("savepoint"), driver.calls().toString());
     }
 
@@ -103,10 +111,11 @@ class TransactionSettingsRefusalTest {
     void refusesAThreadBoundRootCallWhoseSettingEqualsTheOuterOne() {
         Connection connection = threadBoundConnection();
 
-        IllegalStateException error = assertThrows(IllegalStateException.class, () ->
+        DiwanDatabaseException error = assertThrows(DiwanDatabaseException.class, () ->
                 connection.transaction(tx -> connection.transaction(inner -> 1, READ_ONLY), READ_ONLY));
 
-        assertEquals(NESTED_MESSAGE, error.getMessage());
+        assertEquals(DiwanDatabaseErrorCode.TRANSACTION_SETTINGS_NOT_OUTERMOST, error.errorCode());
+        assertEquals("diwan.database.TRANSACTION_SETTINGS_NOT_OUTERMOST: " + NESTED_MESSAGE, error.getMessage());
         assertFalse(hasCall("savepoint"), driver.calls().toString());
     }
 
@@ -123,10 +132,11 @@ class TransactionSettingsRefusalTest {
     void refusesAnExternalTransactionWithAnIsolationLevelAndReleasesTheSession() {
         driver.insideExternalTransaction();
 
-        IllegalStateException error = assertThrows(IllegalStateException.class, () ->
+        DiwanDatabaseException error = assertThrows(DiwanDatabaseException.class, () ->
                 connection().transaction(tx -> 1, ISOLATION));
 
-        assertEquals(EXTERNAL_MESSAGE, error.getMessage());
+        assertEquals(DiwanDatabaseErrorCode.EXTERNAL_TRANSACTION_SETTINGS, error.errorCode());
+        assertEquals("diwan.database.EXTERNAL_TRANSACTION_SETTINGS: " + EXTERNAL_MESSAGE, error.getMessage());
         assertTrue(driver.calls().contains("close"), driver.calls().toString());
         assertFalse(hasCall("savepoint"), driver.calls().toString());
         assertEquals(0, driver.openSessions());
@@ -136,10 +146,11 @@ class TransactionSettingsRefusalTest {
     void refusesAnExternalTransactionWithReadOnlyAndReleasesTheSession() {
         driver.insideExternalTransaction();
 
-        IllegalStateException error = assertThrows(IllegalStateException.class, () ->
+        DiwanDatabaseException error = assertThrows(DiwanDatabaseException.class, () ->
                 connection().transaction(tx -> 1, READ_ONLY));
 
-        assertEquals(EXTERNAL_MESSAGE, error.getMessage());
+        assertEquals(DiwanDatabaseErrorCode.EXTERNAL_TRANSACTION_SETTINGS, error.errorCode());
+        assertEquals("diwan.database.EXTERNAL_TRANSACTION_SETTINGS: " + EXTERNAL_MESSAGE, error.getMessage());
         assertTrue(driver.calls().contains("close"), driver.calls().toString());
         assertFalse(hasCall("savepoint"), driver.calls().toString());
         assertEquals(0, driver.openSessions());
@@ -158,11 +169,12 @@ class TransactionSettingsRefusalTest {
 
     @Test
     void keepsTheLockWaitRefusalOfANestedTransaction() {
-        IllegalStateException error = assertThrows(IllegalStateException.class, () ->
+        DiwanDatabaseException error = assertThrows(DiwanDatabaseException.class, () ->
                 connection().transaction(tx -> tx.transaction(inner -> 1,
                         TransactionOptions.lockWait(Duration.ofMillis(250)))));
 
-        assertEquals(LOCK_WAIT_NESTED_MESSAGE, error.getMessage());
+        assertEquals(DiwanDatabaseErrorCode.TRANSACTION_SETTINGS_NOT_OUTERMOST, error.errorCode());
+        assertEquals("diwan.database.TRANSACTION_SETTINGS_NOT_OUTERMOST: " + LOCK_WAIT_NESTED_MESSAGE, error.getMessage());
         assertFalse(hasCall("savepoint"), driver.calls().toString());
     }
 
@@ -195,8 +207,9 @@ class TransactionSettingsRefusalTest {
         List<String> expected = Arrays.asList("affectingStatement", "afterCommit", "afterRollback",
                 "beginJoinedTransaction", "beginTransaction", "builder", "canDeferUntilCommit", "cursor",
                 "delete", "events", "exactDecimalDigits", "getDriverInfo", "getName", "getTablePrefix",
-                "insert", "pretend", "scalar", "select", "selectOne", "session", "statement", "stickyWrites",
-                "transaction", "transactionLevel", "unprepared", "update", "withStatementLockWait", "writeSide");
+                "getTimeZone", "insert", "keepForRollback", "pretend", "scalar", "select", "selectOne", "session",
+                "statement", "stickyWrites", "tablesChanged", "transaction", "transactionLevel", "unprepared", "update",
+                "withStatementLockWait", "writeSide");
 
         List<String> actual = new ArrayList<>(new TreeSet<>(Arrays.stream(Connection.class.getMethods())
                 .map(Method::getName).toList()));

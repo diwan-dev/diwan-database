@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests run-once seed data written through the query factory inside a migration.
+// --- about end ---
 package org.aristonis.diwan.database.migrations;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -8,13 +11,12 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import org.aristonis.diwan.database.exception.MigrationFailedException;
-import org.aristonis.diwan.database.manager.ConnectionConfig;
+import org.aristonis.diwan.database.fixtures.TestConfigs;
 import org.aristonis.diwan.database.manager.DatabaseConfig;
 import org.aristonis.diwan.database.manager.DatabaseManager;
 import org.aristonis.diwan.database.query.QueryFactory;
 import org.aristonis.diwan.database.schema.Schema;
-import org.aristonis.diwan.database.sqlite.SQLiteConnector;
+import org.aristonis.diwan.database.sqlite.jdbc.SQLiteConnector;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -33,11 +35,9 @@ class SeedMigrationTest {
 
     @BeforeEach
     void openManager() {
-        ConnectionConfig config = ConnectionConfig.builder("main").driver("sqlite")
-                .database(folder.resolve("seed.db").toString()).build();
-        manager = DatabaseManager.builder()
-                .config(DatabaseConfig.builder().defaultConnection("main").connection(config).build())
-                .connector(new SQLiteConnector()).build();
+        DatabaseConfig config = TestConfigs.connections("main", Map.of("main", TestConfigs.map(
+                "driver", "sqlite", "database", folder.resolve("seed.db").toString())));
+        manager = DatabaseManager.builder().config(config).connector(new SQLiteConnector()).build();
         query = manager.query();
         manager.connection().statement("create table roles (name text primary key, label text not null)");
     }
@@ -81,7 +81,7 @@ class SeedMigrationTest {
 
     @Test
     void runWritesTheRowsAndRecordsTheMigration() {
-        Migrator migrator = manager.migrator("main").add(seed(false)).build();
+        Migrator migrator = Migrator.of(manager, "main").add(seed(false)).build();
 
         migrator.run();
 
@@ -91,7 +91,7 @@ class SeedMigrationTest {
 
     @Test
     void aSecondRunSkipsTheSeedAndKeepsARowTheUserEdited() {
-        Migrator migrator = manager.migrator("main").add(seed(false)).build();
+        Migrator migrator = Migrator.of(manager, "main").add(seed(false)).build();
         migrator.run();
         query.table("roles").where("name", "admin").update(Map.of("label", "Edited"));
 
@@ -105,7 +105,7 @@ class SeedMigrationTest {
 
     @Test
     void aFailureAfterTheInsertsRollsBackTheRowsAndTheRecord() {
-        Migrator migrator = manager.migrator("main").add(seed(true)).build();
+        Migrator migrator = Migrator.of(manager, "main").add(seed(true)).build();
 
         assertThrows(MigrationFailedException.class, migrator::run);
 
@@ -115,7 +115,7 @@ class SeedMigrationTest {
 
     @Test
     void aGroupedMigratorRecordsTheGroupOnTheSeed() {
-        Migrator migrator = manager.migrator("main").group("billing").add(seed(false)).build();
+        Migrator migrator = Migrator.of(manager, "main").group("billing").add(seed(false)).build();
 
         migrator.run();
 

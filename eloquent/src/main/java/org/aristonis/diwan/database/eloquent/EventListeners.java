@@ -1,6 +1,8 @@
+// --- about start ---
+// desc: Holds an immutable snapshot of the listeners of one model class, in registration order.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
-import org.aristonis.diwan.database.Internal;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;

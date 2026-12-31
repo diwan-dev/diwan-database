@@ -81,9 +81,12 @@ builder, without reflection, annotations or build plugins.
     columns; a mutator may write several columns. A cached accessor value is cleared by any write.
 20. `toMap()` and `toJson()` apply `visible`, then `hidden`, then `appends`, with per-instance
     changes. Moments serialize as ISO-8601 UTC with microseconds, unless a cast gives a format.
+    `Model` is `Jsonable`: `toJson(JsonEncoder)` and `toPrettyJson()` write it.
 21. JSON is read and written through a codec the model chooses. The built-in codec is strict
-    RFC 8259 and keeps numbers exact; Jackson or Gson can replace it without a dependency in the
-    library.
+    RFC 8259, keeps numbers exact and writes non-ASCII text as it is. A custom codec implements
+    `JsonCodec`, which returns a contracts `JsonEncoder`; Jackson or Gson can replace the
+    built-in codec without a dependency in the library. A `json` cast also accepts a `Jsonable`
+    or `Arrayable` value.
 22. Relations: one-to-one, one-to-many and its inverse, declared by a typed method and a name map
     checked once per model class. A typo or a bad declaration fails at first use, naming the model
     and the relation.
@@ -166,6 +169,20 @@ builder, without reflection, annotations or build plugins.
     the joining class does not declare is refused.
 51. `toMap` and `toJson` include the joining row under its name, honour the joining class's hidden
     and visible lists, and stop on cycles.
+52. Automatic eager loading groups a result of two or more models from a query, a chunk, a
+    paginator or a lazy page. The first read of a relation that is not loaded on one model loads
+    it for every model of the group in one query, and reads on the models that load returned batch
+    the same way. Not grouped: a single-row result, `first`, `cursor()`, `value`, `pluck`, a direct
+    `hydrate` and the copies made by `withoutRelations` or `replicate`. `withRelationshipAutoloading`
+    groups one collection on request, also a collection of one model.
+53. Automatic eager loading rules: the switch is process-wide, set once at startup with
+    `ModelQuery.automaticallyEagerLoadRelationships`. The group load runs before the
+    lazy-loading check, so a grouped read never throws under `preventLazyLoading`, while an
+    ungrouped read still does. A relation whose own query sets a limit or offset reads lazily per
+    model, with no exception. A failed group load marks no model as loaded, so the next read tries
+    again. A relation already loaded, set by hand or loaded as null, is not queried again. A grouped
+    result keeps batching after the switch is turned off; the switch does not change a result
+    already read.
 
 ## 4. Non-functional requirements
 

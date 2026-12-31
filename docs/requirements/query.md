@@ -35,7 +35,9 @@ Select and where
   `whereYear`, `whereAll`, `whereAny`, `whereNone`, `whereInstantBetween`.
 - A `null` value with `=` (or no operator) is `is null`; with `!=` or `<>` it is `is not null`;
   with any other operator it is refused.
-- An operator not in the grammar's list is taken as the value, compared with `=`.
+- The grammar's list is the whole set of operators its database runs. An operator not in it is
+  refused with `INVALID_WHERE_OPERATOR` before the clause is added; `where(column, value)` is the
+  only form without an operator.
 - `whereIn` with an empty list matches nothing; `whereNotIn` with one matches everything. An empty
   nested group adds nothing.
 - Date wheres apply to text date and time columns. Instant columns use `whereInstantBetween`, a
@@ -97,6 +99,10 @@ Write
   extra columns), `incrementEach`, `decrementEach`.
 - `delete()` and `delete(id)`; update and delete with a limit change at most that many rows on
   both databases.
+- `delete(id)`, `find` and the other key lookups limit every condition written before them, an `or`
+  included. An `or` inside raw SQL text is not bracketed.
+- Update and delete without a limit or a join are refused with `UNSUPPORTED_WRITE_CLAUSE` when the
+  query has an offset above 0, a group, a having or a union.
 - `truncate()` empties the table and resets its id counter.
 - `insertUsing(columns, query)` copies the rows a subquery returns; `insertOrIgnoreUsing` skips
   rows that break a unique key (SQLite `insert or ignore`, PostgreSQL `on conflict do nothing`).

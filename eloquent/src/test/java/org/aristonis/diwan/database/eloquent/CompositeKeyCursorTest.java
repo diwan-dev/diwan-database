@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests cursor pages of a composite-key model: key ordering and the nested keyset chain.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import static org.aristonis.diwan.database.eloquent.FakeDb.row;

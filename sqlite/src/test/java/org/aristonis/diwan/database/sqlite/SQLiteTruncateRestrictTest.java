@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Tests truncating tables whose self-referencing or restricting keys would block the
+//   truncate.
+// --- about end ---
 package org.aristonis.diwan.database.sqlite;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -8,7 +12,7 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
 import org.aristonis.diwan.database.Connection;
-import org.aristonis.diwan.database.exception.DatabaseException;
+import org.aristonis.diwan.database.exception.DiwanDatabaseDriverException;
 import org.aristonis.diwan.database.exception.ForeignKeyViolationException;
 import org.aristonis.diwan.database.query.QueryFactory;
 import org.junit.jupiter.api.BeforeEach;
@@ -99,7 +103,7 @@ class SQLiteTruncateRestrictTest {
 
     @Test
     void insideATransactionASelfReferencingRestrictKeyStillFails() {
-        assertThrows(DatabaseException.class, () -> connection.transaction(tx -> {
+        assertThrows(DiwanDatabaseDriverException.class, () -> connection.transaction(tx -> {
             SQLiteQuery.of(tx).truncate(List.of("categories", "templates"));
             return null;
         }));

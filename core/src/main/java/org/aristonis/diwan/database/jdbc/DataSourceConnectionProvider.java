@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Provides JDBC connections from a DataSource and closes each one when it is given back.
+// outline: DataSourceConnectionProvider, acquire, release
+// --- about end ---
 package org.aristonis.diwan.database.jdbc;
 
 import java.sql.Connection;

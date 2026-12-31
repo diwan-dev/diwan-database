@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests that the shared PostgreSQL test server provides a fresh database.
+// --- about end ---
 package org.aristonis.diwan.database.pgsql;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

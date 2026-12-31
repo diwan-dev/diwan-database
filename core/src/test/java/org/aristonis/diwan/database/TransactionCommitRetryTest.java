@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Tests that a commit refused with state 40001 is retried while attempts remain,
+//   and nothing else.
+// --- about end ---
 package org.aristonis.diwan.database;
 
 import static org.aristonis.diwan.database.FakeDriver.failure;

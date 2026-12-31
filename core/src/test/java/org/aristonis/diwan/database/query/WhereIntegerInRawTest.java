@@ -1,6 +1,10 @@
+// --- about start ---
+// desc: Tests that exact integer values in a raw where list are inlined and others refused.
+// --- about end ---
 package org.aristonis.diwan.database.query;
 
 import org.aristonis.diwan.database.Expression;
+import static org.aristonis.diwan.database.query.ErrorAsserts.assertCode;
 import static org.aristonis.diwan.database.query.TestQueries.db;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -13,6 +17,8 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.junit.jupiter.api.Test;
 
 class WhereIntegerInRawTest {
@@ -64,33 +70,33 @@ class WhereIntegerInRawTest {
 
         for (Object value : bad) {
             List<Object> values = Collections.singletonList(value);
-            assertThrows(IllegalArgumentException.class, () -> db().table("t").whereIntegerInRaw("id", values),
+            assertCode(DiwanDatabaseErrorCode.NOT_AN_INTEGER, () -> db().table("t").whereIntegerInRaw("id", values),
                     String.valueOf(value));
         }
     }
 
     @Test
     void messageHasTypeAndIndexOnly() {
-        IllegalArgumentException e = assertThrows(IllegalArgumentException.class,
+        DiwanDatabaseException e = assertCode(DiwanDatabaseErrorCode.NOT_AN_INTEGER,
                 () -> db().table("t").whereIntegerInRaw("id", Arrays.asList(1, 2, 3, "secret-value")));
 
-        assertEquals("value 3 of type java.lang.String is not an integer", e.getMessage());
+        assertEquals("diwan.database.NOT_AN_INTEGER: value 3 of type java.lang.String is not an integer", e.getMessage());
         assertFalse(e.getMessage().contains("secret"));
     }
 
     @Test
     void nullValueMessageNamesNull() {
-        IllegalArgumentException e = assertThrows(IllegalArgumentException.class,
+        DiwanDatabaseException e = assertCode(DiwanDatabaseErrorCode.NOT_AN_INTEGER,
                 () -> db().table("t").whereIntegerInRaw("id", Collections.singletonList(null)));
 
-        assertEquals("value 0 of type null is not an integer", e.getMessage());
+        assertEquals("diwan.database.NOT_AN_INTEGER: value 0 of type null is not an integer", e.getMessage());
     }
 
     @Test
     void refusedListLeavesTheQueryUnchanged() {
         Builder query = db().table("t");
 
-        assertThrows(IllegalArgumentException.class, () -> query.whereIntegerInRaw("id", Arrays.asList(1, "x")));
+        assertCode(DiwanDatabaseErrorCode.NOT_AN_INTEGER, () -> query.whereIntegerInRaw("id", Arrays.asList(1, "x")));
 
         assertTrue(query.getWheres().isEmpty());
     }

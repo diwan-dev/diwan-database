@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests binding edge cases on PostgreSQL: bytea literals and placeholder-count mismatches.
+// --- about end ---
 package org.aristonis.diwan.database.pgsql;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

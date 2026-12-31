@@ -1,6 +1,8 @@
+// --- about start ---
+// desc: Tests the session discard path: aborts, rollbacks and connection release.
+// --- about end ---
 package org.aristonis.diwan.database.jdbc;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -16,6 +18,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
+import org.aristonis.diwan.database.driver.DriverFailureKind;
 import org.aristonis.diwan.database.driver.DriverSession;
 import org.aristonis.diwan.database.exception.DriverException;
 import org.junit.jupiter.api.Test;
@@ -32,6 +35,7 @@ class JdbcSessionDiscardTest {
     private final class Provider implements JdbcConnectionProvider {
         final List<String> events = Collections.synchronizedList(new ArrayList<String>());
         final AtomicBoolean isAbortRefused = new AtomicBoolean();
+        final AtomicBoolean isAbortLost = new AtomicBoolean();
         final AtomicBoolean isAutoCommitOn = new AtomicBoolean(true);
         final AtomicBoolean isAutoCommitFaked = new AtomicBoolean();
 
@@ -43,6 +47,10 @@ class JdbcSessionDiscardTest {
             return (Connection) Proxy.newProxyInstance(Connection.class.getClassLoader(),
                     new Class<?>[] {Connection.class}, (proxy, method, args) -> {
                         String name = method.getName();
+                        if (name.equals("abort") && isAbortLost.get()) {
+                            events.add("abort lost");
+                            throw new SQLException("connection closed", "08006");
+                        }
                         if (name.equals("abort") && isAbortRefused.get()) {
                             events.add("abort refused");
                             throw new SecurityException("checking permissions is not supported");
@@ -88,6 +96,22 @@ class JdbcSessionDiscardTest {
     }
 
     @Test
+    void anAbortThatFailsWithASqlExceptionKeepsItAsCauseAndTakesTheKindsFromTranslation() {
+        Provider provider = new Provider();
+        DriverSession session = new JdbcDriver(provider).open();
+        provider.events.clear();
+        provider.isAbortLost.set(true);
+        provider.isAutoCommitFaked.set(true);
+        provider.isAutoCommitOn.set(false);
+
+        DriverException failure = discardFailure(session);
+
+        assertTrue(failure.kinds().contains(DriverFailureKind.CONNECTION_LOST), failure.kinds().toString());
+        assertInstanceOf(SQLException.class, failure.getCause());
+        assertTrue(provider.events.contains("release"));
+    }
+
+    @Test
     void aRefusedAbortRollsBackWithAStatementBeforeTheConnectionIsReleasedAndNamesTheAbort() {
         Provider provider = new Provider();
         DriverSession session = new JdbcDriver(provider).open();
@@ -98,8 +122,8 @@ class JdbcSessionDiscardTest {
 
         assertTrue(provider.events.indexOf("execute rollback") > provider.events.indexOf("abort refused"));
         assertTrue(provider.events.indexOf("release") > provider.events.indexOf("execute rollback"));
-        assertEquals("Failed to abort the database connection", failure.getCause().getMessage());
-        assertInstanceOf(SecurityException.class, failure.getCause().getCause());
+        assertTrue(failure.getMessage().contains("Failed to abort the database connection"), failure.getMessage());
+        assertInstanceOf(SecurityException.class, failure.getCause());
     }
 
     @Test

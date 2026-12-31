@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Tests a self belongsToMany relation, where the related table is aliased and joined to
+//   itself.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

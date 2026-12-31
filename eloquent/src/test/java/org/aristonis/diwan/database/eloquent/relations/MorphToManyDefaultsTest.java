@@ -1,10 +1,13 @@
+// --- about start ---
+// desc: Tests the default and overridden names of morph-to-many relations.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
+import static org.aristonis.diwan.database.eloquent.ErrorAsserts.assertCode;
 import static org.aristonis.diwan.database.eloquent.relations.MorphToManyModels.ids;
 import static org.aristonis.diwan.database.eloquent.relations.MorphToManyModels.sortedKeys;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.sql.SQLException;
@@ -13,6 +16,7 @@ import org.aristonis.diwan.database.eloquent.relations.MorphToManyModels.Tag;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.aristonis.diwan.database.eloquent.exception.EloquentErrorCode;
 
 /** The table and key names of morphToMany and morphedByMany: the defaults and the explicit overrides. */
 class MorphToManyDefaultsTest {
@@ -103,6 +107,6 @@ class MorphToManyDefaultsTest {
     void emptyNameIsRefused() {
         Post first = post(1);
 
-        assertThrows(IllegalArgumentException.class, () -> first.tagsNamed(""));
+        assertCode(EloquentErrorCode.INVALID_MORPH_ALIAS, () -> first.tagsNamed(""));
     }
 }

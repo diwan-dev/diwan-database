@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Reads a table's indexes from pg_index, with order, collation and partial-index condition.
+// --- about end ---
 package org.aristonis.diwan.database.pgsql;
 
 import java.util.ArrayList;

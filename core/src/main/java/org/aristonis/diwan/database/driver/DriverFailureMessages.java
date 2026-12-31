@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Builds the message of a driver failure from its SQL state, vendor code and kinds.
+// outline: message, suffix
+// --- about end ---
 package org.aristonis.diwan.database.driver;
 
 import java.util.ArrayList;
@@ -22,16 +26,6 @@ import org.aristonis.diwan.database.exception.DiwanError;
 public final class DriverFailureMessages {
 
     private static final String UNKNOWN_STATE = "unknown";
-    private static final int PRIMARY_CODE_MASK = 0xff;
-
-    private static final int SQLITE_BUSY = 5;
-    private static final int SQLITE_LOCKED = 6;
-    private static final int SQLITE_CONSTRAINT = 19;
-    private static final int SQLITE_CONSTRAINT_CHECK = 275;
-    private static final int SQLITE_CONSTRAINT_NOTNULL = 1299;
-    private static final int SQLITE_CONSTRAINT_FOREIGNKEY = 787;
-    private static final int SQLITE_CONSTRAINT_PRIMARYKEY = 1555;
-    private static final int SQLITE_CONSTRAINT_UNIQUE = 2067;
 
     private DriverFailureMessages() {
     }
@@ -101,48 +95,7 @@ public final class DriverFailureMessages {
         return text.append(']').toString();
     }
 
-    /**
-     * Returns the name of a SQLite result code that Diwan classifies.
-     *
-     * <p>The exact code is tried first, so an extended code such as {@code 2067} gets its own name.
-     * When it has none, the primary code ({@code code & 0xff}) is tried, which covers drivers that
-     * report only primary codes.
-     *
-     * @param code the SQLite result code, primary or extended
-     * @return the name, such as {@code SQLITE_BUSY}, or an empty optional when Diwan has none for it
-     */
-    public static Optional<String> sqliteCodeName(int code) {
-        String name = exactSqliteName(code);
-        if (name == null) {
-            name = exactSqliteName(code & PRIMARY_CODE_MASK);
-        }
-        return Optional.ofNullable(name);
-    }
-
     private static String words(DriverFailureKind kind) {
         return kind.name().toLowerCase(Locale.ROOT).replace('_', ' ');
-    }
-
-    private static String exactSqliteName(int code) {
-        switch (code) {
-            case SQLITE_BUSY:
-                return "SQLITE_BUSY";
-            case SQLITE_LOCKED:
-                return "SQLITE_LOCKED";
-            case SQLITE_CONSTRAINT:
-                return "SQLITE_CONSTRAINT";
-            case SQLITE_CONSTRAINT_FOREIGNKEY:
-                return "SQLITE_CONSTRAINT_FOREIGNKEY";
-            case SQLITE_CONSTRAINT_PRIMARYKEY:
-                return "SQLITE_CONSTRAINT_PRIMARYKEY";
-            case SQLITE_CONSTRAINT_CHECK:
-                return "SQLITE_CONSTRAINT_CHECK";
-            case SQLITE_CONSTRAINT_NOTNULL:
-                return "SQLITE_CONSTRAINT_NOTNULL";
-            case SQLITE_CONSTRAINT_UNIQUE:
-                return "SQLITE_CONSTRAINT_UNIQUE";
-            default:
-                return null;
-        }
     }
 }

@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Defines the base of a relation between a parent model and a related model class.
+// outline: get, getParent, getQuery, getRelated, getResults, touch
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
 import java.util.ArrayList;
@@ -11,11 +15,13 @@ import org.aristonis.diwan.database.eloquent.CompositeKey;
 import org.aristonis.diwan.database.eloquent.EloquentBuilder;
 import org.aristonis.diwan.database.eloquent.Model;
 import org.aristonis.diwan.database.eloquent.ModelCollection;
+import org.aristonis.diwan.database.eloquent.exception.internal.RelationErrors;
 import org.aristonis.diwan.database.eloquent.internal.Access;
 import org.aristonis.diwan.database.eloquent.internal.AliasCounter;
 import org.aristonis.diwan.database.eloquent.internal.EloquentAccess;
 import org.aristonis.diwan.database.eloquent.internal.KeyTuples;
 import org.aristonis.diwan.database.eloquent.internal.TouchScope;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.aristonis.diwan.database.query.Builder;
 import org.aristonis.diwan.database.query.QueryGrammar;
 
@@ -128,7 +134,7 @@ public abstract class Relation<R extends Model, S extends Relation<R, S>> extend
     /**
      * Runs the lazy query and returns every related model it finds.
      *
-     * @return the models, never {@code null}
+     * @return the models, never {@code null}; empty when the parent has no key for the relation
      */
     public final ModelCollection<R> get() {
         ModelCollection<R> results = readQuery().get();
@@ -201,10 +207,9 @@ public abstract class Relation<R extends Model, S extends Relation<R, S>> extend
      *
      * @param attributes the columns and their new values, never {@code null} or empty; values are
      *     bound as given
-     * @return the number of rows changed
+     * @return the number of rows changed, {@code 0} when the parent has no key for the relation
      * @throws NullPointerException if {@code attributes} is {@code null}
-     * @throws IllegalArgumentException if {@code attributes} is empty or a value is a list, map or
-     *     array
+     * @throws DiwanDatabaseException if {@code attributes} is empty or a value is a list, map or array
      * @throws org.aristonis.diwan.database.exception.QueryException if the database refuses the update
      */
     public final int rawUpdate(Map<String, ?> attributes) {
@@ -577,14 +582,14 @@ public abstract class Relation<R extends Model, S extends Relation<R, S>> extend
      * captured from it into {@code context}. Then each chunk gets a fresh copy, the key
      * filter before the constraint (the SQL order), the eager loads the constraint set
      * cleared, a refusal of limit and offset, and the match column added to a narrow
-     * select. The constraint therefore runs once per chunk plus once for the probe.
+     * select. The constraint therefore runs once per chunk plus once for the probe. With one
+     * chunk, that chunk's collection is the result, without a copy.
      *
      * @param keys the eager keys, never {@code null}
      * @param constraint the user constraint, never {@code null}
      * @param context receives the constraint's eager loads, never {@code null}
      * @return the related models, never {@code null}
-     * @throws IllegalStateException if the constraint sets a limit or an offset
-     * @throws IllegalArgumentException if a key that must be inlined is not an integer
+     * @throws DiwanDatabaseException if the constraint sets a limit or an offset, or a key to inline is not an integer
      */
     List<R> eagerResults(List<Object> keys, Consumer<EloquentBuilder<?>> constraint, EagerContext context) {
         Objects.requireNonNull(constraint, "constraint");
@@ -604,8 +609,9 @@ public abstract class Relation<R extends Model, S extends Relation<R, S>> extend
             size = Math.max(1, (size - probeBase.getBindings().size()) / eagerBindingsPerKey());
             size = usesKeyTuples() ? Math.min(size, KeyTuples.MAX_GROUPS_PER_STATEMENT) : size;
         }
+        List<List<Object>> chunks = EagerKeys.chunks(keys, size);
         List<R> results = new ArrayList<>();
-        for (List<Object> chunk : EagerKeys.chunks(keys, size)) {
+        for (List<Object> chunk : chunks) {
             EloquentBuilder<R> eager = access.withoutEagerLoads(rawQuery());
             prepareEagerQuery(eager, chunk);
             constraint.accept(eager);
@@ -614,6 +620,9 @@ public abstract class Relation<R extends Model, S extends Relation<R, S>> extend
             afterEagerConstraint(eager, chunk);
             refuseLimit(eager);
             completeEagerQuery(eager);
+            if (chunks.size() == 1) {
+                return eager.get();
+            }
             results.addAll(eager.get());
         }
         return results;
@@ -622,9 +631,9 @@ public abstract class Relation<R extends Model, S extends Relation<R, S>> extend
     private void refuseLimit(EloquentBuilder<R> eager) {
         Builder base = eager.toBase();
         if (base.getLimit().isPresent() || base.getOffset().isPresent()) {
-            throw new IllegalStateException("The eager constraint of relation [" + relationName + "] on model ["
+            throw RelationErrors.limitInEagerConstraint("The eager constraint of relation [" + relationName + "] on model ["
                     + parent.getClass().getName() + "] sets a limit or an offset; that would cut the results of"
-                    + " every parent together, not per parent");
+                    + " every parent together, not per parent", parent.getClass().getName());
         }
     }
 
@@ -679,7 +688,7 @@ public abstract class Relation<R extends Model, S extends Relation<R, S>> extend
      * @param eagerQuery the eager query, never {@code null}
      * @param column the qualified key column, never {@code null}
      * @param chunk the keys, never {@code null}
-     * @throws IllegalArgumentException if a key to inline is not an integer
+     * @throws DiwanDatabaseException if a key to inline is not an integer
      */
     final void whereEagerKeys(EloquentBuilder<?> eagerQuery, String column, List<Object> chunk) {
         if (!inlinesEagerKeys()) {
@@ -721,11 +730,11 @@ public abstract class Relation<R extends Model, S extends Relation<R, S>> extend
     /**
      * Returns a collection of the related class holding the given models.
      *
-     * @param models the models, never {@code null}, copied
+     * @param models the models, never {@code null}, not copied and never changed afterwards
      * @return the collection, never {@code null}
      */
     final ModelCollection<R> collectionOf(List<R> models) {
-        return Access.eloquent().newCollection(query, new ArrayList<>(models));
+        return Access.eloquent().newCollection(query, models);
     }
 
     /**

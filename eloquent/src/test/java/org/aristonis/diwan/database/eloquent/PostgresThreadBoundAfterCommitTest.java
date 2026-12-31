@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests after-commit listeners and observers in a thread-bound transaction on PostgreSQL.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import java.sql.SQLException;

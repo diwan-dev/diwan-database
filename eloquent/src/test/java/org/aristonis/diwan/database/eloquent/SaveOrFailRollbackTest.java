@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests that saveOrFail puts the model back as it was when its transaction rolls back.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import static org.aristonis.diwan.database.eloquent.FakeDb.row;
@@ -16,6 +19,8 @@ import java.util.Map;
 import org.aristonis.diwan.database.Connection;
 import org.aristonis.diwan.database.eloquent.casts.Cast;
 import org.aristonis.diwan.database.eloquent.casts.Casts;
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.aristonis.diwan.database.query.QueryFactory;
 import org.aristonis.diwan.database.sqlite.SQLiteQuery;
 import org.aristonis.diwan.database.sqlite.SQLiteSchema;
@@ -83,6 +88,26 @@ class SaveOrFailRollbackTest {
         }
     }
 
+    /** A UUID-keyed, timestamped voucher whose hook fails right before its first statement. */
+    static final class Voucher extends Model {
+        static final ModelQuery<Voucher> QUERY = ModelQuery.of(Voucher.class, Voucher::new);
+
+        @Override
+        protected UniqueIdKind uniqueIdKind() {
+            return UniqueIdKind.UUID;
+        }
+
+        @Override
+        protected List<String> guarded() {
+            return Collections.emptyList();
+        }
+
+        @Override
+        protected void beforeWrite() {
+            throw new IllegalStateException("beforeWrite failed");
+        }
+    }
+
     /** A profile with a json column whose saved hook can be told to fail. */
     static final class Profile extends Model {
         static final ModelQuery<Profile> QUERY = ModelQuery.of(Profile.class, Profile::new);
@@ -129,6 +154,11 @@ class SaveOrFailRollbackTest {
         SQLiteSchema.of(connection).create("tickets", t -> {
             t.uuid("id").primary();
             t.string("title");
+        });
+        SQLiteSchema.of(connection).create("vouchers", t -> {
+            t.uuid("id").primary();
+            t.string("title");
+            t.timestamps();
         });
         SQLiteSchema.of(connection).create("profiles", t -> {
             t.id();
@@ -191,6 +221,22 @@ class SaveOrFailRollbackTest {
     }
 
     @Test
+    void aHookFailureBeforeTheFirstStatementLeavesTheModelUntouched() {
+        ModelQuery<Voucher> vouchers = Voucher.QUERY.on(db).withClock(ModelClock.fixed(NOW));
+        Voucher voucher = vouchers.make(row("title", "Ann"));
+
+        IllegalStateException e = assertThrows(IllegalStateException.class, voucher::saveOrFail);
+
+        assertEquals("beforeWrite failed", e.getMessage());
+        assertFalse(voucher.exists());
+        assertNull(voucher.getKey());
+        assertFalse(voucher.hasAttribute("created_at"));
+        assertFalse(voucher.hasAttribute("updated_at"));
+        assertEquals(row("title", "Ann"), voucher.getAttributes());
+        assertEquals(0, vouchers.query().count());
+    }
+
+    @Test
     void aUniqueIdOfZeroIsKeptOnInsert() {
         Ticket ticket = Ticket.QUERY.on(db).forceCreate(row("id", "0", "title", "zero"));
 
@@ -209,9 +255,10 @@ class SaveOrFailRollbackTest {
         Account outer = unboundAccounts.make(row("name", "Outer"));
         outer.onCreated = inner::saveOrFail;
 
-        IllegalStateException e = assertThrows(IllegalStateException.class, outer::saveOrFail);
+        DiwanDatabaseException e = assertThrows(DiwanDatabaseException.class, outer::saveOrFail);
 
-        assertTrue(e.getMessage().startsWith("This thread is inside a transaction on connection 'sqlite'"));
+        assertEquals(DiwanDatabaseErrorCode.ROOT_CONNECTION_IN_TRANSACTION, e.errorCode());
+        assertTrue(e.getMessage().startsWith("diwan.database.ROOT_CONNECTION_IN_TRANSACTION: This thread is inside a transaction on connection 'sqlite'"));
         assertFalse(outer.exists());
         assertNull(outer.getKey());
         assertFalse(inner.exists());
@@ -220,7 +267,7 @@ class SaveOrFailRollbackTest {
     }
 
     @Test
-    void aNestedSaveOrFailOnTheTransactionsConnectionKeepsItsStateWhenTheOuterRollsBack() {
+    void aNestedSaveOrFailOnTheTransactionsConnectionIsPutBackWhenTheOuterRollsBack() {
         Account outer = accounts.make(row("name", "Outer"));
         Account[] inner = new Account[1];
         outer.onCreated = () -> {
@@ -234,9 +281,11 @@ class SaveOrFailRollbackTest {
         assertFalse(outer.exists());
         assertNull(outer.getKey());
         assertEquals(0, accounts.query().count());
-        // Only the model whose saveOrFail failed is restored; the inner save succeeded, so its
-        // model still reports the row the outer rollback discarded.
-        assertTrue(inner[0].exists());
+        // The inner save succeeded, but the outer rollback discarded its row too.
+        assertFalse(inner[0].exists());
+        assertFalse(inner[0].wasRecentlyCreated());
+        assertNull(inner[0].getKey());
+        assertTrue(inner[0].isDirty("name"));
     }
 
     // the snapshot merges cached cast objects first, so the rollback keeps the mutation.

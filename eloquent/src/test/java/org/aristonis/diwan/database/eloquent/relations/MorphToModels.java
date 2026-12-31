@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Test helper that defines the models of the morph-to tests.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
 import java.util.Arrays;

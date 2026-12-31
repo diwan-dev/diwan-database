@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests that a false answer from a halting event stops the operation and later listeners.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

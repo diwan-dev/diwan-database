@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests column listing through the Android driver, on the columns SQLite reports on API 28.
+// --- about end ---
 package org.aristonis.diwan.database.android;
 
 import static org.junit.Assert.assertEquals;

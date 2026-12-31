@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Tests model events over Android's SQLiteDatabase: order, veto, mute, rollback and
+//   retrieved.
+// --- about end ---
 package org.aristonis.diwan.database.android;
 
 import static org.junit.Assert.assertEquals;

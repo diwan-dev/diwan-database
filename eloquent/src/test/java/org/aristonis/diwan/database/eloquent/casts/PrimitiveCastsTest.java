@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests the primitive cast objects for int, bool and float values.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.casts;
 
 import org.aristonis.diwan.database.eloquent.exception.InvalidCastException;

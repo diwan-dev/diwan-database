@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Test helper that defines the models and tables for composite-key relation contracts.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import java.util.Arrays;

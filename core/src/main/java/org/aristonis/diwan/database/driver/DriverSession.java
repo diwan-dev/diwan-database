@@ -1,5 +1,11 @@
+// --- about start ---
+// desc: Runs statements and transaction commands on one physical connection.
+// outline: query, cursor, update, execute, begin, commit, rollback, close
+// --- about end ---
 package org.aristonis.diwan.database.driver;
 
+import org.aristonis.diwan.database.exception.internal.ConnectionErrors;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.aristonis.diwan.database.exception.DriverException;
 import java.util.List;
 import java.util.Map;
@@ -13,7 +19,7 @@ import org.aristonis.diwan.database.TransactionOptions;
  * <p>A session is not thread-safe and is used by one thread at a time. Handing a session to another
  * thread needs a happens-before handoff, for example through an executor or a concurrent queue.
  * Operations added in later versions arrive as {@code default} methods that throw
- * {@link UnsupportedOperationException}, so an existing driver keeps compiling.
+ * {@link DiwanDatabaseException}, so an existing driver keeps compiling.
  *
  * <p>Bound and returned values follow the values contract described in the
  * {@linkplain org.aristonis.diwan.database.driver package documentation}.
@@ -55,7 +61,7 @@ public interface DriverSession extends AutoCloseable {
      * <p>The session is busy until the cursor is closed: the core sends nothing else to it while
      * the cursor is open.
      *
-     * @implSpec The default throws {@link UnsupportedOperationException}, for drivers written before
+     * @implSpec The default throws {@link DiwanDatabaseException}, for drivers written before
      *     cursors. Rows follow the rules of {@link #query}. A driver whose database streams only inside
      *     a transaction reports {@link DriverCapability#STREAMS_IN_TRANSACTION}; when no transaction
      *     is open and {@link #inExternalTransaction()} is {@code false}, it opens one for the cursor
@@ -67,10 +73,10 @@ public interface DriverSession extends AutoCloseable {
      *     {@code null}; read-only to the driver and not retained
      * @return the open cursor, never {@code null}
      * @throws DriverException if the statement fails or a column label appears twice in the result
-     * @throws UnsupportedOperationException if the driver cannot stream
+     * @throws DiwanDatabaseException with code {@code UNSUPPORTED_BY_DRIVER} if the driver cannot stream
      */
     default RowCursor cursor(String sql, List<Object> bindings) {
-        throw new UnsupportedOperationException("this driver cannot stream rows through a cursor");
+        throw ConnectionErrors.unsupportedByDriver("this driver cannot stream rows through a cursor");
     }
 
     /**
@@ -110,7 +116,7 @@ public interface DriverSession extends AutoCloseable {
      *     on this session, and must stay the same for the life of the session. When it is
      *     {@code true} the core never calls {@link #begin()}, {@link #commit()} or
      *     {@link #rollback()} on this session, only the savepoint methods; a driver may throw
-     *     {@link IllegalStateException} if they are called anyway.
+     *     {@link DiwanDatabaseException} if they are called anyway.
      * @return {@code true} if an external transaction was active when the connection was acquired
      * @throws DriverException if the state cannot be read
      */
@@ -123,22 +129,24 @@ public interface DriverSession extends AutoCloseable {
      *     {@link #rollback()} or {@link #close()}. After {@code commit} or {@code rollback} the
      *     session may begin again.
      * @throws DriverException if the transaction cannot be started
-     * @throws IllegalStateException if {@link #inExternalTransaction()} is {@code true}; optional
+     * @throws DiwanDatabaseException with code {@code EXTERNAL_TRANSACTION_ACTIVE} if
+     *     {@link #inExternalTransaction()} is {@code true}; optional
      */
     void begin();
 
     /**
      * Prepares a lock wait for the next transaction of this session.
      *
-     * @implSpec The default throws {@link UnsupportedOperationException}, for drivers written before
+     * @implSpec The default throws {@link DiwanDatabaseException}, for drivers written before
      *     lock waits. The returned guard is used for one transaction: the core calls its steps around
      *     {@link #begin()} and then {@link LockWaitGuard#restore()}.
      * @param millis the longest wait in milliseconds, more than zero
      * @return the guard that applies and removes the wait, never {@code null}
-     * @throws UnsupportedOperationException if the driver cannot limit the wait for a lock
+     * @throws DiwanDatabaseException with code {@code UNSUPPORTED_BY_DRIVER} if the driver cannot limit the
+     *     wait for a lock
      */
     default LockWaitGuard lockWait(long millis) {
-        throw new UnsupportedOperationException("Lock wait is not supported by this driver");
+        throw ConnectionErrors.unsupportedByDriver("Lock wait is not supported by this driver");
     }
 
     /**
@@ -148,14 +156,14 @@ public interface DriverSession extends AutoCloseable {
      *
      * @implSpec The settings read from the options may grow in later versions, so an implementation
      *     reads only the settings it supports. The default throws
-     *     {@link UnsupportedOperationException}. The core calls this only when the options carry an
+     *     {@link DiwanDatabaseException}. The core calls this only when the options carry an
      *     isolation level or read-only.
      * @param options the settings of the outermost transaction
      * @return the guard that applies and removes the settings, never {@code null}
-     * @throws UnsupportedOperationException if the driver cannot apply them
+     * @throws DiwanDatabaseException with code {@code UNSUPPORTED_BY_DRIVER} if the driver cannot apply them
      */
     default LockWaitGuard transactionSettings(TransactionOptions options) {
-        throw new UnsupportedOperationException(
+        throw ConnectionErrors.unsupportedByDriver(
             "Transaction isolation and read-only are not supported by this driver");
     }
 
@@ -166,15 +174,16 @@ public interface DriverSession extends AutoCloseable {
      * previous wait back, unless the statement failed. {@link LockWaitGuard#afterBegin()} is not
      * used. Nothing is applied before {@code beforeBegin}.
      *
-     * @implSpec The default throws {@link UnsupportedOperationException}, for drivers written before
+     * @implSpec The default throws {@link DiwanDatabaseException}, for drivers written before
      *     lock waits. A guard must not restore after a failed statement, because the database may
      *     have aborted the transaction; ending the transaction takes the limit back.
      * @param millis the longest wait in milliseconds, more than zero
      * @return the guard of that one statement, never {@code null}
-     * @throws UnsupportedOperationException if the driver cannot limit the wait for a lock
+     * @throws DiwanDatabaseException with code {@code UNSUPPORTED_BY_DRIVER} if the driver cannot limit the
+     *     wait for a lock
      */
     default LockWaitGuard statementLockWait(long millis) {
-        throw new UnsupportedOperationException("Lock wait is not supported by this driver");
+        throw ConnectionErrors.unsupportedByDriver("Lock wait is not supported by this driver");
     }
 
     /**
@@ -200,7 +209,8 @@ public interface DriverSession extends AutoCloseable {
      *     {@link DriverFailureKind#CONCURRENCY}; only a commit the database definitely refused may
      *     carry that kind.
      * @throws DriverException if the commit fails
-     * @throws IllegalStateException if {@link #inExternalTransaction()} is {@code true}; optional
+     * @throws DiwanDatabaseException with code {@code EXTERNAL_TRANSACTION_ACTIVE} if
+     *     {@link #inExternalTransaction()} is {@code true}; optional
      */
     void commit();
 
@@ -209,7 +219,8 @@ public interface DriverSession extends AutoCloseable {
      *
      * @implSpec After this call the session may {@link #begin()} again.
      * @throws DriverException if the rollback fails
-     * @throws IllegalStateException if {@link #inExternalTransaction()} is {@code true}; optional
+     * @throws DiwanDatabaseException with code {@code EXTERNAL_TRANSACTION_ACTIVE} if
+     *     {@link #inExternalTransaction()} is {@code true}; optional
      */
     void rollback();
 
@@ -221,7 +232,8 @@ public interface DriverSession extends AutoCloseable {
      * @param name the savepoint name, never {@code null}, matching
      *     {@code [A-Za-z_][A-Za-z0-9_]{0,29}} and unique within the session
      * @throws DriverException if the savepoint cannot be created
-     * @throws IllegalArgumentException if {@code name} does not match the pattern; optional
+     * @throws DiwanDatabaseException with code {@code INVALID_SAVEPOINT_NAME} if {@code name} does not match
+     *     the pattern; optional
      */
     void savepoint(String name);
 
@@ -234,7 +246,8 @@ public interface DriverSession extends AutoCloseable {
      * @param name the savepoint name, never {@code null}, matching
      *     {@code [A-Za-z_][A-Za-z0-9_]{0,29}}
      * @throws DriverException if the rollback fails
-     * @throws IllegalArgumentException if {@code name} does not match the pattern; optional
+     * @throws DiwanDatabaseException with code {@code INVALID_SAVEPOINT_NAME} if {@code name} does not match
+     *     the pattern; optional
      */
     void rollbackToSavepoint(String name);
 
@@ -243,13 +256,14 @@ public interface DriverSession extends AutoCloseable {
      *
      * @implSpec The core calls this only when {@link Driver#info()} reports
      *     {@link DriverCapability#SAVEPOINT_RELEASE}; a driver that does not report it may throw
-     *     {@link UnsupportedOperationException}. Must work without {@link #begin()} when
+     *     {@link DiwanDatabaseException}. Must work without {@link #begin()} when
      *     {@link #inExternalTransaction()} is {@code true}.
      * @param name the savepoint name, never {@code null}, matching
      *     {@code [A-Za-z_][A-Za-z0-9_]{0,29}}
      * @throws DriverException if the release fails
-     * @throws IllegalArgumentException if {@code name} does not match the pattern; optional
-     * @throws UnsupportedOperationException if the driver does not report
+     * @throws DiwanDatabaseException with code {@code INVALID_SAVEPOINT_NAME} if {@code name} does not match
+     *     the pattern; optional
+     * @throws DiwanDatabaseException with code {@code UNSUPPORTED_BY_DRIVER} if the driver does not report
      *     {@link DriverCapability#SAVEPOINT_RELEASE}; optional
      */
     void releaseSavepoint(String name);

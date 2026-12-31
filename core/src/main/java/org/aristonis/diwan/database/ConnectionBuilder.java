@@ -1,13 +1,25 @@
+// --- about start ---
+// desc: Configures and builds a root connection, with its drivers, retry policy, listeners and
+//   row hooks.
+// outline: name, driver, dataSource, readDriver, connectionProvider, retryPolicy, listener,
+//   onRowsChanged, onRowsChangedExcept, timeZone, dialect, build
+// --- about end ---
 package org.aristonis.diwan.database;
 
+import org.aristonis.diwan.database.exception.internal.ConnectionErrors;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.aristonis.diwan.database.event.ConnectionEvents;
 import org.aristonis.diwan.database.event.ConnectionListener;
+import org.aristonis.diwan.database.event.RowChangeListener;
 import org.aristonis.diwan.database.exception.DriverException;
 import org.aristonis.diwan.database.exception.QueryException;
 import org.aristonis.diwan.database.internal.Bindings;
 import org.aristonis.diwan.database.internal.ConnectionSettings;
 import org.aristonis.diwan.database.internal.RootConnection;
+import java.time.ZoneId;
 import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
 import java.util.function.Consumer;
@@ -19,6 +31,7 @@ import org.aristonis.diwan.database.driver.Driver;
 import org.aristonis.diwan.database.jdbc.DataSourceConnectionProvider;
 import org.aristonis.diwan.database.jdbc.JdbcConnectionProvider;
 import org.aristonis.diwan.database.jdbc.JdbcDriver;
+import org.aristonis.diwan.database.jdbc.spi.JdbcDialect;
 
 /**
  * Configures and builds a root {@link Connection}; obtained from {@link Connection#builder()}.
@@ -28,8 +41,8 @@ import org.aristonis.diwan.database.jdbc.JdbcDriver;
  * read driver source is optional: {@link #readDriver(Driver)} or
  * {@link #readDataSource(DataSource)}. The other settings have defaults: an empty table prefix,
  * bindings hidden in error messages, strict transactions on, and cleanup failures logged as
- * warnings through {@code java.util.logging}, no listeners and a query log limited to 1000
- * entries.
+ * warnings through {@code java.util.logging}, no listeners, no row hooks and a query log limited
+ * to 1000 entries.
  *
  * <p>A builder is not thread-safe. The connection it builds keeps a snapshot of the settings, so
  * changing the builder afterwards does not affect it.
@@ -44,6 +57,10 @@ public final class ConnectionBuilder {
     private String name;
     private Driver driver;
     private Driver readDriver;
+    // JDBC sources are turned into drivers at build(), so dialect(...) can come before or after them.
+    private JdbcConnectionProvider jdbcSource;
+    private JdbcConnectionProvider readJdbcSource;
+    private JdbcDialect dialect;
     private String tablePrefix = "";
     private boolean showBindingsInErrors;
     private boolean strictTransactions = true;
@@ -51,8 +68,11 @@ public final class ConnectionBuilder {
     private boolean sanitizeDriverCause;
     private Consumer<Throwable> cleanupFailureHandler = ConnectionBuilder::logCleanupFailure;
     private RetryPolicy retryPolicy = RetryPolicy.DEFAULT;
+    private ZoneId timeZone;
     private int queryLogLimit = ConnectionEvents.DEFAULT_QUERY_LOG_LIMIT;
     private final List<ConnectionListener> listeners = new ArrayList<ConnectionListener>();
+
+    private final List<Consumer<ConnectionEvents>> rowHooks = new ArrayList<>();
 
     ConnectionBuilder() {
     }
@@ -63,13 +83,14 @@ public final class ConnectionBuilder {
      * @param name the name, never {@code null} or blank
      * @return this builder
      * @throws NullPointerException if {@code name} is {@code null}
-     * @throws IllegalArgumentException if {@code name} is empty or only whitespace
+     * @throws DiwanDatabaseException with code {@code INVALID_CONNECTION_NAME} if {@code name} is empty or
+     *     only whitespace
      */
     public ConnectionBuilder name(String name) {
         Objects.requireNonNull(name, "name");
         // trim() rather than isBlank(): isBlank is missing on Android 9.
         if (name.trim().isEmpty()) {
-            throw new IllegalArgumentException("name must not be blank");
+            throw ConnectionErrors.invalidConnectionName("name must not be blank");
         }
         this.name = name;
         return this;
@@ -81,15 +102,26 @@ public final class ConnectionBuilder {
      * @param driver the driver, never {@code null}
      * @return this builder
      * @throws NullPointerException if {@code driver} is {@code null}
-     * @throws IllegalStateException if a driver source was already set
+     * @throws DiwanDatabaseException with code {@code DRIVER_SOURCE_ALREADY_SET} if a driver source was
+     *     already set
      */
     public ConnectionBuilder driver(Driver driver) {
         Objects.requireNonNull(driver, "driver");
-        if (this.driver != null) {
-            throw new IllegalStateException("a driver source is already set");
-        }
+        ensureNoDriverSource();
         this.driver = driver;
         return this;
+    }
+
+    private void ensureNoDriverSource() {
+        if (driver != null || jdbcSource != null) {
+            throw ConnectionErrors.driverSourceAlreadySet("a driver source is already set");
+        }
+    }
+
+    private void ensureNoReadDriverSource() {
+        if (readDriver != null || readJdbcSource != null) {
+            throw ConnectionErrors.driverSourceAlreadySet("a read driver source is already set");
+        }
     }
 
     /**
@@ -99,11 +131,12 @@ public final class ConnectionBuilder {
      * @param dataSource the data source, never {@code null}
      * @return this builder
      * @throws NullPointerException if {@code dataSource} is {@code null}
-     * @throws IllegalStateException if a driver source was already set
+     * @throws DiwanDatabaseException with code {@code DRIVER_SOURCE_ALREADY_SET} if a driver source was
+     *     already set
      */
     public ConnectionBuilder dataSource(DataSource dataSource) {
         Objects.requireNonNull(dataSource, "dataSource");
-        return driver(new JdbcDriver(new DataSourceConnectionProvider(dataSource)));
+        return connectionProvider(new DataSourceConnectionProvider(dataSource));
     }
 
     /**
@@ -112,13 +145,12 @@ public final class ConnectionBuilder {
      * @param driver the read driver, never {@code null}
      * @return this builder
      * @throws NullPointerException if {@code driver} is {@code null}
-     * @throws IllegalStateException if a read driver source was already set
+     * @throws DiwanDatabaseException with code {@code DRIVER_SOURCE_ALREADY_SET} if a read driver source
+     *     was already set
      */
     public ConnectionBuilder readDriver(Driver driver) {
         Objects.requireNonNull(driver, "driver");
-        if (this.readDriver != null) {
-            throw new IllegalStateException("a read driver source is already set");
-        }
+        ensureNoReadDriverSource();
         this.readDriver = driver;
         return this;
     }
@@ -130,11 +162,14 @@ public final class ConnectionBuilder {
      * @param dataSource the data source, never {@code null}
      * @return this builder
      * @throws NullPointerException if {@code dataSource} is {@code null}
-     * @throws IllegalStateException if a read driver source was already set
+     * @throws DiwanDatabaseException with code {@code DRIVER_SOURCE_ALREADY_SET} if a read driver source
+     *     was already set
      */
     public ConnectionBuilder readDataSource(DataSource dataSource) {
         Objects.requireNonNull(dataSource, "dataSource");
-        return readDriver(new JdbcDriver(new DataSourceConnectionProvider(dataSource)));
+        ensureNoReadDriverSource();
+        this.readJdbcSource = new DataSourceConnectionProvider(dataSource);
+        return this;
     }
 
     /**
@@ -145,11 +180,32 @@ public final class ConnectionBuilder {
      * @param provider the provider, never {@code null}
      * @return this builder
      * @throws NullPointerException if {@code provider} is {@code null}
-     * @throws IllegalStateException if a driver source was already set
+     * @throws DiwanDatabaseException with code {@code DRIVER_SOURCE_ALREADY_SET} if a driver source was
+     *     already set
      */
     public ConnectionBuilder connectionProvider(JdbcConnectionProvider provider) {
         Objects.requireNonNull(provider, "provider");
-        return driver(new JdbcDriver(provider));
+        ensureNoDriverSource();
+        this.jdbcSource = provider;
+        return this;
+    }
+
+    /**
+     * Sets the dialect that serves the JDBC sources of this connection, the write and the read side,
+     * whatever product name the database reports.
+     *
+     * @apiNote Without it the dialect is picked from the database product name when the connection
+     *     first reads its metadata. The order of this call among {@link #dataSource(DataSource)},
+     *     {@link #readDataSource(DataSource)} and {@link #connectionProvider(JdbcConnectionProvider)}
+     *     does not matter. It does not apply to a driver given to {@link #driver(Driver)} or
+     *     {@link #readDriver(Driver)}.
+     * @param dialect the dialect, never {@code null}
+     * @return this builder
+     * @throws NullPointerException if {@code dialect} is {@code null}
+     */
+    public ConnectionBuilder dialect(JdbcDialect dialect) {
+        this.dialect = Objects.requireNonNull(dialect, "dialect");
+        return this;
     }
 
     /**
@@ -159,14 +215,30 @@ public final class ConnectionBuilder {
      *     underscores; the default is empty
      * @return this builder
      * @throws NullPointerException if {@code tablePrefix} is {@code null}
-     * @throws IllegalArgumentException if {@code tablePrefix} holds any other character
+     * @throws DiwanDatabaseException with code {@code INVALID_TABLE_PREFIX} if {@code tablePrefix} holds any
+     *     other character
      */
     public ConnectionBuilder tablePrefix(String tablePrefix) {
         Objects.requireNonNull(tablePrefix, "tablePrefix");
         if (!TABLE_PREFIX.matcher(tablePrefix).matches()) {
-            throw new IllegalArgumentException("tablePrefix may hold only ASCII letters, digits and underscores");
+            throw ConnectionErrors.invalidTablePrefix(
+                    "tablePrefix may hold only ASCII letters, digits and underscores");
         }
         this.tablePrefix = tablePrefix;
+        return this;
+    }
+
+    /**
+     * Sets the zone this database's wall-time values are in.
+     *
+     * @apiNote The connection converts nothing with it; models read it through
+     *     {@link Connection#getTimeZone()}. When it is not called the connection has no zone.
+     * @param zone the zone, never {@code null}
+     * @return this builder
+     * @throws NullPointerException if {@code zone} is {@code null}
+     */
+    public ConnectionBuilder timeZone(ZoneId zone) {
+        this.timeZone = Objects.requireNonNull(zone, "zone");
         return this;
     }
 
@@ -203,15 +275,16 @@ public final class ConnectionBuilder {
     }
 
     /**
-     * Sets whether the root connection refuses calls from a thread that is inside a transaction it
-     * opened, when thread binding is off.
+     * Sets whether the root connection refuses calls from a thread that is inside a transaction of
+     * this connection it is not bound to.
      *
-     * @apiNote Such a call, or one from a thread that holds an outermost {@code beginTransaction()}
-     *     scope, which never binds its thread, would borrow a second connection outside the transaction, so its writes
-     *     escape the rollback and a small pool can deadlock. The refusal applies only when
-     *     {@link #threadBoundTransactions(boolean) thread binding} is off, because a bound thread's
-     *     calls join the transaction instead. Switch it off only for code that writes outside the
-     *     transaction on purpose, such as an audit log. The default is {@code true}.
+     * @apiNote Such a call would borrow a second connection outside the transaction, so its writes
+     *     escape the rollback and a small pool can deadlock. An outermost {@code beginTransaction()}
+     *     scope and a transaction of a {@link Connection#session} connection never bind their thread;
+     *     a root {@code transaction(...)} does, and its calls join it, unless
+     *     {@link #threadBoundTransactions(boolean) thread binding} is off. The refusal covers
+     *     {@code afterCommit} and {@code afterRollback} too. Switch it off only for code that writes
+     *     outside the transaction on purpose, such as an audit log. The default is {@code true}.
      * @param strictTransactions {@code true} to refuse such calls
      * @return this builder
      */
@@ -283,17 +356,45 @@ public final class ConnectionBuilder {
     }
 
     /**
+     * Adds a row hook for every table of the connection family.
+     *
+     * @param listener the hook, never {@code null}
+     * @return this builder
+     * @throws NullPointerException if {@code listener} is {@code null}
+     * @see ConnectionEvents#onRowsChanged(RowChangeListener)
+     */
+    public ConnectionBuilder onRowsChanged(RowChangeListener listener) {
+        return onRowsChangedExcept(Collections.<String>emptyList(), listener);
+    }
+
+    /**
+     * Adds a row hook for every table of the connection family but the listed ones.
+     *
+     * @param skippedTables the tables to skip, copied, never {@code null}; may be empty
+     * @param listener the hook, never {@code null}
+     * @return this builder
+     * @throws NullPointerException if an argument or a name is {@code null}
+     * @throws DiwanDatabaseException with code {@code INVALID_TABLE_NAME} if a name is blank
+     * @see ConnectionEvents#onRowsChangedExcept(Collection, RowChangeListener)
+     */
+    public ConnectionBuilder onRowsChangedExcept(Collection<String> skippedTables, RowChangeListener listener) {
+        rowHooks.add(ConnectionEvents.rowHookRegistration(skippedTables, listener));
+        return this;
+    }
+
+    /**
      * Sets how many statements the query log keeps.
      *
      * @apiNote The log is off until {@link ConnectionEvents#enableQueryLog()} is called; once full,
      *     the oldest entry is dropped for each new one.
      * @param queryLogLimit the most entries kept, greater than 0; the default is 1000
      * @return this builder
-     * @throws IllegalArgumentException if {@code queryLogLimit} is 0 or negative
+     * @throws DiwanDatabaseException with code {@code INVALID_QUERY_LOG_LIMIT} if {@code queryLogLimit} is 0
+     *     or negative
      */
     public ConnectionBuilder queryLogLimit(int queryLogLimit) {
         if (queryLogLimit < 1) {
-            throw new IllegalArgumentException("queryLogLimit must be greater than 0");
+            throw ConnectionErrors.invalidQueryLogLimit("queryLogLimit must be greater than 0");
         }
         this.queryLogLimit = queryLogLimit;
         return this;
@@ -307,19 +408,39 @@ public final class ConnectionBuilder {
      *     request or loop step and never closed keeps its connections open until the database
      *     reaches its connection limit. Close the data source at shutdown.
      * @return a new connection, safe to share between threads, never {@code null}
-     * @throws IllegalStateException if no name or no driver source was set
+     * @throws DiwanDatabaseException with code {@code CONNECTION_NAME_REQUIRED} if no name was set,
+     *     {@code DRIVER_SOURCE_REQUIRED} if no driver source was set, or
+     *     {@code DIALECT_WITHOUT_JDBC_DRIVER} if a dialect was set together with a driver given to
+     *     {@link #driver(Driver)} or {@link #readDriver(Driver)}
      */
     public Connection build() {
         if (name == null) {
-            throw new IllegalStateException("a connection name is required");
+            throw ConnectionErrors.connectionNameRequired("a connection name is required");
         }
-        if (driver == null) {
-            throw new IllegalStateException("a driver source is required");
+        if (driver == null && jdbcSource == null) {
+            throw ConnectionErrors.driverSourceRequired("a driver source is required");
         }
-        return new RootConnection(driver, readDriver, new ConnectionSettings(
+        if (dialect != null && (driver != null || readDriver != null)) {
+            throw ConnectionErrors.dialectWithoutJdbcDriver(
+                    "a dialect applies only to a data source or a connection provider, not to a driver");
+        }
+        Driver writeDriver = driver != null ? driver : jdbcDriver(jdbcSource);
+        Driver readSide = readDriver;
+        if (readSide == null && readJdbcSource != null) {
+            readSide = jdbcDriver(readJdbcSource);
+        }
+        Connection built = new RootConnection(writeDriver, readSide, new ConnectionSettings(
                 name, tablePrefix, showBindingsInErrors, strictTransactions, threadBoundTransactions,
-                sanitizeDriverCause, cleanupFailureHandler, retryPolicy, driver, queryLogLimit,
+                sanitizeDriverCause, cleanupFailureHandler, retryPolicy, writeDriver, timeZone, queryLogLimit,
                 new ArrayList<ConnectionListener>(listeners)));
+        for (Consumer<ConnectionEvents> hook : rowHooks) {
+            hook.accept(built.events());
+        }
+        return built;
+    }
+
+    private JdbcDriver jdbcDriver(JdbcConnectionProvider provider) {
+        return dialect == null ? new JdbcDriver(provider) : new JdbcDriver(provider, dialect);
     }
 
     private static void logCleanupFailure(Throwable failure) {

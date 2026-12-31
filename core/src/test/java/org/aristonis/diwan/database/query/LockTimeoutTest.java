@@ -1,11 +1,17 @@
+// --- about start ---
+// desc: Tests the timeout overload of lock: its validation, the flag and where the limit goes.
+// --- about end ---
 package org.aristonis.diwan.database.query;
 
+import static org.aristonis.diwan.database.query.ErrorAsserts.assertCode;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.time.Duration;
 import java.util.List;
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.junit.jupiter.api.Test;
 
 /** The timeout overload of {@code lock}: its validation, the flag on the lock and where the limit is applied. */
@@ -15,6 +21,16 @@ class LockTimeoutTest {
     static final class QuietGrammar extends QueryGrammar {
         QuietGrammar() {
             super("");
+        }
+
+        @Override
+        public int eagerKeyChunkSize() {
+            return 900;
+        }
+
+        @Override
+        public int inlineKeyChunkSize() {
+            return 20_000;
         }
 
         @Override
@@ -53,16 +69,16 @@ class LockTimeoutTest {
         assertEquals(Integer.MAX_VALUE, db.table("users")
                 .lock(LockStrength.UPDATE, Duration.ofMillis(Integer.MAX_VALUE)).getLock().orElseThrow()
                 .timeoutMillis().getAsLong());
-        assertThrows(IllegalArgumentException.class,
+        assertCode(DiwanDatabaseErrorCode.INVALID_LOCK_WAIT,
                 () -> db.table("users").lock(LockStrength.UPDATE, Duration.ofMillis(Integer.MAX_VALUE + 1L)));
-        assertThrows(IllegalArgumentException.class,
+        assertCode(DiwanDatabaseErrorCode.INVALID_LOCK_WAIT,
                 () -> db.table("users").lock(LockStrength.UPDATE, Duration.ofDays(Long.MAX_VALUE / 100_000)));
     }
 
     @Test
     void zeroAndNegativeTimeoutsAreRefused() {
-        assertThrows(IllegalArgumentException.class, () -> db.table("users").lock(LockStrength.UPDATE, Duration.ZERO));
-        assertThrows(IllegalArgumentException.class,
+        assertCode(DiwanDatabaseErrorCode.INVALID_LOCK_WAIT, () -> db.table("users").lock(LockStrength.UPDATE, Duration.ZERO));
+        assertCode(DiwanDatabaseErrorCode.INVALID_LOCK_WAIT,
                 () -> db.table("users").lock(LockStrength.UPDATE, Duration.ofMillis(-5)));
     }
 
@@ -85,22 +101,22 @@ class LockTimeoutTest {
 
     @Test
     void aTimedSelectOutsideATransactionIsRefusedBeforeAnyStatement() {
-        IllegalStateException refused = assertThrows(IllegalStateException.class,
+        DiwanDatabaseException refused = assertCode(DiwanDatabaseErrorCode.TRANSACTION_REQUIRED,
                 () -> db.table("users").lock(LockStrength.UPDATE, Duration.ofSeconds(1)).get());
 
-        assertEquals("A lock wait timeout on a statement needs an open transaction", refused.getMessage());
+        assertEquals("diwan.database.TRANSACTION_REQUIRED: A lock wait timeout on a statement needs an open transaction", refused.getMessage());
         assertTrue(recording.calls.isEmpty());
     }
 
     @Test
     void aTimedCursorOutsideATransactionIsRefusedToo() {
-        assertThrows(IllegalStateException.class,
+        assertCode(DiwanDatabaseErrorCode.TRANSACTION_REQUIRED,
                 () -> db.table("users").lock(LockStrength.UPDATE, Duration.ofSeconds(1)).cursor());
     }
 
     @Test
     void theBaseGrammarRefusesATimedLock() {
-        UnsupportedOperationException refused = assertThrows(UnsupportedOperationException.class,
+        DiwanDatabaseException refused = assertCode(DiwanDatabaseErrorCode.UNSUPPORTED_BY_DRIVER,
                 () -> recording.db().table("users").lock(LockStrength.UPDATE, Duration.ofSeconds(1)).toSql());
 
         assertTrue(refused.getMessage().contains("timed row lock wait"));

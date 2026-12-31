@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Names the clause a query binding belongs to, in the order the clauses appear in SQL.
+// outline: SELECT, FROM, JOIN, WHERE, GROUP_BY, HAVING, ORDER, UNION
+// --- about end ---
 package org.aristonis.diwan.database.query;
 
 /**

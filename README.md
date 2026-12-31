@@ -23,35 +23,46 @@ Diwan Database is a database layer for Java. It uses Java's own idioms (`Optiona
 `java.time`, try-with-resources, unchecked exceptions).
 
 It covers a connection with nested transactions and savepoints, a schema builder, a query builder,
-migrations, and models with relations. It has no runtime dependency.
+migrations, and models with relations. Its only runtime dependencies are `diwan-collections` and
+`diwan-contracts`.
 
 ## Modules
 
 | Module | Adds |
 |---|---|
 | `diwan-database` | Connection, JDBC adapter, schema and query builders, migrator. |
-| `diwan-database-sqlite` | The SQLite grammars. |
+| `diwan-database-sqlite` | The SQLite grammars, schema and engine rules. |
+| `diwan-database-sqlite-jdbc` | The `SQLiteConnector` for JVM apps; brings the xerial SQLite JDBC driver. |
 | `diwan-database-pgsql` | The PostgreSQL grammars and the migration lock. |
 | `diwan-database-eloquent` | Models, relations, eager loading, scopes and soft deletes. |
 | `diwan-database-android` | A driver over Android's own `SQLiteDatabase`. |
+| `diwan-database-testing` | Test helpers, such as `RefreshDatabase` and database assertions. |
 
 `diwan-database` brings in `diwan-collections` and `diwan-contracts`; no extra dependency lines are needed.
 
-All of them are published as `org.aristonis:<module>:0.7.0`.
+All of them are published as `org.aristonis:<module>:0.8.0`.
 
 ```kotlin
-implementation("org.aristonis:diwan-database:0.7.0")
-implementation("org.aristonis:diwan-database-sqlite:0.7.0")   // or -pgsql, plus the PostgreSQL JDBC driver
-implementation("org.aristonis:diwan-database-eloquent:0.7.0") // optional
+implementation("org.aristonis:diwan-database:0.8.0")
+implementation("org.aristonis:diwan-database-sqlite-jdbc:0.8.0") // SQLite on the JVM; or -pgsql, plus the PostgreSQL JDBC driver
+implementation("org.aristonis:diwan-database-eloquent:0.8.0") // optional
 ```
 
 ```xml
 <dependency>
   <groupId>org.aristonis</groupId>
   <artifactId>diwan-database</artifactId>
-  <version>0.7.0</version>
+  <version>0.8.0</version>
+</dependency>
+<dependency>
+  <groupId>org.aristonis</groupId>
+  <artifactId>diwan-database-sqlite-jdbc</artifactId>
+  <version>0.8.0</version>
 </dependency>
 ```
+
+On Android, use `diwan-database-android` with `diwan-database-sqlite` instead of the JVM module; see
+the [Android guide](https://aristonis.org/open-source/diwan-database/docs/main/android).
 
 ## Platforms
 
@@ -65,17 +76,16 @@ implementation("org.aristonis:diwan-database-eloquent:0.7.0") // optional
 ## Quick start
 
 ```java
-// Configuration names the driver, so this code never imports a SQLite or PostgreSQL class.
+// DatabaseConfigFile holds every key and default; env gives the values it reads.
+ConfigSource env = new MapSource(Map.of("DB_CONNECTION", "sqlite", "DB_DATABASE", "app.db"));
 DatabaseManager manager = DatabaseManager.builder()
-        .config(DatabaseConfig.from(MapConfigSource.of(Map.of(
-                "database.default", "main",
-                "database.connections.main.driver", "sqlite",
-                "database.connections.main.database", "app.db"))))
+        .config(DatabaseConfig.from(new DatabaseConfigFile(), env))
         .connector(new SQLiteConnector())
         .build();
 
 // Migration: run what is pending, one transaction per migration.
-manager.migrator("main").add(new CreateUsersTable()).build().run();
+Migrator.of(manager, manager.getDefaultConnection())
+        .add(new CreateUsersTable()).build().run();
 
 // Query builder.
 QueryFactory db = manager.query();
@@ -97,8 +107,69 @@ public final class User extends Model {
 User ada = User.query.on(db).create(Map.of("name", "Ada", "email", "ada@example.com"));
 ```
 
-Switching to PostgreSQL changes the `driver` and adds a host in the configuration, and registers
-`PostgresConnector`. Nothing else changes. Without a manager, build a `Connection` and take the
+`DatabaseConfig.from` takes a config file and a
+`org.aristonis.diwan.contracts.config.ConfigSource`. The file,
+`org.aristonis.diwan.database.config.DatabaseConfigFile`, is the one place for every key and
+default. It names three connections, `sqlite`, `pgsql` and `android`, and `DB_CONNECTION` picks
+the default one (`sqlite` when unset). The source only answers the `DB_...` names the file reads. An app that keeps all its config in one
+diwan-config `MapConfigRepository`, built with `DatabaseConfigFile` among its files, passes it alone
+instead: `DatabaseConfig.from(config)`.
+The diwan-config package gives ready sources (map, env, properties file, layered, `${VAR}`); with only
+diwan-database you write this small class:
+
+```java
+final class MapSource implements ConfigSource {
+    private final Map<String, String> entries;
+    private final String branch;
+
+    MapSource(Map<String, String> entries) { this(new HashMap<>(entries), ""); }
+
+    private MapSource(Map<String, String> entries, String branch) {
+        this.entries = entries;
+        this.branch = branch;
+    }
+
+    @Override public String prefix() { return branch; }
+
+    @Override public Optional<String> get(String key) {
+        String full = ConfigKeys.requireKey(ConfigKeys.join(branch, key));
+        return Optional.ofNullable(entries.get(full));
+    }
+
+    @Override public Set<String> keys(String prefix) {
+        String full = ConfigKeys.requirePrefix(ConfigKeys.joinPrefix(branch, prefix));
+        List<String> head = full.isEmpty() ? Collections.emptyList() : ConfigKeys.segments(full);
+        Set<String> names = new TreeSet<>();
+        for (String key : entries.keySet()) {
+            List<String> parts = ConfigKeys.segments(key);
+            if (parts.size() > head.size() && parts.subList(0, head.size()).equals(head)) {
+                names.add(parts.get(head.size()));
+            }
+        }
+        return Collections.unmodifiableSet(names);
+    }
+
+    @Override public ConfigSource snapshot(String prefix) {
+        String full = ConfigKeys.requirePrefix(ConfigKeys.joinPrefix(branch, prefix));
+        return new MapSource(entries, full);
+    }
+}
+```
+
+Check it in a test (test scope `org.aristonis:diwan-contracts-testing`):
+
+```java
+new ConfigSourceContract(MapSource::new).verifyAll();
+```
+
+Switching to PostgreSQL sets `DB_CONNECTION=pgsql` with `DB_DATABASE`, `DB_USERNAME` and
+`DB_PASSWORD` (and `DB_HOST` and `DB_PORT` when they are not `127.0.0.1` and `5432`), and
+registers `PostgresConnector`. A value is checked when the connection that reads it is opened, so a
+bad value of a connection you do not use stops nothing.
+
+To change a key or a default, to rename a connection, or to use two connections of one driver,
+copy `DatabaseConfigFile` into your app's own config package, edit the copy and pass it to `from`.
+Keep its `foreign_keys` key: without it SQLite runs with foreign keys off. Without a manager, build a `Connection` and take the
 factories from the grammar module: `SQLiteQuery.of(connection)`, `SQLiteSchema.of(connection)`,
 `PostgresQuery.of(connection)`, `PostgresSchema.of(connection)`.
 
@@ -146,7 +217,7 @@ Report a vulnerability privately through [GitHub private vulnerability reporting
 
 ## Project
 
-- [Changelog](CHANGELOG.md) and [releases](https://github.com/diwan-dev/diwan-database/releases)
+- [Changelog](CHANGELOG.md), [unreleased changes](CHANGELOG_UNRELEASED.md) and [releases](https://github.com/diwan-dev/diwan-database/releases)
 - [Roadmap](ROADMAP.md): what is planned next
 - License: MIT, see [LICENSE](LICENSE).
 - Contributing: see [CONTRIBUTING.md](CONTRIBUTING.md) and the [code of conduct](CODE_OF_CONDUCT.md). Build and test with `./gradlew check`; Javadoc and docs follow the

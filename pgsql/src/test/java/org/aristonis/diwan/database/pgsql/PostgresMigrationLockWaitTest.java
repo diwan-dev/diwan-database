@@ -1,7 +1,11 @@
+// --- about start ---
+// desc: Tests that the migration lock wait ignores a configured lock wait and honours interrupts.
+// --- about end ---
 package org.aristonis.diwan.database.pgsql;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -12,6 +16,8 @@ import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.aristonis.diwan.database.pgsql.fixtures.PostgresServer;
 import org.junit.jupiter.api.Test;
 import org.postgresql.ds.PGSimpleDataSource;
@@ -65,7 +71,7 @@ class PostgresMigrationLockWaitTest {
         Thread thread = new Thread(() -> {
             try {
                 waiter.acquire();
-            } catch (IllegalStateException e) {
+            } catch (DiwanDatabaseException e) {
                 failure.set(e);
                 isFlagKept.set(Thread.currentThread().isInterrupted());
             }
@@ -80,6 +86,8 @@ class PostgresMigrationLockWaitTest {
 
             assertFalse(thread.isAlive());
             assertNotNull(failure.get());
+            assertEquals(DiwanDatabaseErrorCode.MIGRATION_LOCK_INTERRUPTED,
+                    ((DiwanDatabaseException) failure.get()).errorCode());
             assertTrue(failure.get().getMessage().contains("Interrupted"), failure.get().getMessage());
             assertTrue(isFlagKept.get());
         } finally {

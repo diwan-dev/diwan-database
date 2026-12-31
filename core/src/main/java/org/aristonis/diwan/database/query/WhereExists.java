@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Holds a where condition that checks whether a subquery returns at least one row.
+// outline: query, not
+// --- about end ---
 package org.aristonis.diwan.database.query;
 
 import org.aristonis.diwan.database.Internal;

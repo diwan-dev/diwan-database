@@ -1,6 +1,12 @@
+// --- about start ---
+// desc: Describes how a text column compares and sorts its values, portable or named.
+// outline: BINARY, of, name, isPortable
+// --- about end ---
 package org.aristonis.diwan.database.schema;
 
 import java.util.Objects;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
+import org.aristonis.diwan.database.exception.internal.SchemaErrors;
 
 /**
  * How a text column compares and sorts its values. It comes in two kinds: {@link #BINARY}, a
@@ -29,17 +35,17 @@ public final class Collation {
      * @param name the database's collation name, never {@code null}
      * @return the collation, never {@code null}
      * @throws NullPointerException if {@code name} is {@code null}
-     * @throws IllegalArgumentException if the name is empty, or has a quote or control character
+     * @throws DiwanDatabaseException if the name is empty, or has a quote or control character
      */
     public static Collation of(String name) {
         Objects.requireNonNull(name, "name");
         if (name.isEmpty()) {
-            throw new IllegalArgumentException("A collation name cannot be empty");
+            throw SchemaErrors.invalidSchemaName("A collation name cannot be empty");
         }
         for (int i = 0; i < name.length(); i++) {
             char c = name.charAt(i);
             if (c == '\'' || c == '"' || Character.isISOControl(c)) {
-                throw new IllegalArgumentException("A collation name cannot hold a quote or control character");
+                throw SchemaErrors.invalidSchemaName("A collation name cannot hold a quote or control character");
             }
         }
         return new Collation(name, false);

@@ -1,3 +1,8 @@
+// --- about start ---
+// desc: Implements a many-to-many relation that reads and writes related rows through a pivot
+//   table.
+// outline: get, getResults, newPivot
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
 import java.util.ArrayList;
@@ -180,8 +185,12 @@ public class BelongsToMany<R extends Model> extends PivotModelWrites<R> {
     @Override
     void addConstraints() {
         performJoin(baseQuery());
-        baseQuery().where(getQualifiedForeignPivotKeyName(), "=",
-                EagerKeys.stored(getParent(), getParentKeyName()));
+        Object key = EagerKeys.stored(getParent(), getParentKeyName());
+        if (key == null) {
+            RelationWheres.matchNoRow(baseQuery(), getQualifiedForeignPivotKeyName());
+            return;
+        }
+        baseQuery().where(getQualifiedForeignPivotKeyName(), "=", key);
     }
 
     /**
@@ -275,7 +284,7 @@ public class BelongsToMany<R extends Model> extends PivotModelWrites<R> {
         }
         Map<Object, List<R>> dictionary = pivotDictionary(results);
         for (Model parent : parents) {
-            Object key = EagerKeys.normalise(parent.getAttribute(getParentKeyName()));
+            Object key = EagerKeys.normalise(parent.getAttribute(getParentKeyName()), parent.getTimeZone());
             List<R> matches = key == null ? null : dictionary.get(key);
             if (matches == null) {
                 continue;
@@ -336,7 +345,7 @@ public class BelongsToMany<R extends Model> extends PivotModelWrites<R> {
         Map<Object, List<R>> dictionary = new HashMap<>();
         for (R related : results) {
             Pivot pivot = eagerHydrator.pivotOf(related);
-            Object key = pivot == null ? null : EagerKeys.normalise(pivot.getAttribute(getForeignPivotKeyName()));
+            Object key = pivot == null ? null : EagerKeys.normalise(pivot.getAttribute(getForeignPivotKeyName()), getParent().getTimeZone());
             if (key != null) {
                 dictionary.computeIfAbsent(key, ignored -> new ArrayList<>()).add(related);
             }

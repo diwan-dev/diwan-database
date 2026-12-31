@@ -1,3 +1,8 @@
+// --- about start ---
+// desc: Provides the protected relation builders, relation lookup and loaded relations of a model.
+// outline: hasOne, hasMany, belongsTo, relation, getRelation, relationLoaded, setRelation, load,
+//   loadMissing
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import java.util.ArrayList;
@@ -10,6 +15,8 @@ import java.util.function.Consumer;
 import org.aristonis.diwan.database.eloquent.internal.Access;
 import org.aristonis.diwan.database.eloquent.internal.KeyPairs;
 import org.aristonis.diwan.database.eloquent.exception.UnregisteredModelException;
+import org.aristonis.diwan.database.eloquent.exception.internal.ModelErrors;
+import org.aristonis.diwan.database.eloquent.exception.internal.RelationErrors;
 import org.aristonis.diwan.database.eloquent.internal.VisitPath;
 import org.aristonis.diwan.database.eloquent.relations.BelongsTo;
 import org.aristonis.diwan.database.eloquent.relations.HasMany;
@@ -18,6 +25,7 @@ import org.aristonis.diwan.database.eloquent.exception.LazyLoadingViolationExcep
 import org.aristonis.diwan.database.eloquent.relations.Pivot;
 import org.aristonis.diwan.database.eloquent.relations.Relation;
 import org.aristonis.diwan.database.eloquent.exception.RelationNotFoundException;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.aristonis.diwan.database.support.Inflector;
 
 /**
@@ -45,6 +53,12 @@ abstract class ModelRelations extends ModelSerialization {
 
     private boolean isLazyLoadingPrevented;
 
+    /**
+     * The group of models of one result that load a missing relation together, or {@code null}.
+     * Shared by those models and not thread safe; never copied to a new instance.
+     */
+    private AutoloadGroup autoloadGroup;
+
     ModelRelations() {
     }
 
@@ -60,7 +74,7 @@ abstract class ModelRelations extends ModelSerialization {
      *     {@link ModelQuery} entry
      * @return a new, unconstrained relation, never {@code null}
      * @throws NullPointerException if {@code related} is {@code null}
-     * @throws IllegalStateException if the related class has no {@link ModelQuery} entry; the
+     * @throws UnregisteredModelException with code {@code MODEL_NOT_REGISTERED} if the related class has no {@link ModelQuery} entry; the
      *     message names the class
      */
     protected <R extends Model> HasOne<R> hasOne(Class<R> related) {
@@ -77,7 +91,7 @@ abstract class ModelRelations extends ModelSerialization {
      *     never {@code null}
      * @return a new, unconstrained relation, never {@code null}
      * @throws NullPointerException if an argument is {@code null}
-     * @throws IllegalStateException if the related class has no {@link ModelQuery} entry
+     * @throws UnregisteredModelException with code {@code MODEL_NOT_REGISTERED} if the related class has no {@link ModelQuery} entry
      */
     protected <R extends Model> HasOne<R> hasOne(Class<R> related, String foreignKey) {
         return hasOne(related, foreignKey, getKeyName());
@@ -93,7 +107,7 @@ abstract class ModelRelations extends ModelSerialization {
      * @param localKey this model's column the foreign key points at, never {@code null}
      * @return a new, unconstrained relation, never {@code null}
      * @throws NullPointerException if an argument is {@code null}
-     * @throws IllegalStateException if the related class has no {@link ModelQuery} entry
+     * @throws UnregisteredModelException with code {@code MODEL_NOT_REGISTERED} if the related class has no {@link ModelQuery} entry
      */
     protected <R extends Model> HasOne<R> hasOne(Class<R> related, String foreignKey, String localKey) {
         Objects.requireNonNull(foreignKey, "foreignKey");
@@ -117,9 +131,9 @@ abstract class ModelRelations extends ModelSerialization {
      * @param localKeys the columns of this model the foreign keys point at, never {@code null}
      * @return a new, unconstrained relation, never {@code null}
      * @throws NullPointerException if {@code related} or a list is {@code null}
-     * @throws IllegalArgumentException if the lists are empty, differ in size, or hold a
+     * @throws DiwanDatabaseException if the lists are empty, differ in size, or hold a
      *     {@code null}, blank or repeated name
-     * @throws IllegalStateException if the related class has no {@link ModelQuery} entry
+     * @throws UnregisteredModelException with code {@code MODEL_NOT_REGISTERED} if the related class has no {@link ModelQuery} entry
      */
     protected <R extends Model> HasOne<R> hasOne(Class<R> related, List<String> foreignKeys,
             List<String> localKeys) {
@@ -140,7 +154,7 @@ abstract class ModelRelations extends ModelSerialization {
      * @param related the related model class, never {@code null}
      * @return a new, unconstrained relation, never {@code null}
      * @throws NullPointerException if {@code related} is {@code null}
-     * @throws IllegalStateException if the related class has no {@link ModelQuery} entry; the
+     * @throws UnregisteredModelException with code {@code MODEL_NOT_REGISTERED} if the related class has no {@link ModelQuery} entry; the
      *     message names the class
      */
     protected <R extends Model> HasMany<R> hasMany(Class<R> related) {
@@ -157,7 +171,7 @@ abstract class ModelRelations extends ModelSerialization {
      *     never {@code null}
      * @return a new, unconstrained relation, never {@code null}
      * @throws NullPointerException if an argument is {@code null}
-     * @throws IllegalStateException if the related class has no {@link ModelQuery} entry
+     * @throws UnregisteredModelException with code {@code MODEL_NOT_REGISTERED} if the related class has no {@link ModelQuery} entry
      */
     protected <R extends Model> HasMany<R> hasMany(Class<R> related, String foreignKey) {
         return hasMany(related, foreignKey, getKeyName());
@@ -173,7 +187,7 @@ abstract class ModelRelations extends ModelSerialization {
      * @param localKey this model's column the foreign key points at, never {@code null}
      * @return a new, unconstrained relation, never {@code null}
      * @throws NullPointerException if an argument is {@code null}
-     * @throws IllegalStateException if the related class has no {@link ModelQuery} entry
+     * @throws UnregisteredModelException with code {@code MODEL_NOT_REGISTERED} if the related class has no {@link ModelQuery} entry
      */
     protected <R extends Model> HasMany<R> hasMany(Class<R> related, String foreignKey, String localKey) {
         Objects.requireNonNull(foreignKey, "foreignKey");
@@ -197,9 +211,9 @@ abstract class ModelRelations extends ModelSerialization {
      * @param localKeys the columns of this model the foreign keys point at, never {@code null}
      * @return a new, unconstrained relation, never {@code null}
      * @throws NullPointerException if {@code related} or a list is {@code null}
-     * @throws IllegalArgumentException if the lists are empty, differ in size, or hold a
+     * @throws DiwanDatabaseException if the lists are empty, differ in size, or hold a
      *     {@code null}, blank or repeated name
-     * @throws IllegalStateException if the related class has no {@link ModelQuery} entry
+     * @throws UnregisteredModelException with code {@code MODEL_NOT_REGISTERED} if the related class has no {@link ModelQuery} entry
      */
     protected <R extends Model> HasMany<R> hasMany(Class<R> related, List<String> foreignKeys,
             List<String> localKeys) {
@@ -222,7 +236,7 @@ abstract class ModelRelations extends ModelSerialization {
      * @param foreignKey this model's column holding the owner's key, never {@code null}
      * @return a new, unconstrained relation, never {@code null}
      * @throws NullPointerException if an argument is {@code null}
-     * @throws IllegalStateException if the related class has no {@link ModelQuery} entry; the
+     * @throws UnregisteredModelException with code {@code MODEL_NOT_REGISTERED} if the related class has no {@link ModelQuery} entry; the
      *     message names the class
      */
     protected <R extends Model> BelongsTo<R> belongsTo(Class<R> related, String foreignKey) {
@@ -239,7 +253,7 @@ abstract class ModelRelations extends ModelSerialization {
      *     owner's key column
      * @return a new, unconstrained relation, never {@code null}
      * @throws NullPointerException if {@code related} or {@code foreignKey} is {@code null}
-     * @throws IllegalStateException if the related class has no {@link ModelQuery} entry
+     * @throws UnregisteredModelException with code {@code MODEL_NOT_REGISTERED} if the related class has no {@link ModelQuery} entry
      */
     protected <R extends Model> BelongsTo<R> belongsTo(Class<R> related, String foreignKey, String ownerKey) {
         return belongsTo(related, foreignKey, ownerKey, null);
@@ -261,9 +275,9 @@ abstract class ModelRelations extends ModelSerialization {
      * @param ownerKeys the owner's columns the foreign keys point at, never {@code null}
      * @return a new, unconstrained relation, never {@code null}
      * @throws NullPointerException if {@code related} or a list is {@code null}
-     * @throws IllegalArgumentException if the lists are empty, differ in size, or hold a
+     * @throws DiwanDatabaseException if the lists are empty, differ in size, or hold a
      *     {@code null}, blank or repeated name
-     * @throws IllegalStateException if the related class has no {@link ModelQuery} entry
+     * @throws UnregisteredModelException with code {@code MODEL_NOT_REGISTERED} if the related class has no {@link ModelQuery} entry
      */
     protected <R extends Model> BelongsTo<R> belongsTo(Class<R> related, List<String> foreignKeys,
             List<String> ownerKeys) {
@@ -291,7 +305,7 @@ abstract class ModelRelations extends ModelSerialization {
      * @param relation the relation name, or {@code null} to take it from {@link #relations()}
      * @return a new, unconstrained relation, never {@code null}
      * @throws NullPointerException if {@code related} or {@code foreignKey} is {@code null}
-     * @throws IllegalStateException if the related class has no {@link ModelQuery} entry
+     * @throws UnregisteredModelException with code {@code MODEL_NOT_REGISTERED} if the related class has no {@link ModelQuery} entry
      */
     protected <R extends Model> BelongsTo<R> belongsTo(Class<R> related, String foreignKey, String ownerKey,
             String relation) {
@@ -303,7 +317,8 @@ abstract class ModelRelations extends ModelSerialization {
 
     /**
      * Builds an unconstrained query on a related class, loading its registry entry when the class
-     * has not been initialised yet.
+     * has not been initialised yet. The related model runs on this model's connection; one whose
+     * class names a connection is looked up in this model's resolver, when it has one.
      *
      * @param <R> the related model class
      * @param related the related model class, never {@code null}
@@ -320,10 +335,18 @@ abstract class ModelRelations extends ModelSerialization {
         R instance = entry.newModel();
         Model parent = self();
         // A related model with no connection of its own runs on the
-        // parent's. A registered entry is never bound, so its connection name decides.
-        if (!instance.isBound() && instance.getConnectionName() == null && parent.isBound()) {
-            entry = entry.on(parent.getQueryFactory());
-            instance = entry.newModel();
+        // parent's; one that names a connection is looked up in the parent's resolver. A
+        // registered entry is never bound, so its connection name decides.
+        if (!instance.isBound() && parent.isBound()) {
+            if (instance.getConnectionName() == null) {
+                entry = entry.following(parent);
+                instance = entry.newModel();
+            } else if (parent.kept.resolver != null) {
+                entry = entry.using(parent.kept.resolver);
+                instance = entry.newModel();
+            }
+        } else if (!parent.isBound()) {
+            KeptConnection.passOn(parent, instance);
         }
         return new EloquentBuilder<>(entry, instance);
     }
@@ -343,7 +366,7 @@ abstract class ModelRelations extends ModelSerialization {
      *     the names it has
      * @throws org.aristonis.diwan.database.eloquent.exception.InvalidRelationException if the
      *     class's map fails its check, now or on an earlier call
-     * @throws IllegalStateException if the model class has no {@link ModelQuery} entry
+     * @throws UnregisteredModelException with code {@code MODEL_NOT_REGISTERED} if the model class has no {@link ModelQuery} entry
      */
     public Relation<?, ?> relation(String name) {
         Objects.requireNonNull(name, "name");
@@ -358,7 +381,7 @@ abstract class ModelRelations extends ModelSerialization {
      * @param <M> the model's own class, inferred from the assignment
      * @return the new instance, not in the database, never {@code null}
      * @throws ClassCastException at the call site if {@code M} is not this model's class
-     * @throws IllegalStateException if the model class has no {@link ModelQuery} entry
+     * @throws UnregisteredModelException with code {@code MODEL_NOT_REGISTERED} if the model class has no {@link ModelQuery} entry
      */
     @SuppressWarnings("unchecked")
     public <M extends Model> M newInstance() {
@@ -373,13 +396,13 @@ abstract class ModelRelations extends ModelSerialization {
      * @param name the relation name, never {@code null}
      * @return the model, the collection, or {@code null} when {@code null} was loaded
      * @throws NullPointerException if {@code name} is {@code null}
-     * @throws IllegalStateException if the relation is not loaded
+     * @throws DiwanDatabaseException with code {@code RELATION_NOT_LOADED} if the relation is not loaded
      */
     public Object getRelation(String name) {
         Objects.requireNonNull(name, "name");
         if (!loadedRelations.containsKey(name)) {
-            throw new IllegalStateException("Relation [" + name + "] is not loaded on model ["
-                    + getClass().getName() + "]");
+            throw ModelErrors.relationNotLoaded("Relation [" + name + "] is not loaded on model ["
+                    + getClass().getName() + "]", getClass().getName(), name);
         }
         return loadedRelations.get(name);
     }
@@ -403,7 +426,7 @@ abstract class ModelRelations extends ModelSerialization {
      * @param value a {@link Model}, a {@link ModelCollection} or {@code null}
      * @return this model
      * @throws NullPointerException if {@code name} is {@code null}
-     * @throws IllegalArgumentException if the value is of another type; the message names the
+     * @throws DiwanDatabaseException if the value is of another type; the message names the
      *     type, never the value
      */
     public Model setRelation(String name, Object value) {
@@ -442,7 +465,7 @@ abstract class ModelRelations extends ModelSerialization {
      * @param relations the relations by name, never {@code null}; copied, in its iteration order
      * @return this model
      * @throws NullPointerException if {@code relations} or one of its names is {@code null}
-     * @throws IllegalArgumentException if a value is not a {@link Model}, a
+     * @throws DiwanDatabaseException if a value is not a {@link Model}, a
      *     {@link ModelCollection} or {@code null}
      */
     public Model setRelations(Map<String, ?> relations) {
@@ -461,12 +484,13 @@ abstract class ModelRelations extends ModelSerialization {
      * and changes to the hidden, visible and appended lists of this instance are not carried.
      *
      * @return the copy, never {@code null}
-     * @throws IllegalStateException if the model class has no {@link ModelQuery} entry
+     * @throws UnregisteredModelException with code {@code MODEL_NOT_REGISTERED} if the model class has no {@link ModelQuery} entry
      */
     public Model withoutRelations() {
         Model source = self();
         Model copy = source.newInstanceLike();
         copy.restoreAttributes(source.snapshotAttributes());
+        copy.kept.zone = source.kept.zone;
         if (source.exists()) {
             copy.markExisting();
         }
@@ -475,7 +499,9 @@ abstract class ModelRelations extends ModelSerialization {
 
     /**
      * Returns a relation's value: the loaded one, else the result of its lazy query, which is then
-     * kept as loaded.
+     * kept as loaded. A model in an automatic eager loading group loads the relation for every
+     * member of the group on its connection first, so the lazy-loading guard applies only to
+     * reads outside a group, or of a relation that cannot be batched.
      *
      * @param name the relation name, never {@code null}
      * @return a model, a collection, or {@code null} for a single relation with no match and no
@@ -495,6 +521,11 @@ abstract class ModelRelations extends ModelSerialization {
             return loadedRelations.get(name);
         }
         Relation<?, ?> relation = relation(name);
+        // The check replays the relation's clauses into its query, so it reads its own instance.
+        if (autoloadGroup != null && Access.relations().isBatchable(relation(name))
+                && autoloadGroup.load(self(), name)) {
+            return loadedRelations.get(name);
+        }
         Model model = self();
         if (isLazyLoadingPrevented && model.exists() && !model.wasRecentlyCreated()
                 && ModelQuery.preventsLazyLoading()) {
@@ -511,16 +542,17 @@ abstract class ModelRelations extends ModelSerialization {
      * @param <R> the related model class, inferred from the assignment
      * @param name the relation name, never {@code null}
      * @return the model, or {@code null} when there is none
-     * @throws ClassCastException if the relation holds a collection (the message names the
-     *     relation), or at the call site if {@code R} is not the related class
+     * @throws DiwanDatabaseException with {@code RELATION_TYPE_MISMATCH} if the relation holds a
+     *     collection (the message names the relation)
+     * @throws ClassCastException at the call site if {@code R} is not the related class
      * @throws RelationNotFoundException as {@link #getRelationValue(String)}
      */
     @SuppressWarnings("unchecked")
     public <R extends Model> R related(String name) {
         Object value = getRelationValue(name);
         if (value != null && !(value instanceof Model)) {
-            throw new ClassCastException("Relation [" + name + "] on model [" + getClass().getName()
-                    + "] holds a collection; read it with relatedMany");
+            throw RelationErrors.relationTypeMismatch("Relation [" + name + "] on model [" + getClass().getName()
+                    + "] holds a collection; read it with relatedMany", getClass().getName(), name);
         }
         return (R) value;
     }
@@ -531,16 +563,17 @@ abstract class ModelRelations extends ModelSerialization {
      * @param <R> the related model class, inferred from the assignment
      * @param name the relation name, never {@code null}
      * @return the models, never {@code null} unless {@code null} was set as the relation
-     * @throws ClassCastException if the relation holds a single model (the message names the
-     *     relation), or at the call site if {@code R} is not the related class
+     * @throws DiwanDatabaseException with {@code RELATION_TYPE_MISMATCH} if the relation holds a
+     *     single model (the message names the relation)
+     * @throws ClassCastException at the call site if {@code R} is not the related class
      * @throws RelationNotFoundException as {@link #getRelationValue(String)}
      */
     @SuppressWarnings("unchecked")
     public <R extends Model> ModelCollection<R> relatedMany(String name) {
         Object value = getRelationValue(name);
         if (value != null && !(value instanceof ModelCollection)) {
-            throw new ClassCastException("Relation [" + name + "] on model [" + getClass().getName()
-                    + "] holds a single model; read it with related");
+            throw RelationErrors.relationTypeMismatch("Relation [" + name + "] on model [" + getClass().getName()
+                    + "] holds a single model; read it with related", getClass().getName(), name);
         }
         return (ModelCollection<R>) value;
     }
@@ -553,7 +586,7 @@ abstract class ModelRelations extends ModelSerialization {
      * @param relations the relation paths, none {@code null}
      * @return this model
      * @throws NullPointerException if a path is {@code null}
-     * @throws IllegalArgumentException if a {@code name:columns} path lists an empty column
+     * @throws DiwanDatabaseException with code {@code INVALID_EAGER_LOAD_PATH} if a {@code name:columns} path lists an empty column
      * @throws RelationNotFoundException if a path names no relation; checked before any query
      */
     public Model load(String... relations) {
@@ -638,8 +671,12 @@ abstract class ModelRelations extends ModelSerialization {
         isLazyLoadingPrevented = true;
     }
 
-    final boolean isLazyLoadingPrevented() {
-        return isLazyLoadingPrevented;
+    final void joinAutoloadGroup(AutoloadGroup group) {
+        autoloadGroup = group;
+    }
+
+    final boolean isAutoloading() {
+        return autoloadGroup != null;
     }
 
     final Model reloadLoadedRelations() {
@@ -661,7 +698,7 @@ abstract class ModelRelations extends ModelSerialization {
         if (value == null || value instanceof Model || value instanceof ModelCollection) {
             return;
         }
-        throw new IllegalArgumentException("Relation [" + name + "] on model [" + getClass().getName()
+        throw ModelErrors.invalidRelationValue("Relation [" + name + "] on model [" + getClass().getName()
                 + "] must be a Model, a ModelCollection or null, not " + value.getClass().getName());
     }
 }

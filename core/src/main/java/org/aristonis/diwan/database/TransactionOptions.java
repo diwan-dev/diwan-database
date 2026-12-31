@@ -1,5 +1,13 @@
+// --- about start ---
+// desc: Holds the lock wait, attempt count, isolation and read-only settings of one transaction.
+// outline: none, lockWait, attempts, isolation, readOnly, withLockWait, withIsolation,
+//   withReadOnly
+// --- about end ---
 package org.aristonis.diwan.database;
 
+import org.aristonis.diwan.database.exception.internal.ConnectionErrors;
+import org.aristonis.diwan.database.exception.internal.CoreErrors;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import java.time.Duration;
 import java.util.Objects;
 import java.util.Optional;
@@ -54,8 +62,8 @@ public final class TransactionOptions {
      *     {@link Integer#MAX_VALUE} milliseconds; a sub-millisecond value rounds up to 1 ms
      * @return the new options, never {@code null}
      * @throws NullPointerException if {@code wait} is {@code null}
-     * @throws IllegalArgumentException if {@code wait} is zero, negative or longer than
-     *     {@link Integer#MAX_VALUE} milliseconds
+     * @throws DiwanDatabaseException with code {@code INVALID_LOCK_WAIT} if {@code wait} is zero, negative or
+     *     longer than {@link Integer#MAX_VALUE} milliseconds
      */
     public static TransactionOptions lockWait(Duration wait) {
         return NONE.withLockWait(wait);
@@ -67,7 +75,7 @@ public final class TransactionOptions {
      *
      * @param attempts the most times to run the callback, at least 1
      * @return the new options, never {@code null}
-     * @throws IllegalArgumentException if {@code attempts} is below 1
+     * @throws DiwanDatabaseException with code {@code INVALID_ATTEMPTS} if {@code attempts} is below 1
      */
     public static TransactionOptions attempts(int attempts) {
         return NONE.withAttempts(attempts);
@@ -100,17 +108,17 @@ public final class TransactionOptions {
      *     {@link Integer#MAX_VALUE} milliseconds; a sub-millisecond value rounds up to 1 ms
      * @return the new options, never {@code null}
      * @throws NullPointerException if {@code wait} is {@code null}
-     * @throws IllegalArgumentException if {@code wait} is zero, negative or longer than
-     *     {@link Integer#MAX_VALUE} milliseconds
+     * @throws DiwanDatabaseException with code {@code INVALID_LOCK_WAIT} if {@code wait} is zero, negative or
+     *     longer than {@link Integer#MAX_VALUE} milliseconds
      */
     public TransactionOptions withLockWait(Duration wait) {
         Objects.requireNonNull(wait, "wait");
         if (wait.isNegative() || wait.isZero()) {
-            throw new IllegalArgumentException("lockWait must be more than zero, was " + wait);
+            throw CoreErrors.invalidLockWait("lockWait must be more than zero, was " + wait);
         }
         long millis = ceilMillis(wait);
         if (millis > Integer.MAX_VALUE) {
-            throw new IllegalArgumentException("lockWait must be at most " + Integer.MAX_VALUE
+            throw CoreErrors.invalidLockWait("lockWait must be at most " + Integer.MAX_VALUE
                     + " milliseconds, was " + wait);
         }
         return new TransactionOptions(millis, attempts, isolation, isReadOnly);
@@ -143,11 +151,11 @@ public final class TransactionOptions {
      *
      * @param attempts the most times to run the callback, at least 1
      * @return the new options, never {@code null}
-     * @throws IllegalArgumentException if {@code attempts} is below 1
+     * @throws DiwanDatabaseException with code {@code INVALID_ATTEMPTS} if {@code attempts} is below 1
      */
     public TransactionOptions withAttempts(int attempts) {
         if (attempts < 1) {
-            throw new IllegalArgumentException("attempts must be at least 1, was " + attempts);
+            throw ConnectionErrors.invalidAttempts("attempts must be at least 1, was " + attempts);
         }
         return new TransactionOptions(lockWaitMillis, attempts, isolation, isReadOnly);
     }

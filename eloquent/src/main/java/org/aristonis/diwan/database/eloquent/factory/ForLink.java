@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Holds one request to give a model a parent through a belongs-to or morph-to relation.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.factory;
 
 import java.util.Objects;

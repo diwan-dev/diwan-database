@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests that a read-only setting is taken back exactly once however a transaction ends.
+// --- about end ---
 package org.aristonis.diwan.database;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

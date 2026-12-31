@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Test helper that holds the models of the relation tests: users have posts and a profile,
+//   posts have comments.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
 import java.util.Arrays;

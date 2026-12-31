@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Records every statement as a logged query instead of sending it, and opens no session.
+// outline: pretend, transaction, beginTransaction, withStatementLockWait
+// --- about end ---
 package org.aristonis.diwan.database.internal;
 
 import org.aristonis.diwan.database.LoggedQuery;
@@ -9,10 +13,14 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Supplier;
 import org.aristonis.diwan.database.driver.RowCursor;
+import org.aristonis.diwan.database.event.TableChangeKind;
+import org.aristonis.diwan.database.exception.internal.ConnectionErrors;
 
 /**
  * Records every statement as a {@link LoggedQuery} instead of sending it, and opens no session.
@@ -52,9 +60,14 @@ class PretendConnection extends AbstractConnection {
         return Duration.ZERO;
     }
 
+    // Nothing runs in pretend mode, so nothing changed.
+    @Override
+    void recordTableChanges(Map<String, Set<TableChangeKind>> changes) {
+    }
+
     void ensureOpen() {
         if (recorderEnded.get()) {
-            throw new IllegalStateException(ENDED_MESSAGE);
+            throw ConnectionErrors.callbackConnectionEnded(ENDED_MESSAGE);
         }
     }
 
@@ -69,7 +82,7 @@ class PretendConnection extends AbstractConnection {
     @Override
     final RowCursor openCursor(String sql, List<Object> bindings) {
         ensureOpen();
-        throw new UnsupportedOperationException("A cursor is not available in pretend mode");
+        throw ConnectionErrors.unsupportedInPretendMode("A cursor is not available in pretend mode");
     }
 
     @Override
@@ -123,7 +136,7 @@ class PretendConnection extends AbstractConnection {
         @Override
         void ensureOpen() {
             if (ended) {
-                throw new IllegalStateException("This transaction scope already ended");
+                throw ConnectionErrors.callbackConnectionEnded("This transaction scope already ended");
             }
             super.ensureOpen();
         }

@@ -1,5 +1,9 @@
+// --- about start ---
+// desc: Tests whereBelongsTo and orWhereBelongsTo: the foreign key compared with the owners' keys.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
+import static org.aristonis.diwan.database.eloquent.ErrorAsserts.assertCode;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
@@ -17,6 +21,8 @@ import org.aristonis.diwan.database.eloquent.relations.RelationModels.User;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
+import org.aristonis.diwan.database.eloquent.exception.EloquentErrorCode;
 
 /** whereBelongsTo and orWhereBelongsTo: the foreign key against the owners' keys. */
 class WhereBelongsToTest {
@@ -121,10 +127,12 @@ class WhereBelongsToTest {
 
     @Test
     void emptyCollectionIsRefused() {
-        IllegalArgumentException refused = assertThrows(IllegalArgumentException.class,
+        DiwanDatabaseException refused = assertThrows(DiwanDatabaseException.class,
                 () -> posts().whereBelongsTo(Collections.<User>emptyList(), "author"));
 
-        assertEquals("Collection given to whereBelongsTo may not be empty", refused.getMessage());
+        assertEquals(EloquentErrorCode.EMPTY_MODEL_COLLECTION, refused.errorCode());
+        assertEquals("diwan.database.EMPTY_MODEL_COLLECTION: Collection given to whereBelongsTo may not be empty",
+                refused.getMessage());
     }
 
     @Test
@@ -157,14 +165,14 @@ class WhereBelongsToTest {
     void wrongParentTypeIsRefused() {
         Post post = Post.QUERY.on(db.db).query().find(1).get();
 
-        assertThrows(IllegalArgumentException.class, () -> posts().whereBelongsTo(post, "author"));
+        assertCode(EloquentErrorCode.MODEL_CLASS_MISMATCH, () -> posts().whereBelongsTo(post, "author"));
     }
 
     @Test
     void nullOwnerKeyIsRefused() {
         User unsaved = User.QUERY.on(db.db).make(Map.of());
 
-        assertThrows(IllegalArgumentException.class, () -> posts().whereBelongsTo(unsaved, "author"));
+        assertCode(EloquentErrorCode.MODEL_KEY_MISSING, () -> posts().whereBelongsTo(unsaved, "author"));
     }
 
     @Test
@@ -181,6 +189,6 @@ class WhereBelongsToTest {
     void mixedTypesInACollectionAreRefused() {
         List<Model> mixed = Arrays.<Model>asList(user(1), Post.QUERY.on(db.db).query().find(1).get());
 
-        assertThrows(IllegalArgumentException.class, () -> posts().whereBelongsTo(mixed, "author"));
+        assertCode(EloquentErrorCode.MODEL_CLASS_MISMATCH, () -> posts().whereBelongsTo(mixed, "author"));
     }
 }

@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests that a whole SQL script runs unprepared on SQLite.
+// --- about end ---
 package org.aristonis.diwan.database.jdbc;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

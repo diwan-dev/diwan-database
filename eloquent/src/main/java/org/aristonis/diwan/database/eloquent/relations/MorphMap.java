@@ -1,3 +1,8 @@
+// --- about start ---
+// desc: Holds the global map between morph aliases and model classes, with enforcement.
+// outline: enforceMorphMap, getMorphAlias, getMorphedModel, morphMap, requireMorphMap,
+//   requiresMorphMap
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
 import java.util.Collections;
@@ -5,8 +10,10 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
-import org.aristonis.diwan.database.eloquent.exception.ClassMorphViolationException;
 import org.aristonis.diwan.database.eloquent.Model;
+import org.aristonis.diwan.database.eloquent.exception.ClassMorphViolationException;
+import org.aristonis.diwan.database.eloquent.exception.internal.RelationErrors;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 
 /**
  * The global map between morph aliases and model classes, with enforcement and a required-map mode.
@@ -72,7 +79,7 @@ public final class MorphMap {
      * @param map the aliases and their classes, never {@code null}, with no {@code null} key, empty
      *     key or {@code null} class
      * @throws NullPointerException if {@code map}, a class or an alias is {@code null}
-     * @throws IllegalArgumentException if an alias is empty, an alias is already bound to another
+     * @throws DiwanDatabaseException if an alias is empty, an alias is already bound to another
      *     class, or a class is already under another alias
      */
     public static void morphMap(Map<String, Class<? extends Model>> map) {
@@ -88,7 +95,7 @@ public final class MorphMap {
      *
      * @param map the aliases and their classes, never {@code null}
      * @throws NullPointerException if {@code map}, a class or an alias is {@code null}
-     * @throws IllegalArgumentException if an alias is empty, an alias is already bound to another
+     * @throws DiwanDatabaseException if an alias is empty, an alias is already bound to another
      *     class, or a class is already under another alias
      */
     public static void enforceMorphMap(Map<String, Class<? extends Model>> map) {
@@ -241,16 +248,16 @@ public final class MorphMap {
             String alias = Objects.requireNonNull(entry.getKey(), "alias");
             Class<? extends Model> type = Objects.requireNonNull(entry.getValue(), "class");
             if (alias.isEmpty()) {
-                throw new IllegalArgumentException("A morph alias must not be empty.");
+                throw RelationErrors.invalidMorphAlias("A morph alias must not be empty.");
             }
             Class<? extends Model> boundClass = aliases.get(alias);
             if (boundClass != null && !boundClass.equals(type)) {
-                throw new IllegalArgumentException("Morph alias [" + alias + "] is already bound to ["
+                throw RelationErrors.morphAliasConflict("Morph alias [" + alias + "] is already bound to ["
                         + boundClass.getName() + "].");
             }
             String boundAlias = classes.get(type);
             if (boundAlias != null && !boundAlias.equals(alias)) {
-                throw new IllegalArgumentException("Class [" + type.getName() + "] is already under morph alias ["
+                throw RelationErrors.morphAliasConflict("Class [" + type.getName() + "] is already under morph alias ["
                         + boundAlias + "].");
             }
             aliases.put(alias, type);

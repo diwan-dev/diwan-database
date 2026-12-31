@@ -1,8 +1,15 @@
+// --- about start ---
+// desc: Tests the relation name map: insertion order, duplicate and null refusal, and the not-
+//   found exceptions.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
+import org.aristonis.diwan.database.eloquent.exception.ClassMorphViolationException;
 import org.aristonis.diwan.database.eloquent.exception.InvalidRelationException;
 import org.aristonis.diwan.database.eloquent.exception.LazyLoadingViolationException;
 import org.aristonis.diwan.database.eloquent.exception.RelationNotFoundException;
+import org.aristonis.diwan.database.eloquent.exception.UnregisteredModelException;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertSame;
@@ -12,9 +19,13 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import org.aristonis.diwan.contracts.error.ErrorKind;
 import org.aristonis.diwan.database.eloquent.Model;
 import org.junit.jupiter.api.Test;
+import org.aristonis.diwan.database.eloquent.exception.EloquentErrorCode;
 
 class RelationMapTest {
 
@@ -52,8 +63,9 @@ class RelationMapTest {
     void duplicateNameIsRefused() {
         RelationMap<Dog> map = RelationMap.of(Dog.class).add("owner", none());
 
-        IllegalArgumentException e = assertThrows(IllegalArgumentException.class, () -> map.add("owner", none()));
+        DiwanDatabaseException e = assertThrows(DiwanDatabaseException.class, () -> map.add("owner", none()));
 
+        assertEquals(EloquentErrorCode.DUPLICATE_RELATION, e.errorCode());
         assertTrue(e.getMessage().contains("[owner]"));
         assertEquals(Collections.singletonList("owner"), map.names());
     }
@@ -99,8 +111,8 @@ class RelationMapTest {
         assertSame(Dog.class, e.getModelClass());
         assertEquals("tail", e.getRelation());
         assertEquals(Arrays.asList("owner", "toys"), e.getKnownRelations());
-        assertEquals("Call to undefined relationship [tail] on model [" + Dog.class.getName() + "]."
-                + " Known: owner, toys", e.getMessage());
+        assertEquals("diwan.database.RELATION_NOT_FOUND: Call to undefined relationship [tail] on model ["
+                + Dog.class.getName() + "]. Known: owner, toys", e.getMessage());
     }
 
     @Test
@@ -132,17 +144,17 @@ class RelationMapTest {
         assertSame(Dog.class, e.getModelClass());
         assertEquals("owner", e.getRelation());
         assertEquals("the factory returned null", e.getReason());
-        assertEquals("Invalid relation [owner] on model [" + Dog.class.getName() + "]: the factory returned null",
-                e.getMessage());
-        assertTrue(e instanceof IllegalStateException);
+        assertEquals("diwan.database.INVALID_RELATION: Invalid relation [owner] on model [" + Dog.class.getName()
+                + "]: the factory returned null", e.getMessage());
+        assertTrue(e instanceof DiwanDatabaseException);
     }
 
     @Test
     void invalidRelationWithoutANameNamesTheMap() {
         InvalidRelationException e = new InvalidRelationException(Dog.class, null, "the map is for another class");
 
-        assertEquals("Invalid relations() on model [" + Dog.class.getName() + "]: the map is for another class",
-                e.getMessage());
+        assertEquals("diwan.database.INVALID_RELATION: Invalid relations() on model [" + Dog.class.getName()
+                + "]: the map is for another class", e.getMessage());
     }
 
     @Test
@@ -164,7 +176,70 @@ class RelationMapTest {
 
         assertSame(Dog.class, e.getModelClass());
         assertEquals("owner", e.getRelation());
-        assertEquals("Attempted to lazy load [owner] on model [" + Dog.class.getName()
-                + "] but lazy loading is disabled.", e.getMessage());
+        assertEquals("diwan.database.LAZY_LOADING_VIOLATION: Attempted to lazy load [owner] on model ["
+                + Dog.class.getName() + "] but lazy loading is disabled.", e.getMessage());
+    }
+
+    private static Map<String, Object> expected(Object... pairs) {
+        Map<String, Object> map = new LinkedHashMap<>();
+        for (int i = 0; i < pairs.length; i += 2) {
+            map.put((String) pairs[i], pairs[i + 1]);
+        }
+        return map;
+    }
+
+    @Test
+    void relationNotFoundCarriesItsCodeKindAndContext() {
+        RelationNotFoundException e = new RelationNotFoundException(Dog.class, "x", Collections.emptyList());
+
+        assertEquals(EloquentErrorCode.RELATION_NOT_FOUND, e.errorCode());
+        assertEquals(ErrorKind.USAGE, e.errorCode().kind());
+        assertEquals(expected("model", Dog.class.getName(), "relation", "x"), e.context());
+    }
+
+    @Test
+    void invalidRelationCarriesItsCodeKindAndContext() {
+        InvalidRelationException e = new InvalidRelationException(Dog.class, "owner", "bad");
+
+        assertEquals(EloquentErrorCode.INVALID_RELATION, e.errorCode());
+        assertEquals(ErrorKind.USAGE, e.errorCode().kind());
+        assertEquals(expected("model", Dog.class.getName()), e.context());
+    }
+
+    @Test
+    void invalidRelationWithNullRelationAndCopyKeepContextToModelOnly() {
+        InvalidRelationException e = new InvalidRelationException(Dog.class, null, "bad");
+        InvalidRelationException again = new InvalidRelationException(e);
+
+        assertEquals(expected("model", Dog.class.getName()), e.context());
+        assertEquals(EloquentErrorCode.INVALID_RELATION, again.errorCode());
+        assertEquals(expected("model", Dog.class.getName()), again.context());
+    }
+
+    @Test
+    void unregisteredModelCarriesItsCodeKindAndContext() {
+        UnregisteredModelException e = new UnregisteredModelException(Dog.class);
+
+        assertEquals(EloquentErrorCode.MODEL_NOT_REGISTERED, e.errorCode());
+        assertEquals(ErrorKind.USAGE, e.errorCode().kind());
+        assertEquals(expected("model", Dog.class.getName()), e.context());
+    }
+
+    @Test
+    void lazyLoadingViolationCarriesItsCodeKindAndContext() {
+        LazyLoadingViolationException e = new LazyLoadingViolationException(Dog.class, "owner");
+
+        assertEquals(EloquentErrorCode.LAZY_LOADING_VIOLATION, e.errorCode());
+        assertEquals(ErrorKind.USAGE, e.errorCode().kind());
+        assertEquals(expected("model", Dog.class.getName(), "relation", "owner"), e.context());
+    }
+
+    @Test
+    void classMorphViolationCarriesItsCodeKindAndContext() {
+        ClassMorphViolationException e = new ClassMorphViolationException("no.such.Thing");
+
+        assertEquals(EloquentErrorCode.MORPH_NOT_MAPPED, e.errorCode());
+        assertEquals(ErrorKind.CONFIG, e.errorCode().kind());
+        assertEquals(expected("model", "no.such.Thing"), e.context());
     }
 }

@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Tests morph relations on SQLite, where posts and videos both own comments through a type
+//   and id column.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

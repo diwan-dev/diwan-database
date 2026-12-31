@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests truncate mode over self-referencing keys declared with restrictOnDelete.
+// --- about end ---
 package org.aristonis.diwan.database.testing;
 
 import java.util.Arrays;

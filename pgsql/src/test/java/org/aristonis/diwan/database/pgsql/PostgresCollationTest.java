@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests column collation writing, changing and binary ordering on both databases.
+// --- about end ---
 package org.aristonis.diwan.database.pgsql;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

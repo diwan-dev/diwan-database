@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Documents the internal implementation classes of the query package.
+// --- about end ---
 /**
  * Implementation classes of the query package that other Diwan modules reach across packages.
  *

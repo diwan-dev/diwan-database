@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: One column of a table or view as the database reports it.
+// outline: name, typeName, type, collation, isNullable, defaultValue, comment, generation
+// --- about end ---
 package org.aristonis.diwan.database.schema;
 
 import java.util.Objects;

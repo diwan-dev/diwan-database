@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests that a deferred foreign key violation fails the Android commit and rolls back.
+// --- about end ---
 package org.aristonis.diwan.database.android;
 
 import static org.junit.Assert.assertEquals;

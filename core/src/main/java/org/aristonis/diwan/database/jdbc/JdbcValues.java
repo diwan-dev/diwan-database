@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Converts values read from JDBC into the types the driver value contract allows.
+// --- about end ---
 package org.aristonis.diwan.database.jdbc;
 
 import java.sql.Array;
@@ -14,6 +17,7 @@ import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import org.aristonis.diwan.database.jdbc.spi.JdbcDialect;
 
 /**
  * Converts values read from JDBC into the types the driver value contract allows.
@@ -31,13 +35,15 @@ final class JdbcValues {
      * Converts one value read from a result set.
      *
      * @param value the value from {@code ResultSet.getObject}, may be {@code null}
+     * @param dialect the dialect that converts the values only its database returns, never {@code null}
      * @return the converted value; large objects as {@code String} or {@code byte[]}, arrays as an
      *     unmodifiable list, old date types as {@code java.time} types, anything else unchanged
      * @throws SQLException if reading a large object or array fails, a large object is too big to
      *     hold in memory, or a date, time or timestamp has no {@code java.time} equivalent (for
      *     example a date before the common era)
      */
-    static Object read(Object value) throws SQLException {
+    static Object read(Object value, JdbcDialect dialect) throws SQLException {
+        value = dialect.readValue(value);
         // Clob covers NClob, which extends it.
         if (value instanceof Clob) {
             return readClob((Clob) value);
@@ -49,10 +55,7 @@ final class JdbcValues {
             return readXml((SQLXML) value);
         }
         if (value instanceof Array) {
-            return readArray((Array) value);
-        }
-        if (isPgObject(value)) {
-            return pgObjectValue(value);
+            return readArray((Array) value, dialect);
         }
         try {
             return readTemporal(value);
@@ -74,25 +77,6 @@ final class JdbcValues {
             return LocalDate.parse(value.toString());
         }
         return value;
-    }
-
-    // PostgreSQL's driver hands json, jsonb, inet and similar types back as a PGobject; read
-    // reflectively so the core needs no PostgreSQL dependency.
-    private static boolean isPgObject(Object value) {
-        for (Class<?> type = value == null ? null : value.getClass(); type != null; type = type.getSuperclass()) {
-            if (type.getName().equals("org.postgresql.util.PGobject")) {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    private static Object pgObjectValue(Object value) throws SQLException {
-        try {
-            return value.getClass().getMethod("getValue").invoke(value);
-        } catch (ReflectiveOperationException e) {
-            throw new SQLException("PostgreSQL value cannot be read", e);
-        }
     }
 
     private static int checkedLength(long length) throws SQLException {
@@ -132,7 +116,7 @@ final class JdbcValues {
         }
     }
 
-    private static List<Object> readArray(Array array) throws SQLException {
+    private static List<Object> readArray(Array array, JdbcDialect dialect) throws SQLException {
         try {
             Object raw = array.getArray();
             if (raw == null) {
@@ -141,7 +125,7 @@ final class JdbcValues {
             int length = java.lang.reflect.Array.getLength(raw);
             List<Object> elements = new ArrayList<>(length);
             for (int i = 0; i < length; i++) {
-                elements.add(read(java.lang.reflect.Array.get(raw, i)));
+                elements.add(read(java.lang.reflect.Array.get(raw, i), dialect));
             }
             return Collections.unmodifiableList(elements);
         } finally {

@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Holds a where condition that compares the single value of a subquery with a value.
+// outline: query, operator, value
+// --- about end ---
 package org.aristonis.diwan.database.query;
 
 import org.aristonis.diwan.database.Expression;

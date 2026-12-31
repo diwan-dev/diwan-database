@@ -1,7 +1,11 @@
+// --- about start ---
+// desc: Tests results of model queries: pluck, subquery lists, aggregates, keys and bulk deletes.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import static org.aristonis.diwan.database.eloquent.FakeDb.row;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.ArrayList;
@@ -11,9 +15,11 @@ import java.util.List;
 import java.util.Map;
 import org.aristonis.diwan.database.eloquent.casts.Cast;
 import org.aristonis.diwan.database.eloquent.casts.Casts;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.aristonis.diwan.database.eloquent.exception.EloquentErrorCode;
 
 /** Reading results of a model query: pluck, subquery lists, aggregates, model keys and bulk deletes. */
 class ModelQueryResultsTest {
@@ -26,6 +32,11 @@ class ModelQueryResultsTest {
         protected List<String> guarded() {
             return Collections.emptyList();
         }
+    }
+
+    /** A model whose registered constructor returns nothing. */
+    static final class NullMaker extends Model {
+        static final ModelQuery<NullMaker> QUERY = ModelQuery.of(NullMaker.class, () -> null);
     }
 
     /** An account row seen through a global scope that hides accounts without votes. */
@@ -108,6 +119,15 @@ class ModelQueryResultsTest {
                 + " votes integer, created_at text, updated_at text)");
         database.sql("create table orders (id integer primary key autoincrement, account_id integer, total integer)");
         accounts = Account.QUERY.on(database.db);
+    }
+
+    @Test
+    void aConstructorThatReturnsNullIsRefusedWithTheModelClass() {
+        DiwanDatabaseException refused = assertThrows(DiwanDatabaseException.class,
+                NullMaker.QUERY::newModel);
+
+        assertEquals(EloquentErrorCode.MODEL_FACTORY_MISMATCH, refused.errorCode());
+        assertEquals(NullMaker.class.getName(), refused.context().get("model"));
     }
 
     @AfterEach

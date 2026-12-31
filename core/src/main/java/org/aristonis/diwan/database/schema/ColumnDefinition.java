@@ -1,6 +1,12 @@
+// --- about start ---
+// desc: One column of a blueprint with its modifiers, each returning the definition.
+// outline: nullable, defaultValue, useCurrent, unique, index, primary, check, comment
+// --- about end ---
 package org.aristonis.diwan.database.schema;
 
 import org.aristonis.diwan.database.Expression;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
+import org.aristonis.diwan.database.exception.internal.SchemaErrors;
 import org.aristonis.diwan.database.schema.internal.SchemaNames;
 import java.math.BigDecimal;
 import java.math.BigInteger;
@@ -19,7 +25,7 @@ import java.util.OptionalInt;
  * {@link #nullable()} is called.
  *
  * <p>A definition is changed only inside the schema callback. Once the schema builder has checked
- * the blueprint, the definition is frozen and every modifier throws {@link IllegalStateException},
+ * the blueprint, the definition is frozen and every modifier throws {@link DiwanDatabaseException},
  * so a grammar cannot change what it compiles.
  *
  * <p>The class is open only to {@link ForeignIdColumnDefinition}; its constructor is not public.
@@ -77,7 +83,7 @@ public class ColumnDefinition {
      * Allows SQL {@code NULL} in the column.
      *
      * @return this definition
-     * @throws IllegalStateException if the definition is frozen
+     * @throws DiwanDatabaseException if the definition is frozen
      */
     public ColumnDefinition nullable() {
         return nullable(true);
@@ -88,7 +94,7 @@ public class ColumnDefinition {
      *
      * @param isNullable {@code true} to allow {@code NULL}
      * @return this definition
-     * @throws IllegalStateException if the definition is frozen
+     * @throws DiwanDatabaseException if the definition is frozen
      */
     public ColumnDefinition nullable(boolean isNullable) {
         ensureOpen();
@@ -106,8 +112,8 @@ public class ColumnDefinition {
      *     {@link BigInteger}, {@link BigDecimal}, a finite {@link Float} or {@link Double}, or an
      *     {@link Expression}; {@code null} sets SQL {@code NULL} as the default
      * @return this definition
-     * @throws IllegalArgumentException if the value has another type or is not finite
-     * @throws IllegalStateException if the definition is frozen
+     * @throws DiwanDatabaseException if the value has another type or is not finite, or the definition is
+     *     frozen
      */
     public ColumnDefinition defaultValue(Object value) {
         ensureOpen();
@@ -122,13 +128,13 @@ public class ColumnDefinition {
      * @return this definition
      * @apiNote On a {@code year} column the grammar writes the database's way of reading the current
      *     year, so {@link #defaultValue()} stays empty there; {@link #usesCurrent()} tells it apart.
-     * @throws IllegalStateException if the column is not a date, time or year column, or the
-     *     definition is frozen
+     * @throws DiwanDatabaseException if the column is not a date, time or year column, or the definition is
+     *     frozen
      */
     public ColumnDefinition useCurrent() {
         ensureOpen();
         if (!type.isTemporal()) {
-            throw new IllegalStateException("useCurrent applies only to date, time and year columns");
+            throw SchemaErrors.invalidColumnDefinition("useCurrent applies only to date, time and year columns");
         }
         usesCurrent = true;
         if (type == ColumnType.DATE) {
@@ -145,7 +151,7 @@ public class ColumnDefinition {
      * Adds a unique index on this column, named {@code <table>_<column>_unique}.
      *
      * @return this definition
-     * @throws IllegalStateException if the definition is frozen
+     * @throws DiwanDatabaseException if the definition is frozen
      */
     public ColumnDefinition unique() {
         ensureOpen();
@@ -161,8 +167,8 @@ public class ColumnDefinition {
      * @param indexName the index name, never {@code null}, not empty, without control characters
      * @return this definition
      * @throws NullPointerException if {@code indexName} is {@code null}
-     * @throws IllegalArgumentException if the name is empty or has a control character
-     * @throws IllegalStateException if the definition is frozen
+     * @throws DiwanDatabaseException if the name is empty or has a control character, or the definition is
+     *     frozen
      */
     public ColumnDefinition unique(String indexName) {
         ensureOpen();
@@ -176,7 +182,7 @@ public class ColumnDefinition {
      * Adds an index on this column, named {@code <table>_<column>_index}.
      *
      * @return this definition
-     * @throws IllegalStateException if the definition is frozen
+     * @throws DiwanDatabaseException if the definition is frozen
      */
     public ColumnDefinition index() {
         ensureOpen();
@@ -192,8 +198,8 @@ public class ColumnDefinition {
      * @param indexName the index name, never {@code null}, not empty, without control characters
      * @return this definition
      * @throws NullPointerException if {@code indexName} is {@code null}
-     * @throws IllegalArgumentException if the name is empty or has a control character
-     * @throws IllegalStateException if the definition is frozen
+     * @throws DiwanDatabaseException if the name is empty or has a control character, or the definition is
+     *     frozen
      */
     public ColumnDefinition index(String indexName) {
         ensureOpen();
@@ -207,7 +213,7 @@ public class ColumnDefinition {
      * Makes this column the table's primary key.
      *
      * @return this definition
-     * @throws IllegalStateException if the definition is frozen
+     * @throws DiwanDatabaseException if the definition is frozen
      */
     public ColumnDefinition primary() {
         ensureOpen();
@@ -226,7 +232,7 @@ public class ColumnDefinition {
      *
      * @param isWanted {@code false} to drop the index
      * @return this definition
-     * @throws IllegalStateException if the definition is frozen
+     * @throws DiwanDatabaseException if the definition is frozen
      */
     public ColumnDefinition unique(boolean isWanted) {
         if (isWanted) {
@@ -247,7 +253,7 @@ public class ColumnDefinition {
      *
      * @param isWanted {@code false} to drop the index
      * @return this definition
-     * @throws IllegalStateException if the definition is frozen
+     * @throws DiwanDatabaseException if the definition is frozen
      */
     public ColumnDefinition index(boolean isWanted) {
         if (isWanted) {
@@ -269,7 +275,7 @@ public class ColumnDefinition {
      *
      * @param isWanted {@code false} to drop the primary key
      * @return this definition
-     * @throws IllegalStateException if the definition is frozen
+     * @throws DiwanDatabaseException if the definition is frozen
      */
     public ColumnDefinition primary(boolean isWanted) {
         if (isWanted) {
@@ -292,8 +298,7 @@ public class ColumnDefinition {
      *     {@code null} or blank
      * @return this definition
      * @throws NullPointerException if {@code sql} is {@code null}
-     * @throws IllegalArgumentException if {@code sql} is blank
-     * @throws IllegalStateException if the definition is frozen
+     * @throws DiwanDatabaseException if {@code sql} is blank, or the definition is frozen
      */
     public ColumnDefinition check(String sql) {
         ensureOpen();
@@ -310,8 +315,7 @@ public class ColumnDefinition {
      * @param sql the expression, never {@code null} or blank
      * @return this definition
      * @throws NullPointerException if {@code sql} is {@code null}
-     * @throws IllegalArgumentException if {@code sql} is blank
-     * @throws IllegalStateException if the definition is frozen
+     * @throws DiwanDatabaseException if {@code sql} is blank, or the definition is frozen
      */
     public ColumnDefinition virtualAs(String sql) {
         ensureOpen();
@@ -328,8 +332,7 @@ public class ColumnDefinition {
      * @param sql the expression, never {@code null} or blank
      * @return this definition
      * @throws NullPointerException if {@code sql} is {@code null}
-     * @throws IllegalArgumentException if {@code sql} is blank
-     * @throws IllegalStateException if the definition is frozen
+     * @throws DiwanDatabaseException if {@code sql} is blank, or the definition is frozen
      */
     public ColumnDefinition storedAs(String sql) {
         ensureOpen();
@@ -346,7 +349,7 @@ public class ColumnDefinition {
      * {@code Schema.table} call. An auto-increment column cannot be changed.
      *
      * @return this definition
-     * @throws IllegalStateException if the definition is frozen
+     * @throws DiwanDatabaseException if the definition is frozen
      */
     public ColumnDefinition change() {
         ensureOpen();
@@ -358,7 +361,7 @@ public class ColumnDefinition {
      * Marks a number column as unsigned. Databases without unsigned types ignore it.
      *
      * @return this definition
-     * @throws IllegalStateException if the definition is frozen
+     * @throws DiwanDatabaseException if the definition is frozen
      */
     public ColumnDefinition unsigned() {
         ensureOpen();
@@ -372,7 +375,7 @@ public class ColumnDefinition {
      * @param text the comment, never {@code null}
      * @return this definition
      * @throws NullPointerException if {@code text} is {@code null}
-     * @throws IllegalStateException if the definition is frozen
+     * @throws DiwanDatabaseException if the definition is frozen
      */
     public ColumnDefinition comment(String text) {
         ensureOpen();
@@ -386,8 +389,8 @@ public class ColumnDefinition {
      * @param name the collation name, never {@code null}
      * @return this definition
      * @throws NullPointerException if {@code name} is {@code null}
-     * @throws IllegalArgumentException if the name is empty, or has a quote or control character
-     * @throws IllegalStateException if the column is a raw column, or the definition is frozen
+     * @throws DiwanDatabaseException if the name is empty, or has a quote or control character, or the
+     *     column is a raw column, or the definition is frozen
      */
     public ColumnDefinition collation(String name) {
         return collation(Collation.of(name));
@@ -399,13 +402,13 @@ public class ColumnDefinition {
      * @param collation the collation, never {@code null}
      * @return this definition
      * @throws NullPointerException if {@code collation} is {@code null}
-     * @throws IllegalStateException if the column is a raw column, whose SQL is given whole, or
-     *     the definition is frozen
+     * @throws DiwanDatabaseException if the column is a raw column, whose SQL is given whole, or the
+     *     definition is frozen
      */
     public ColumnDefinition collation(Collation collation) {
         ensureOpen();
         if (type == ColumnType.RAW) {
-            throw new IllegalStateException("a raw column cannot take a collation: put it in the raw SQL");
+            throw SchemaErrors.invalidColumnDefinition("a raw column cannot take a collation: put it in the raw SQL");
         }
         this.collation = Objects.requireNonNull(collation, "collation");
         return this;
@@ -415,13 +418,12 @@ public class ColumnDefinition {
      * Makes the column count up by itself on insert, and its table's primary key.
      *
      * @return this definition
-     * @throws IllegalStateException if the column is not an integer type, or the definition is
-     *     frozen
+     * @throws DiwanDatabaseException if the column is not an integer type, or the definition is frozen
      */
     public ColumnDefinition autoIncrement() {
         ensureOpen();
         if (!type.isInteger()) {
-            throw new IllegalStateException("autoIncrement applies only to integer columns");
+            throw SchemaErrors.invalidColumnDefinition("autoIncrement applies only to integer columns");
         }
         this.isAutoIncrement = true;
         return this;
@@ -675,10 +677,10 @@ public class ColumnDefinition {
 
     void freeze() {
         if (virtualAs != null && storedAs != null) {
-            throw new IllegalArgumentException("Column " + name + " cannot be both virtualAs and storedAs");
+            throw SchemaErrors.invalidColumnDefinition("Column " + name + " cannot be both virtualAs and storedAs");
         }
         if (isGenerated() && (defaultValue != null || usesCurrent || isAutoIncrement || isPrimary)) {
-            throw new IllegalArgumentException("Generated column " + name
+            throw SchemaErrors.invalidColumnDefinition("Generated column " + name
                     + " cannot have a default, useCurrent, auto-increment or a primary key");
         }
         isFrozen = true;
@@ -687,14 +689,14 @@ public class ColumnDefinition {
     static String trustedSql(String what, String sql) {
         Objects.requireNonNull(sql, "sql");
         if (sql.trim().isEmpty()) {
-            throw new IllegalArgumentException("The SQL of " + what + " is blank");
+            throw SchemaErrors.invalidColumnDefinition("The SQL of " + what + " is blank");
         }
         return sql;
     }
 
     private void ensureOpen() {
         if (isFrozen) {
-            throw new IllegalStateException("Column " + name + " can no longer be changed");
+            throw SchemaErrors.definitionFrozen("Column " + name + " can no longer be changed");
         }
     }
 
@@ -710,10 +712,10 @@ public class ColumnDefinition {
         if (value instanceof Double || value instanceof Float) {
             double number = ((Number) value).doubleValue();
             if (Double.isNaN(number) || Double.isInfinite(number)) {
-                throw new IllegalArgumentException("A default number must be finite");
+                throw SchemaErrors.invalidColumnDefinition("A default number must be finite");
             }
             return value;
         }
-        throw new IllegalArgumentException("Unsupported default value type " + value.getClass().getName());
+        throw SchemaErrors.invalidColumnDefinition("Unsupported default value type " + value.getClass().getName());
     }
 }

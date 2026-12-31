@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests composite-key relation existence and aggregate queries on PostgreSQL.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import org.aristonis.diwan.database.Connection;

@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests listing and dropping tables through the Android driver, on SQLite 3.22.
+// --- about end ---
 package org.aristonis.diwan.database.android;
 
 import static org.junit.Assert.assertEquals;

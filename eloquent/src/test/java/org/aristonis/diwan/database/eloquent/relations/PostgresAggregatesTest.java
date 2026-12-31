@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Tests aggregates, load aggregates, touches, push and chaperone run against a throwaway
+//   PostgreSQL.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

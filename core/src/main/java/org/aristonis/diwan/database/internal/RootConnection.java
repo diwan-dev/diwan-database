@@ -1,3 +1,9 @@
+// --- about start ---
+// desc: Runs each statement on a session borrowed for that one call, and opens transactions on
+//   sessions of their own.
+// outline: writeSide, transaction, beginTransaction, recordTableChanges, afterCommit,
+//   canDeferUntilCommit, exactDecimalDigits
+// --- about end ---
 package org.aristonis.diwan.database.internal;
 
 import org.aristonis.diwan.database.Connection;
@@ -7,14 +13,18 @@ import org.aristonis.diwan.database.PretendCallback;
 import org.aristonis.diwan.database.TransactionCallback;
 import org.aristonis.diwan.database.TransactionOptions;
 import org.aristonis.diwan.database.TransactionScope;
+import org.aristonis.diwan.database.exception.internal.ConnectionErrors;
 import org.aristonis.diwan.database.exception.QueryException;
 import java.lang.ref.WeakReference;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.OptionalInt;
+import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Supplier;
 import org.aristonis.diwan.database.driver.Driver;
@@ -22,14 +32,15 @@ import org.aristonis.diwan.database.driver.DriverCapability;
 import org.aristonis.diwan.database.exception.DriverException;
 import org.aristonis.diwan.database.driver.DriverSession;
 import org.aristonis.diwan.database.driver.RowCursor;
+import org.aristonis.diwan.database.event.TableChangeKind;
 
 /**
  * Runs each statement on a session borrowed from the driver for that one call, and opens
  * transactions on a session of their own. Its only mutable state is the strict-mode nesting count of
- * each thread inside a transaction it opened, and the transaction each thread is bound to, either a
- * {@code transaction(...)} callback's own (when thread-bound transactions are on) or one joined
- * through {@code beginJoinedTransaction}; a {@code beginTransaction()} scope does not bind its
- * thread. Both live in thread-locals, so the connection is safe to share and dead
+ * each thread inside a transaction it or one of its sessions opened, and the transaction each thread
+ * is bound to, either a {@code transaction(...)} callback's own (when thread-bound transactions are
+ * on) or one joined through {@code beginJoinedTransaction}; a {@code beginTransaction()} scope does
+ * not bind its thread. Both live in thread-locals, so the connection is safe to share and dead
  * threads never accumulate.
  */
 @Internal
@@ -171,7 +182,7 @@ public final class RootConnection extends AbstractConnection {
     private static <T> T retryOnce(QueryException first, Supplier<T> retry) {
         try {
             return retry.get();
-        } catch (RuntimeException | Error second) {
+        } catch (Throwable second) {
             Sessions.suppress(second, first);
             throw second;
         }
@@ -234,15 +245,21 @@ public final class RootConnection extends AbstractConnection {
     // A root call from inside the transaction would borrow a second connection, so its
     // writes escape the rollback and a small pool can deadlock.
     private void refuseInsideOwnTransaction() {
+        if (isInsideOwnTransaction()) {
+            throw ConnectionErrors.rootConnectionInTransaction("This thread is inside a transaction on connection '"
+                    + getName()
+                    + "'; use the connection passed to the transaction callback, or the transaction scope, instead"
+                    + " of the root connection, or build the connection with strictTransactions(false)", getName());
+        }
+    }
+
+    // Only strict mode counts, so without it a thread is never seen as inside.
+    private boolean isInsideOwnTransaction() {
         if (!settings().strictTransactions()) {
-            return;
+            return false;
         }
         Depth depth = depths.get();
-        if (depth != null && depth.count.get() > 0) {
-            throw new IllegalStateException("This thread is inside a transaction on connection '" + getName()
-                    + "'; use the connection passed to the transaction callback, or the transaction scope, instead"
-                    + " of the root connection, or build the connection with strictTransactions(false)");
-        }
+        return depth != null && depth.count.get() > 0;
     }
 
     @Override
@@ -267,22 +284,14 @@ public final class RootConnection extends AbstractConnection {
         Throwable failure = null;
         try {
             result = withRetries(callback, options, deferred);
-        } catch (RuntimeException | Error attemptFailure) {
+        } catch (Throwable attemptFailure) {
             failure = attemptFailure;
         } finally {
             if (depth != null) {
                 leave(depth);
             }
         }
-        Throwable deferredFailure = TransactionState.runAll(deferred);
-        if (failure != null) {
-            if (deferredFailure != null) {
-                Sessions.suppress(failure, deferredFailure);
-            }
-            Sessions.rethrow(failure);
-        } else if (deferredFailure != null) {
-            Sessions.rethrow(deferredFailure);
-        }
+        TransactionState.runDeferred(deferred, failure);
         return result;
     }
 
@@ -324,20 +333,20 @@ public final class RootConnection extends AbstractConnection {
             result = callback.run(connection);
             connection.closeOpenChild();
             connection.commitOutermost();
-        } catch (RuntimeException | Error failure) {
+        } catch (Throwable failure) {
             unbind(connection);
             rollBackAfterFailure(connection, session, failure);
             Throwable eventFailure = TransactionState.fireOutermostEnd(connection, false);
             if (eventFailure != null) {
                 Sessions.suppress(failure, eventFailure);
             }
-            deferred.add(afterEnd(connection, false, false));
+            deferred.add(TransactionState.afterEnd(connection, false, false));
             throw failure;
         } finally {
             unbind(connection);
             connection.end();
         }
-        deferred.add(afterEnd(connection, true, true));
+        deferred.add(TransactionState.afterEnd(connection, true, true));
         // The work is committed, so a wait that cannot be taken back is reported, and the session that
         // keeps it is dropped instead of handed back.
         Throwable restoreFailure = connection.state().restoreLockWait();
@@ -347,18 +356,6 @@ public final class RootConnection extends AbstractConnection {
         }
         Sessions.closeAfterSuccess(session, settings().cleanupFailureHandler());
         return result;
-    }
-
-    // The work that runs once the call is over: the attempt's callbacks, and its end event unless
-    // it already fired; the first failure is rethrown.
-    private static Runnable afterEnd(TransactionalConnection connection, boolean isCommitted,
-            boolean isFiring) {
-        return () -> {
-            Throwable failure = TransactionState.finishOutermost(connection, isCommitted, isFiring);
-            if (failure != null) {
-                Sessions.rethrow(failure);
-            }
-        };
     }
 
     // An Error from the rollback is kept as context, and the session goes back to the driver whatever
@@ -409,7 +406,7 @@ public final class RootConnection extends AbstractConnection {
                 return retryOnce(error, () -> openTransaction(options, false));
             }
             throw error;
-        } catch (RuntimeException | Error failure) {
+        } catch (Throwable failure) {
             if (begin.isListenerFailed()) {
                 // A session that could not be undone or restored is dropped, not handed back as clean.
                 Sessions.endAfterFailure(session, failure, begin.isUnclean());
@@ -439,8 +436,10 @@ public final class RootConnection extends AbstractConnection {
     public TransactionScope beginJoinedTransaction() {
         Binding live = bindings.get();
         if (live != null && live.get() != null) {
-            throw new IllegalStateException("This thread already has a transaction bound to it on connection '"
-                    + getName() + "'; end it before joining another");
+            throw ConnectionErrors.transactionAlreadyBound(
+                    "This thread already has a transaction bound to it on connection '" + getName()
+                            + "'; end it before joining another",
+                    getName());
         }
         refuseInsideOwnTransaction();
         TransactionState state = openTransaction(TransactionOptions.none());
@@ -473,6 +472,11 @@ public final class RootConnection extends AbstractConnection {
         }
     }
 
+    // A session's transaction counts like one opened here, so root calls inside it are refused too.
+    private Runnable enterForSession() {
+        return endAction(settings().strictTransactions() ? enter() : null, null);
+    }
+
     // The scope is built before it can be bound, so a joined scope's end action holds its Binding and
     // clears it from whichever thread closes the scope. A strict-mode scope also holds its opener's
     // Depth, so a close on another thread still ends the opener's count.
@@ -498,12 +502,39 @@ public final class RootConnection extends AbstractConnection {
     }
 
     @Override
+    void recordTableChanges(Map<String, Set<TableChangeKind>> changes) {
+        joinedOr(scope -> {
+            scope.recordTableChanges(changes);
+            return null;
+        }, () -> {
+            // Outside a bound thread the event would fire at once, even if the thread's own
+            // transaction then rolled back.
+            refuseInsideOwnTransaction();
+            super.recordTableChanges(changes);
+            return null;
+        });
+    }
+
+    @Override
     public void afterCommit(Runnable callback) {
         joinedOr(scope -> {
             scope.afterCommit(callback);
             return null;
         }, () -> {
+            Objects.requireNonNull(callback, "callback");
+            refuseInsideOwnTransaction();
             super.afterCommit(callback);
+            return null;
+        });
+    }
+
+    @Override
+    public <K> void keepForRollback(int level, K owner, Consumer<? super K> restore) {
+        joinedOr(scope -> {
+            scope.keepForRollback(level, owner, restore);
+            return null;
+        }, () -> {
+            super.keepForRollback(level, owner, restore);
             return null;
         });
     }
@@ -514,6 +545,8 @@ public final class RootConnection extends AbstractConnection {
             scope.afterRollback(callback);
             return null;
         }, () -> {
+            Objects.requireNonNull(callback, "callback");
+            refuseInsideOwnTransaction();
             super.afterRollback(callback);
             return null;
         });
@@ -554,7 +587,7 @@ public final class RootConnection extends AbstractConnection {
         boolean canRelease = getDriverInfo().supports(DriverCapability.SAVEPOINT_RELEASE);
         DriverSession session = open(driver, "session", Collections.<Object>emptyList());
         SessionConnection held = new SessionConnection(settings(), session, canRelease,
-                readDriver == null ? null : stickyScopes.current());
+                readDriver == null ? null : stickyScopes.current(), this::enterForSession);
         T result;
         boolean isExternalAtOpen;
         try {
@@ -563,7 +596,7 @@ public final class RootConnection extends AbstractConnection {
             isExternalAtOpen = session.inExternalTransaction();
             result = callback.run(held);
             held.end();
-        } catch (RuntimeException | Error failure) {
+        } catch (Throwable failure) {
             held.endAfterFailure(failure);
             try {
                 session.discard();
@@ -616,7 +649,7 @@ public final class RootConnection extends AbstractConnection {
 
     @Override
     public boolean canDeferUntilCommit() {
-        return joinedOr(TransactionalConnection::canDeferUntilCommit, () -> true);
+        return joinedOr(TransactionalConnection::canDeferUntilCommit, () -> !isInsideOwnTransaction());
     }
 
     @Override

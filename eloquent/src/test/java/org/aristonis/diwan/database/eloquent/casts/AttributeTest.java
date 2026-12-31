@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests the attribute factories, their null checks and the copies they return.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.casts;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests adding and removing listeners while other threads run statements.
+// --- about end ---
 package org.aristonis.diwan.database;
 
 import org.aristonis.diwan.database.event.Registration;

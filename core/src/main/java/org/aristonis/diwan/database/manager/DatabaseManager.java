@@ -1,9 +1,17 @@
+// --- about start ---
+// desc: Builds each named connection on first use and hands out its connection, query and schema.
+// outline: builder, connection, query, schema, queryOn, schemaOn, migrationLock, usingConnection,
+//   purge, close
+// --- about end ---
 package org.aristonis.diwan.database.manager;
 
 import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.Deque;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
@@ -12,23 +20,23 @@ import java.util.TreeSet;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.Consumer;
 import java.util.function.Supplier;
 import javax.sql.DataSource;
 import org.aristonis.diwan.database.Connection;
+import org.aristonis.diwan.database.Internal;
+import org.aristonis.diwan.database.event.ConnectionEvents;
 import org.aristonis.diwan.database.event.ConnectionListener;
-import org.aristonis.diwan.database.migrations.event.MigrationListener;
-import org.aristonis.diwan.database.migrations.MigrationLock;
-import org.aristonis.diwan.database.migrations.Migrator;
+import org.aristonis.diwan.database.event.RowChangeListener;
+import org.aristonis.diwan.database.exception.internal.ConnectionErrors;
+import org.aristonis.diwan.database.exception.DatabaseConfigException;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.aristonis.diwan.database.query.QueryFactory;
 import org.aristonis.diwan.database.schema.Schema;
-import org.aristonis.diwan.database.seeding.SeedOptions;
-import org.aristonis.diwan.database.seeding.SeedRunner;
-import org.aristonis.diwan.database.seeding.Seeder;
 
 /**
  * The entry point that builds named connections from a {@link DatabaseConfig} the first time each
- * is used and hands out their {@link Connection}, {@link QueryFactory}, {@link Schema} and
- * {@link Migrator.Builder}.
+ * is used and hands out their {@link Connection}, {@link QueryFactory} and {@link Schema}.
  *
  * <p>Each name is built once, even when several threads ask at the same moment, and building one
  * name never blocks another. The manager keeps what the {@link Connector} built until
@@ -63,7 +71,23 @@ public final class DatabaseManager implements AutoCloseable {
         this.connectors = Collections.unmodifiableMap(new LinkedHashMap<>(builder.connectors));
         this.dataSources = Collections.unmodifiableMap(new LinkedHashMap<>(builder.dataSources));
         this.listeners = builder.listeners.copy();
+        attachRowHooks(listeners, new ArrayList<>(builder.rowHooks));
         this.defaultName = config.defaultConnection();
+    }
+
+    // First among the manager listeners, so a write made by one of them already reaches the hooks.
+    private static void attachRowHooks(ManagerListeners listeners, List<Consumer<ConnectionEvents>> hooks) {
+        if (hooks.isEmpty()) {
+            return;
+        }
+        listeners.manager().add(0, new ManagerListener() {
+            @Override
+            public void connectionEstablished(ConnectionEstablished event) {
+                for (Consumer<ConnectionEvents> hook : hooks) {
+                    hook.accept(event.connection().events());
+                }
+            }
+        });
     }
 
     /**
@@ -79,7 +103,11 @@ public final class DatabaseManager implements AutoCloseable {
      * Returns the default connection, built on first use.
      *
      * @return the connection, never {@code null}
-     * @throws IllegalStateException if the manager is closed
+     * @throws DiwanDatabaseException with code {@code MANAGER_CLOSED} if the manager is closed
+     * @throws DatabaseConfigException if the connection is configured but one of its values is
+     *     wrong
+     * @throws org.aristonis.diwan.contracts.config.DiwanContractsConfigException if the
+     *     connection is configured but its driver is not set or a value has the wrong form
      */
     public Connection connection() {
         return connection(getDefaultConnection());
@@ -91,8 +119,13 @@ public final class DatabaseManager implements AutoCloseable {
      * @param name the connection name, never {@code null}
      * @return the connection, never {@code null}; the same instance until the name is purged
      * @throws NullPointerException if {@code name} is {@code null}
-     * @throws IllegalArgumentException if no connection or no connector matches, listing the known ones
-     * @throws IllegalStateException if the manager is closed
+     * @throws DiwanDatabaseException with code {@code UNKNOWN_CONNECTION} if no connection has that name, or
+     *     {@code NO_CONNECTOR_REGISTERED} if no connector matches its driver
+     * @throws DiwanDatabaseException with code {@code MANAGER_CLOSED} if the manager is closed
+     * @throws DatabaseConfigException if the connection is configured but one of its values is
+     *     wrong
+     * @throws org.aristonis.diwan.contracts.config.DiwanContractsConfigException if the
+     *     connection is configured but its driver is not set or a value has the wrong form
      */
     public Connection connection(String name) {
         return parts(name).connection();
@@ -102,7 +135,11 @@ public final class DatabaseManager implements AutoCloseable {
      * Returns the query factory of the default connection.
      *
      * @return the factory, never {@code null}
-     * @throws IllegalStateException if the manager is closed
+     * @throws DiwanDatabaseException with code {@code MANAGER_CLOSED} if the manager is closed
+     * @throws DatabaseConfigException if the connection is configured but one of its values is
+     *     wrong
+     * @throws org.aristonis.diwan.contracts.config.DiwanContractsConfigException if the
+     *     connection is configured but its driver is not set or a value has the wrong form
      */
     public QueryFactory query() {
         return query(getDefaultConnection());
@@ -114,8 +151,13 @@ public final class DatabaseManager implements AutoCloseable {
      * @param name the connection name, never {@code null}
      * @return the factory, never {@code null}
      * @throws NullPointerException if {@code name} is {@code null}
-     * @throws IllegalArgumentException if no connection or no connector matches
-     * @throws IllegalStateException if the manager is closed
+     * @throws DiwanDatabaseException with code {@code UNKNOWN_CONNECTION} if no connection has that name,
+     *     {@code NO_CONNECTOR_REGISTERED} if no connector matches its driver, or {@code MANAGER_CLOSED} if the
+     *     manager is closed
+     * @throws DatabaseConfigException if the connection is configured but one of its values is
+     *     wrong
+     * @throws org.aristonis.diwan.contracts.config.DiwanContractsConfigException if the
+     *     connection is configured but its driver is not set or a value has the wrong form
      */
     public QueryFactory query(String name) {
         return parts(name).query();
@@ -125,7 +167,11 @@ public final class DatabaseManager implements AutoCloseable {
      * Returns the schema builder of the default connection.
      *
      * @return the schema builder, never {@code null}
-     * @throws IllegalStateException if the manager is closed
+     * @throws DiwanDatabaseException with code {@code MANAGER_CLOSED} if the manager is closed
+     * @throws DatabaseConfigException if the connection is configured but one of its values is
+     *     wrong
+     * @throws org.aristonis.diwan.contracts.config.DiwanContractsConfigException if the
+     *     connection is configured but its driver is not set or a value has the wrong form
      */
     public Schema schema() {
         return schema(getDefaultConnection());
@@ -137,32 +183,36 @@ public final class DatabaseManager implements AutoCloseable {
      * @param name the connection name, never {@code null}
      * @return the schema builder, never {@code null}
      * @throws NullPointerException if {@code name} is {@code null}
-     * @throws IllegalArgumentException if no connection or no connector matches
-     * @throws IllegalStateException if the manager is closed
+     * @throws DiwanDatabaseException with code {@code UNKNOWN_CONNECTION} if no connection has that name,
+     *     {@code NO_CONNECTOR_REGISTERED} if no connector matches its driver, or {@code MANAGER_CLOSED} if the
+     *     manager is closed
+     * @throws DatabaseConfigException if the connection is configured but one of its values is
+     *     wrong
+     * @throws org.aristonis.diwan.contracts.config.DiwanContractsConfigException if the
+     *     connection is configured but its driver is not set or a value has the wrong form
      */
     public Schema schema(String name) {
         return parts(name).schema();
     }
 
     /**
-     * Starts a migrator on a named connection, with that connector's lock when it has one.
+     * Returns the migration lock of a named connection's connector.
      *
-     * <p>The connection is also added under its own name, so a migration that names it through
-     * {@code Migration.connection()} runs there.
-     *
+     * @apiNote Meant for the migrator entry point; client code does not call it.
      * @param name the connection name, never {@code null}
-     * @return a migrator builder to add migrations to, already carrying the manager's migration
-     *     listeners, never {@code null}
+     * @return the lock, or empty when the connector has none
      * @throws NullPointerException if {@code name} is {@code null}
-     * @throws IllegalArgumentException if no connection or no connector matches
-     * @throws IllegalStateException if the manager is closed
+     * @throws DiwanDatabaseException with code {@code UNKNOWN_CONNECTION} if no connection has that name,
+     *     {@code NO_CONNECTOR_REGISTERED} if no connector matches its driver, or {@code MANAGER_CLOSED} if the
+     *     manager is closed
+     * @throws DatabaseConfigException if the connection is configured but one of its values is
+     *     wrong
+     * @throws org.aristonis.diwan.contracts.config.DiwanContractsConfigException if the
+     *     connection is configured but its driver is not set or a value has the wrong form
      */
-    public Migrator.Builder migrator(String name) {
-        ManagedConnection.Parts parts = parts(name);
-        Migrator.Builder builder = Migrator.builder(parts.schema()).connection(name, parts.schema());
-        listeners.migration().forEach(builder::listener);
-        Optional<MigrationLock> lock = parts.lock();
-        return lock.isPresent() ? builder.lock(lock.get()) : builder;
+    @Internal
+    public Optional<MigrationLock> migrationLock(String name) {
+        return parts(name).lock();
     }
 
     /**
@@ -170,7 +220,7 @@ public final class DatabaseManager implements AutoCloseable {
      *
      * @return the innermost {@link #usingConnection(String, Supplier)} name of this thread, else
      *     the default name
-     * @throws IllegalStateException if the manager is closed
+     * @throws DiwanDatabaseException with code {@code MANAGER_CLOSED} if the manager is closed
      */
     public String getDefaultConnection() {
         ensureOpen();
@@ -183,12 +233,12 @@ public final class DatabaseManager implements AutoCloseable {
      *
      * @param name the name of a configured connection, never {@code null}
      * @throws NullPointerException if {@code name} is {@code null}
-     * @throws IllegalArgumentException if no connection has that name
-     * @throws IllegalStateException if the manager is closed
+     * @throws DiwanDatabaseException with code {@code UNKNOWN_CONNECTION} if no connection has that name, or
+     *     {@code MANAGER_CLOSED} if the manager is closed
      */
     public void setDefaultConnection(String name) {
         ensureOpen();
-        this.defaultName = configOf(name).name();
+        this.defaultName = requireKnown(name);
     }
 
     /**
@@ -202,12 +252,12 @@ public final class DatabaseManager implements AutoCloseable {
      * @param work the work, never {@code null}
      * @return the result of {@code work}, may be {@code null}
      * @throws NullPointerException if an argument is {@code null}
-     * @throws IllegalArgumentException if no connection has that name
-     * @throws IllegalStateException if the manager is closed
+     * @throws DiwanDatabaseException with code {@code UNKNOWN_CONNECTION} if no connection has that name, or
+     *     {@code MANAGER_CLOSED} if the manager is closed
      */
     public <R> R usingConnection(String name, Supplier<R> work) {
         Objects.requireNonNull(work, "work");
-        String known = configOf(name).name();
+        String known = requireKnown(name);
         Deque<String> stack = overrides.get();
         if (stack == null) {
             stack = new ArrayDeque<>();
@@ -230,8 +280,8 @@ public final class DatabaseManager implements AutoCloseable {
      * @param name the name of a configured connection, never {@code null}
      * @param work the work, never {@code null}
      * @throws NullPointerException if an argument is {@code null}
-     * @throws IllegalArgumentException if no connection has that name
-     * @throws IllegalStateException if the manager is closed
+     * @throws DiwanDatabaseException with code {@code UNKNOWN_CONNECTION} if no connection has that name, or
+     *     {@code MANAGER_CLOSED} if the manager is closed
      * @see #usingConnection(String, Supplier)
      */
     public void usingConnection(String name, Runnable work) {
@@ -250,7 +300,7 @@ public final class DatabaseManager implements AutoCloseable {
      * @throws NullPointerException if {@code name} is {@code null}
      */
     public boolean hasConnection(String name) {
-        return config.connection(Objects.requireNonNull(name, "name")).isPresent();
+        return config.names().contains(Objects.requireNonNull(name, "name"));
     }
 
     /**
@@ -275,13 +325,14 @@ public final class DatabaseManager implements AutoCloseable {
      *
      * @param name the connection name, never {@code null}
      * @throws NullPointerException if {@code name} is {@code null}
-     * @throws IllegalArgumentException if no connection has that name
-     * @throws IllegalStateException if the manager is closed, or the connector or a registered data
-     *     source failed to close
+     * @throws DiwanDatabaseException with code {@code UNKNOWN_CONNECTION} if no connection has that name,
+     *     {@code MANAGER_CLOSED} if the manager is closed, or {@code DATA_SOURCE_CLOSE_FAILED} if a registered
+     *     data source failed to close
+     * @throws RuntimeException the failure of the connector when it failed to close
      */
     public void purge(String name) {
         ensureOpen();
-        String known = configOf(name).name();
+        String known = requireKnown(name);
         // Remove first, then close: a thread that built nothing yet gets a fresh holder, not a closed one.
         ManagedConnection removed = holders.remove(known);
         if (removed != null) {
@@ -296,8 +347,10 @@ public final class DatabaseManager implements AutoCloseable {
      *
      * @param name the connection name, never {@code null}
      * @throws NullPointerException if {@code name} is {@code null}
-     * @throws IllegalArgumentException if no connection has that name
-     * @throws IllegalStateException if the manager is closed, or closing failed
+     * @throws DiwanDatabaseException with code {@code UNKNOWN_CONNECTION} if no connection has that name,
+     *     {@code MANAGER_CLOSED} if the manager is closed, or {@code DATA_SOURCE_CLOSE_FAILED} if a registered
+     *     data source failed to close
+     * @throws RuntimeException the failure of the connector when it failed to close
      */
     public void disconnect(String name) {
         purge(name);
@@ -309,8 +362,14 @@ public final class DatabaseManager implements AutoCloseable {
      * @param name the connection name, never {@code null}
      * @return the new connection, never {@code null}
      * @throws NullPointerException if {@code name} is {@code null}
-     * @throws IllegalArgumentException if no connection or no connector matches
-     * @throws IllegalStateException if the manager is closed, or closing failed
+     * @throws DiwanDatabaseException with code {@code UNKNOWN_CONNECTION} if no connection has that name,
+     *     {@code NO_CONNECTOR_REGISTERED} if no connector matches its driver, {@code MANAGER_CLOSED} if the
+     *     manager is closed, or {@code DATA_SOURCE_CLOSE_FAILED} if a registered data source failed to close
+     * @throws RuntimeException the failure of the connector when it failed to close
+     * @throws DatabaseConfigException if the connection is configured but one of its values is
+     *     wrong
+     * @throws org.aristonis.diwan.contracts.config.DiwanContractsConfigException if the
+     *     connection is configured but its driver is not set or a value has the wrong form
      */
     public Connection reconnect(String name) {
         purge(name);
@@ -318,33 +377,47 @@ public final class DatabaseManager implements AutoCloseable {
     }
 
     /**
-     * Runs a seeder with the default connection, outside a transaction.
+     * Builds the query factory of a named connection on another connection of the same connector.
      *
-     * @param root creates the first seeder, never {@code null}
-     * @throws NullPointerException if {@code root} is {@code null}
-     * @throws IllegalStateException if the manager is closed or a seeder cycle is found
+     * @apiNote Meant for the seeding entry point; client code does not call it.
+     * @param name the connection name, never {@code null}
+     * @param other the connection to build on, such as a transaction's, never {@code null}
+     * @return the query factory, never {@code null}
+     * @throws NullPointerException if an argument is {@code null}
+     * @throws DiwanDatabaseException with code {@code UNKNOWN_CONNECTION} if no connection has that name,
+     *     {@code NO_CONNECTOR_REGISTERED} if no connector matches its driver, or {@code MANAGER_CLOSED} if the
+     *     manager is closed
+     * @throws DatabaseConfigException if the connection is configured but one of its values is
+     *     wrong
+     * @throws org.aristonis.diwan.contracts.config.DiwanContractsConfigException if the
+     *     connection is configured but its driver is not set or a value has the wrong form
      */
-    public void seed(Supplier<? extends Seeder> root) {
-        seed(root, SeedOptions.defaults());
+    @Internal
+    public QueryFactory queryOn(String name, Connection other) {
+        Objects.requireNonNull(other, "other");
+        return parts(name).queryOf(other);
     }
 
     /**
-     * Runs a seeder.
+     * Builds the schema builder of a named connection on another connection of the same connector.
      *
-     * @param root creates the first seeder, never {@code null}
-     * @param options which connection, whether to use a transaction, and the listener, never
-     *     {@code null}
+     * @apiNote Meant for the seeding entry point; client code does not call it.
+     * @param name the connection name, never {@code null}
+     * @param other the connection to build on, such as a transaction's, never {@code null}
+     * @return the schema builder, never {@code null}
      * @throws NullPointerException if an argument is {@code null}
-     * @throws IllegalArgumentException if the connection named in the options is unknown
-     * @throws IllegalStateException if the manager is closed or a seeder cycle is found
-     * @throws RuntimeException any failure of a seeder, rethrown after the transaction rolled back
+     * @throws DiwanDatabaseException with code {@code UNKNOWN_CONNECTION} if no connection has that name,
+     *     {@code NO_CONNECTOR_REGISTERED} if no connector matches its driver, or {@code MANAGER_CLOSED} if the
+     *     manager is closed
+     * @throws DatabaseConfigException if the connection is configured but one of its values is
+     *     wrong
+     * @throws org.aristonis.diwan.contracts.config.DiwanContractsConfigException if the
+     *     connection is configured but its driver is not set or a value has the wrong form
      */
-    public void seed(Supplier<? extends Seeder> root, SeedOptions options) {
-        Objects.requireNonNull(root, "root");
-        Objects.requireNonNull(options, "options");
-        String name = options.connection().orElseGet(this::getDefaultConnection);
-        ManagedConnection.Parts parts = parts(name);
-        SeedRunner.run(this, parts.connection(), parts::queryOf, parts::schemaOf, root, options);
+    @Internal
+    public Schema schemaOn(String name, Connection other) {
+        Objects.requireNonNull(other, "other");
+        return parts(name).schemaOf(other);
     }
 
     /**
@@ -352,9 +425,11 @@ public final class DatabaseManager implements AutoCloseable {
      *
      * <p>Every holder is closed even when one fails; the first failure is thrown after the rest,
      * with later ones attached as suppressed. Afterwards every other method throws
-     * {@link IllegalStateException}.
+     * {@link DiwanDatabaseException} with code {@code MANAGER_CLOSED}.
      *
-     * @throws IllegalStateException if a connector or a registered data source failed to close
+     * @throws DiwanDatabaseException with code {@code DATA_SOURCE_CLOSE_FAILED} if a registered data source failed
+     *     to close
+     * @throws RuntimeException the failure of the connector when it failed to close
      */
     @Override
     public void close() {
@@ -383,21 +458,19 @@ public final class DatabaseManager implements AutoCloseable {
     }
 
     private ManagedConnection.Parts parts(String name) {
-        ConnectionConfig connectionConfig = configOf(name);
-        Connector connector = connectorOf(connectionConfig);
+        String known = requireKnown(name);
         while (true) {
-            ManagedConnection holder = holders.computeIfAbsent(connectionConfig.name(),
-                    key -> new ManagedConnection(connectionConfig, connector, dataSources.get(key), listeners));
+            ManagedConnection holder = holders.computeIfAbsent(known, this::newHolder);
             ManagedConnection.Parts parts = holder.parts();
             if (parts == null) {
-                // Retired between the lookup and the build: drop it if it is still mapped, and retry.
-                holders.remove(connectionConfig.name(), holder);
+                // Retired between lookup and build: drop it if it is still mapped, and retry.
+                holders.remove(known, holder);
                 ensureOpen();
                 continue;
             }
             if (isClosed.get()) {
-                holders.remove(connectionConfig.name(), holder);
-                IllegalStateException closed = closedFailure();
+                holders.remove(known, holder);
+                DiwanDatabaseException closed = closedFailure();
                 try {
                     holder.retire();
                 } catch (RuntimeException e) {
@@ -409,21 +482,27 @@ public final class DatabaseManager implements AutoCloseable {
         }
     }
 
-    private ConnectionConfig configOf(String name) {
+    // Asks by name only, so a wrong connection that nobody uses is never built and never throws.
+    private String requireKnown(String name) {
         Objects.requireNonNull(name, "name");
         ensureOpen();
-        return config.connection(name).orElseThrow(() -> new IllegalArgumentException(
-                "Connection [" + name + "] is not configured. Known connections: " + config.names()));
+        if (!config.names().contains(name)) {
+            throw ConnectionErrors.unknownConnection("Connection [" + name
+                    + "] is not configured. Known connections: " + config.names(), name);
+        }
+        return name;
     }
 
-    private Connector connectorOf(ConnectionConfig connectionConfig) {
-        Connector connector = connectors.get(connectionConfig.driver());
+    // Takes a known name. A failure maps no holder, so the next call tries again.
+    private ManagedConnection newHolder(String name) {
+        ConnectionConfig found = config.connection(name).get();
+        Connector connector = connectors.get(found.driver());
         if (connector == null) {
-            throw new IllegalArgumentException("No connector is registered for driver ["
-                    + connectionConfig.driver() + "] of connection [" + connectionConfig.name()
-                    + "]. Known drivers: " + new TreeSet<>(connectors.keySet()));
+            throw ManagerErrors.noConnectorRegistered("No connector is registered for driver ["
+                    + found.driver() + "] of connection [" + name
+                    + "]. Known drivers: " + new TreeSet<>(connectors.keySet()), name);
         }
-        return connector;
+        return new ManagedConnection(found, connector, dataSources.get(name), listeners);
     }
 
     private void ensureOpen() {
@@ -432,8 +511,8 @@ public final class DatabaseManager implements AutoCloseable {
         }
     }
 
-    private static IllegalStateException closedFailure() {
-        return new IllegalStateException("The database manager is closed");
+    private static DiwanDatabaseException closedFailure() {
+        return ManagerErrors.managerClosed("The database manager is closed");
     }
 
     /**
@@ -446,6 +525,7 @@ public final class DatabaseManager implements AutoCloseable {
         private final Map<String, Connector> connectors = new LinkedHashMap<>();
         private final Map<String, Supplier<? extends DataSource>> dataSources = new LinkedHashMap<>();
         private final ManagerListeners listeners = new ManagerListeners();
+        private final List<Consumer<ConnectionEvents>> rowHooks = new ArrayList<>();
         private DatabaseConfig config;
 
         private Builder() {
@@ -469,14 +549,16 @@ public final class DatabaseManager implements AutoCloseable {
          * @param connectors the connectors, never {@code null}, without {@code null} elements
          * @return this builder
          * @throws NullPointerException if the array or an element is {@code null}
-         * @throws IllegalArgumentException if a driver name is registered twice
+         * @throws DiwanDatabaseException with code {@code DRIVER_ALREADY_REGISTERED} if a driver name is registered
+         *     twice
          */
         public Builder connector(Connector... connectors) {
             for (Connector connector : Objects.requireNonNull(connectors, "connectors")) {
                 Objects.requireNonNull(connector, "connector");
                 String driver = connector.driver();
                 if (this.connectors.putIfAbsent(driver, connector) != null) {
-                    throw new IllegalArgumentException("The driver [" + driver + "] is registered twice");
+                    throw ManagerErrors.driverAlreadyRegistered(
+                            "The driver [" + driver + "] is registered twice", driver);
                 }
             }
             return this;
@@ -494,13 +576,15 @@ public final class DatabaseManager implements AutoCloseable {
          * @param supplier creates the data source, never {@code null}; must not return {@code null}
          * @return this builder
          * @throws NullPointerException if an argument is {@code null}
-         * @throws IllegalArgumentException if a supplier is already registered for the name
+         * @throws DiwanDatabaseException with code {@code DATA_SOURCE_ALREADY_REGISTERED} if a supplier is already
+         *     registered for the name
          */
         public Builder dataSource(String name, Supplier<? extends DataSource> supplier) {
             Objects.requireNonNull(name, "name");
             Objects.requireNonNull(supplier, "supplier");
             if (dataSources.putIfAbsent(name, supplier) != null) {
-                throw new IllegalArgumentException("A data source is already registered for [" + name + "]");
+                throw ManagerErrors.dataSourceAlreadyRegistered(
+                        "A data source is already registered for [" + name + "]", name);
             }
             return this;
         }
@@ -518,6 +602,34 @@ public final class DatabaseManager implements AutoCloseable {
         }
 
         /**
+         * Adds a row hook to every connection the manager builds or rebuilds, before it is published.
+         *
+         * @param listener the hook, never {@code null}
+         * @return this builder
+         * @throws NullPointerException if {@code listener} is {@code null}
+         * @see ConnectionEvents#onRowsChanged(RowChangeListener)
+         */
+        public Builder onRowsChanged(RowChangeListener listener) {
+            return onRowsChangedExcept(Collections.<String>emptyList(), listener);
+        }
+
+        /**
+         * Adds a row hook as {@link #onRowsChanged(RowChangeListener)} does, for every table but
+         * the listed ones.
+         *
+         * @param skippedTables the tables to skip, copied, never {@code null}; may be empty
+         * @param listener the hook, never {@code null}
+         * @return this builder
+         * @throws NullPointerException if an argument or a name is {@code null}
+         * @throws DiwanDatabaseException with code {@code INVALID_TABLE_NAME} if a name is blank
+         * @see ConnectionEvents#onRowsChangedExcept(Collection, RowChangeListener)
+         */
+        public Builder onRowsChangedExcept(Collection<String> skippedTables, RowChangeListener listener) {
+            rowHooks.add(ConnectionEvents.rowHookRegistration(skippedTables, listener));
+            return this;
+        }
+
+        /**
          * Registers a listener told, before it is published, of each connection the manager builds.
          *
          * @param listener the listener, never {@code null}
@@ -530,32 +642,21 @@ public final class DatabaseManager implements AutoCloseable {
         }
 
         /**
-         * Adds a listener to every migrator builder that {@link #migrator(String)} returns.
-         *
-         * @param listener the listener, never {@code null}
-         * @return this builder
-         * @throws NullPointerException if {@code listener} is {@code null}
-         */
-        public Builder migrationListener(MigrationListener listener) {
-            listeners.addMigration(listener);
-            return this;
-        }
-
-        /**
          * Checks the parts and builds the manager. No connection is opened yet.
          *
          * @return the manager, never {@code null}
-         * @throws IllegalStateException if no config was set
-         * @throws IllegalArgumentException if a data source names a connection that is not configured
+         * @throws DatabaseConfigException with code {@code INVALID_CONFIG} if no config was set
+         * @throws DiwanDatabaseException with code {@code UNKNOWN_CONNECTION} if a data source names a connection
+         *     that is not configured
          */
         public DatabaseManager build() {
             if (config == null) {
-                throw new IllegalStateException("A database config is required");
+                throw new DatabaseConfigException("A database config is required", null, null);
             }
             for (String name : dataSources.keySet()) {
-                if (!config.connection(name).isPresent()) {
-                    throw new IllegalArgumentException("A data source is registered for [" + name
-                            + "], which is not configured. Known connections: " + config.names());
+                if (!config.names().contains(name)) {
+                    throw ConnectionErrors.unknownConnection("A data source is registered for [" + name
+                            + "], which is not configured. Known connections: " + config.names(), name);
                 }
             }
             return new DatabaseManager(this);

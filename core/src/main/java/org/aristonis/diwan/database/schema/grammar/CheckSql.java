@@ -1,7 +1,12 @@
+// --- about start ---
+// desc: Writes the condition of a table check command for a grammar.
+// --- about end ---
 package org.aristonis.diwan.database.schema.grammar;
 
 import org.aristonis.diwan.database.Internal;
 import java.util.List;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
+import org.aristonis.diwan.database.exception.internal.SchemaErrors;
 
 /**
  * Writes the condition of a table check command for a grammar.
@@ -24,8 +29,8 @@ public final class CheckSql {
      * @param command the check command, never {@code null}
      * @return the {@link Command#SQL} text when present, else the text of the {@link Command#RULE},
      *     never {@code null}
-     * @throws IllegalStateException if the command has neither attribute
-     * @throws IllegalArgumentException if a text value holds a NUL character
+     * @throws DiwanDatabaseException if the command has neither attribute, or a text value holds a NUL
+     *     character
      */
     static String render(SchemaTypes grammar, Command command) {
         if (command.has(Command.SQL)) {
@@ -33,7 +38,7 @@ public final class CheckSql {
         }
         Object stored = command.get(Command.RULE).orElse(null);
         if (!(stored instanceof CheckRule)) {
-            throw new IllegalStateException("Command " + command.name() + " has no SQL and no rule");
+            throw SchemaErrors.internalSchemaCommand("Command " + command.name() + " has no SQL and no rule");
         }
         CheckRule rule = (CheckRule) stored;
         String column = grammar.wrap(command.strings(Command.COLUMNS).get(0));

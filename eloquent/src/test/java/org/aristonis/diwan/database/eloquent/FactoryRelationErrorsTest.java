@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests that linking a relation of the wrong kind or name fails before any row is written.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import static org.aristonis.diwan.database.eloquent.FakeDb.row;
@@ -19,9 +22,11 @@ import org.aristonis.diwan.database.eloquent.relations.HasMany;
 import org.aristonis.diwan.database.eloquent.relations.HasManyThrough;
 import org.aristonis.diwan.database.eloquent.relations.MorphTo;
 import org.aristonis.diwan.database.eloquent.relations.RelationMap;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.function.Executable;
+import org.aristonis.diwan.database.eloquent.exception.EloquentErrorCode;
 
 /** A link to a relation of the wrong kind or name fails with a clear message before any row is written. */
 class FactoryRelationErrorsTest {
@@ -133,7 +138,7 @@ class FactoryRelationErrorsTest {
         return Factory.of(Comment.QUERY.on(fake.db), () -> row("body", SECRET));
     }
 
-    private void assertMessage(IllegalArgumentException thrown, Class<?> model, String relation, Class<?> kind) {
+    private void assertMessage(DiwanDatabaseException thrown, Class<?> model, String relation, Class<?> kind) {
         String message = thrown.getMessage();
         assertTrue(message.contains(model.getName()), message);
         assertTrue(message.contains(relation), message);
@@ -143,41 +148,46 @@ class FactoryRelationErrorsTest {
     }
 
     @Test
-    void hasOnABelongsToThrowsIllegalArgument() {
-        IllegalArgumentException thrown = assertThrows(IllegalArgumentException.class,
+    void hasOnABelongsToThrowsRelationTypeMismatch() {
+        DiwanDatabaseException thrown = assertThrows(DiwanDatabaseException.class,
                 () -> posts().has(authors(), "author").create());
+        assertEquals(EloquentErrorCode.RELATION_TYPE_MISMATCH, thrown.errorCode());
 
         assertMessage(thrown, Post.class, "author", BelongsTo.class);
     }
 
     @Test
-    void hasOnAMorphToThrowsIllegalArgument() {
-        IllegalArgumentException thrown = assertThrows(IllegalArgumentException.class,
+    void hasOnAMorphToThrowsRelationTypeMismatch() {
+        DiwanDatabaseException thrown = assertThrows(DiwanDatabaseException.class,
                 () -> comments().has(posts(), "commentable").create());
+        assertEquals(EloquentErrorCode.RELATION_TYPE_MISMATCH, thrown.errorCode());
 
         assertMessage(thrown, Comment.class, "commentable", MorphTo.class);
     }
 
     @Test
-    void hasOnAThroughRelationThrowsIllegalArgument() {
-        IllegalArgumentException thrown = assertThrows(IllegalArgumentException.class,
+    void hasOnAThroughRelationThrowsRelationTypeMismatch() {
+        DiwanDatabaseException thrown = assertThrows(DiwanDatabaseException.class,
                 () -> authors().has(comments(), "comments").create());
+        assertEquals(EloquentErrorCode.RELATION_TYPE_MISMATCH, thrown.errorCode());
 
         assertMessage(thrown, Author.class, "comments", HasManyThrough.class);
     }
 
     @Test
-    void hasAttachedOnAHasManyThrowsIllegalArgument() {
-        IllegalArgumentException thrown = assertThrows(IllegalArgumentException.class,
+    void hasAttachedOnAHasManyThrowsRelationTypeMismatch() {
+        DiwanDatabaseException thrown = assertThrows(DiwanDatabaseException.class,
                 () -> authors().hasAttached(posts(), "posts").create());
+        assertEquals(EloquentErrorCode.RELATION_TYPE_MISMATCH, thrown.errorCode());
 
         assertMessage(thrown, Author.class, "posts", HasMany.class);
     }
 
     @Test
-    void forParentOnAHasManyThrowsIllegalArgument() {
-        IllegalArgumentException thrown = assertThrows(IllegalArgumentException.class,
+    void forParentOnAHasManyThrowsRelationTypeMismatch() {
+        DiwanDatabaseException thrown = assertThrows(DiwanDatabaseException.class,
                 () -> authors().forParent(posts(), "posts").create());
+        assertEquals(EloquentErrorCode.RELATION_TYPE_MISMATCH, thrown.errorCode());
 
         assertMessage(thrown, Author.class, "posts", HasMany.class);
     }
@@ -225,7 +235,8 @@ class FactoryRelationErrorsTest {
         });
         assertDoesNotThrow(() -> bad.insert());
         assertEquals(1, fake.calls.size());
-        assertThrows(IllegalArgumentException.class, bad::create);
+        assertEquals(EloquentErrorCode.RELATION_TYPE_MISMATCH,
+                assertThrows(DiwanDatabaseException.class, bad::create).errorCode());
         assertEquals(1, fake.calls.size());
     }
 
@@ -233,11 +244,16 @@ class FactoryRelationErrorsTest {
     void forParentLinksAreCheckedOnEveryTerminal() {
         Factory<Author> bad = authors().forParent(posts(), "posts");
 
-        assertThrows(IllegalArgumentException.class, bad::make);
-        assertThrows(IllegalArgumentException.class, bad::create);
-        assertThrows(IllegalArgumentException.class, bad::createQuietly);
-        assertThrows(IllegalArgumentException.class, bad::insert);
-        assertThrows(IllegalArgumentException.class, bad::raw);
+        assertEquals(EloquentErrorCode.RELATION_TYPE_MISMATCH,
+                assertThrows(DiwanDatabaseException.class, bad::make).errorCode());
+        assertEquals(EloquentErrorCode.RELATION_TYPE_MISMATCH,
+                assertThrows(DiwanDatabaseException.class, bad::create).errorCode());
+        assertEquals(EloquentErrorCode.RELATION_TYPE_MISMATCH,
+                assertThrows(DiwanDatabaseException.class, bad::createQuietly).errorCode());
+        assertEquals(EloquentErrorCode.RELATION_TYPE_MISMATCH,
+                assertThrows(DiwanDatabaseException.class, bad::insert).errorCode());
+        assertEquals(EloquentErrorCode.RELATION_TYPE_MISMATCH,
+                assertThrows(DiwanDatabaseException.class, bad::raw).errorCode());
         assertTrue(fake.calls.isEmpty(), fake.calls.toString());
     }
 
@@ -245,16 +261,18 @@ class FactoryRelationErrorsTest {
     void aBadLinkInANestedFactoryIsCheckedBeforeTheFirstRow() {
         Factory<Author> outer = authors().has(posts().has(authors(), "author"), "posts");
 
-        assertThrows(IllegalArgumentException.class, outer::create);
+        assertEquals(EloquentErrorCode.RELATION_TYPE_MISMATCH,
+                assertThrows(DiwanDatabaseException.class, outer::create).errorCode());
         assertTrue(fake.calls.isEmpty(), fake.calls.toString());
     }
 
     @Test
-    void anUnsavedForParentModelThrowsIllegalState() {
+    void anUnsavedForParentModelThrowsModelNotPersisted() {
         Author unsaved = Author.QUERY.on(fake.db).newModel();
 
-        IllegalStateException thrown = assertThrows(IllegalStateException.class,
+        DiwanDatabaseException thrown = assertThrows(DiwanDatabaseException.class,
                 () -> posts().forParent(unsaved, "author").create());
+        assertEquals(EloquentErrorCode.MODEL_NOT_PERSISTED, thrown.errorCode());
 
         assertTrue(thrown.getMessage().contains(Author.class.getName()), thrown.getMessage());
         assertFalse(thrown.getMessage().contains(SECRET), thrown.getMessage());

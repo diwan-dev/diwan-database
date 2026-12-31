@@ -1,8 +1,15 @@
+// --- about start ---
+// desc: Signals that a model class has no relation with the given name.
+// outline: getModelClass, getRelation, getKnownRelations
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.exception;
 
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 
 /**
@@ -13,11 +20,12 @@ import java.util.Objects;
  * and up to 20 of the names the class knows, so a typo is easy to spot; it carries no attribute
  * value.
  *
- * <p>Instances are immutable after construction.
+ * <p>The error code is {@code diwan.database.RELATION_NOT_FOUND}, of kind {@code USAGE}; its context
+ * holds {@code model} and {@code relation}. Instances are immutable after construction.
  */
-public final class RelationNotFoundException extends EloquentException {
+public final class RelationNotFoundException extends DiwanDatabaseException {
 
-    private static final long serialVersionUID = 1L;
+    private static final long serialVersionUID = 2L;
 
     /** At most this many known names go into the message. */
     private static final int KNOWN_NAMES_SHOWN = 20;
@@ -40,11 +48,20 @@ public final class RelationNotFoundException extends EloquentException {
      * @throws NullPointerException if an argument is {@code null}
      */
     public RelationNotFoundException(Class<?> modelClass, String relation, List<String> knownRelations) {
-        super(message(Objects.requireNonNull(modelClass, "modelClass"), Objects.requireNonNull(relation, "relation"),
-                Objects.requireNonNull(knownRelations, "knownRelations")));
+        super(EloquentErrorCode.RELATION_NOT_FOUND,
+                message(Objects.requireNonNull(modelClass, "modelClass"), Objects.requireNonNull(relation, "relation"),
+                        Objects.requireNonNull(knownRelations, "knownRelations")),
+                context(modelClass, relation));
         this.modelClass = modelClass;
         this.relation = relation;
         this.knownRelations = Collections.unmodifiableList(new ArrayList<>(knownRelations));
+    }
+
+    private static Map<String, Object> context(Class<?> modelClass, String relation) {
+        Map<String, Object> context = new LinkedHashMap<>();
+        context.put("model", modelClass.getName());
+        context.put("relation", relation);
+        return context;
     }
 
     private static String message(Class<?> modelClass, String relation, List<String> known) {

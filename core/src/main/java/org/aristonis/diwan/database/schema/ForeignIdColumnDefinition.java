@@ -1,7 +1,12 @@
+// --- about start ---
+// desc: The column a foreignId call adds, with chained modifiers and a reference.
+// outline: constrained, references, nullable, defaultValue, unique, index, unsigned, comment
+// --- about end ---
 package org.aristonis.diwan.database.schema;
 
 import java.util.Collections;
 import java.util.Objects;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.aristonis.diwan.database.support.Inflector;
 
 /**
@@ -45,7 +50,7 @@ public final class ForeignIdColumnDefinition extends ColumnDefinition {
      * @apiNote The plural is guessed with English rules and a short list of irregular nouns; name
      *     the table with {@link #constrained(String)} when the guess is wrong.
      * @return the foreign key, for its actions, never {@code null}
-     * @throws IllegalStateException if the blueprint can no longer be changed
+     * @throws DiwanDatabaseException if the blueprint can no longer be changed
      */
     public ForeignKeyDefinition constrained() {
         if (modelTable != null) {
@@ -65,8 +70,8 @@ public final class ForeignIdColumnDefinition extends ColumnDefinition {
      * @param table the referenced table without prefix, never {@code null}
      * @return the foreign key, for its actions, never {@code null}
      * @throws NullPointerException if {@code table} is {@code null}
-     * @throws IllegalArgumentException if the name is empty or has a control character
-     * @throws IllegalStateException if the blueprint can no longer be changed
+     * @throws DiwanDatabaseException if the name is empty or has a control character, or the blueprint can
+     *     no longer be changed
      */
     public ForeignKeyDefinition constrained(String table) {
         return constrained(table, modelKey != null ? modelKey : "id");
@@ -79,8 +84,8 @@ public final class ForeignIdColumnDefinition extends ColumnDefinition {
      * @param column the referenced column, never {@code null}
      * @return the foreign key, for its actions, never {@code null}
      * @throws NullPointerException if an argument is {@code null}
-     * @throws IllegalArgumentException if a name is empty or has a control character
-     * @throws IllegalStateException if the blueprint can no longer be changed
+     * @throws DiwanDatabaseException if a name is empty or has a control character, or the blueprint can no
+     *     longer be changed
      */
     public ForeignKeyDefinition constrained(String table, String column) {
         return references(column).on(table);
@@ -94,8 +99,8 @@ public final class ForeignIdColumnDefinition extends ColumnDefinition {
      * @param indexName the key name, never {@code null}
      * @return the foreign key, for its actions, never {@code null}
      * @throws NullPointerException if an argument is {@code null}
-     * @throws IllegalArgumentException if a name is empty, has a control character, or is too long
-     * @throws IllegalStateException if the blueprint can no longer be changed
+     * @throws DiwanDatabaseException if a name is empty, has a control character, or is too long, or the
+     *     blueprint can no longer be changed
      */
     public ForeignKeyDefinition constrained(String table, String column, String indexName) {
         return references(column, indexName).on(table);
@@ -108,8 +113,8 @@ public final class ForeignIdColumnDefinition extends ColumnDefinition {
      * @param column the referenced column, never {@code null}
      * @return the foreign key, never {@code null}
      * @throws NullPointerException if {@code column} is {@code null}
-     * @throws IllegalArgumentException if the name is empty or has a control character
-     * @throws IllegalStateException if the blueprint can no longer be changed
+     * @throws DiwanDatabaseException if the name is empty or has a control character, or the blueprint can
+     *     no longer be changed
      */
     public ForeignKeyDefinition references(String column) {
         return blueprint.foreign(name()).references(column);
@@ -123,8 +128,8 @@ public final class ForeignIdColumnDefinition extends ColumnDefinition {
      * @param indexName the key name, never {@code null}
      * @return the foreign key, never {@code null}
      * @throws NullPointerException if an argument is {@code null}
-     * @throws IllegalArgumentException if a name is empty or has a control character
-     * @throws IllegalStateException if the blueprint can no longer be changed
+     * @throws DiwanDatabaseException if a name is empty or has a control character, or the blueprint can no
+     *     longer be changed
      */
     public ForeignKeyDefinition references(String column, String indexName) {
         return blueprint.foreign(Collections.singletonList(name()), Objects.requireNonNull(indexName, "indexName")).references(column);

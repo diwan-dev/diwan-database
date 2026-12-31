@@ -1,8 +1,12 @@
+// --- about start ---
+// desc: Tests builder execution: get, first, find, pluck, exists and aggregates.
+// --- about end ---
 package org.aristonis.diwan.database.query;
 
 import org.aristonis.diwan.database.Rows;
 import org.aristonis.diwan.database.Row;
 import org.aristonis.diwan.database.Expression;
+import static org.aristonis.diwan.database.query.ErrorAsserts.assertCode;
 import static org.aristonis.diwan.database.query.RecordingConnection.row;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -14,6 +18,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
 import org.junit.jupiter.api.Test;
 
 class BuilderExecutionTest {
@@ -24,6 +29,16 @@ class BuilderExecutionTest {
     private static final class InstantGrammar extends QueryGrammar {
         InstantGrammar() {
             super("");
+        }
+
+        @Override
+        public int eagerKeyChunkSize() {
+            return 900;
+        }
+
+        @Override
+        public int inlineKeyChunkSize() {
+            return 20_000;
         }
 
         @Override
@@ -81,7 +96,10 @@ class BuilderExecutionTest {
         db.returns("select \"name\" from \"t\"",
                 List.of(row("name", null), row("name", "b"), row("name", null)));
 
-        assertEquals(java.util.Arrays.asList(null, "b", null), db.db().table("t").pluck("name"));
+        List<Object> names = db.db().table("t").pluck("name");
+
+        assertEquals(java.util.Arrays.asList(null, "b", null), names);
+        assertThrows(UnsupportedOperationException.class, () -> names.add("x"));
     }
 
     @Test
@@ -177,7 +195,7 @@ class BuilderExecutionTest {
 
     @Test
     void insertGetIdIsLeftToTheDatabaseProcessor() {
-        assertThrows(UnsupportedOperationException.class, () -> db.db().table("t").insertGetId(row("a", 1)));
+        assertCode(DiwanDatabaseErrorCode.UNSUPPORTED_BY_DRIVER, () -> db.db().table("t").insertGetId(row("a", 1)));
     }
 
     @Test
@@ -239,9 +257,9 @@ class BuilderExecutionTest {
     void nonNumericOrNonFiniteAmountsAreRejected() {
         Builder query = db.db().table("t");
 
-        assertThrows(IllegalArgumentException.class, () -> query.increment("n", Double.NaN));
-        assertThrows(IllegalArgumentException.class, () -> query.decrement("n", Double.POSITIVE_INFINITY));
-        assertThrows(IllegalArgumentException.class,
+        assertCode(DiwanDatabaseErrorCode.INVALID_INCREMENT_AMOUNT, () -> query.increment("n", Double.NaN));
+        assertCode(DiwanDatabaseErrorCode.INVALID_INCREMENT_AMOUNT, () -> query.decrement("n", Double.POSITIVE_INFINITY));
+        assertCode(DiwanDatabaseErrorCode.INVALID_INCREMENT_AMOUNT,
                 () -> query.increment("n", new java.util.concurrent.atomic.AtomicInteger(1)));
         assertTrue(db.calls.isEmpty());
     }
@@ -267,6 +285,16 @@ class BuilderExecutionTest {
     @Test
     void truncateRunsSeveralStatementsInOneTransaction() {
         QueryGrammar twoStep = new QueryGrammar("") {
+            @Override
+            public int eagerKeyChunkSize() {
+                return 900;
+            }
+
+            @Override
+            public int inlineKeyChunkSize() {
+                return 20_000;
+            }
+
             @Override
             public Map<String, List<Object>> compileTruncate(Builder query) {
                 Map<String, List<Object>> statements = new java.util.LinkedHashMap<>();

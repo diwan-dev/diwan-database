@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests finder behaviour on a composite-key model against a real database.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -150,16 +153,29 @@ abstract class CompositeKeyFinderContract {
     }
 
     @Test
+    void findAndFindManyKeepAnEarlierOr() {
+        Optional<ProductLevelPrice> excluded = prices.query()
+                .where("price", 11).orWhere("price", 12)
+                .find(CompositeKey.of(2, 1));
+        Iterable<ProductLevelPrice> found = prices.query().where("price", 11).orWhere("price", 12)
+                .findMany(Arrays.asList(CompositeKey.of(1, 1), CompositeKey.of(2, 1)));
+
+        assertFalse(excluded.isPresent());
+        assertEquals(keys(CompositeKey.of(1, 1)), keysOf(found));
+    }
+
+    @Test
     void findOnMissReturnsEmpty() {
         assertFalse(prices.find(CompositeKey.of(9, 9)).isPresent());
     }
 
     @Test
-    void findOrFailMissThrowsModelNotFoundWithKeyInMessage() {
+    void findOrFailMissThrowsModelNotFoundWithTheKeyOnGetIdsOnly() {
         ModelNotFoundException thrown = assertThrows(ModelNotFoundException.class,
                 () -> prices.findOrFail(CompositeKey.of(9, 9)));
 
-        assertTrue(thrown.getMessage().contains("[9, 9]"));
+        assertTrue(thrown.getIds().contains("[9, 9]"));
+        assertFalse(thrown.getMessage().contains("[9, 9]"));
         assertTrue(thrown.getMessage().contains(ProductLevelPrice.class.getName()));
     }
 
@@ -263,8 +279,9 @@ abstract class CompositeKeyFinderContract {
         ModelNotFoundException thrown = assertThrows(ModelNotFoundException.class,
                 () -> prices.query().findOrFail(Arrays.asList(CompositeKey.of(1, 1), CompositeKey.of(9, 9))));
 
-        assertTrue(thrown.getMessage().contains("[9, 9]"));
-        assertFalse(thrown.getMessage().contains("[1, 1]"));
+        assertTrue(thrown.getIds().contains("[9, 9]"));
+        assertFalse(thrown.getIds().contains("[1, 1]"));
+        assertFalse(thrown.getMessage().contains("[9, 9]"));
     }
 
     @Test

@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests insert of a composite-key model: no generated key, refusal when a part is missing.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -13,9 +16,11 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.aristonis.diwan.database.LoggedQuery;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.aristonis.diwan.database.eloquent.exception.EloquentErrorCode;
 
 /** Insert of a composite-key model: no generated key, a refusal before any SQL when a part is missing. */
 class CompositeKeyInsertTest {
@@ -163,9 +168,10 @@ class CompositeKeyInsertTest {
         model.setAttribute("product_id", 7);
         model.setAttribute("price", 25);
 
-        IllegalStateException refused = assertThrows(IllegalStateException.class, model::save);
+        DiwanDatabaseException refused = assertThrows(DiwanDatabaseException.class, model::save);
+        assertEquals(EloquentErrorCode.COMPOSITE_KEY_VALUE_MISSING, refused.errorCode());
 
-        assertEquals("Cannot insert model [" + ProductLevelPrice.class.getName()
+        assertEquals("diwan.database.COMPOSITE_KEY_VALUE_MISSING: Cannot insert model [" + ProductLevelPrice.class.getName()
                 + "]: no value for key column(s) [level_id]", refused.getMessage());
         assertTrue(database.connection.events().getQueryLog().isEmpty());
         assertEquals(1, ProductLevelPrice.CREATING.get());
@@ -192,9 +198,10 @@ class CompositeKeyInsertTest {
         model.setAttribute("product_id", 7);
         model.setAttribute("level_id", 3);
 
-        IllegalStateException refused = assertThrows(IllegalStateException.class, model::save);
+        DiwanDatabaseException refused = assertThrows(DiwanDatabaseException.class, model::save);
+        assertEquals(EloquentErrorCode.COMPOSITE_KEY_VALUE_MISSING, refused.errorCode());
 
-        assertEquals("Cannot insert model [" + ClearingPrice.class.getName()
+        assertEquals("diwan.database.COMPOSITE_KEY_VALUE_MISSING: Cannot insert model [" + ClearingPrice.class.getName()
                 + "]: no value for key column(s) [level_id]", refused.getMessage());
         assertTrue(database.connection.events().getQueryLog().isEmpty());
         assertFalse(model.exists());

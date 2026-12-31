@@ -37,7 +37,7 @@ final class CreateUsersTable extends Migration {
     @Override public void down(Schema schema) { schema.drop("users"); }
 }
 
-Migrator migrator = manager.migrator("main")
+Migrator migrator = Migrator.of(manager, manager.getDefaultConnection())
         .add(new CreateUsersTable())
         .build();
 migrator.run();
@@ -62,7 +62,7 @@ class CreateUsersTable : Migration() {
     override fun down(schema: Schema) { schema.drop("users") }
 }
 
-val migrator = manager.migrator("main")
+val migrator = Migrator.of(manager, manager.getDefaultConnection())
     .add(CreateUsersTable())
     .build()
 migrator.run()
@@ -72,8 +72,8 @@ migrator.run()
 
 Extend `Seeder` and override `protected void run(SeedContext context)`. Inside, use
 `context.query().table("roles").insertOrIgnore(Map.of("name", "admin"))` and
-`context.call(RolesSeeder::new)`. Run with `manager.seed(DatabaseSeeder::new)` (no transaction by
-default) or `manager.seed(DatabaseSeeder::new, SeedOptions.defaults().inTransaction(true))`.
+`context.call(RolesSeeder::new)`. Run with `Seeding.run(manager, DatabaseSeeder::new)` (no transaction by
+default) or `Seeding.run(manager, DatabaseSeeder::new, SeedOptions.defaults().inTransaction(true))`.
 `callOnce` skips a seeder already run in this run; `callSilent` hides it from the listener.
 
 ## Pitfalls
@@ -84,9 +84,11 @@ default) or `manager.seed(DatabaseSeeder::new, SeedOptions.defaults().inTransact
 - Name from a fixed string, never from the class name or compiled bytecode: R8 changes them.
 - When raw DDL is unavoidable, run it through `schema.connection()` so it joins the migration's
   transaction, and report the missing builder call.
-- `MigrationChecksumException` means a ran migration changed. Nothing ran. Restore the file and
+- `MigrationChecksumException` (a coded `DiwanDatabaseException`) means a ran migration changed. Nothing ran. Restore the file and
   add a new migration; repair only as recovery.
 - `change()` replaces the whole column definition. Restate every modifier you keep.
+- On PostgreSQL, `change()` refuses an auto-increment column (`AUTO_INCREMENT_COLUMN_LOCKED`). Run the alter
+  statement yourself with `schema.statement(sql)`. Docs: Schema and Migrations, https://aristonis.org/open-source/diwan-database/docs/main/home
 - `index(...)` and `unique(...)` return an `IndexDefinition`: chain `.where("outcome", "STARTED")`, `.whereNull(...)`, `.whereNotNull(...)`, `.desc(...)` or `.collate(...)` on it. Column-level `.index()` takes none of these.
 
   Kotlin:
@@ -97,8 +99,9 @@ default) or `manager.seed(DatabaseSeeder::new, SeedOptions.defaults().inTransact
   }
   ```
 - The migrator refuses to run inside your own transaction.
-- On several processes, plug in a lock: `.lock(new PostgresMigrationLock(dataSource))`.
-- Rollback with a recorded migration missing from your list throws `MissingMigrationsException`.
+- `Migrator.of(manager, name)` already takes the connection's migration lock. With a migrator built from
+  `Migrator.builder(schema)` and run by several processes, set one: `.lock(new PostgresMigrationLock(dataSource))`.
+- Rollback with a recorded migration missing from your list throws `MissingMigrationsException` (a coded `DiwanDatabaseException`).
 - `migrator.fresh()` drops every view and table (migrations table included), then runs. For test and local
   databases only. `schema.getTables()`, `getTableListing()` and `getViews()` return real names (with the
   prefix); `dropAllTables()` / `dropAllViews()` keep `spatial_ref_sys`, `android_metadata` and `room_master_table`, and on

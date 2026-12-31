@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Tests that firstOrCreate and updateOrCreate on a many-to-many relation match only
+//   untrashed related rows.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
 import org.aristonis.diwan.database.Rows;
@@ -7,7 +11,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.sql.SQLException;
 import java.util.Collections;
-import java.util.List;
 import java.util.Map;
 import org.aristonis.diwan.database.eloquent.ScopeFixtures;
 import org.aristonis.diwan.database.eloquent.ScopeFixtures.Role;

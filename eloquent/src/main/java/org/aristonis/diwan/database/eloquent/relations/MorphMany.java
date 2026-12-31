@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Implements a polymorphic one-to-many relation, such as a post's comments.
+// outline: getResults, one
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
 import java.util.List;

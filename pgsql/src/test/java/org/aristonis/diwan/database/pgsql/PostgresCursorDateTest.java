@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests cursor pagination over a PostgreSQL date column, walking forward and back.
+// --- about end ---
 package org.aristonis.diwan.database.pgsql;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

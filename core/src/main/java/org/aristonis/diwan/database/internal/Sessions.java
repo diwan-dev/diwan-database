@@ -1,3 +1,8 @@
+// --- about start ---
+// desc: Gives sessions back to the driver without letting a close failure hide the outcome of
+//   the work, and throws a failure on.
+// outline: closeAfterFailure, endAfterFailure, suppress, rethrow, throwUnchanged
+// --- about end ---
 package org.aristonis.diwan.database.internal;
 
 import java.util.Collections;
@@ -10,6 +15,7 @@ import java.util.logging.Logger;
 import org.aristonis.diwan.database.driver.DriverFailureKind;
 import org.aristonis.diwan.database.driver.DriverSession;
 import org.aristonis.diwan.database.driver.LostConnectionStates;
+import org.aristonis.diwan.database.exception.internal.ConnectionErrors;
 import org.aristonis.diwan.database.exception.DriverException;
 
 /** Gives sessions back to the driver without letting a close failure hide the outcome of the work. */
@@ -49,13 +55,7 @@ final class Sessions {
     }
 
     // A statement may run again only when the connection is gone and nothing says the work may
-    // have landed.
-    static boolean isRetryableLoss(Throwable failure) {
-        return retryableLoss(failure) != null;
-    }
-
-    // The lost-connection driver failure a retry would answer, or null when there is none or the
-    // work may have landed.
+    // have landed. Gives the lost-connection failure a retry would answer, or null.
     static DriverException retryableLoss(Throwable failure) {
         DriverException lost = lostFailure(failure);
         return lost == null || findDriverFailure(failure, Sessions::isUnknownOutcome) != null ? null : lost;
@@ -139,6 +139,17 @@ final class Sessions {
         if (failure instanceof Error) {
             throw (Error) failure;
         }
-        throw new IllegalStateException("Ending the transaction failed", failure);
+        throw ConnectionErrors.unexpectedCheckedFailure("Ending the transaction failed", failure);
+    }
+
+    // For a failure of the caller's own code, which may be checked when its language does not
+    // check exceptions: the caller must get that object back, not a wrapper.
+    static void throwUnchanged(Throwable failure) {
+        Sessions.<RuntimeException>throwAs(failure);
+    }
+
+    @SuppressWarnings("unchecked")
+    private static <E extends Throwable> void throwAs(Throwable failure) throws E {
+        throw (E) failure;
     }
 }

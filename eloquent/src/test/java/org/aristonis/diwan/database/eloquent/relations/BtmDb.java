@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Test helper that builds the in-memory SQLite database for the belongsToMany tests.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
 import java.lang.reflect.InvocationTargetException;

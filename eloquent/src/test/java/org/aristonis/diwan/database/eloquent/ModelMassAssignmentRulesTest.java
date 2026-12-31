@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests which keys mass assignment sets, including underscore keys and mutator names.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import static org.aristonis.diwan.database.eloquent.FakeDb.row;

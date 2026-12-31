@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Pages by several key columns at once, comparing them as one ordered tuple.
+// outline: next
+// --- about end ---
 package org.aristonis.diwan.database.query;
 
 import java.util.ArrayList;
@@ -5,6 +9,8 @@ import java.util.Collections;
 import java.util.List;
 import org.aristonis.diwan.database.Row;
 import org.aristonis.diwan.database.Rows;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
+import org.aristonis.diwan.database.exception.internal.QueryErrors;
 
 /**
  * Pages by several key columns together: each page reads the rows after (or before) the last key
@@ -53,7 +59,7 @@ final class KeysetPager implements ChunkSupport.Pager {
      * Fetches the next page.
      *
      * @return the rows of the page, empty when there are no more
-     * @throws IllegalStateException when the last row of the previous page has no value for a key column
+     * @throws DiwanDatabaseException when the last row of the previous page has no value for a key column
      */
     @Override
     public Rows next() {
@@ -72,7 +78,7 @@ final class KeysetPager implements ChunkSupport.Pager {
         for (String column : columns) {
             copy.withoutColumnOrder(column);
         }
-        restrictPage(copy, direction);
+        copy.whereLimiting(query -> restrictPage(query, direction));
         for (String column : columns) {
             copy.orderBy(column, direction);
         }
@@ -90,14 +96,14 @@ final class KeysetPager implements ChunkSupport.Pager {
      * Checks that the last row of a page holds a value for every key column.
      *
      * @param rows the rows of a page, at least one
-     * @throws IllegalStateException when a key column is absent or {@code null} in the last row; the
+     * @throws DiwanDatabaseException when a key column is absent or {@code null} in the last row; the
      *     message names the table when the query has one, and the first such column, never a value
      */
     void requireLast(Rows rows) {
         Row last = rows.get(rows.size() - 1);
         for (String column : columns) {
             if (PaginationOrders.valueOf(last.toMap(), column) == null) {
-                throw new IllegalStateException(failureMessage(column));
+                throw QueryErrors.keyColumnMissing(failureMessage(column), column);
             }
         }
     }

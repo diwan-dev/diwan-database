@@ -2,7 +2,11 @@
 
 ## Status
 
-Accepted
+Accepted. Superseded in part (2026-12-23): the package ships one config file class,
+`DatabaseConfigFile`, and reads it through the contracts `ConfigSource`; see the amendment on
+configuration below. Decisions 1 and 2, the map, properties, environment and layering adapters they
+name, and the consequences that rely on those adapters describe the earlier design. The rest of
+this record stands.
 
 ## Context
 
@@ -63,7 +67,7 @@ thread in a server.
 
 10. A seeder is a class with `run(SeedContext)`, created by a supplier. The record of seeders
     already called lives in the run, not in a static field, so every top-level seed starts clean.
-    A seeder reached again while it is still running throws `IllegalStateException` naming the
+    A seeder reached again while it is still running fails with the code `SEEDER_CYCLE` naming the
     chain.
 
 11. Seeding is not wrapped in a transaction unless `SeedOptions.inTransaction(true)` is set. When
@@ -100,3 +104,46 @@ thread in a server.
   changes locking and memory behavior the caller did not ask for.
 - A built-in pool: it adds a dependency or a large amount of code, and the user can pass any
   `DataSource`.
+
+## Amendment: SQLite connector module (2026-12-11)
+
+Decision 3 placed `SQLiteConnector` in the SQLite module. From 0.8.0 it lives in `diwan-database-sqlite-jdbc`, package `org.aristonis.diwan.database.sqlite.jdbc`. That module depends on `diwan-database-sqlite`, which keeps the grammars, schema and engine rules, and brings the xerial SQLite JDBC driver. The connector name `sqlite` and its registration on the manager are unchanged.
+
+## Amendment: configuration (2026-12-23)
+
+This replaces decisions 1 and 2.
+
+1. `DatabaseConfigFile`, a contracts `ConfigFile` under the top key `database`, is the one place
+   for every key and default. It holds the connections `sqlite`, `pgsql` and `android`. The key of
+   a connection is its name, and `driver` is a field inside it. The package adds no default of its
+   own: a key that is missing or null is not set. An application changes a key or a default by
+   copying the class; there is no extending and no merge.
+2. `DatabaseConfig` has two entries. `from(ConfigFile, ConfigSource)` is for an application
+   with this library alone: the source gives the environment names the file reads.
+   `from(ConfigSource)` is for an application that keeps all its config in one repository, such
+   as one of the diwan-config package built with `DatabaseConfigFile`: it reads the values under
+   `database` and takes a snapshot, so a later change is not seen. The first entry builds its
+   internal source and calls the second, so the connection checks are the same. The package
+   ships no source, has no config builder and replaces no `${VAR}`; ready sources belong to the
+   diwan-config package.
+3. The values of the file are copied once and read through one internal, non-public
+   `ConfigSource` over that copy, so a later change of the environment is not seen.
+   A `ConnectionConfig` copies no value into itself: it holds the connection name and that
+   source, and reads each setting when it is asked for. A connector reads an option with
+   `option(name, type)` and names it with `key(name)`. The source itself is not handed out,
+   because it holds the passwords of every connection.
+4. `from` checks the file's key, the form of the map and `database.default`. A value inside a
+   connection is checked when it is read, so a setting no connector reads is not checked. The
+   file lists every connection, so checking all of them at startup would let one bad value, such
+   as an empty port, stop an application that never uses that connection.
+5. Text is converted only by the contracts typed getters. A missing required key and a value of
+   the wrong form give the contracts errors; rules of this package, such as a range, give
+   `DatabaseConfigException`. No error shows a value.
+
+## Amendment: models stay on their connection (2026-12-24)
+
+This narrows decision 8. The default name of `ConnectionResolver.of(manager)` still follows the
+manager, including `usingConnection`, but it now decides only where a new model and a new query go.
+A model that was loaded or inserted stays on that connection after the block ends or after
+`setDefaultConnection`. See ADR 0015.
+

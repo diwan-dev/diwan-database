@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests that migrations run once across test classes that share one root store.
+// --- about end ---
 package org.aristonis.diwan.database.testing;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -50,7 +53,8 @@ class RefreshOnceTest {
 
         results.testEvents().assertStatistics(stats -> stats.succeeded(1));
         results.containerEvents().assertStatistics(stats -> stats.failed(1));
-        assertTrue(failureMessages(results).stream().anyMatch(m -> m.contains("different migration list")),
+        assertTrue(failureMessages(results).stream().anyMatch(m -> m.startsWith("diwan.database.MIGRATION_LIST_CONFLICT: ")
+                && m.contains("different migration list")),
                 failureMessages(results).toString());
         assertEquals(1, Fixtures.USERS_RUNS.get());
         assertEquals(0, Fixtures.TAGS_RUNS.get());

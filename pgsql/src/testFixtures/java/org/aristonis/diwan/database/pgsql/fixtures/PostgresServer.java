@@ -1,3 +1,8 @@
+// --- about start ---
+// desc: Test helper that starts one throwaway PostgreSQL cluster per test JVM and gives each
+//   caller a fresh database.
+// outline: PostgresServer, newDatabase, newDatabaseName, dataSource
+// --- about end ---
 package org.aristonis.diwan.database.pgsql.fixtures;
 
 import java.io.ByteArrayOutputStream;
@@ -30,6 +35,10 @@ import org.postgresql.ds.PGSimpleDataSource;
  * <p>The binaries come from {@code DIWAN_PG_BIN}, else {@code pg_config --bindir}, else the path.
  * Without them the tests are skipped, unless {@code DIWAN_PG_REQUIRED} is set, as in CI, where a
  * missing server must fail the build rather than shrink it.
+ *
+ * <p>The cluster lives in {@code /tmp}, or in the folder {@code DIWAN_PG_DIR} names: a full run
+ * needs several gigabytes, more than a small {@code /tmp} holds. Use a short path without spaces,
+ * because the server's socket is in it.
  */
 public class PostgresServer {
 
@@ -130,7 +139,7 @@ public class PostgresServer {
         private static Cluster start() throws IOException, InterruptedException {
             String bin = binaries();
             // A short folder name keeps the socket path under the Unix limit; no spaces for pg_ctl -o.
-            Path folder = Files.createTempDirectory(Paths.get("/tmp"), "dpg");
+            Path folder = Files.createTempDirectory(root(), "dpg");
             try {
                 Path data = folder.resolve("data");
                 run(bin, Arrays.asList("initdb", "-D", data.toString(), "-U", "postgres", "--auth=trust", "-E",
@@ -152,10 +161,15 @@ public class PostgresServer {
             }
         }
 
+        private static Path root() {
+            String fromEnv = System.getenv("DIWAN_PG_DIR");
+            return Paths.get(fromEnv != null ? fromEnv : "/tmp");
+        }
+
         private static void startOn(String bin, Path folder, int port) throws IOException, InterruptedException {
             run(bin, Arrays.asList("pg_ctl", "-D", folder.resolve("data").toString(), "-l",
                     folder.resolve("log").toString(), "-w", "-o",
-                    "-p " + port + " -k " + folder + " -c listen_addresses=127.0.0.1", "start"), folder);
+                    "-p " + port + " -k " + folder + " -c listen_addresses=127.0.0.1 -c fsync=off", "start"), folder);
         }
 
         private void stop() {

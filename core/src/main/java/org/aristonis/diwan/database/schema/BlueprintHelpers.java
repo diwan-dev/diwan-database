@@ -1,5 +1,10 @@
+// --- about start ---
+// desc: Adds the helper columns of a blueprint: ids, soft deletes, morphs and drops.
+// outline: uuid, ulid, softDeletes, rememberToken, morphs, nullableMorphs, dropSoftDeletes
+// --- about end ---
 package org.aristonis.diwan.database.schema;
 
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.aristonis.diwan.database.schema.internal.SchemaNames;
 
 import java.util.ArrayList;
@@ -21,7 +26,7 @@ abstract class BlueprintHelpers extends BlueprintColumns {
      * Adds a UUID column named {@code uuid}.
      *
      * @return the column definition, never {@code null}
-     * @throws IllegalStateException if the blueprint can no longer be changed
+     * @throws DiwanDatabaseException if the blueprint can no longer be changed
      */
     public ColumnDefinition uuid() {
         return uuid("uuid");
@@ -33,8 +38,8 @@ abstract class BlueprintHelpers extends BlueprintColumns {
      * @param column the column name, never {@code null}
      * @return the column definition, never {@code null}
      * @throws NullPointerException if {@code column} is {@code null}
-     * @throws IllegalArgumentException if the name is empty or has a control character
-     * @throws IllegalStateException if the blueprint can no longer be changed
+     * @throws DiwanDatabaseException if the name is empty or has a control character, or the blueprint can
+     *     no longer be changed
      */
     public ColumnDefinition uuid(String column) {
         return simple(column, ColumnType.UUID);
@@ -44,7 +49,7 @@ abstract class BlueprintHelpers extends BlueprintColumns {
      * Adds an IP address column named {@code ip_address}.
      *
      * @return the column definition, never {@code null}
-     * @throws IllegalStateException if the blueprint can no longer be changed
+     * @throws DiwanDatabaseException if the blueprint can no longer be changed
      */
     public ColumnDefinition ipAddress() {
         return ipAddress("ip_address");
@@ -56,8 +61,8 @@ abstract class BlueprintHelpers extends BlueprintColumns {
      * @param column the column name, never {@code null}
      * @return the column definition, never {@code null}
      * @throws NullPointerException if {@code column} is {@code null}
-     * @throws IllegalArgumentException if the name is empty or has a control character
-     * @throws IllegalStateException if the blueprint can no longer be changed
+     * @throws DiwanDatabaseException if the name is empty or has a control character, or the blueprint can
+     *     no longer be changed
      */
     public ColumnDefinition ipAddress(String column) {
         return simple(column, ColumnType.IP_ADDRESS);
@@ -67,7 +72,7 @@ abstract class BlueprintHelpers extends BlueprintColumns {
      * Adds a MAC address column named {@code mac_address}.
      *
      * @return the column definition, never {@code null}
-     * @throws IllegalStateException if the blueprint can no longer be changed
+     * @throws DiwanDatabaseException if the blueprint can no longer be changed
      */
     public ColumnDefinition macAddress() {
         return macAddress("mac_address");
@@ -79,8 +84,8 @@ abstract class BlueprintHelpers extends BlueprintColumns {
      * @param column the column name, never {@code null}
      * @return the column definition, never {@code null}
      * @throws NullPointerException if {@code column} is {@code null}
-     * @throws IllegalArgumentException if the name is empty or has a control character
-     * @throws IllegalStateException if the blueprint can no longer be changed
+     * @throws DiwanDatabaseException if the name is empty or has a control character, or the blueprint can
+     *     no longer be changed
      */
     public ColumnDefinition macAddress(String column) {
         return simple(column, ColumnType.MAC_ADDRESS);
@@ -90,7 +95,7 @@ abstract class BlueprintHelpers extends BlueprintColumns {
      * Adds a ULID column named {@code ulid}: a 26-character {@code char}.
      *
      * @return the column definition, never {@code null}
-     * @throws IllegalStateException if the blueprint can no longer be changed
+     * @throws DiwanDatabaseException if the blueprint can no longer be changed
      */
     public ColumnDefinition ulid() {
         return ulid("ulid");
@@ -102,8 +107,8 @@ abstract class BlueprintHelpers extends BlueprintColumns {
      * @param column the column name, never {@code null}
      * @return the column definition, never {@code null}
      * @throws NullPointerException if {@code column} is {@code null}
-     * @throws IllegalArgumentException if the name is empty or has a control character
-     * @throws IllegalStateException if the blueprint can no longer be changed
+     * @throws DiwanDatabaseException if the name is empty or has a control character, or the blueprint can
+     *     no longer be changed
      */
     public ColumnDefinition ulid(String column) {
         return charColumn(column, ULID_LENGTH);
@@ -116,8 +121,8 @@ abstract class BlueprintHelpers extends BlueprintColumns {
      * @param allowed the allowed values, at least one, without {@code null} or repeats
      * @return the column definition, never {@code null}
      * @throws NullPointerException if {@code column} or {@code allowed} is {@code null}
-     * @throws IllegalArgumentException if the name is invalid, or the values are empty, hold {@code null} or repeat
-     * @throws IllegalStateException if the blueprint can no longer be changed
+     * @throws DiwanDatabaseException if the name is invalid, or the values are empty, hold {@code null} or
+     *     repeat, or the blueprint can no longer be changed
      */
     public ColumnDefinition enumColumn(String column, List<String> allowed) {
         return add(new ColumnDefinition(column, ColumnType.ENUM, 0, 0, 0, ColumnDefinition.NO_PRECISION,
@@ -131,8 +136,8 @@ abstract class BlueprintHelpers extends BlueprintColumns {
      * @param allowed the allowed values, at least one, without {@code null} or repeats
      * @return the column definition, never {@code null}
      * @throws NullPointerException if {@code column} or {@code allowed} is {@code null}
-     * @throws IllegalArgumentException if the name is invalid, or the values are empty, hold {@code null} or repeat
-     * @throws IllegalStateException if the blueprint can no longer be changed
+     * @throws DiwanDatabaseException if the name is invalid, or the values are empty, hold {@code null} or
+     *     repeat, or the blueprint can no longer be changed
      */
     public ColumnDefinition set(String column, List<String> allowed) {
         return add(new ColumnDefinition(column, ColumnType.SET, 0, 0, 0, ColumnDefinition.NO_PRECISION,
@@ -143,7 +148,7 @@ abstract class BlueprintHelpers extends BlueprintColumns {
      * Adds nullable {@code created_at} and {@code updated_at} timestamp columns with a time zone.
      *
      * @return the two definitions, in that order, as an unmodifiable list
-     * @throws IllegalStateException if the blueprint can no longer be changed
+     * @throws DiwanDatabaseException if the blueprint can no longer be changed
      */
     public List<ColumnDefinition> timestampsTz() {
         List<ColumnDefinition> added = new ArrayList<>(2);
@@ -156,20 +161,17 @@ abstract class BlueprintHelpers extends BlueprintColumns {
      * Adds nullable {@code created_at} and {@code updated_at} timestamp columns, as {@link Blueprint#timestamps()} does.
      *
      * @return the two definitions, in that order, as an unmodifiable list
-     * @throws IllegalStateException if the blueprint can no longer be changed
+     * @throws DiwanDatabaseException if the blueprint can no longer be changed
      */
     public List<ColumnDefinition> nullableTimestamps() {
-        List<ColumnDefinition> added = new ArrayList<>(2);
-        added.add(timestamp("created_at").nullable());
-        added.add(timestamp("updated_at").nullable());
-        return Collections.unmodifiableList(added);
+        return timestamps();
     }
 
     /**
      * Adds nullable {@code created_at} and {@code updated_at} date and time columns.
      *
      * @return the two definitions, in that order, as an unmodifiable list
-     * @throws IllegalStateException if the blueprint can no longer be changed
+     * @throws DiwanDatabaseException if the blueprint can no longer be changed
      */
     public List<ColumnDefinition> datetimes() {
         List<ColumnDefinition> added = new ArrayList<>(2);
@@ -182,7 +184,7 @@ abstract class BlueprintHelpers extends BlueprintColumns {
      * Adds nullable {@code deleted_at} timestamp column for soft deletes.
      *
      * @return the column definition, never {@code null}
-     * @throws IllegalStateException if the blueprint can no longer be changed
+     * @throws DiwanDatabaseException if the blueprint can no longer be changed
      */
     public ColumnDefinition softDeletes() {
         return softDeletes("deleted_at");
@@ -194,8 +196,8 @@ abstract class BlueprintHelpers extends BlueprintColumns {
      * @param column the column name, never {@code null}
      * @return the column definition, never {@code null}
      * @throws NullPointerException if {@code column} is {@code null}
-     * @throws IllegalArgumentException if the name is empty or has a control character
-     * @throws IllegalStateException if the blueprint can no longer be changed
+     * @throws DiwanDatabaseException if the name is empty or has a control character, or the blueprint can
+     *     no longer be changed
      */
     public ColumnDefinition softDeletes(String column) {
         return timestamp(column).nullable();
@@ -205,7 +207,7 @@ abstract class BlueprintHelpers extends BlueprintColumns {
      * Adds nullable {@code deleted_at} timestamp with a time zone column for soft deletes.
      *
      * @return the column definition, never {@code null}
-     * @throws IllegalStateException if the blueprint can no longer be changed
+     * @throws DiwanDatabaseException if the blueprint can no longer be changed
      */
     public ColumnDefinition softDeletesTz() {
         return softDeletesTz("deleted_at");
@@ -217,8 +219,8 @@ abstract class BlueprintHelpers extends BlueprintColumns {
      * @param column the column name, never {@code null}
      * @return the column definition, never {@code null}
      * @throws NullPointerException if {@code column} is {@code null}
-     * @throws IllegalArgumentException if the name is empty or has a control character
-     * @throws IllegalStateException if the blueprint can no longer be changed
+     * @throws DiwanDatabaseException if the name is empty or has a control character, or the blueprint can
+     *     no longer be changed
      */
     public ColumnDefinition softDeletesTz(String column) {
         return timestampTz(column).nullable();
@@ -228,7 +230,7 @@ abstract class BlueprintHelpers extends BlueprintColumns {
      * Adds nullable {@code deleted_at} date and time column for soft deletes.
      *
      * @return the column definition, never {@code null}
-     * @throws IllegalStateException if the blueprint can no longer be changed
+     * @throws DiwanDatabaseException if the blueprint can no longer be changed
      */
     public ColumnDefinition softDeletesDatetime() {
         return softDeletesDatetime("deleted_at");
@@ -240,8 +242,8 @@ abstract class BlueprintHelpers extends BlueprintColumns {
      * @param column the column name, never {@code null}
      * @return the column definition, never {@code null}
      * @throws NullPointerException if {@code column} is {@code null}
-     * @throws IllegalArgumentException if the name is empty or has a control character
-     * @throws IllegalStateException if the blueprint can no longer be changed
+     * @throws DiwanDatabaseException if the name is empty or has a control character, or the blueprint can
+     *     no longer be changed
      */
     public ColumnDefinition softDeletesDatetime(String column) {
         return dateTime(column).nullable();
@@ -251,7 +253,7 @@ abstract class BlueprintHelpers extends BlueprintColumns {
      * Adds the {@code remember_token}: a nullable text column of 100 characters.
      *
      * @return the column definition, never {@code null}
-     * @throws IllegalStateException if the blueprint can no longer be changed
+     * @throws DiwanDatabaseException if the blueprint can no longer be changed
      */
     public ColumnDefinition rememberToken() {
         return string("remember_token", REMEMBER_TOKEN_LENGTH).nullable();
@@ -263,8 +265,8 @@ abstract class BlueprintHelpers extends BlueprintColumns {
      * @param column the column name, never {@code null}
      * @return the column definition, never {@code null}
      * @throws NullPointerException if {@code column} is {@code null}
-     * @throws IllegalArgumentException if the name is empty or has a control character
-     * @throws IllegalStateException if the blueprint can no longer be changed
+     * @throws DiwanDatabaseException if the name is empty or has a control character, or the blueprint can
+     *     no longer be changed
      */
     public ForeignIdColumnDefinition foreignUuid(String column) {
         ForeignIdColumnDefinition definition = new ForeignIdColumnDefinition(self(), column, ColumnType.UUID, 0);
@@ -278,8 +280,8 @@ abstract class BlueprintHelpers extends BlueprintColumns {
      * @param column the column name, never {@code null}
      * @return the column definition, never {@code null}
      * @throws NullPointerException if {@code column} is {@code null}
-     * @throws IllegalArgumentException if the name is empty or has a control character
-     * @throws IllegalStateException if the blueprint can no longer be changed
+     * @throws DiwanDatabaseException if the name is empty or has a control character, or the blueprint can
+     *     no longer be changed
      */
     public ForeignIdColumnDefinition foreignUlid(String column) {
         ForeignIdColumnDefinition definition = new ForeignIdColumnDefinition(self(), column, ColumnType.CHAR, ULID_LENGTH);
@@ -293,8 +295,8 @@ abstract class BlueprintHelpers extends BlueprintColumns {
      *
      * @param name the relation name, never {@code null}
      * @throws NullPointerException if {@code name} is {@code null}
-     * @throws IllegalArgumentException if a resulting name is invalid
-     * @throws IllegalStateException if the blueprint can no longer be changed
+     * @throws DiwanDatabaseException if a resulting name is invalid, or the blueprint can no longer be
+     *     changed
      */
     public void morphs(String name) {
         morphs(name, null);
@@ -307,8 +309,8 @@ abstract class BlueprintHelpers extends BlueprintColumns {
      * @param name the relation name, never {@code null}
      * @param indexName the index name, or {@code null} for the default name
      * @throws NullPointerException if {@code name} is {@code null}
-     * @throws IllegalArgumentException if a resulting name is invalid
-     * @throws IllegalStateException if the blueprint can no longer be changed
+     * @throws DiwanDatabaseException if a resulting name is invalid, or the blueprint can no longer be
+     *     changed
      */
     public void morphs(String name, String indexName) {
         morphColumns(name, MorphKey.NUMERIC, false, indexName);
@@ -320,8 +322,8 @@ abstract class BlueprintHelpers extends BlueprintColumns {
      *
      * @param name the relation name, never {@code null}
      * @throws NullPointerException if {@code name} is {@code null}
-     * @throws IllegalArgumentException if a resulting name is invalid
-     * @throws IllegalStateException if the blueprint can no longer be changed
+     * @throws DiwanDatabaseException if a resulting name is invalid, or the blueprint can no longer be
+     *     changed
      */
     public void nullableMorphs(String name) {
         nullableMorphs(name, null);
@@ -334,8 +336,8 @@ abstract class BlueprintHelpers extends BlueprintColumns {
      * @param name the relation name, never {@code null}
      * @param indexName the index name, or {@code null} for the default name
      * @throws NullPointerException if {@code name} is {@code null}
-     * @throws IllegalArgumentException if a resulting name is invalid
-     * @throws IllegalStateException if the blueprint can no longer be changed
+     * @throws DiwanDatabaseException if a resulting name is invalid, or the blueprint can no longer be
+     *     changed
      */
     public void nullableMorphs(String name, String indexName) {
         morphColumns(name, MorphKey.NUMERIC, true, indexName);
@@ -347,8 +349,8 @@ abstract class BlueprintHelpers extends BlueprintColumns {
      *
      * @param name the relation name, never {@code null}
      * @throws NullPointerException if {@code name} is {@code null}
-     * @throws IllegalArgumentException if a resulting name is invalid
-     * @throws IllegalStateException if the blueprint can no longer be changed
+     * @throws DiwanDatabaseException if a resulting name is invalid, or the blueprint can no longer be
+     *     changed
      */
     public void numericMorphs(String name) {
         numericMorphs(name, null);
@@ -361,8 +363,8 @@ abstract class BlueprintHelpers extends BlueprintColumns {
      * @param name the relation name, never {@code null}
      * @param indexName the index name, or {@code null} for the default name
      * @throws NullPointerException if {@code name} is {@code null}
-     * @throws IllegalArgumentException if a resulting name is invalid
-     * @throws IllegalStateException if the blueprint can no longer be changed
+     * @throws DiwanDatabaseException if a resulting name is invalid, or the blueprint can no longer be
+     *     changed
      */
     public void numericMorphs(String name, String indexName) {
         morphColumns(name, MorphKey.NUMERIC, false, indexName);
@@ -374,8 +376,8 @@ abstract class BlueprintHelpers extends BlueprintColumns {
      *
      * @param name the relation name, never {@code null}
      * @throws NullPointerException if {@code name} is {@code null}
-     * @throws IllegalArgumentException if a resulting name is invalid
-     * @throws IllegalStateException if the blueprint can no longer be changed
+     * @throws DiwanDatabaseException if a resulting name is invalid, or the blueprint can no longer be
+     *     changed
      */
     public void nullableNumericMorphs(String name) {
         nullableNumericMorphs(name, null);
@@ -388,8 +390,8 @@ abstract class BlueprintHelpers extends BlueprintColumns {
      * @param name the relation name, never {@code null}
      * @param indexName the index name, or {@code null} for the default name
      * @throws NullPointerException if {@code name} is {@code null}
-     * @throws IllegalArgumentException if a resulting name is invalid
-     * @throws IllegalStateException if the blueprint can no longer be changed
+     * @throws DiwanDatabaseException if a resulting name is invalid, or the blueprint can no longer be
+     *     changed
      */
     public void nullableNumericMorphs(String name, String indexName) {
         morphColumns(name, MorphKey.NUMERIC, true, indexName);
@@ -401,8 +403,8 @@ abstract class BlueprintHelpers extends BlueprintColumns {
      *
      * @param name the relation name, never {@code null}
      * @throws NullPointerException if {@code name} is {@code null}
-     * @throws IllegalArgumentException if a resulting name is invalid
-     * @throws IllegalStateException if the blueprint can no longer be changed
+     * @throws DiwanDatabaseException if a resulting name is invalid, or the blueprint can no longer be
+     *     changed
      */
     public void uuidMorphs(String name) {
         uuidMorphs(name, null);
@@ -415,8 +417,8 @@ abstract class BlueprintHelpers extends BlueprintColumns {
      * @param name the relation name, never {@code null}
      * @param indexName the index name, or {@code null} for the default name
      * @throws NullPointerException if {@code name} is {@code null}
-     * @throws IllegalArgumentException if a resulting name is invalid
-     * @throws IllegalStateException if the blueprint can no longer be changed
+     * @throws DiwanDatabaseException if a resulting name is invalid, or the blueprint can no longer be
+     *     changed
      */
     public void uuidMorphs(String name, String indexName) {
         morphColumns(name, MorphKey.UUID, false, indexName);
@@ -428,8 +430,8 @@ abstract class BlueprintHelpers extends BlueprintColumns {
      *
      * @param name the relation name, never {@code null}
      * @throws NullPointerException if {@code name} is {@code null}
-     * @throws IllegalArgumentException if a resulting name is invalid
-     * @throws IllegalStateException if the blueprint can no longer be changed
+     * @throws DiwanDatabaseException if a resulting name is invalid, or the blueprint can no longer be
+     *     changed
      */
     public void nullableUuidMorphs(String name) {
         nullableUuidMorphs(name, null);
@@ -442,8 +444,8 @@ abstract class BlueprintHelpers extends BlueprintColumns {
      * @param name the relation name, never {@code null}
      * @param indexName the index name, or {@code null} for the default name
      * @throws NullPointerException if {@code name} is {@code null}
-     * @throws IllegalArgumentException if a resulting name is invalid
-     * @throws IllegalStateException if the blueprint can no longer be changed
+     * @throws DiwanDatabaseException if a resulting name is invalid, or the blueprint can no longer be
+     *     changed
      */
     public void nullableUuidMorphs(String name, String indexName) {
         morphColumns(name, MorphKey.UUID, true, indexName);
@@ -455,8 +457,8 @@ abstract class BlueprintHelpers extends BlueprintColumns {
      *
      * @param name the relation name, never {@code null}
      * @throws NullPointerException if {@code name} is {@code null}
-     * @throws IllegalArgumentException if a resulting name is invalid
-     * @throws IllegalStateException if the blueprint can no longer be changed
+     * @throws DiwanDatabaseException if a resulting name is invalid, or the blueprint can no longer be
+     *     changed
      */
     public void ulidMorphs(String name) {
         ulidMorphs(name, null);
@@ -469,8 +471,8 @@ abstract class BlueprintHelpers extends BlueprintColumns {
      * @param name the relation name, never {@code null}
      * @param indexName the index name, or {@code null} for the default name
      * @throws NullPointerException if {@code name} is {@code null}
-     * @throws IllegalArgumentException if a resulting name is invalid
-     * @throws IllegalStateException if the blueprint can no longer be changed
+     * @throws DiwanDatabaseException if a resulting name is invalid, or the blueprint can no longer be
+     *     changed
      */
     public void ulidMorphs(String name, String indexName) {
         morphColumns(name, MorphKey.ULID, false, indexName);
@@ -482,8 +484,8 @@ abstract class BlueprintHelpers extends BlueprintColumns {
      *
      * @param name the relation name, never {@code null}
      * @throws NullPointerException if {@code name} is {@code null}
-     * @throws IllegalArgumentException if a resulting name is invalid
-     * @throws IllegalStateException if the blueprint can no longer be changed
+     * @throws DiwanDatabaseException if a resulting name is invalid, or the blueprint can no longer be
+     *     changed
      */
     public void nullableUlidMorphs(String name) {
         nullableUlidMorphs(name, null);
@@ -496,8 +498,8 @@ abstract class BlueprintHelpers extends BlueprintColumns {
      * @param name the relation name, never {@code null}
      * @param indexName the index name, or {@code null} for the default name
      * @throws NullPointerException if {@code name} is {@code null}
-     * @throws IllegalArgumentException if a resulting name is invalid
-     * @throws IllegalStateException if the blueprint can no longer be changed
+     * @throws DiwanDatabaseException if a resulting name is invalid, or the blueprint can no longer be
+     *     changed
      */
     public void nullableUlidMorphs(String name, String indexName) {
         morphColumns(name, MorphKey.ULID, true, indexName);
@@ -506,7 +508,7 @@ abstract class BlueprintHelpers extends BlueprintColumns {
     /**
      * Drops the {@code created_at} and {@code updated_at} columns.
      *
-     * @throws IllegalStateException if the blueprint can no longer be changed
+     * @throws DiwanDatabaseException if the blueprint can no longer be changed
      */
     public void dropTimestamps() {
         dropColumn("created_at", "updated_at");
@@ -515,7 +517,7 @@ abstract class BlueprintHelpers extends BlueprintColumns {
     /**
      * Drops the {@code created_at} and {@code updated_at} columns that {@link Blueprint#timestampsTz()} adds.
      *
-     * @throws IllegalStateException if the blueprint can no longer be changed
+     * @throws DiwanDatabaseException if the blueprint can no longer be changed
      */
     public void dropTimestampsTz() {
         dropColumn("created_at", "updated_at");
@@ -524,7 +526,7 @@ abstract class BlueprintHelpers extends BlueprintColumns {
     /**
      * Drops the {@code deleted_at} soft delete column.
      *
-     * @throws IllegalStateException if the blueprint can no longer be changed
+     * @throws DiwanDatabaseException if the blueprint can no longer be changed
      */
     public void dropSoftDeletes() {
         dropSoftDeletes("deleted_at");
@@ -535,8 +537,8 @@ abstract class BlueprintHelpers extends BlueprintColumns {
      *
      * @param column the column name, never {@code null}
      * @throws NullPointerException if {@code column} is {@code null}
-     * @throws IllegalArgumentException if the name is empty or has a control character
-     * @throws IllegalStateException if the blueprint can no longer be changed
+     * @throws DiwanDatabaseException if the name is empty or has a control character, or the blueprint can
+     *     no longer be changed
      */
     public void dropSoftDeletes(String column) {
         dropColumn(column);
@@ -545,7 +547,7 @@ abstract class BlueprintHelpers extends BlueprintColumns {
     /**
      * Drops the {@code deleted_at} soft delete column.
      *
-     * @throws IllegalStateException if the blueprint can no longer be changed
+     * @throws DiwanDatabaseException if the blueprint can no longer be changed
      */
     public void dropSoftDeletesTz() {
         dropSoftDeletesTz("deleted_at");
@@ -556,8 +558,8 @@ abstract class BlueprintHelpers extends BlueprintColumns {
      *
      * @param column the column name, never {@code null}
      * @throws NullPointerException if {@code column} is {@code null}
-     * @throws IllegalArgumentException if the name is empty or has a control character
-     * @throws IllegalStateException if the blueprint can no longer be changed
+     * @throws DiwanDatabaseException if the name is empty or has a control character, or the blueprint can
+     *     no longer be changed
      */
     public void dropSoftDeletesTz(String column) {
         dropColumn(column);
@@ -566,7 +568,7 @@ abstract class BlueprintHelpers extends BlueprintColumns {
     /**
      * Drops the {@code remember_token} column.
      *
-     * @throws IllegalStateException if the blueprint can no longer be changed
+     * @throws DiwanDatabaseException if the blueprint can no longer be changed
      */
     public void dropRememberToken() {
         dropColumn("remember_token");
@@ -577,8 +579,8 @@ abstract class BlueprintHelpers extends BlueprintColumns {
      *
      * @param name the relation name, never {@code null}
      * @throws NullPointerException if {@code name} is {@code null}
-     * @throws IllegalArgumentException if a resulting name is invalid
-     * @throws IllegalStateException if the blueprint can no longer be changed
+     * @throws DiwanDatabaseException if a resulting name is invalid, or the blueprint can no longer be
+     *     changed
      */
     public void dropMorphs(String name) {
         dropMorphs(name, null);
@@ -590,8 +592,8 @@ abstract class BlueprintHelpers extends BlueprintColumns {
      * @param name the relation name, never {@code null}
      * @param indexName the index name, or {@code null} for the default name
      * @throws NullPointerException if {@code name} is {@code null}
-     * @throws IllegalArgumentException if a resulting name is invalid
-     * @throws IllegalStateException if the blueprint can no longer be changed
+     * @throws DiwanDatabaseException if a resulting name is invalid, or the blueprint can no longer be
+     *     changed
      */
     public void dropMorphs(String name, String indexName) {
         List<String> pair = morphPair(name);

@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: One typed rule of a table check, passed to a grammar as a command attribute.
+// outline: Kind, kind, values, greaterThan, in, between, length
+// --- about end ---
 package org.aristonis.diwan.database.schema.grammar;
 
 import org.aristonis.diwan.database.Internal;
@@ -8,6 +12,8 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
+import org.aristonis.diwan.database.exception.internal.SchemaErrors;
 
 /**
  * One typed rule of a table check, passed to a grammar in {@link Command#RULE}.
@@ -50,7 +56,7 @@ public final class CheckRule {
      * @param bound the number, never {@code null}
      * @return the rule, never {@code null}
      * @throws NullPointerException if {@code bound} is {@code null}
-     * @throws IllegalArgumentException if the number is not finite, too large or its type is not supported
+     * @throws DiwanDatabaseException if the number is not finite, too large or its type is not supported
      */
     public static CheckRule greaterThan(Number bound) {
         return new CheckRule(Kind.GREATER_THAN, Collections.<Object>singletonList(number(bound)));
@@ -62,18 +68,18 @@ public final class CheckRule {
      * @param texts the allowed texts, never {@code null}, not empty, with no {@code null} element
      * @return the rule, never {@code null}
      * @throws NullPointerException if {@code texts} or an element is {@code null}
-     * @throws IllegalArgumentException if no text is given or a text holds a NUL character
+     * @throws DiwanDatabaseException if no text is given or a text holds a NUL character
      */
     public static CheckRule in(String... texts) {
         Objects.requireNonNull(texts, "values");
         if (texts.length == 0) {
-            throw new IllegalArgumentException("A check on a set of values needs at least one value");
+            throw SchemaErrors.invalidCheckDefinition("A check on a set of values needs at least one value");
         }
         List<Object> copy = new ArrayList<>();
         for (String text : texts) {
             Objects.requireNonNull(text, "value");
             if (text.indexOf('\0') >= 0) {
-                throw new IllegalArgumentException("A check value contains a NUL character");
+                throw SchemaErrors.invalidCheckDefinition("A check value contains a NUL character");
             }
             copy.add(text);
         }
@@ -96,14 +102,14 @@ public final class CheckRule {
      * @param max the upper bound, never {@code null}
      * @return the rule, never {@code null}
      * @throws NullPointerException if a bound is {@code null}
-     * @throws IllegalArgumentException if a bound is not finite, too large, its type is not supported, or
+     * @throws DiwanDatabaseException if a bound is not finite, too large, its type is not supported, or
      *     {@code min} is greater than {@code max}
      */
     public static CheckRule between(Number min, Number max) {
         BigDecimal low = number(min);
         BigDecimal high = number(max);
         if (low.compareTo(high) > 0) {
-            throw new IllegalArgumentException("The lower bound of a check is greater than the upper bound");
+            throw SchemaErrors.invalidCheckDefinition("The lower bound of a check is greater than the upper bound");
         }
         return new CheckRule(Kind.BETWEEN, Arrays.<Object>asList(low, high));
     }
@@ -114,18 +120,18 @@ public final class CheckRule {
      * @param min the shortest length, at least zero
      * @param max the longest length, at least {@code min}
      * @return the rule, never {@code null}
-     * @throws IllegalArgumentException if {@code min} is negative or greater than {@code max}
+     * @throws DiwanDatabaseException if {@code min} is negative or greater than {@code max}
      */
     public static CheckRule length(int min, int max) {
         if (min < 0 || max < min) {
-            throw new IllegalArgumentException("The length bounds of a check are not a valid range");
+            throw SchemaErrors.invalidCheckDefinition("The length bounds of a check are not a valid range");
         }
         return new CheckRule(Kind.LENGTH, Arrays.<Object>asList(BigDecimal.valueOf(min), BigDecimal.valueOf(max)));
     }
 
     private static BigDecimal bounded(BigDecimal value) {
         if (Math.abs((long) value.scale()) > MAX_NUMBER_DIGITS || value.precision() > MAX_NUMBER_DIGITS) {
-            throw new IllegalArgumentException("A check number is too large");
+            throw SchemaErrors.invalidCheckDefinition("A check number is too large");
         }
         return value;
     }
@@ -144,11 +150,11 @@ public final class CheckRule {
         if (value instanceof Float || value instanceof Double) {
             double d = value.doubleValue();
             if (Double.isNaN(d) || Double.isInfinite(d)) {
-                throw new IllegalArgumentException("A check number must be finite");
+                throw SchemaErrors.invalidCheckDefinition("A check number must be finite");
             }
             return new BigDecimal(value instanceof Float ? value.toString() : Double.toString(d));
         }
-        throw new IllegalArgumentException("A check number has an unsupported type");
+        throw SchemaErrors.invalidCheckDefinition("A check number has an unsupported type");
     }
 
     /**

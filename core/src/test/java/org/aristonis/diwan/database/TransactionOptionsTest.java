@@ -1,5 +1,10 @@
+// --- about start ---
+// desc: Tests validation, rounding and chaining of transaction options.
+// --- about end ---
 package org.aristonis.diwan.database;
 
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -24,11 +29,11 @@ class TransactionOptionsTest {
 
     @Test
     void zeroNegativeAndTooLargeDurationsAreRefused() {
-        assertThrows(IllegalArgumentException.class, () -> TransactionOptions.lockWait(Duration.ZERO));
-        assertThrows(IllegalArgumentException.class, () -> TransactionOptions.lockWait(Duration.ofMillis(-5)));
-        assertThrows(IllegalArgumentException.class,
-                () -> TransactionOptions.lockWait(Duration.ofMillis(Integer.MAX_VALUE + 1L)));
-        assertThrows(IllegalArgumentException.class, () -> TransactionOptions.lockWait(Duration.ofDays(400_000_000L)));
+        assertEquals(DiwanDatabaseErrorCode.INVALID_LOCK_WAIT, assertThrows(DiwanDatabaseException.class, () -> TransactionOptions.lockWait(Duration.ZERO)).errorCode());
+        assertEquals(DiwanDatabaseErrorCode.INVALID_LOCK_WAIT, assertThrows(DiwanDatabaseException.class, () -> TransactionOptions.lockWait(Duration.ofMillis(-5))).errorCode());
+        assertEquals(DiwanDatabaseErrorCode.INVALID_LOCK_WAIT, assertThrows(DiwanDatabaseException.class,
+                () -> TransactionOptions.lockWait(Duration.ofMillis(Integer.MAX_VALUE + 1L))).errorCode());
+        assertEquals(DiwanDatabaseErrorCode.INVALID_LOCK_WAIT, assertThrows(DiwanDatabaseException.class, () -> TransactionOptions.lockWait(Duration.ofDays(400_000_000L))).errorCode());
     }
 
     @Test
@@ -57,11 +62,12 @@ class TransactionOptionsTest {
 
     @Test
     void attemptsBelowOneAreRefusedWithTheUsualMessage() {
-        IllegalArgumentException failure = assertThrows(IllegalArgumentException.class,
+        DiwanDatabaseException failure = assertThrows(DiwanDatabaseException.class,
                 () -> TransactionOptions.attempts(0));
+        assertEquals(DiwanDatabaseErrorCode.INVALID_ATTEMPTS, failure.errorCode());
 
-        assertEquals("attempts must be at least 1, was 0", failure.getMessage());
-        assertThrows(IllegalArgumentException.class, () -> TransactionOptions.none().withAttempts(-3));
+        assertEquals("diwan.database.INVALID_ATTEMPTS: attempts must be at least 1, was 0", failure.getMessage());
+        assertEquals(DiwanDatabaseErrorCode.INVALID_ATTEMPTS, assertThrows(DiwanDatabaseException.class, () -> TransactionOptions.none().withAttempts(-3)).errorCode());
     }
 
     @Test

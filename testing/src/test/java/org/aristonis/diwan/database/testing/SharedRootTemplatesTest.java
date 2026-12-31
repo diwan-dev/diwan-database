@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests that two migration lists on one root connection never copy at the same time.
+// --- about end ---
 package org.aristonis.diwan.database.testing;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -14,6 +17,7 @@ import org.aristonis.diwan.database.manager.DatabaseManager;
 import org.aristonis.diwan.database.migrations.Migration;
 import org.aristonis.diwan.database.schema.Schema;
 import org.aristonis.diwan.database.sqlite.SQLiteSchema;
+import org.aristonis.diwan.database.testing.spi.TemplateCopies;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIf;
@@ -67,7 +71,7 @@ class SharedRootTemplatesTest {
 
     private static RefreshDatabase extension(String table) {
         List<Migration> migrations = Collections.<Migration>singletonList(new CreateTable(table));
-        return RefreshDatabase.template(ROOT, FakeCopies::manager, SQLiteSchema::of, migrations)
+        return RefreshDatabase.template(ROOT, Fixtures::fileManager, SQLiteSchema::of, migrations)
                 .withCopies((settings, run) -> new Overlapping(new FakeCopies(directory.resolve(table), false, false),
                         directory.resolve(table)));
     }

@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Tests writes of a scoped query on SQLite, checking that tenant and soft-delete conditions
+//   reach every statement.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import org.aristonis.diwan.database.Rows;
@@ -8,7 +12,6 @@ import java.sql.SQLException;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
-import java.util.Map;
 import org.aristonis.diwan.database.eloquent.ScopeFixtures.Statement;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;

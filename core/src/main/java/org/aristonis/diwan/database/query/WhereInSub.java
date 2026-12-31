@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Holds a where condition that checks a column against the rows a subquery returns.
+// outline: column, query, not
+// --- about end ---
 package org.aristonis.diwan.database.query;
 
 import org.aristonis.diwan.database.Internal;

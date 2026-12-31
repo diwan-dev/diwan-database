@@ -1,5 +1,9 @@
+// --- about start ---
+// desc: Tests the per-class morph options of with, withCount and constrain.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
+import static org.aristonis.diwan.database.eloquent.ErrorAsserts.assertCode;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
@@ -22,6 +26,7 @@ import org.aristonis.diwan.database.eloquent.relations.MorphWithModels.Video;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.aristonis.diwan.database.eloquent.exception.EloquentErrorCode;
 
 class MorphWithTest {
 
@@ -133,9 +138,9 @@ class MorphWithTest {
     void wildcardAndNonModelKeysAreRefused() {
         MorphEagerOptions options = new MorphEagerOptions();
 
-        assertThrows(IllegalArgumentException.class, () -> options.morphWith("*", "author"));
-        assertThrows(IllegalArgumentException.class, () -> options.morphWith(String.class, "author"));
-        assertThrows(IllegalArgumentException.class, () -> options.morphWith(42, "author"));
+        assertCode(EloquentErrorCode.INVALID_MORPH_TYPE, () -> options.morphWith("*", "author"));
+        assertCode(EloquentErrorCode.INVALID_MORPH_TYPE, () -> options.morphWith(String.class, "author"));
+        assertCode(EloquentErrorCode.INVALID_MORPH_TYPE, () -> options.morphWith(42, "author"));
         assertThrows(NullPointerException.class, () -> options.morphWith(null, "author"));
     }
 

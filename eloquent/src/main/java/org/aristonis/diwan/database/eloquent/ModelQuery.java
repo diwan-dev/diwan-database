@@ -1,8 +1,13 @@
+// --- about start ---
+// desc: Is the entry point of one model class: it makes instances and starts Eloquent builder
+//   queries.
+// outline: of, on, using, events, make, query, all, find
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
-import org.aristonis.diwan.database.eloquent.ModelEvents;
 import org.aristonis.diwan.database.eloquent.exception.MassAssignmentException;
 import org.aristonis.diwan.database.eloquent.exception.ModelNotFoundException;
+import org.aristonis.diwan.database.eloquent.exception.internal.ModelErrors;
 import org.aristonis.diwan.database.eloquent.scope.SoftDeletingScope;
 import java.util.Arrays;
 import java.util.Collection;
@@ -17,7 +22,9 @@ import org.aristonis.diwan.database.Connection;
 import org.aristonis.diwan.database.Rows;
 import org.aristonis.diwan.database.eloquent.internal.Access;
 import org.aristonis.diwan.database.eloquent.internal.ClassCache;
+import org.aristonis.diwan.database.eloquent.internal.FactoryLoan;
 import org.aristonis.diwan.database.eloquent.exception.UnregisteredModelException;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.aristonis.diwan.database.query.QueryFactory;
 
 /**
@@ -51,10 +58,17 @@ public final class ModelQuery<T extends Model> extends ModelQueryScopes<T> {
             ClassCache.of(type -> new AtomicReference<>());
 
     /**
-     * Whether lazy loading is prevented: a process-wide boot setting, read on every
-     * lazy relation read. It is the only static mutable state the relation feature adds.
+     * Whether lazy loading is prevented: a process-wide boot setting, read on every lazy relation
+     * read. This field and {@code autoloadRelationships} are the only static mutable state the
+     * relation feature adds.
      */
     private static volatile boolean preventLazyLoading;
+
+    /**
+     * Whether results are grouped for automatic eager loading: a process-wide boot setting, read
+     * when a result of more than one model is read.
+     */
+    private static volatile boolean autoloadRelationships;
 
     // Registers the model package's bridge for the relation package: every model has an
     // entry, so this class is initialised before any relation code asks for the bridge.
@@ -66,6 +80,9 @@ public final class ModelQuery<T extends Model> extends ModelQueryScopes<T> {
     private final QueryFactory factory;
     private final ConnectionResolver resolver;
     private final ModelClock clock;
+    // Set only on an entry that follows a model on a loan.
+    private final FactoryLoan loan;
+    private final String keptName;
 
     /**
      * The checked relation registry of the model class: {@code null} until the
@@ -93,7 +110,8 @@ public final class ModelQuery<T extends Model> extends ModelQueryScopes<T> {
     private final AtomicReference<EventListeners> events = new AtomicReference<>(EventListeners.EMPTY);
 
     private ModelQuery(Class<T> type, Supplier<T> constructor, QueryFactory factory, ConnectionResolver resolver,
-            ModelClock clock, AtomicReference<Object> relations, AtomicReference<Object> touches) {
+            ModelClock clock, AtomicReference<Object> relations, AtomicReference<Object> touches,
+            FactoryLoan loan, String keptName) {
         super(type);
         this.constructor = constructor;
         this.factory = factory;
@@ -101,6 +119,8 @@ public final class ModelQuery<T extends Model> extends ModelQueryScopes<T> {
         this.clock = clock;
         this.relations = relations;
         this.touches = touches;
+        this.loan = loan;
+        this.keptName = keptName;
     }
 
     /**
@@ -121,7 +141,7 @@ public final class ModelQuery<T extends Model> extends ModelQueryScopes<T> {
     public static <T extends Model> ModelQuery<T> of(Class<T> type, Supplier<T> constructor) {
         ModelQuery<T> query = new ModelQuery<>(Objects.requireNonNull(type, "type"),
                 Objects.requireNonNull(constructor, "constructor"), null, null, null, new AtomicReference<>(),
-                new AtomicReference<>());
+                new AtomicReference<>(), null, null);
         REGISTRY.get(type).compareAndSet(null, query);
         return query;
     }
@@ -167,8 +187,10 @@ public final class ModelQuery<T extends Model> extends ModelQueryScopes<T> {
      *
      * <p>While on, reading a relation that is not loaded from a model that came in a result of more
      * than one row throws {@link org.aristonis.diwan.database.eloquent.exception.LazyLoadingViolationException}
-     * before any query runs. Models from single-row results, new models, loaded relations and typed
-     * relation queries such as {@code user.posts().get()} are never blocked. Only models hydrated
+     * before any query runs. A model in an automatic eager loading group loads the relation for its
+     * group instead; see {@link #automaticallyEagerLoadRelationships(boolean)}. Models from
+     * single-row results, new models, loaded relations and typed relation queries such as
+     * {@code user.posts().get()} are never blocked. Only models hydrated
      * while the switch is on are marked, and a marked model is blocked only while it stays on.
      *
      * <p>This is a boot-time setting for every entry and every thread, not a per-request one: set it
@@ -187,6 +209,44 @@ public final class ModelQuery<T extends Model> extends ModelQueryScopes<T> {
      */
     public static boolean preventsLazyLoading() {
         return preventLazyLoading;
+    }
+
+    /**
+     * Turns automatic eager loading of relations on or off for the whole process.
+     *
+     * <p>While on, a result of more than one model read from a query (get, chunk and chunkById
+     * pages, paginator pages, lazy pages, findMany) is grouped. The first read of a relation that
+     * is not loaded on any of its models loads it for every model of that class in the result, and
+     * the related models it loads are grouped the same way, so nested reads batch too. Single-model
+     * reads (first, find), {@code cursor()}, {@code value()}, pluck and direct hydrate calls are not
+     * grouped. A grouped result keeps batching after the switch is turned off. A grouped read loads
+     * before the lazy-loading guard, so it never throws
+     * {@link org.aristonis.diwan.database.eloquent.exception.LazyLoadingViolationException}.
+     * Relations whose own query sets a limit or an offset keep the plain lazy read. A relation
+     * whose method puts an attribute of its parent into a condition, such as
+     * {@code where("title", getString("name"))}, does not work when grouped, as with an explicit
+     * {@code with()}: the group's query is built from a model without attributes, so the value is
+     * {@code null} there and the condition matches only rows without a title, usually none.
+     *
+     * <p>This is a boot-time setting for every entry and every thread, not a per-request one: set it
+     * once at start-up rather than toggling it around a call. One model held by the caller keeps its
+     * whole result in memory. The models of one result change each other when one of them loads, so
+     * do not share them across threads.
+     *
+     * @param autoload whether to group results for automatic eager loading
+     */
+    public static void automaticallyEagerLoadRelationships(boolean autoload) {
+        autoloadRelationships = autoload;
+    }
+
+    /**
+     * Returns whether results are grouped for automatic eager loading, as set by
+     * {@link #automaticallyEagerLoadRelationships(boolean)}.
+     *
+     * @return whether automatic eager loading is on; {@code false} until it is turned on
+     */
+    public static boolean automaticallyEagerLoadsRelationships() {
+        return autoloadRelationships;
     }
 
     AtomicReference<Object> relationRegistry() {
@@ -220,15 +280,16 @@ public final class ModelQuery<T extends Model> extends ModelQueryScopes<T> {
     }
 
     /**
-     * Returns an entry whose models use the given query factory.
+     * Returns an entry whose models use the given query factory. A resolver given to {@link #using}
+     * stays: related models whose class names a connection are still looked up in it.
      *
      * @param queryFactory the factory, never {@code null}
      * @return a new entry, never {@code null}
      * @throws NullPointerException if {@code queryFactory} is {@code null}
      */
     public ModelQuery<T> on(QueryFactory queryFactory) {
-        return new ModelQuery<>(type, constructor, Objects.requireNonNull(queryFactory, "queryFactory"), null, clock,
-                relations, touches);
+        return new ModelQuery<>(type, constructor, Objects.requireNonNull(queryFactory, "queryFactory"), resolver,
+                clock, relations, touches, null, null);
     }
 
     /**
@@ -241,27 +302,36 @@ public final class ModelQuery<T extends Model> extends ModelQueryScopes<T> {
      * db.connection().transaction(c -> User.query.on(c).find(1));
      * }</pre>
      *
+     * <p>A resolver given to {@link #using} stays, as with {@link #on(QueryFactory)}.
+     *
      * @param connection the connection, never {@code null}
      * @return a new entry, never {@code null}
      * @throws NullPointerException if {@code connection} is {@code null}
-     * @throws IllegalStateException if this entry's models have no factory to take the grammar from
+     * @throws DiwanDatabaseException if this entry's models have no factory to take the grammar from
      */
     public ModelQuery<T> on(Connection connection) {
         Objects.requireNonNull(connection, "connection");
-        QueryFactory current = factory != null ? factory : newModel().getQueryFactory();
+        QueryFactory current = factory != null && loan == null
+                ? factory : newModel().getQueryFactory();
         return on(QueryFactory.of(connection, current.grammar(), current.processor()));
     }
 
     /**
-     * Returns an entry whose models find their factory by connection name in a resolver.
+     * Returns an entry whose models find their factory by connection name in a resolver. A model
+     * reached through their relations whose class names a connection is looked up in it too.
      *
      * @param connections the resolver, never {@code null}
      * @return a new entry, never {@code null}
      * @throws NullPointerException if {@code connections} is {@code null}
      */
     public ModelQuery<T> using(ConnectionResolver connections) {
-        return new ModelQuery<>(type, constructor, null, Objects.requireNonNull(connections, "connections"), clock,
-                relations, touches);
+        return resolvingIn(Objects.requireNonNull(connections, "connections"));
+    }
+
+    // An entry bound to no factory, whose models look up in the resolver, or without one in the
+    // process default.
+    ModelQuery<T> resolvingIn(ConnectionResolver connections) {
+        return new ModelQuery<>(type, constructor, null, connections, clock, relations, touches, null, null);
     }
 
     /**
@@ -273,7 +343,22 @@ public final class ModelQuery<T extends Model> extends ModelQueryScopes<T> {
      */
     public ModelQuery<T> withClock(ModelClock modelClock) {
         return new ModelQuery<>(type, constructor, factory, resolver, Objects.requireNonNull(modelClock, "modelClock"),
-                relations, touches);
+                relations, touches, loan, keptName);
+    }
+
+    // The entry for models that use the connection of another one, resolver included: related
+    // models that name a connection are looked up there. A model on a loan passes on its own
+    // binding, else this entry's, and the loan in any state, never the lent factory.
+    ModelQuery<T> following(Model from) {
+        KeptConnection source = from.kept;
+        if (source.loan() == null) {
+            return new ModelQuery<>(type, constructor, from.getQueryFactory(), source.resolver, clock,
+                    relations, touches, null, null);
+        }
+        boolean isUnbound = source.factory == null && source.resolver == null;
+        return new ModelQuery<>(type, constructor, isUnbound ? factory : source.factory,
+                isUnbound ? resolver : source.resolver, clock, relations, touches, source.loan(),
+                source.nameForOthers());
     }
 
     /**
@@ -288,8 +373,8 @@ public final class ModelQuery<T extends Model> extends ModelQueryScopes<T> {
     T newBareModel() {
         T model = constructor.get();
         if (!type.isInstance(model)) {
-            throw new IllegalStateException("The constructor of " + type.getName() + " made "
-                    + (model == null ? "null" : model.getClass().getName()));
+            throw ModelErrors.modelFactoryMismatch("The constructor of " + type.getName() + " made "
+                    + (model == null ? "null" : model.getClass().getName()), type.getName());
         }
         return model;
     }
@@ -298,11 +383,16 @@ public final class ModelQuery<T extends Model> extends ModelQueryScopes<T> {
      * Returns a new, empty model bound to this entry's connection and clock.
      *
      * @return the model, never {@code null}
-     * @throws IllegalStateException if the constructor returns {@code null} or another class
+     * @throws DiwanDatabaseException with code {@code MODEL_FACTORY_MISMATCH} if the constructor returns
+     *     {@code null} or another class
      */
     public T newModel() {
         T model = newBareModel();
         model.bind(factory, resolver, clock, this);
+        model.kept.borrow(loan);
+        if (keptName != null && model.getConnectionName() == null) {
+            model.kept.keep(keptName);
+        }
         return model;
     }
 
@@ -322,7 +412,8 @@ public final class ModelQuery<T extends Model> extends ModelQueryScopes<T> {
      * Starts a query on the model's table.
      *
      * @return the builder, never {@code null}
-     * @throws IllegalStateException if the model has no connection
+     * @throws DiwanDatabaseException with code {@code NO_CONNECTION_FOR_MODEL} if the model has no
+     *     connection
      */
     public EloquentBuilder<T> query() {
         return new EloquentBuilder<>(this, newModel());
@@ -333,7 +424,8 @@ public final class ModelQuery<T extends Model> extends ModelQueryScopes<T> {
      *
      * @param rows the rows, never {@code null}
      * @return the models, never {@code null}
-     * @throws IllegalStateException if the model has no connection
+     * @throws DiwanDatabaseException with code {@code NO_CONNECTION_FOR_MODEL} if the model has no
+     *     connection
      */
     public ModelCollection<T> hydrate(List<? extends Map<String, ?>> rows) {
         return query().hydrate(rows);
@@ -344,7 +436,8 @@ public final class ModelQuery<T extends Model> extends ModelQueryScopes<T> {
      *
      * @param rows the rows, never {@code null}
      * @return the models, never {@code null}
-     * @throws IllegalStateException if the model has no connection
+     * @throws DiwanDatabaseException with code {@code NO_CONNECTION_FOR_MODEL} if the model has no
+     *     connection
      */
     public ModelCollection<T> hydrate(Rows rows) {
         return query().hydrate(rows);
@@ -364,7 +457,8 @@ public final class ModelQuery<T extends Model> extends ModelQueryScopes<T> {
      *
      * @param id the key, a model, or a {@link CompositeKey} on a composite key model, never {@code null}
      * @return the model, or empty
-     * @throws IllegalArgumentException if {@code id} is a {@link Collection}
+     * @throws DiwanDatabaseException with code {@code SINGLE_KEY_REQUIRED} if {@code id} is a
+     *     {@link Collection}
      */
     public Optional<T> find(Object id) {
         return query().find(id);
@@ -385,7 +479,8 @@ public final class ModelQuery<T extends Model> extends ModelQueryScopes<T> {
      *
      * @param ids the keys, models, or {@link CompositeKey} values on a composite key model, never {@code null}
      * @return the models found, never {@code null}
-     * @throws IllegalArgumentException if a key is not a {@link CompositeKey} of the key size
+     * @throws DiwanDatabaseException with code {@code KEY_SHAPE_MISMATCH} if a key is not a
+     *     {@link CompositeKey} of the key size
      */
     public ModelCollection<T> findMany(Collection<?> ids) {
         return query().findMany(ids);
@@ -431,7 +526,8 @@ public final class ModelQuery<T extends Model> extends ModelQueryScopes<T> {
      * @param relations the relation paths, none {@code null}
      * @return the builder, never {@code null}
      * @throws NullPointerException if a path is {@code null}
-     * @throws IllegalArgumentException if a {@code name:columns} path lists an empty column
+     * @throws DiwanDatabaseException with code {@code INVALID_EAGER_LOAD_PATH} if a {@code name:columns} path
+     *     lists an empty column
      */
     public EloquentBuilder<T> with(String... relations) {
         return query().with(relations);
@@ -546,7 +642,8 @@ public final class ModelQuery<T extends Model> extends ModelQueryScopes<T> {
      *
      * @param ids the keys, each a {@link CompositeKey} on a composite key model, never {@code null}
      * @return the number of models deleted
-     * @throws IllegalArgumentException if a key is not a {@link CompositeKey} of the key size
+     * @throws DiwanDatabaseException with code {@code KEY_SHAPE_MISMATCH} if a key is not a
+     *     {@link CompositeKey} of the key size
      */
     public int destroy(Collection<?> ids) {
         if (ids.isEmpty()) {
@@ -566,7 +663,8 @@ public final class ModelQuery<T extends Model> extends ModelQueryScopes<T> {
      *
      * @param ids the keys
      * @return the number of models deleted
-     * @throws IllegalStateException if the model does not use soft deletes
+     * @throws DiwanDatabaseException with code {@code SOFT_DELETES_NOT_ENABLED} if the model does not use
+     *     soft deletes
      */
     public int forceDestroy(Object... ids) {
         return forceDestroy(Arrays.asList(ids));
@@ -577,8 +675,10 @@ public final class ModelQuery<T extends Model> extends ModelQueryScopes<T> {
      *
      * @param ids the keys, each a {@link CompositeKey} on a composite key model, never {@code null}
      * @return the number of models deleted
-     * @throws IllegalStateException if the model does not use soft deletes
-     * @throws IllegalArgumentException if a key is not a {@link CompositeKey} of the key size
+     * @throws DiwanDatabaseException with code {@code SOFT_DELETES_NOT_ENABLED} if the model does not use
+     *     soft deletes
+     *     or with code {@code KEY_SHAPE_MISMATCH} if a key is not a
+     *     {@link CompositeKey} of the key size
      */
     public int forceDestroy(Collection<?> ids) {
         if (ids.isEmpty()) {

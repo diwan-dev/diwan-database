@@ -1,5 +1,10 @@
+// --- about start ---
+// desc: Tests eager loading of a hasManyThrough relation: matching, the hidden through key and
+//   refusals.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
+import static org.aristonis.diwan.database.eloquent.ErrorAsserts.assertCode;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
@@ -16,6 +21,7 @@ import org.aristonis.diwan.database.eloquent.ModelCollection;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.aristonis.diwan.database.eloquent.exception.EloquentErrorCode;
 
 /**
  * Eager loading of a has-many-through relation: matching per parent, the hidden through key,
@@ -50,6 +56,16 @@ class HasManyThroughEagerTest {
     }
 
     @Test
+    void eagerValueRefusesChanges() {
+        ModelCollection<ThroughModels.Country> countries = ThroughModels.Country.QUERY.on(db.db)
+                .with("posts").orderBy("id").get();
+        ModelCollection<ThroughModels.Post> posts = posts(countries.get(0));
+        ThroughModels.Post post = posts.get(0);
+
+        assertThrows(UnsupportedOperationException.class, () -> posts.add(post));
+    }
+
+    @Test
     void eagerLoadRunsOneQueryForTheFarParentsAndOneForThePosts() {
         ThroughModels.Country.QUERY.on(db.db).with("posts").get();
 
@@ -59,7 +75,7 @@ class HasManyThroughEagerTest {
 
     @Test
     void eagerLimitIsRefused() {
-        assertThrows(IllegalStateException.class,
+        assertCode(EloquentErrorCode.LIMIT_IN_EAGER_CONSTRAINT,
                 () -> ThroughModels.Country.QUERY.on(db.db).with("posts", q -> q.limit(2)).get());
     }
 
@@ -94,7 +110,7 @@ class HasManyThroughEagerTest {
         List<ThroughModels.Post> results = Collections.singletonList(unread);
         HasManyThrough<ThroughModels.Post> relation = country.posts();
 
-        assertThrows(IllegalStateException.class, () -> relation.match(parents, results, "posts"));
+        assertCode(EloquentErrorCode.THROUGH_KEY_NOT_RECORDED, () -> relation.match(parents, results, "posts"));
     }
 
     @Test

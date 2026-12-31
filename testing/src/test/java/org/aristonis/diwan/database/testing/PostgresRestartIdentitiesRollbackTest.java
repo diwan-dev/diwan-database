@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Tests the restartingIdentities option of rollback mode on PostgreSQL through fixture
+//   classes.
+// --- about end ---
 package org.aristonis.diwan.database.testing;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

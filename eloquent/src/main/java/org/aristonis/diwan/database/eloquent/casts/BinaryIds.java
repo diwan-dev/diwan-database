@@ -1,8 +1,14 @@
+// --- about start ---
+// desc: Builds the 16 bytes that a binary cast stores for an identifier, for use in where clauses.
+// outline: uuidBytes, ulidBytes
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.casts;
 
 import java.nio.ByteBuffer;
 import java.util.UUID;
+import org.aristonis.diwan.database.eloquent.exception.internal.CastErrors;
 import org.aristonis.diwan.database.eloquent.internal.Crockford;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 
 /**
  * Builds the 16 bytes a {@code binary} cast stores, for use in a {@code where} clause.
@@ -31,11 +37,11 @@ public final class BinaryIds {
      *
      * @param uuid the UUID, never {@code null}
      * @return a new 16-byte array, never {@code null}
-     * @throws IllegalArgumentException if {@code uuid} is {@code null}
+     * @throws DiwanDatabaseException with code {@code INVALID_BINARY_ID} if {@code uuid} is {@code null}
      */
     public static byte[] uuidBytes(UUID uuid) {
         if (uuid == null) {
-            throw new IllegalArgumentException(NULL_UUID);
+            throw CastErrors.invalidBinaryId(NULL_UUID);
         }
         return ByteBuffer.allocate(BYTES)
                 .putLong(uuid.getMostSignificantBits())
@@ -52,16 +58,16 @@ public final class BinaryIds {
      *
      * @param ulid the ULID text, never {@code null}
      * @return a new 16-byte array, never {@code null}
-     * @throws IllegalArgumentException if {@code ulid} is {@code null} or not a valid ULID; the
-     *     message never holds the text
+     * @throws DiwanDatabaseException with code {@code INVALID_BINARY_ID} if {@code ulid} is
+     *     {@code null} or not a valid ULID; the message never holds the text
      */
     public static byte[] ulidBytes(String ulid) {
         if (ulid == null) {
-            throw new IllegalArgumentException(NULL_ULID);
+            throw CastErrors.invalidBinaryId(NULL_ULID);
         }
         byte[] bytes = Crockford.decode128(ulid);
         if (bytes == null) {
-            throw new IllegalArgumentException(BAD_ULID);
+            throw CastErrors.invalidBinaryId(BAD_ULID);
         }
         return bytes;
     }

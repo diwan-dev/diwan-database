@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests that loadMissing reads relations without running attribute accessors.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests partial, descending and collated index creation, listing and dropping on PostgreSQL.
+// --- about end ---
 package org.aristonis.diwan.database.pgsql;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

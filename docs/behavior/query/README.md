@@ -159,3 +159,7 @@ Inside a transaction, `query.on(c)` returns the factory bound to the transaction
 - On Android a cursor is used only from the thread that opened it; another thread is refused.
 - Cursor tokens are not signed. A client can forge one; its values are bound as parameters, so it
   cannot inject SQL, but it can ask for any rows the query already allows.
+
+## More
+
+- [Row change hooks](row-changes.md)

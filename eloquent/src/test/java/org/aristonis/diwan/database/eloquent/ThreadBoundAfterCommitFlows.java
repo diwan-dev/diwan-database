@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Test helper that holds the after-commit flows of a thread-bound transaction, shared by two
+//   databases.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

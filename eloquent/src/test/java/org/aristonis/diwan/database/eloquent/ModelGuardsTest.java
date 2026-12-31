@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests fillable and guarded mass assignment, silent discards and forceFill.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import org.aristonis.diwan.database.eloquent.exception.MassAssignmentException;
@@ -7,6 +10,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.List;
 import java.util.Map;
 import org.aristonis.diwan.database.eloquent.TestModels.BlogPost;
 import org.aristonis.diwan.database.eloquent.TestModels.Doc;
@@ -40,7 +44,7 @@ class ModelGuardsTest {
         assertTrue(post.totallyGuarded());
         MassAssignmentException e = assertThrows(MassAssignmentException.class,
                 () -> post.fill(row("title", "x")));
-        assertEquals("Add [title] to fillable property to allow mass assignment on ["
+        assertEquals("diwan.database.MASS_ASSIGNMENT: Add [title] to fillable property to allow mass assignment on ["
                 + BlogPost.class.getName() + "].", e.getMessage());
     }
 
@@ -51,7 +55,7 @@ class ModelGuardsTest {
 
         MassAssignmentException e = assertThrows(MassAssignmentException.class,
                 () -> user.fill(row("name", "Ann", "role", "x", "level", 2)));
-        assertEquals("Add fillable property [role, level] to allow mass assignment on ["
+        assertEquals("diwan.database.MASS_ASSIGNMENT: Add fillable property [role, level] to allow mass assignment on ["
                 + User.class.getName() + "].", e.getMessage());
     }
 
@@ -116,5 +120,74 @@ class ModelGuardsTest {
 
         assertTrue(user.fill(row("name", "Ann")) == user);
         assertTrue(user.forceFill(row("x", 1)) == user);
+    }
+
+    @Test
+    void theRowIdNamesAreRefusedInEveryLetterCase() {
+        Note note = new Note();
+
+        note.fill(row("body", "hi", "rowid", 9, "ROWID", 9, "RowId", 9,
+                "oid", 9, "OID", 9, "Oid", 9));
+
+        assertEquals(row("body", "hi"), note.getAttributes());
+        assertFalse(note.isFillable("rowID"));
+    }
+
+    @Test
+    void aModelThatGuardsNothingTakesTheRowIdNames() {
+        assertTrue(new Doc().isFillable("rowid"));
+        assertTrue(new Doc().isFillable("OID"));
+    }
+
+    @Test
+    void aStrictModelNamesTheRefusedRowIdKey() {
+        Model.preventSilentlyDiscardingAttributes(true);
+        Note note = new Note();
+
+        MassAssignmentException e = assertThrows(MassAssignmentException.class,
+                () -> note.fill(row("RowId", 9)));
+
+        assertTrue(e.getMessage().contains("RowId"), e.getMessage());
+    }
+
+    @Test
+    void createAndSaveCannotSetThePrimaryKeyThroughRowId() throws Exception {
+        try (SqliteModelDb database = SqliteModelDb.open()) {
+            database.sql("create table notes (id integer primary key autoincrement, body text)");
+
+            Note created = Note.QUERY.on(database.db).create(row("body", "a", "RowID", 70));
+            created.fill(row("body", "b", "oid", 80)).save();
+
+            assertEquals(1L, ((Number) database.scalar("select id from notes")).longValue());
+            assertEquals("b", database.scalar("select body from notes"));
+        }
+    }
+
+    @Test
+    void aRealColumnNamedRowIdIsFillableWhenListed() throws Exception {
+        try (SqliteModelDb database = SqliteModelDb.open()) {
+            database.sql("create table readings "
+                    + "(id integer primary key autoincrement, rowid text, oid text)");
+
+            Reading.QUERY.on(database.db).create(row("rowid", "r", "oid", "o"));
+
+            assertEquals("r", database.scalar("select rowid from readings"));
+            assertEquals("o", database.scalar("select oid from readings"));
+        }
+    }
+
+    /** A model of a table that has real columns named like SQLite's row id. */
+    static final class Reading extends Model {
+        static final ModelQuery<Reading> QUERY = ModelQuery.of(Reading.class, Reading::new);
+
+        @Override
+        protected List<String> fillable() {
+            return List.of("rowid", "oid");
+        }
+
+        @Override
+        protected boolean timestamps() {
+            return false;
+        }
     }
 }

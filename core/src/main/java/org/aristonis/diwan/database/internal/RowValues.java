@@ -1,9 +1,15 @@
+// --- about start ---
+// desc: Converts a row value to a requested Java type under the rules the row type documents.
+// --- about end ---
 package org.aristonis.diwan.database.internal;
 
 import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.util.ArrayList;
 import java.util.Set;
+import org.aristonis.diwan.database.exception.internal.ConnectionErrors;
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 
 /** Converts a row value to a requested Java type under the rules {@code Row} documents. */
 final class RowValues {
@@ -11,15 +17,16 @@ final class RowValues {
     private RowValues() {
     }
 
-    static IllegalArgumentException missing(String column, Set<String> columns) {
-        return new IllegalArgumentException(
-                "Column \"" + column + "\" is not in this row; columns: " + new ArrayList<>(columns));
+    static DiwanDatabaseException missing(String column, Set<String> columns) {
+        return ConnectionErrors.columnNotInRow(
+                "Column \"" + column + "\" is not in this row; columns: " + new ArrayList<>(columns), column);
     }
 
     // Names the two types only: the value itself may be personal data.
-    private static IllegalArgumentException wrongType(String column, Object value, Class<?> wanted) {
-        return new IllegalArgumentException(
-                "Column \"" + column + "\" holds " + value.getClass().getName() + ", not " + wanted.getName());
+    private static DiwanDatabaseException wrongType(String column, Object value, Class<?> wanted) {
+        return ConnectionErrors.rowValueTypeMismatch(
+                "Column \"" + column + "\" holds " + value.getClass().getName() + ", not " + wanted.getName(),
+                column, value.getClass().getName(), wanted.getName());
     }
 
     private static boolean isIntegral(Object value) {
@@ -45,25 +52,49 @@ final class RowValues {
             // BigInteger.longValueExact is above the Android API level the library supports.
             BigInteger big = (BigInteger) value;
             if (big.bitLength() >= Long.SIZE) {
-                throw new ArithmeticException("BigInteger out of long range");
+                throw outOfRange(column, Long.class, new ArithmeticException("BigInteger out of long range"));
             }
             return big.longValue();
         }
         if (value instanceof BigDecimal) {
-            return ((BigDecimal) value).longValueExact();
+            try {
+                return ((BigDecimal) value).longValueExact();
+            } catch (ArithmeticException e) {
+                throw outOfRange(column, Long.class, e);
+            }
         }
         throw wrongType(column, value, Long.class);
     }
 
     static Integer asInt(String column, Object value) {
         Long wide = asLongFor(column, value, Integer.class);
-        return wide == null ? null : Math.toIntExact(wide);
+        if (wide == null) {
+            return null;
+        }
+        try {
+            return Math.toIntExact(wide);
+        } catch (ArithmeticException e) {
+            throw outOfRange(column, Integer.class, e);
+        }
+    }
+
+    private static DiwanDatabaseException outOfRange(String column, Class<?> wanted, ArithmeticException cause) {
+        return ConnectionErrors.rowValueOutOfRange(
+                "Column \"" + column + "\" holds a value that does not fit " + wanted.getSimpleName(),
+                column, wanted.getSimpleName(), cause);
     }
 
     private static Long asLongFor(String column, Object value, Class<?> wanted) {
         try {
             return asLong(column, value);
-        } catch (IllegalArgumentException failure) {
+        } catch (DiwanDatabaseException failure) {
+            if (failure.errorCode() == DiwanDatabaseErrorCode.ROW_VALUE_OUT_OF_RANGE
+                    && failure.getCause() instanceof ArithmeticException) {
+                throw outOfRange(column, wanted, (ArithmeticException) failure.getCause());
+            }
+            if (failure.errorCode() != DiwanDatabaseErrorCode.ROW_VALUE_TYPE_MISMATCH) {
+                throw failure;
+            }
             throw wrongType(column, value, wanted);
         }
     }

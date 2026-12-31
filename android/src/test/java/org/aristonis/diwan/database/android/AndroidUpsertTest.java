@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests upsert on Android, which needs SQLite 3.24, and insertOrIgnore on every version.
+// --- about end ---
 package org.aristonis.diwan.database.android;
 
 import static org.junit.Assert.assertEquals;
@@ -8,6 +11,8 @@ import android.database.sqlite.SQLiteDatabase;
 import java.util.List;
 import java.util.Map;
 import org.aristonis.diwan.database.Connection;
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.aristonis.diwan.database.query.QueryFactory;
 import org.aristonis.diwan.database.sqlite.SQLiteQuery;
 import org.aristonis.diwan.database.sqlite.SQLiteVersion;
@@ -54,8 +59,9 @@ public class AndroidUpsertTest {
             assertEquals(1L, query.table("users").count());
             assertEquals("A2", query.table("users").value("name").orElseThrow());
         } else {
-            UnsupportedOperationException refused = assertThrows(UnsupportedOperationException.class,
+            DiwanDatabaseException refused = assertThrows(DiwanDatabaseException.class,
                     () -> query.table("users").upsert(rows, List.of("email")));
+            assertEquals(DiwanDatabaseErrorCode.UNSUPPORTED_BY_DRIVER, refused.errorCode());
             assertTrue(refused.getMessage().contains(version));
             assertTrue(refused.getMessage().contains("3.24"));
             assertEquals(0L, query.table("users").count());

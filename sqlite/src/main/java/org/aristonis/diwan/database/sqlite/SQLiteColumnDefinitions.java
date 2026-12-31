@@ -1,3 +1,8 @@
+// --- about start ---
+// desc: Reads the column definitions of a SQLite table, with their collations and generated
+//   expressions.
+// outline: read, refuseTemporary, collation, generation
+// --- about end ---
 package org.aristonis.diwan.database.sqlite;
 
 import java.util.HashMap;
@@ -6,6 +11,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import org.aristonis.diwan.database.Connection;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 
 /**
  * What the {@code create table} text of one SQLite table says about its columns and the catalog
@@ -44,7 +50,10 @@ final class SQLiteColumnDefinitions {
         if (sql.isPresent()) {
             try {
                 definitions.collect(sql.get().toString());
-            } catch (IllegalArgumentException e) {
+            } catch (DiwanDatabaseException e) {
+                if (e.errorCode() != SqliteErrorCode.MALFORMED_TABLE_DEFINITION) {
+                    throw e;
+                }
                 return new SQLiteColumnDefinitions();
             }
         }
@@ -56,11 +65,12 @@ final class SQLiteColumnDefinitions {
      *
      * @param connection the connection to look on
      * @param table the table name, matched without regard to letter case
-     * @throws IllegalStateException if the table is a temporary table
+     * @throws DiwanDatabaseException with code {@code UNSUPPORTED_SCHEMA_CHANGE} if the table is a temporary table
      */
     static void refuseTemporary(Connection connection, String table) {
         if (connection.scalar(TABLE_SQL.replace(CATALOG, "sqlite_temp_master"), table).isPresent()) {
-            throw new IllegalStateException("Changing a temporary table is not supported on SQLite");
+            throw SqliteErrors.unsupportedSchemaChange(
+                    "Changing a temporary table is not supported on SQLite", table);
         }
     }
 

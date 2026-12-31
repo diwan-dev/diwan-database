@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Handle that undoes one registration made on connection events.
+// outline: remove
+// --- about end ---
 package org.aristonis.diwan.database.event;
 
 /** Handle that undoes one registration on {@link ConnectionEvents}. */

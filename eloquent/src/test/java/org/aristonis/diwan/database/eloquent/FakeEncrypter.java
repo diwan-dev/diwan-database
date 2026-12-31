@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Test helper that encrypts values reversibly with a counter, never real cryptography.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import java.nio.charset.StandardCharsets;

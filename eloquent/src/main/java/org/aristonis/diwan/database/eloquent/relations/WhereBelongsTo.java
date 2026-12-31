@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Adds the whereBelongsTo condition that matches the builder's foreign key to the owners'
+//   keys.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
 import java.util.ArrayList;
@@ -6,6 +10,8 @@ import java.util.Objects;
 import org.aristonis.diwan.database.eloquent.EloquentBuilder;
 import org.aristonis.diwan.database.eloquent.Model;
 import org.aristonis.diwan.database.eloquent.exception.RelationNotFoundException;
+import org.aristonis.diwan.database.eloquent.exception.internal.RelationErrors;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 
 /**
  * The {@code whereBelongsTo} condition: the builder's foreign key in the owners' keys.
@@ -22,12 +28,12 @@ final class WhereBelongsTo {
      * @param related the owners, never {@code null}
      * @param relation the belongs-to relation name, or {@code null} to derive it from the first owner
      * @param or {@code true} to join with {@code or}
-     * @throws IllegalArgumentException if the list is empty, an owner is of another class or has no key
+     * @throws DiwanDatabaseException if the list is empty, an owner is of another class or has no key
      * @throws RelationNotFoundException if the name is unknown or not a belongs-to relation
      */
     static void add(EloquentBuilder<?> builder, List<? extends Model> related, String relation, boolean or) {
         if (related.isEmpty()) {
-            throw new IllegalArgumentException("Collection given to whereBelongsTo may not be empty");
+            throw RelationErrors.emptyModelCollection("Collection given to whereBelongsTo may not be empty");
         }
         String name = relation != null
                 ? relation
@@ -60,13 +66,15 @@ final class WhereBelongsTo {
         for (Model owner : related) {
             Objects.requireNonNull(owner, "related");
             if (!expected.isInstance(owner)) {
-                throw new IllegalArgumentException("Relation [" + name + "] points at [" + expected.getName()
-                        + "], not [" + owner.getClass().getName() + "]");
+                throw RelationErrors.modelClassMismatch("Relation [" + name + "] points at [" + expected.getName()
+                        + "], not [" + owner.getClass().getName() + "]",
+                        expected.getName(), owner.getClass().getName());
             }
             Object key = owner.getAttribute(ownerKey);
             if (key == null) {
-                throw new IllegalArgumentException("A [" + owner.getClass().getName() + "] given to whereBelongsTo has"
-                        + " no value for its owner key [" + ownerKey + "]");
+                throw RelationErrors.modelKeyMissing("A [" + owner.getClass().getName()
+                        + "] given to whereBelongsTo has"
+                        + " no value for its owner key [" + ownerKey + "]", owner.getClass().getName());
             }
             keys.add(key);
         }

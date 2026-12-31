@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Numbers the table aliases of self-relation existence subqueries.
+// outline: next, copy
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.internal;
 
 import org.aristonis.diwan.database.Internal;

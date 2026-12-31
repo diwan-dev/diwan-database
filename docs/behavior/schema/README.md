@@ -65,6 +65,17 @@ schema.dropIfExists("people");
   `ForeignKeyCheckException` names the tables and the number of rows. Inside your own transaction,
   a table other tables point at is not rebuilt; run the change in a migration or in
   `withoutForeignKeyConstraints`.
+- A SQLite rebuild cannot write back `on conflict` on a primary key, unique or not null
+  constraint, or `deferrable initially deferred` on a foreign key, so a change that needs a rebuild
+  of such a table is refused with `UNSUPPORTED_SCHEMA_CHANGE`, naming the clause, and the table
+  stays as it was. A change that removes the part carrying the clause runs: `dropForeign` for its
+  key, `dropColumn` or `change()` to `nullable()` for a not null, `dropPrimary` for a primary key.
+  A `change()` that keeps the column not null is refused, since it cannot restate the conflict
+  action. A unique constraint written into the table cannot be removed, so its clause always
+  refuses, as does a deferral written apart from its foreign key, such as after another column.
+  A change SQLite makes in place keeps the clause and runs. Clauses that only spell
+  out the default are not refused: `on conflict abort`, `not deferrable`, `deferrable` alone and
+  `deferrable initially immediate`.
 - A column an index or key still uses cannot be dropped; drop the index or key first, in the same
   call if you like.
 - `pretend` on the schema reads the live tables, so a rebuild lists its real statements; a table

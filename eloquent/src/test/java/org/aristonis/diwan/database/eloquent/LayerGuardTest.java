@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests the layer chain: plain attribute behaviour without casts, and file size limits.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import static org.aristonis.diwan.database.eloquent.FakeDb.row;
@@ -72,10 +75,14 @@ class LayerGuardTest {
     @Test
     void modelReadsRawAtTheThreeSites() throws IOException {
         String model = new String(Files.readAllBytes(sourceDir().resolve("Model.java")), StandardCharsets.UTF_8);
+        Path file = sourceDir().resolve("ModelIncrements.java");
+        String increments = new String(Files.readAllBytes(file), StandardCharsets.UTF_8);
 
         assertTrue(model.contains("hasOriginal(key) ? getRawOriginal(key) : getKey()"));
         assertTrue(model.contains("return hasRawOriginal(key);"));
-        assertTrue(model.contains("putRawAttribute(column, ModelNumbers.add(getRawAttribute(column), amount, up));"));
+        assertTrue(increments.contains(
+                "model.putRawAttribute(column, ModelNumbers.add(model.getRawAttribute(column),"
+                        + " amount, up));"));
     }
 
     @Test
@@ -116,7 +123,7 @@ class LayerGuardTest {
         List<String> tooLong = new ArrayList<>();
         try (Stream<Path> files = Files.walk(sourceDir())) {
             for (Path file : (Iterable<Path>) files.filter(p -> p.toString().endsWith(".java"))::iterator) {
-                int lines = Files.readAllLines(file, StandardCharsets.UTF_8).size();
+                int lines = codeLines(file);
                 if (lines > MAX_LINES) {
                     tooLong.add(file.getFileName() + " " + lines);
                 }
@@ -134,5 +141,11 @@ class LayerGuardTest {
             }
         }
         return fail("eloquent main sources not found from " + Paths.get("").toAbsolutePath());
+    }
+
+    // The file header is metadata for tools, so the limit counts only the lines after it.
+    private static int codeLines(Path file) throws IOException {
+        List<String> lines = Files.readAllLines(file, StandardCharsets.UTF_8);
+        return lines.size() - (lines.indexOf("// --- about end ---") + 1);
     }
 }

@@ -1,9 +1,15 @@
+// --- about start ---
+// desc: Holds the columns that a cast writes when one attribute spans several columns.
+// outline: of, columns
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.casts;
 
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
+import org.aristonis.diwan.database.eloquent.exception.internal.CastErrors;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 
 /**
  * Holds the columns a {@link Cast#set} call writes when one attribute spans several columns.
@@ -26,18 +32,19 @@ public final class CastColumns {
      * @param columns the column names mapped to their storage values, in write order
      * @return the column set
      * @throws NullPointerException if {@code columns} is null
-     * @throws IllegalArgumentException if {@code columns} is empty or has a null or empty key
+     * @throws DiwanDatabaseException with code {@code INVALID_CAST_COLUMNS} if {@code columns} is empty
+     *     or has a null or empty key
      */
     public static CastColumns of(Map<String, ?> columns) {
         Objects.requireNonNull(columns, "columns");
         if (columns.isEmpty()) {
-            throw new IllegalArgumentException("CastColumns needs at least one column");
+            throw CastErrors.invalidCastColumns("CastColumns needs at least one column");
         }
         Map<String, Object> copy = new LinkedHashMap<>();
         for (Map.Entry<String, ?> entry : columns.entrySet()) {
             String name = entry.getKey();
             if (name == null || name.isEmpty()) {
-                throw new IllegalArgumentException("CastColumns column name must be non-empty");
+                throw CastErrors.invalidCastColumns("CastColumns column name must be non-empty");
             }
             copy.put(name, entry.getValue());
         }

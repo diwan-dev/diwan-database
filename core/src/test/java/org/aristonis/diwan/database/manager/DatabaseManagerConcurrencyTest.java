@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests that concurrent callers build each connection once and survive purges.
+// --- about end ---
 package org.aristonis.diwan.database.manager;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

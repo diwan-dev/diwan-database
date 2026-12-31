@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Tests that relation models loaded from a parent link back to it, and the inverse name
+//   rules.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
 import org.aristonis.diwan.database.eloquent.exception.RelationNotFoundException;

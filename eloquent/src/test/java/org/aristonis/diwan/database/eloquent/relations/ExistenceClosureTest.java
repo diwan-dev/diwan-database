@@ -1,8 +1,11 @@
+// --- about start ---
+// desc: Tests that the closures of has and whereHas run inside the existence subquery.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
+import static org.aristonis.diwan.database.eloquent.ErrorAsserts.assertCode;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.sql.SQLException;
@@ -17,6 +20,8 @@ import org.aristonis.diwan.database.eloquent.relations.RelationModels.User;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
+import org.aristonis.diwan.database.eloquent.exception.EloquentErrorCode;
 
 /**
  * The closure of {@code has} and {@code whereHas} runs on the existence subquery itself: joins,
@@ -145,7 +150,7 @@ class ExistenceClosureTest {
 
     @Test
     void countFormRefusesGroupBy() {
-        IllegalArgumentException e = assertThrows(IllegalArgumentException.class,
+        DiwanDatabaseException e = assertCode(EloquentErrorCode.UNSUPPORTED_RELATION_CONSTRAINT,
                 () -> users().whereHas("posts", q -> q.groupBy("user_id"), ">", 1));
 
         assertTrue(e.getMessage().contains("posts"), e.getMessage());
@@ -154,7 +159,7 @@ class ExistenceClosureTest {
 
     @Test
     void countFormRefusesHaving() {
-        assertThrows(IllegalArgumentException.class, () -> users().whereHas("posts",
+        assertCode(EloquentErrorCode.UNSUPPORTED_RELATION_CONSTRAINT, () -> users().whereHas("posts",
                 q -> q.query(b -> b.havingRaw("count(*) > 1")), "=", 2));
     }
 
@@ -176,12 +181,12 @@ class ExistenceClosureTest {
 
     @Test
     void countFormRefusesDistinct() {
-        assertThrows(IllegalArgumentException.class, () -> users().whereHas("posts", q -> q.distinct(), ">", 1));
+        assertCode(EloquentErrorCode.UNSUPPORTED_RELATION_CONSTRAINT, () -> users().whereHas("posts", q -> q.distinct(), ">", 1));
     }
 
     @Test
     void countFormRefusesUnion() {
-        assertThrows(IllegalArgumentException.class, () -> users().whereHas("posts",
+        assertCode(EloquentErrorCode.UNSUPPORTED_RELATION_CONSTRAINT, () -> users().whereHas("posts",
                 q -> q.query(b -> b.union(c -> c.from("posts"))), ">", 1));
     }
 

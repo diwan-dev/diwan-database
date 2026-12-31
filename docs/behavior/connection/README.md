@@ -17,7 +17,11 @@ connection only while it works, and can join a transaction owned by Spring or yo
 | See the SQL without running it | `pretend(callback)` |
 
 Values are passed as positional bindings, as varargs or a list, and are checked before anything is
-sent. Rows come back as read-only maps with the columns in select order.
+sent. Rows come back as read-only maps with the columns in select order. On SQLite a statement
+that gets more or fewer values than it has placeholders is refused before it runs, with
+`BINDING_COUNT_MISMATCH`; on PostgreSQL the driver refuses it and you get a `QueryException`. Two
+result columns with one label are refused with `DUPLICATE_COLUMN_LABEL`; give the columns distinct
+aliases.
 
 ## How it behaves
 
@@ -28,11 +32,16 @@ sent. Rows come back as read-only maps with the columns in select order.
 - Inside a transaction, use the connection handed to your callback (or the scope). By default the
   outer connection refuses calls from inside its own transaction, because they would run outside
   it.
+- Any failure out of a transaction or session callback rolls back and reaches you unchanged, also a
+  checked exception, such as an `IOException` thrown from Kotlin.
+- A rollback also [puts back the models](../eloquent/README.md#when-a-transaction-rolls-back)
+  written in the transaction or the savepoint.
 - When the database reports a deadlock or serialization failure, `transaction(callback, attempts)`
   runs the whole callback again. A failed commit is never retried, because it may have landed.
 - Inside a transaction someone else owns (for example Spring's), Diwan Database works through a
   savepoint and leaves commit and rollback to the owner.
-- Errors are unchecked `QueryException`s that carry the SQL, the values and the database's codes.
+- A failure the database reports is an unchecked `QueryException` that carries the SQL, the values
+  and the database's codes.
   A duplicate key has its own type. Values stay out of the message unless you switch them on,
   because they can hold personal data.
 

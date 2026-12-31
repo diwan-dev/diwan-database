@@ -1,24 +1,36 @@
+// --- about start ---
+// desc: Holds the SQL methods every connection shares and maps each method to a session call.
+// outline: statement, affectingStatement, insert, update, tablesChanged, recordTableChanges
+// --- about end ---
 package org.aristonis.diwan.database.internal;
 
+import java.time.ZoneId;
+import java.util.Optional;
 import org.aristonis.diwan.database.Connection;
 import org.aristonis.diwan.database.QueryKind;
 import org.aristonis.diwan.database.Row;
 import org.aristonis.diwan.database.Rows;
+import org.aristonis.diwan.database.TransactionCallback;
 import org.aristonis.diwan.database.event.ConnectionEvents;
 import org.aristonis.diwan.database.event.QueryExecuted;
 import org.aristonis.diwan.database.event.QueryFailed;
+import org.aristonis.diwan.database.event.RowChangeKind;
+import org.aristonis.diwan.database.event.TableChangeKind;
+import org.aristonis.diwan.database.event.TablesChanged;
 import org.aristonis.diwan.database.exception.ForeignKeyViolationException;
 import org.aristonis.diwan.database.exception.MultipleColumnsSelectedException;
 import org.aristonis.diwan.database.exception.QueryException;
 import org.aristonis.diwan.database.exception.UniqueConstraintViolationException;
+import org.aristonis.diwan.database.exception.internal.QueryErrors;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.EnumSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import java.util.Optional;
+import java.util.Set;
 import org.aristonis.diwan.database.exception.DriverException;
 import org.aristonis.diwan.database.driver.DriverInfo;
 import org.aristonis.diwan.database.driver.RowCursor;
@@ -43,6 +55,65 @@ abstract class AbstractConnection implements Connection {
 
     final ConnectionSettings settings() {
         return settings;
+    }
+
+    /**
+     * Fires the table change event for a builder write that just ran, unless nobody listens or a
+     * listener is running. Transactions override it to defer the event until the commit.
+     */
+    void recordTableChanges(Map<String, Set<TableChangeKind>> changes) {
+        ConnectionEvents events = settings.events();
+        if (events.isDispatching() || !events.hasListeners()) {
+            return;
+        }
+        events.tablesChanged(new TablesChanged(settings.name(), changes));
+    }
+
+    @Override
+    public final void tablesChanged(String table, TableChangeKind... kinds) {
+        Objects.requireNonNull(table, "table");
+        Objects.requireNonNull(kinds, "kinds");
+        Set<TableChangeKind> given = EnumSet.noneOf(TableChangeKind.class);
+        for (TableChangeKind kind : kinds) {
+            given.add(Objects.requireNonNull(kind, "kind"));
+        }
+        if (table.trim().isEmpty()) {
+            throw QueryErrors.invalidTableName("tablesChanged needs a non-blank table name");
+        }
+        Map<String, Set<TableChangeKind>> changes = Collections.singletonMap(TableChanges.withoutAlias(table),
+                given.isEmpty() ? EnumSet.allOf(TableChangeKind.class) : given);
+        if (!RowChanges.isWatched(this, table)) {
+            recordTableChanges(changes);
+            return;
+        }
+        RowChangeKind rowKind = rowKind(given);
+        // The hooks run first, so a failed hook announces nothing.
+        transactionForReport(tx -> {
+            RowChanges.fireUnknown(tx, table, rowKind);
+            ((AbstractConnection) tx).recordTableChanges(changes);
+            return null;
+        });
+    }
+
+    /** Runs the row hooks of a reported change in a new transaction, or a savepoint inside one. */
+    void transactionForReport(TransactionCallback<Void> work) {
+        transaction(work);
+    }
+
+    private static RowChangeKind rowKind(Set<TableChangeKind> given) {
+        if (given.size() != 1) {
+            return RowChangeKind.AFFECTED;
+        }
+        switch (given.iterator().next()) {
+            case INSERTED:
+                return RowChangeKind.INSERTED;
+            case UPDATED:
+                return RowChangeKind.UPDATED;
+            case DELETED:
+                return RowChangeKind.DELETED;
+            default:
+                return RowChangeKind.AFFECTED;
+        }
     }
 
     /** Runs a statement whose SQL and bindings were already checked. */
@@ -183,6 +254,11 @@ abstract class AbstractConnection implements Connection {
     }
 
     @Override
+    public final Optional<ZoneId> getTimeZone() {
+        return settings.timeZone();
+    }
+
+    @Override
     public final DriverInfo getDriverInfo() {
         try {
             return settings.driverInfo();
@@ -200,12 +276,12 @@ abstract class AbstractConnection implements Connection {
         }, Boolean.TRUE));
     }
 
-    private int affect(String sql, List<Object> bindings, QueryKind kind) {
+    int affect(String sql, List<Object> bindings, QueryKind kind) {
         return timed(kind, PendingStatement.<Integer>write(sql, bindings, (session, text, values) ->
                 session.update(text, values), 0));
     }
 
-    private Rows query(String sql, List<Object> bindings, QueryKind kind) {
+    Rows query(String sql, List<Object> bindings, QueryKind kind) {
         return timed(kind, PendingStatement.<Rows>read(sql, bindings,
                 (session, text, values) -> ResultRows.wrap(frozenRows(session.query(text, values))),
                 ResultRows.wrap(Collections.<Map<String, Object>>emptyList())));
@@ -286,7 +362,12 @@ abstract class AbstractConnection implements Connection {
 
     @Override
     public void afterCommit(Runnable callback) {
-        Objects.requireNonNull(callback, "callback").run();
+        Objects.requireNonNull(callback, "callback");
+        // There is nothing to wait for, so the callback runs as it would after a commit.
+        settings.events().withRowChangesOn(() -> {
+            callback.run();
+            return null;
+        });
     }
 
     @Override

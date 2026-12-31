@@ -1,10 +1,18 @@
+// --- about start ---
+// desc: Turns a blueprint into PostgreSQL statements, adding keys after the create table.
+// outline: PostgresSchemaGrammar, compile, driverName, maxIdentifierLength, compileTableExists,
+//   defaultSchemaName, compileTables, compileViews, compileDropAllTables, extraCopyStrategies
+// --- about end ---
 package org.aristonis.diwan.database.pgsql;
 
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Set;
 import org.aristonis.diwan.database.Connection;
 import org.aristonis.diwan.database.Expression;
+import org.aristonis.diwan.database.exception.internal.ConnectionErrors;
 import org.aristonis.diwan.database.schema.Blueprint;
 import org.aristonis.diwan.database.schema.Collation;
 import org.aristonis.diwan.database.schema.ColumnDefinition;
@@ -51,16 +59,14 @@ public class PostgresSchemaGrammar extends SchemaGrammar {
      */
     @Override
     public List<String> compile(Blueprint blueprint, Connection connection) {
-        if (!connection.scalar("select current_schema()").isPresent()) {
-            throw new IllegalStateException("The connection's search_path names no existing schema; create the"
-                    + " schema first or fix search_path");
-        }
+        PostgresSchemaInspection.currentSchema(connection);
         for (ColumnDefinition column : blueprint.columns()) {
             if (column.virtualAs().isPresent()) {
                 String version = PostgresVersion.of(connection);
                 if (!DatabaseVersion.atLeast(version, VIRTUAL_COLUMNS_SINCE)) {
-                    throw new UnsupportedOperationException("Virtual generated columns need PostgreSQL 18 or later;"
-                            + " this database runs " + version + "; use storedAs");
+                    throw ConnectionErrors.unsupportedServerVersion(
+                            "Virtual generated columns need PostgreSQL 18 or later;"
+                                    + " this database runs " + version + "; use storedAs");
                 }
                 break;
             }
@@ -114,6 +120,12 @@ public class PostgresSchemaGrammar extends SchemaGrammar {
         return "pgsql";
     }
 
+    /** {@inheritDoc} */
+    @Override
+    public String defaultSchemaName(Connection connection) {
+        return PostgresSchemaInspection.currentSchema(connection);
+    }
+
     /**
      * {@inheritDoc}
      *
@@ -122,6 +134,16 @@ public class PostgresSchemaGrammar extends SchemaGrammar {
     @Override
     public int maxIdentifierLength() {
         return MAX_IDENTIFIER_LENGTH;
+    }
+
+    /**
+     * {@inheritDoc}
+     *
+     * @return the number of UTF-8 bytes in the name
+     */
+    @Override
+    public int identifierLength(String name) {
+        return name.getBytes(StandardCharsets.UTF_8).length;
     }
 
     /**
@@ -166,17 +188,19 @@ public class PostgresSchemaGrammar extends SchemaGrammar {
     /**
      * {@inheritDoc}
      *
-     * @return one {@code alter table} that sets the type (with its collation when one is set,
-     *     converting with {@code using}), the nullability and the default; enum, raw and generated columns and checks are refused
+     * @return one {@code alter table} setting type (with any collation, through {@code using}),
+     *     nullability and default; enum, raw, generated, checked and auto-increment refused
      */
     @Override
     protected List<String> compileChange(Blueprint blueprint, Command command, Connection connection) {
         ColumnDefinition column = command.column();
         if (column.type() == ColumnType.ENUM || column.type() == ColumnType.RAW || column.isGenerated()
                 || !column.checks().isEmpty()) {
-            throw new UnsupportedOperationException("PostgreSQL change() does not support enum, raw or generated"
+            throw ConnectionErrors.unsupportedByDriver("PostgreSQL change() does not support enum, raw or generated"
                     + " columns or checks; column " + column.name());
         }
+        PostgresAutoIncrement.refuse(
+                connection, wrapTable(blueprint.table()), blueprint.table(), column.name());
         String name = wrap(column.name());
         String type = type(column);
         String alter = "alter column " + name;
@@ -445,7 +469,7 @@ public class PostgresSchemaGrammar extends SchemaGrammar {
         for (TableInfo table : tables) {
             targets.add(wrap(table.schema()) + "." + wrap(table.name()));
         }
-        return dropAll("drop table ", targets);
+        return PostgresSchemaInspection.dropAll("drop table ", targets);
     }
 
     /**
@@ -469,14 +493,7 @@ public class PostgresSchemaGrammar extends SchemaGrammar {
         for (ViewInfo view : views) {
             targets.add(wrap(view.schema()) + "." + wrap(view.name()));
         }
-        return dropAll("drop view ", targets);
-    }
-
-    private static List<String> dropAll(String command, List<String> targets) {
-        if (targets.isEmpty()) {
-            return Collections.emptyList();
-        }
-        return Collections.singletonList(command + String.join(", ", targets) + " cascade");
+        return PostgresSchemaInspection.dropAll("drop view ", targets);
     }
 
     /**
@@ -589,7 +606,8 @@ public class PostgresSchemaGrammar extends SchemaGrammar {
             case ENUM:
                 return "varchar(255) check (" + wrap(column.name()) + " in (" + values(column.allowed()) + "))";
             case RAW:
-                return column.rawDefinition().orElseThrow(IllegalStateException::new);
+                return column.rawDefinition().orElseThrow(() -> PostgresErrors.rawColumnWithoutDefinition(
+                        "The raw column [" + column.name() + "] has no SQL definition"));
             case INSTANT:
                 return "timestamp(6) with time zone";
             default:
@@ -764,10 +782,14 @@ public class PostgresSchemaGrammar extends SchemaGrammar {
         return PostgresDatabaseCommands.compileExists(name);
     }
 
-    /** {@inheritDoc} */
+    /**
+     * {@inheritDoc}
+     *
+     * @return {@link PostgresCopyStrategy#WAL_LOG}, unmodifiable
+     */
     @Override
-    public boolean supportsCopyStrategy(Connection connection) {
-        return PostgresDatabaseCommands.supportsCopyStrategy(connection);
+    protected Set<CopyStrategy> extraCopyStrategies() {
+        return Collections.<CopyStrategy>singleton(PostgresCopyStrategy.WAL_LOG);
     }
 
     // Built on use, not in a field: a method reference to wrap taken in the constructor lets this

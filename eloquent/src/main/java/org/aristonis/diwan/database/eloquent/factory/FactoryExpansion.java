@@ -1,8 +1,13 @@
+// --- about start ---
+// desc: Expands nested factory and model values in a merged attribute map into the keys of
+//   their models.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.factory;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
 import org.aristonis.diwan.database.eloquent.Model;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 
 /**
  * The last pass over a merged attribute map: a nested factory value becomes the key of a model it
@@ -25,7 +30,7 @@ final class FactoryExpansion {
      * @param spec the settings of the factory being expanded, never {@code null}
      * @param run the frame of the run, never {@code null}
      * @return a new mutable map with the same keys, never {@code null}
-     * @throws IllegalStateException if a model value, or the model of a nested factory value, has a
+     * @throws DiwanDatabaseException if a model value, or the model of a nested factory value, has a
      *     composite key, or a factory value is met in a database-free run, or a recycled model is not
      *     saved, or the nesting is too deep
      */
@@ -68,7 +73,7 @@ final class FactoryExpansion {
             return null;
         }
         if (run.isDatabaseFree()) {
-            throw new IllegalStateException("raw() of [" + spec.query().getModelClass().getName()
+            throw FactoryErrors.rawCannotCreateRelated("raw() of [" + spec.query().getModelClass().getName()
                     + "] cannot create a [" + nestedClass.getName() + "]; use make() or create()");
         }
         Model recycled = run.recycled(nestedClass);
@@ -76,7 +81,8 @@ final class FactoryExpansion {
             FactoryBuild.requireSingleKey(recycled);
             return recycled.getKey();
         }
-        return createdKey(nested.withConnectionIfAbsent(spec.connection()), run);
+        return createdKey(nested.withConnectionIfAbsent(spec.connection()),
+                run.under(spec.effectiveQuery().newModel()));
     }
 
     /**

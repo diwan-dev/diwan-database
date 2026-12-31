@@ -1,19 +1,20 @@
+// --- about start ---
+// desc: Quotes identifiers, table names and parameters for the query grammar.
+// outline: wrap, wrapTable, wrapAliasedValue, wrapAliasedTable, wrapSegments, wrapValue,
+//   columnize, parameterize
+// --- about end ---
 package org.aristonis.diwan.database.query;
 
 import org.aristonis.diwan.database.Expression;
-import java.math.BigDecimal;
-import java.math.BigInteger;
 import java.util.ArrayList;
 import java.util.Collection;
-import java.util.Collections;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
-import java.util.Map;
 import java.util.Objects;
-import java.util.Optional;
-import java.util.Set;
 import java.util.regex.Pattern;
+import org.aristonis.diwan.database.exception.internal.ConnectionErrors;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
+import org.aristonis.diwan.database.exception.internal.QueryErrors;
 
 /**
  * The quoting layer of {@link QueryGrammar}: identifiers, table names, parameters and the table
@@ -25,7 +26,9 @@ import java.util.regex.Pattern;
 abstract class GrammarQuoting {
 
     private static final Pattern LEADING_BOOLEAN = Pattern.compile("and |or ", Pattern.CASE_INSENSITIVE);
-    private static final Pattern ALIAS = Pattern.compile("\\s+as\\s+", Pattern.CASE_INSENSITIVE);
+    // The look-behind and the possessive quantifiers keep a long run of spaces linear.
+    private static final Pattern ALIAS =
+            Pattern.compile("(?<!\\s)\\s++as\\s++", Pattern.CASE_INSENSITIVE);
     private static final char QUOTE = '"';
 
     final String tablePrefix;
@@ -44,7 +47,7 @@ abstract class GrammarQuoting {
      * @param value a {@code String}, or an {@link Expression} written as given; never {@code null}
      * @return the SQL, never {@code null}
      * @throws NullPointerException if {@code value} is {@code null}
-     * @throws UnsupportedOperationException if the name is a JSON path ({@code ->})
+     * @throws DiwanDatabaseException with code {@code UNSUPPORTED_BY_DRIVER} if the name is a JSON path ({@code ->})
      */
     public String wrap(Object value) {
         Objects.requireNonNull(value, "value");
@@ -106,7 +109,7 @@ abstract class GrammarQuoting {
      *
      * @param value the aliased name, never {@code null}
      * @return the SQL, never {@code null}
-     * @throws IllegalArgumentException if the name or alias is empty, or the alias holds another
+     * @throws DiwanDatabaseException if the name or alias is empty, or the alias holds another
      *     {@code as}
      */
     protected String wrapAliasedValue(String value) {
@@ -120,7 +123,7 @@ abstract class GrammarQuoting {
      * @param value the aliased table, never {@code null}
      * @param prefix the prefix, never {@code null}
      * @return the SQL, never {@code null}
-     * @throws IllegalArgumentException if the table or alias is empty, or the alias holds another
+     * @throws DiwanDatabaseException if the table or alias is empty, or the alias holds another
      *     {@code as}
      */
     protected String wrapAliasedTable(String value, String prefix) {
@@ -136,7 +139,7 @@ abstract class GrammarQuoting {
         String[] segments = ALIAS.split(value, 2);
         if (segments.length < 2 || segments[0].trim().isEmpty() || segments[1].trim().isEmpty()
                 || ALIAS.matcher(" " + segments[1] + " ").find()) {
-            throw new IllegalArgumentException("An alias is written \"name as alias\" with one non-empty alias");
+            throw QueryErrors.invalidAlias("An alias is written \"name as alias\" with one non-empty alias");
         }
         return segments;
     }
@@ -182,7 +185,7 @@ abstract class GrammarQuoting {
      *
      * @param value the path, never {@code null}
      * @return the SQL, never {@code null}
-     * @throws UnsupportedOperationException always, in the base
+     * @throws DiwanDatabaseException with code {@code UNSUPPORTED_BY_DRIVER} always, in the base
      */
     protected String wrapJsonSelector(String value) {
         throw unsupported("JSON paths");
@@ -259,7 +262,7 @@ abstract class GrammarQuoting {
      * @param what what is not supported, starting with a capital letter
      * @return the exception, never {@code null}
      */
-    protected UnsupportedOperationException unsupported(String what) {
-        return new UnsupportedOperationException(what + " is not supported by " + getClass().getSimpleName());
+    protected DiwanDatabaseException unsupported(String what) {
+        return ConnectionErrors.unsupportedByDriver(what + " is not supported by " + getClass().getSimpleName());
     }
 }

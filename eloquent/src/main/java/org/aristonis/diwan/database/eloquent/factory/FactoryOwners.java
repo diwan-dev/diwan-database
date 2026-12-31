@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Finds the parent that a for link points at and the key columns that reference it.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.factory;
 
 import java.util.Collections;
@@ -6,9 +9,11 @@ import java.util.Map;
 import org.aristonis.diwan.database.eloquent.Model;
 import org.aristonis.diwan.database.eloquent.internal.Access;
 import org.aristonis.diwan.database.eloquent.internal.KeyPairs;
+import org.aristonis.diwan.database.eloquent.exception.internal.ModelErrors;
 import org.aristonis.diwan.database.eloquent.relations.BelongsTo;
 import org.aristonis.diwan.database.eloquent.relations.MorphTo;
 import org.aristonis.diwan.database.eloquent.relations.Relation;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 
 /**
  * The for flow: finds the parent of a model and returns the key column, and for a morph-to
@@ -26,17 +31,17 @@ final class FactoryOwners {
      * @param spec the settings of the child factory, never {@code null}
      * @param run the frame of the run, never {@code null}
      * @return a new map of column names to values, never {@code null}
-     * @throws IllegalArgumentException if the relation is not a belongs-to or morph-to relation
-     * @throws IllegalStateException if a model parent is not saved, a factory parent is needed in a
+     * @throws DiwanDatabaseException if the relation is not a belongs-to or morph-to relation
+     *     or if a model parent is not saved, a factory parent is needed in a
      *     database-free run, or the nesting is too deep
      */
     static Map<String, Object> columns(ForLink link, FactorySpec<?> spec, FactoryRun run) {
         Model probe = spec.effectiveQuery().newModel();
         Relation<?, ?> relation = probe.relation(link.relation());
         if (!(relation instanceof MorphTo) && !(relation instanceof BelongsTo)) {
-            throw new IllegalArgumentException("forParent() needs a belongs-to or morph-to relation, but ["
+            throw FactoryErrors.relationTypeMismatch("forParent() needs a belongs-to or morph-to relation, but ["
                     + link.relation() + "] of model [" + probe.getClass().getName() + "] is a ["
-                    + relation.getClass().getName() + "]");
+                    + relation.getClass().getName() + "]", probe.getClass().getName(), link.relation());
         }
         Model owner = run.owner(link, () -> resolveOwner(link, spec, run));
         if (relation instanceof MorphTo) {
@@ -63,20 +68,21 @@ final class FactoryOwners {
         FactorySpec<?> parentSpec = link.factory().bound();
         Class<?> parentClass = parentSpec.query().getModelClass();
         if (run.isDatabaseFree()) {
-            throw new IllegalStateException("raw() of [" + spec.query().getModelClass().getName()
+            throw FactoryErrors.rawCannotCreateRelated("raw() of [" + spec.query().getModelClass().getName()
                     + "] cannot create a [" + parentClass.getName() + "]; use make() or create()");
         }
         Model recycled = run.recycled(parentClass);
         if (recycled != null) {
             return recycled;
         }
-        return createParent(parentSpec.withConnectionIfAbsent(spec.connection()), run);
+        return createParent(parentSpec.withConnectionIfAbsent(spec.connection()),
+                run.under(spec.effectiveQuery().newModel()));
     }
 
     private static Model savedModel(Model model) {
         if (!model.exists()) {
-            throw new IllegalStateException("The model [" + model.getClass().getName()
-                    + "] given to forParent() is not saved");
+            throw ModelErrors.modelNotPersisted("The model [" + model.getClass().getName()
+                    + "] given to forParent() is not saved", model.getClass().getName());
         }
         return model;
     }

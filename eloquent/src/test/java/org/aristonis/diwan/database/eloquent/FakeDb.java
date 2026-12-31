@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Test helper that records statements on a stub connection and scripts its select results.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import java.lang.reflect.Proxy;
@@ -37,6 +40,8 @@ final class FakeDb {
         connection = (Connection) Proxy.newProxyInstance(Connection.class.getClassLoader(),
                 new Class<?>[] {Connection.class}, (proxy, method, args) -> {
                     switch (method.getName()) {
+                        case "getTimeZone":
+                            return java.util.Optional.empty();
                         case "getTablePrefix":
                             return "";
                         case "getName":
@@ -52,6 +57,10 @@ final class FakeDb {
                         case "canDeferUntilCommit":
                             // The fake cannot report a commit, so saveOrFail keeps its restore rule.
                             return false;
+                        case "afterRollback":
+                        case "keepForRollback":
+                        case "events":
+                            return null;
                         case "transaction":
                             return transaction((TransactionCallback<?>) args[0], (Connection) proxy);
                         default:
@@ -157,6 +166,16 @@ final class FakeDb {
     static final class Grammar extends QueryGrammar {
         Grammar() {
             super("");
+        }
+
+        @Override
+        public int eagerKeyChunkSize() {
+            return 900;
+        }
+
+        @Override
+        public int inlineKeyChunkSize() {
+            return 20_000;
         }
     }
 

@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Tests the conversion of instants and offset or zoned date-times to UTC micros in serial
+//   values.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -23,6 +27,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import org.aristonis.diwan.database.eloquent.casts.BackedValue;
+import org.aristonis.diwan.database.eloquent.internal.VisitPath;
 import org.junit.jupiter.api.Test;
 
 class SerialValuesTest {
@@ -41,70 +46,77 @@ class SerialValuesTest {
         }
     }
 
+    private static Object serial(Object value) {
+        return SerialValues.toSerializable(value, () -> ZoneOffset.UTC, new VisitPath());
+    }
+
     @Test
     void instantBecomesUtcMicros() {
-        assertEquals(MOMENT_TEXT, SerialValues.toSerializable(MOMENT));
+        assertEquals(MOMENT_TEXT, serial(MOMENT));
     }
 
     @Test
     void wholeSecondInstantKeepsSixZeroDigits() {
         assertEquals("2026-11-02T10:15:30.000000Z",
-                SerialValues.toSerializable(Instant.parse("2026-11-02T10:15:30Z")));
+                serial(Instant.parse("2026-11-02T10:15:30Z")));
     }
 
     @Test
     void offsetDateTimeIsConvertedToUtc() {
         OffsetDateTime value = MOMENT.atOffset(ZoneOffset.ofHours(3));
 
-        assertEquals(MOMENT_TEXT, SerialValues.toSerializable(value));
+        assertEquals(MOMENT_TEXT, serial(value));
     }
 
     @Test
     void zonedDateTimeIsConvertedToUtc() {
         ZonedDateTime value = MOMENT.atZone(ZoneId.of("Asia/Damascus"));
 
-        assertEquals(MOMENT_TEXT, SerialValues.toSerializable(value));
+        assertEquals(MOMENT_TEXT, serial(value));
     }
 
     @Test
     void localDateTimeIsReadAsUtc() {
         LocalDateTime value = LocalDateTime.ofInstant(MOMENT, ZoneOffset.UTC);
 
-        assertEquals(MOMENT_TEXT, SerialValues.toSerializable(value));
+        assertEquals(MOMENT_TEXT, serial(value));
     }
 
     @Test
     void localDateBecomesIsoDate() {
-        assertEquals("2026-11-02", SerialValues.toSerializable(LocalDate.of(2026, 11, 2)));
+        assertEquals("2026-11-02",
+                serial(LocalDate.of(2026, 11, 2)));
     }
 
     @Test
     void utilDateBecomesUtcMillisPaddedToMicros() {
         Date value = new Date(Instant.parse("2026-11-02T10:15:30.123Z").toEpochMilli());
 
-        assertEquals("2026-11-02T10:15:30.123000Z", SerialValues.toSerializable(value));
+        assertEquals("2026-11-02T10:15:30.123000Z",
+                serial(value));
     }
 
     @Test
     void sqlTimestampKeepsMicros() {
-        assertEquals(MOMENT_TEXT, SerialValues.toSerializable(Timestamp.from(MOMENT)));
+        assertEquals(MOMENT_TEXT,
+                serial(Timestamp.from(MOMENT)));
     }
 
     @Test
     void sqlDateBecomesIsoDate() {
         java.sql.Date value = java.sql.Date.valueOf(LocalDate.of(2026, 11, 2));
 
-        assertEquals("2026-11-02", SerialValues.toSerializable(value));
+        assertEquals("2026-11-02", serial(value));
     }
 
     @Test
     void plainEnumBecomesItsName() {
-        assertEquals("ACTIVE", SerialValues.toSerializable(Plain.ACTIVE));
+        assertEquals("ACTIVE", serial(Plain.ACTIVE));
     }
 
     @Test
     void backedEnumBecomesItsStoredValue() {
-        assertEquals("p", SerialValues.toSerializable(Backed.PAID));
+        assertEquals("p", serial(Backed.PAID));
     }
 
     @Test
@@ -113,7 +125,7 @@ class SerialValuesTest {
         source.put(2, LocalDate.of(2026, 11, 2));
         source.put("a", Plain.ACTIVE);
 
-        Object result = SerialValues.toSerializable(source);
+        Object result = serial(source);
 
         Map<String, Object> expected = new LinkedHashMap<>();
         expected.put("2", "2026-11-02");
@@ -127,7 +139,7 @@ class SerialValuesTest {
     void listIsCopiedWithConvertedElements() {
         List<Object> source = new ArrayList<>(Arrays.asList(MOMENT, 1L, null));
 
-        Object result = SerialValues.toSerializable(source);
+        Object result = serial(source);
 
         assertEquals(Arrays.asList(MOMENT_TEXT, 1L, null), result);
         assertNotSame(source, result);
@@ -135,7 +147,8 @@ class SerialValuesTest {
 
     @Test
     void otherCollectionBecomesList() {
-        Object result = SerialValues.toSerializable(new LinkedHashSet<>(Arrays.asList("x", Backed.PAID)));
+        Object result = serial(
+                new LinkedHashSet<>(Arrays.asList("x", Backed.PAID)));
 
         assertEquals(Arrays.asList("x", "p"), result);
         assertTrue(result instanceof ArrayList);
@@ -148,7 +161,7 @@ class SerialValuesTest {
         List<Object> source = new ArrayList<>();
         source.add(inner);
 
-        Object result = SerialValues.toSerializable(source);
+        Object result = serial(source);
 
         Map<String, Object> expectedInner = new LinkedHashMap<>();
         expectedInner.put("at", MOMENT_TEXT);
@@ -163,7 +176,7 @@ class SerialValuesTest {
         Map<String, Object> source = new LinkedHashMap<>();
         source.put("list", list);
 
-        Object result = SerialValues.toSerializable(source);
+        Object result = serial(source);
 
         assertSame(list, source.get("list"));
         assertEquals(LocalDate.of(2026, 11, 2), list.get(0));
@@ -176,16 +189,16 @@ class SerialValuesTest {
     void byteArrayIsReturnedAsIs() {
         byte[] bytes = {1, 2};
 
-        assertSame(bytes, SerialValues.toSerializable(bytes));
+        assertSame(bytes, serial(bytes));
     }
 
     @Test
     void otherValuesAreReturnedUnchanged() {
         BigDecimal decimal = new BigDecimal("12.50");
 
-        assertSame(decimal, SerialValues.toSerializable(decimal));
-        assertEquals("text", SerialValues.toSerializable("text"));
-        assertEquals(Boolean.TRUE, SerialValues.toSerializable(Boolean.TRUE));
-        assertNull(SerialValues.toSerializable(null));
+        assertSame(decimal, serial(decimal));
+        assertEquals("text", serial("text"));
+        assertEquals(Boolean.TRUE, serial(Boolean.TRUE));
+        assertNull(serial(null));
     }
 }

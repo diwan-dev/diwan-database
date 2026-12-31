@@ -1,11 +1,17 @@
+// --- about start ---
+// desc: Tests the order and fate of transaction callbacks across commit, rollback and savepoint
+//   levels.
+// --- about end ---
 package org.aristonis.diwan.database.internal;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
@@ -194,6 +200,50 @@ class TransactionCallbacksTest {
         callbacks.drainRolledBack().run();
 
         assertEquals(0, ran.size());
+    }
+
+    @Test
+    void aStepLeftBelowADeeperLevelMovesUpAndTheOlderStepWins() {
+        TransactionCallbacks callbacks = new TransactionCallbacks();
+        Object owner = new Object();
+        callbacks.keepForRollback(1, owner, kept -> ran.add("outer"));
+        callbacks.keepForRollback(2, owner, kept -> ran.add("leftover"));
+
+        callbacks.releaseRestores(2);
+
+        assertNull(callbacks.undoLevel(2));
+        assertEquals(Collections.emptyList(), ran);
+        assertNull(callbacks.undoLevel(1));
+        assertEquals(Arrays.asList("outer"), ran);
+    }
+
+    @Test
+    void theShallowerOfTwoStepsMovedAtOnceWins() {
+        TransactionCallbacks callbacks = new TransactionCallbacks();
+        Object owner = new Object();
+        callbacks.keepForRollback(2, owner, kept -> ran.add("shallower"));
+        callbacks.keepForRollback(3, owner, kept -> ran.add("deeper"));
+
+        callbacks.releaseLevel(2);
+        callbacks.undoLevel(1);
+
+        assertEquals(Arrays.asList("shallower"), ran);
+    }
+
+    @Test
+    void aStepRunsOnceAndACommitDropsTheRest() {
+        TransactionCallbacks callbacks = new TransactionCallbacks();
+        Object first = new Object();
+        Object second = new Object();
+        callbacks.keepForRollback(2, first, kept -> ran.add("first"));
+        callbacks.undoLevel(2);
+        callbacks.undoLevel(1);
+        callbacks.keepForRollback(1, second, kept -> ran.add("second"));
+
+        callbacks.drainCommitted().run();
+        callbacks.undoLevel(1);
+
+        assertEquals(Arrays.asList("first"), ran);
     }
 
     @Test

@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests that a connector's read source is closed when the manager releases the connection.
+// --- about end ---
 package org.aristonis.diwan.database.manager;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -79,12 +82,32 @@ class ConnectorReadSourceCloseTest {
 
         @Override
         public QueryFactory query(Connection connection) {
-            return QueryFactory.of(connection, new QueryGrammar(connection.getTablePrefix()) { }, new Processor());
+            return QueryFactory.of(connection, new QueryGrammar(connection.getTablePrefix()) {
+                @Override
+                public int eagerKeyChunkSize() {
+                    return 900;
+                }
+
+                @Override
+                public int inlineKeyChunkSize() {
+                    return 20_000;
+                }
+            }, new Processor());
         }
 
         @Override
         public Schema schema(Connection connection) {
-            return Schema.of(connection, new SchemaGrammar() { });
+            return Schema.of(connection, new SchemaGrammar() {
+                @Override
+                public int maxIdentifierLength() {
+                    return 63;
+                }
+
+                @Override
+                public int identifierLength(String name) {
+                    return name.length();
+                }
+            });
         }
 
         @Override

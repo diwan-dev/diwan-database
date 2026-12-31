@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Holds the catalog queries that schema inspection runs on PostgreSQL.
+// --- about end ---
 package org.aristonis.diwan.database.pgsql;
 
 import java.util.ArrayList;
@@ -28,6 +31,33 @@ final class PostgresSchemaInspection {
     private static final int GENERATED_SINCE = 12;
 
     private static final String CURRENT_SCHEMA_OID = "(select oid from pg_namespace where nspname = current_schema())";
+
+    /**
+     * Returns the schema unqualified table names resolve to on the connection.
+     *
+     * @param connection the connection to ask, never {@code null}
+     * @return the schema name, never {@code null}; fails with {@code SEARCH_PATH_EMPTY} if the
+     *     connection's {@code search_path} names no existing schema
+     */
+    static String currentSchema(Connection connection) {
+        return connection.scalar("select current_schema()").map(String::valueOf).orElseThrow(
+                () -> PostgresErrors.searchPathEmpty("The connection's search_path names no existing"
+                        + " schema; create the schema first or fix search_path"));
+    }
+
+    /**
+     * Joins drop targets into one statement.
+     *
+     * @param command the statement start, such as {@code "drop table "}
+     * @param targets the quoted names to drop
+     * @return the statement in a list, or an empty list when there is nothing to drop
+     */
+    static List<String> dropAll(String command, List<String> targets) {
+        if (targets.isEmpty()) {
+            return Collections.emptyList();
+        }
+        return Collections.singletonList(command + String.join(", ", targets) + " cascade");
+    }
 
     /**
      * Returns the condition that finds a relation (table, view, ...) by name in the current schema.

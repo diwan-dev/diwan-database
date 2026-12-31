@@ -1,0 +1,8 @@
+# Every code shipped in a release.
+# A shipped code changes or is removed only on purpose, as a BREAKING change:
+# a minor bump in 0.x, a major bump from 1.0. A removed code is never reused.
+# Add new codes at the end. The pin test does not check line order; this is a convention.
+diwan.database.IN_MEMORY_DATABASE_HAS_NO_FILE USAGE -
+diwan.database.TEMPLATE_FILE_NOT_FOUND USAGE -
+diwan.database.INVALID_FILE_PATH USAGE -
+diwan.database.MALFORMED_TABLE_DEFINITION INTERNAL -

@@ -1,5 +1,11 @@
+// --- about start ---
+// desc: Compares the ids given with the join table and attaches, detaches and updates the
+//   difference.
+// outline: sync, syncWithPivotValues, syncWithoutDetaching, toggle
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
@@ -7,6 +13,7 @@ import java.util.List;
 import java.util.Map;
 import org.aristonis.diwan.database.eloquent.EloquentBuilder;
 import org.aristonis.diwan.database.eloquent.Model;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 
 /**
  * The sync and toggle writes of a many-to-many relation: they compare the ids given with the keys
@@ -54,7 +61,7 @@ abstract class PivotSync<R extends Model> extends PivotWrites<R> {
      *     attributes
      * @return the attached, detached and updated keys, each cast to the related key type
      * @throws NullPointerException if {@code ids} is {@code null}
-     * @throws IllegalArgumentException if an element is {@code null} or a model has no related key
+     * @throws DiwanDatabaseException if an element is {@code null} or a model has no related key
      */
     public SyncResult sync(Object ids) {
         return sync(ids, true);
@@ -71,10 +78,10 @@ abstract class PivotSync<R extends Model> extends PivotWrites<R> {
      * @param detaching whether current keys absent from {@code ids} are detached
      * @return the attached, detached and updated keys, each cast to the related key type
      * @throws NullPointerException if {@code ids} is {@code null}
-     * @throws IllegalArgumentException if an element is {@code null} or a model has no related key
+     * @throws DiwanDatabaseException if an element is {@code null} or a model has no related key
      */
     public SyncResult sync(Object ids, boolean detaching) {
-        return syncSet(PivotRecords.parse(ids, getRelatedKeyName()), detaching);
+        return syncSet(PivotRecords.parse(ids, getRelatedKeyName(), parentZone()), detaching);
     }
 
     /**
@@ -85,7 +92,7 @@ abstract class PivotSync<R extends Model> extends PivotWrites<R> {
      * @return the attached and updated keys, each cast to the related key type; the detached list is
      *     empty
      * @throws NullPointerException if {@code ids} is {@code null}
-     * @throws IllegalArgumentException if an element is {@code null} or a model has no related key
+     * @throws DiwanDatabaseException if an element is {@code null} or a model has no related key
      */
     public SyncResult syncWithoutDetaching(Object ids) {
         return sync(ids, false);
@@ -100,7 +107,7 @@ abstract class PivotSync<R extends Model> extends PivotWrites<R> {
      * @param values the pivot attributes written for every id
      * @return the attached, detached and updated keys, each cast to the related key type
      * @throws NullPointerException if {@code ids} or {@code values} is {@code null}
-     * @throws IllegalArgumentException if an element is {@code null} or a model has no related key
+     * @throws DiwanDatabaseException if an element is {@code null} or a model has no related key
      */
     public SyncResult syncWithPivotValues(Object ids, Map<String, ?> values) {
         return syncWithPivotValues(ids, values, true);
@@ -115,10 +122,10 @@ abstract class PivotSync<R extends Model> extends PivotWrites<R> {
      * @param detaching whether current keys absent from {@code ids} are detached
      * @return the attached, detached and updated keys, each cast to the related key type
      * @throws NullPointerException if {@code ids} or {@code values} is {@code null}
-     * @throws IllegalArgumentException if an element is {@code null} or a model has no related key
+     * @throws DiwanDatabaseException if an element is {@code null} or a model has no related key
      */
     public SyncResult syncWithPivotValues(Object ids, Map<String, ?> values, boolean detaching) {
-        PivotRecords.IdSet set = PivotRecords.parse(ids, getRelatedKeyName());
+        PivotRecords.IdSet set = PivotRecords.parse(ids, getRelatedKeyName(), parentZone());
         return syncSet(PivotRecords.withSharedAttributes(set, values), detaching);
     }
 
@@ -133,17 +140,17 @@ abstract class PivotSync<R extends Model> extends PivotWrites<R> {
      * @return the attached and detached keys, each cast to the related key type; the updated list is
      *     always empty
      * @throws NullPointerException if {@code ids} is {@code null}
-     * @throws IllegalArgumentException if an element is {@code null} or a model has no related key
+     * @throws DiwanDatabaseException if an element is {@code null} or a model has no related key
      */
     public SyncResult toggle(Object ids) {
-        PivotRecords.IdSet set = PivotRecords.parse(ids, getRelatedKeyName());
+        PivotRecords.IdSet set = PivotRecords.parse(ids, getRelatedKeyName(), parentZone());
         SyncResult result = inTransaction(() -> {
             Map<Object, List<Object>> current = currentKeys();
             List<Object> toDetach = new ArrayList<>();
             List<Object> stored = new ArrayList<>();
             List<Object> toAttach = new ArrayList<>();
             for (Object id : set.ids()) {
-                List<Object> held = current.get(EagerKeys.normalise(id));
+                List<Object> held = current.get(EagerKeys.normalise(id, parentZone()));
                 if (held == null) {
                     toAttach.add(id);
                     continue;
@@ -182,7 +189,7 @@ abstract class PivotSync<R extends Model> extends PivotWrites<R> {
             List<Object> toAttach = new ArrayList<>();
             List<Object> updated = new ArrayList<>();
             for (Object id : set.ids()) {
-                if (!current.containsKey(EagerKeys.normalise(id))) {
+                if (!current.containsKey(EagerKeys.normalise(id, parentZone()))) {
                     toAttach.add(id);
                     continue;
                 }
@@ -204,10 +211,16 @@ abstract class PivotSync<R extends Model> extends PivotWrites<R> {
      */
     private Map<Object, List<Object>> currentKeys() {
         Map<Object, List<Object>> current = new LinkedHashMap<>();
+        ZoneId zone = parentZone();
         for (Object key : newPivotQuery().pluck(getRelatedPivotKeyName())) {
-            current.computeIfAbsent(EagerKeys.normalise(key), normal -> new ArrayList<>()).add(key);
+            current.computeIfAbsent(EagerKeys.normalise(key, zone), normal -> new ArrayList<>()).add(key);
         }
         return current;
+    }
+
+    /** The parent model's zone, which the ids of a write are read in. */
+    private ZoneId parentZone() {
+        return getParent().getTimeZone();
     }
 
     /** Attaches the ids with their own attributes in one call; no query when there are none. */

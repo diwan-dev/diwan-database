@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Holds the name rules for pivot columns, including select aliases and timestamp columns.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
 import java.util.ArrayList;
@@ -5,6 +8,8 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
+import org.aristonis.diwan.database.eloquent.exception.internal.RelationErrors;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 
 /**
  * The name rules for the pivot columns of a belongsToMany relation: the checks on a column's name
@@ -32,12 +37,12 @@ final class PivotColumns {
      * @param column the column as the caller wrote it, never {@code null}
      * @param relation the description of the relation for the message, never {@code null}
      * @throws NullPointerException if {@code column} is {@code null}
-     * @throws IllegalArgumentException if {@code column} contains a dot
+     * @throws DiwanDatabaseException if {@code column} contains a dot
      */
     static void requireUndotted(String column, String relation) {
         Objects.requireNonNull(column, "column");
         if (column.indexOf('.') >= 0) {
-            throw new IllegalArgumentException("The pivot column [" + column + "] of " + relation
+            throw RelationErrors.invalidPivotColumn("The pivot column [" + column + "] of " + relation
                     + " may not contain a dot; name the column without its table");
         }
     }
@@ -49,12 +54,12 @@ final class PivotColumns {
      * @param value the value to check, {@code null} is refused
      * @param relation the description of the relation for the message, never {@code null}
      * @throws NullPointerException if {@code column} is {@code null}
-     * @throws IllegalArgumentException if {@code value} is {@code null}
+     * @throws DiwanDatabaseException if {@code value} is {@code null}
      */
     static void requireValue(String column, Object value, String relation) {
         Objects.requireNonNull(column, "column");
         if (value == null) {
-            throw new IllegalArgumentException(NULL_VALUE_MESSAGE + " for pivot column [" + column
+            throw RelationErrors.invalidPivotValue(NULL_VALUE_MESSAGE + " for pivot column [" + column
                     + "] of " + relation);
         }
     }

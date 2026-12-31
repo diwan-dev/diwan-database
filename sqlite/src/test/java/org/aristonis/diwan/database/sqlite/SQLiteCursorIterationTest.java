@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Tests cursor iteration: next after the last row, null-only rows and repeated hasNext
+//   calls.
+// --- about end ---
 package org.aristonis.diwan.database.sqlite;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

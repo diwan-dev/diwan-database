@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests that bindings come out in placeholder order with a subquery in every slot.
+// --- about end ---
 package org.aristonis.diwan.database.query;
 
 import static org.aristonis.diwan.database.query.TestQueries.db;
@@ -69,9 +72,7 @@ class BindingOrderTest {
     private static Builder[] writeQueries() {
         return new Builder[] {
             db().table("t").where("w", 2).orderByRaw("x = ?", Collections.singletonList(3)),
-            db().table("t").where("w", 2).groupByRaw("g + ?", Collections.singletonList(3))
-                    .havingRaw("sum(h) > ?", Collections.singletonList(4)),
-            db().table("t").where("w", 2).union(db().table("u").where("u1", 3)),
+            db().table("t").where("w", 2).offset(0),
         };
     }
 

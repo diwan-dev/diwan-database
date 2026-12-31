@@ -24,14 +24,17 @@ val androidJar = (sdk.resolve("platforms").listFiles() ?: emptyArray())
 
 dependencies {
     api(project(":core"))
+    // SQLite engine facts (result codes, constraint text, transaction mode) shared with the JVM driver.
+    api(project(":sqlite"))
     compileOnly(files(androidJar))
     // Test discovery loads the classes before Robolectric does; Robolectric still runs its own Android.
     testCompileOnly(files(androidJar))
     testRuntimeOnly(files(androidJar))
-    testImplementation(project(":sqlite"))
     testImplementation(project(":eloquent"))
     testImplementation("org.robolectric:robolectric:4.17")
     testImplementation("junit:junit:4.13.2")
+    testImplementation("org.aristonis:diwan-contracts-testing:${property("diwanContractsVersion")}")
+    testImplementation(testFixtures(project(":core")))
     testRuntimeOnly("org.junit.vintage:junit-vintage-engine")
 }
 

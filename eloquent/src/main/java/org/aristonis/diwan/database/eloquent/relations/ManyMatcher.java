@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Runs the eager-load steps of a many-result relation, giving each parent its group of rows.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
 import java.util.List;

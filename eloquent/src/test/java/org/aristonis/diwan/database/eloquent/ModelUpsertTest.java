@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests upsert and insertOrIgnore through a model: ids, timestamps and the update list.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -11,6 +14,8 @@ import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.aristonis.diwan.database.query.QueryFactory;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -191,8 +196,9 @@ class ModelUpsertTest {
     void emptyInputIsHandledByTheCoreRules() {
         assertEquals(0, members(FIRST).query().upsert(Collections.emptyList(), List.of("email")));
         assertEquals(0, members(FIRST).query().insertOrIgnore(Collections.<Map<String, Object>>emptyList()));
-        assertThrows(IllegalArgumentException.class,
+        DiwanDatabaseException refused = assertThrows(DiwanDatabaseException.class,
                 () -> members(FIRST).query().upsert(List.of(row("email", "a")), Collections.emptyList()));
+        assertEquals(DiwanDatabaseErrorCode.INVALID_UPSERT, refused.errorCode());
         assertNull(database.scalar("select id from members"));
     }
 }

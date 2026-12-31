@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Test helper that builds the belongsToMany write database with timestamps and unique
+//   indexes.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
 import java.sql.SQLException;

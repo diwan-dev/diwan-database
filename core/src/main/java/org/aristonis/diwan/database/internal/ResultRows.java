@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Turns driver maps into rows and lists of rows without copying them.
+// outline: wrap, wrapRow, wrapRows
+// --- about end ---
 package org.aristonis.diwan.database.internal;
 
 import java.util.ArrayList;

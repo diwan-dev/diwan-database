@@ -1,9 +1,10 @@
+// --- about start ---
+// desc: Tests the bounded query log: its limit, switches, snapshot and compact large bindings.
+// --- about end ---
 package org.aristonis.diwan.database;
 
-import org.aristonis.diwan.database.Connection;
-import org.aristonis.diwan.database.FakeDriver;
-import org.aristonis.diwan.database.LoggedQuery;
-import org.aristonis.diwan.database.RecordingListener;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
 import org.aristonis.diwan.database.exception.QueryException;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -62,8 +63,10 @@ class QueryLogTest {
 
     @Test
     void refusesALimitBelowOne() {
-        assertThrows(IllegalArgumentException.class, () -> Connection.builder().queryLogLimit(0));
-        assertThrows(IllegalArgumentException.class, () -> Connection.builder().queryLogLimit(-1));
+        assertEquals(DiwanDatabaseErrorCode.INVALID_QUERY_LOG_LIMIT,
+                assertThrows(DiwanDatabaseException.class, () -> Connection.builder().queryLogLimit(0)).errorCode());
+        assertEquals(DiwanDatabaseErrorCode.INVALID_QUERY_LOG_LIMIT,
+                assertThrows(DiwanDatabaseException.class, () -> Connection.builder().queryLogLimit(-1)).errorCode());
     }
 
     @Test

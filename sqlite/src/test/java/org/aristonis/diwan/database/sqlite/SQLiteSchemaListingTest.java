@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Tests listing and dropping tables and views, including the bookkeeping table and
+//   foreign keys.
+// --- about end ---
 package org.aristonis.diwan.database.sqlite;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -188,7 +192,25 @@ class SQLiteSchemaListingTest {
 
     @Test
     void freshDropsEverythingIncludingForeignTablesAndRerunsMigrations() {
-        Migration createUsers = ManagerFixtures.createUsers();
+        Migration createUsers = new Migration() {
+            @Override
+            public String name() {
+                return "2026_01_create_users";
+            }
+
+            @Override
+            public void up(Schema target) {
+                target.create("users", t -> {
+                    t.id();
+                    t.string("name");
+                });
+            }
+
+            @Override
+            public void down(Schema target) {
+                target.drop("users");
+            }
+        };
         Migrator migrator = Migrator.builder(schema).migrations(Collections.singletonList(createUsers)).build();
         migrator.run();
         db.statement("create table extra (id integer primary key)");
@@ -277,5 +299,10 @@ class SQLiteSchemaListingTest {
 
         assertTrue(app.getTables().isEmpty());
         assertTrue(app.getViews().isEmpty());
+    }
+
+    @Test
+    void theDefaultSchemaIsMain() {
+        assertEquals("main", schema.defaultSchemaName());
     }
 }

@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Defines the hook that encrypts and decrypts the text of an encrypted cast attribute.
+// outline: encrypt, decrypt, hasPreviousKeys
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.casts;
 
 /**

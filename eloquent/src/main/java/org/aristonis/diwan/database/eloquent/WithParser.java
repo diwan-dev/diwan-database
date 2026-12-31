@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Turns eager load paths into constraints, registered by path.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import java.util.ArrayList;
@@ -7,7 +10,9 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.function.Consumer;
 import org.aristonis.diwan.database.eloquent.internal.Access;
+import org.aristonis.diwan.database.eloquent.exception.internal.ModelErrors;
 import org.aristonis.diwan.database.eloquent.relations.Relation;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 
 /**
  * Turns eager load paths into constraints by path.
@@ -41,7 +46,8 @@ final class WithParser {
      * @param relations the paths, none {@code null}
      * @return the constraints by path, parents before children, in call order, modifiable
      * @throws NullPointerException if {@code relations} or a path is {@code null}
-     * @throws IllegalArgumentException if a {@code name:} path lists no column or an empty one
+     * @throws DiwanDatabaseException with code {@code INVALID_EAGER_LOAD_PATH} if a {@code name:} path lists
+     *     no column or an empty one
      */
     static Map<String, Consumer<EloquentBuilder<?>>> parse(String... relations) {
         Objects.requireNonNull(relations, "relations");
@@ -87,7 +93,8 @@ final class WithParser {
      * @param relations the names, none {@code null}; empty gives an empty map
      * @return the constraints by raw name, in call order, modifiable
      * @throws NullPointerException if {@code relations} or a name is {@code null}
-     * @throws IllegalArgumentException if a {@code name:} form lists no column or an empty one
+     * @throws DiwanDatabaseException with code {@code INVALID_EAGER_LOAD_PATH} if a {@code name:} form lists
+     *     no column or an empty one
      */
     static Map<String, Consumer<EloquentBuilder<?>>> parseAggregates(String... relations) {
         Objects.requireNonNull(relations, "relations");
@@ -167,7 +174,7 @@ final class WithParser {
         for (String column : columnList.split(",", -1)) {
             String trimmed = column.trim();
             if (trimmed.isEmpty()) {
-                throw new IllegalArgumentException("Eager load path [" + path + "] lists an empty column");
+                throw ModelErrors.invalidEagerLoadPath("Eager load path [" + path + "] lists an empty column");
             }
             columns.add(trimmed);
         }

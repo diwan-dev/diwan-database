@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests the JSON cast: decoding, encoding, unsupported types and malformed data.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.casts;
 
 import org.aristonis.diwan.database.eloquent.exception.InvalidCastException;
@@ -17,18 +20,20 @@ import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import org.aristonis.diwan.contracts.support.JsonEncoder;
+import org.aristonis.diwan.contracts.support.exception.DiwanContractsJsonNotFiniteException;
+import org.aristonis.diwan.contracts.support.exception.DiwanContractsJsonUnsupportedTypeException;
 import org.aristonis.diwan.database.eloquent.Model;
 import org.aristonis.diwan.database.eloquent.json.JsonCodec;
 import org.aristonis.diwan.database.eloquent.exception.JsonException;
 import org.junit.jupiter.api.Test;
+import org.aristonis.diwan.database.eloquent.exception.EloquentErrorCode;
 
 class JsonCastTest {
 
     private static final Map<String, Object> NO_ATTRIBUTES = Collections.emptyMap();
 
-    private final JsonCasts json = new JsonCasts("json", false);
-
-    private final JsonCasts unicode = new JsonCasts("json:unicode", true);
+    private final JsonCasts json = new JsonCasts("json");
 
     private final Cast<List<Object>> collection = Casts.collection();
 
@@ -64,11 +69,33 @@ class JsonCastTest {
     }
 
     @Test
+    void unsupportedStoredColumnTypeIsUnreadableData() {
+        InvalidCastException e = assertThrows(InvalidCastException.class,
+                () -> json.get(null, "data", 5L, NO_ATTRIBUTES));
+
+        assertSame(EloquentErrorCode.CAST_DATA_UNREADABLE, e.errorCode());
+        assertEquals("data", e.context().get("key"));
+        assertEquals(2, e.context().size());
+        assertTrue(e.context().containsKey("cast"));
+    }
+
+    @Test
+    void malformedStoredTextIsUnreadableData() {
+        InvalidCastException e = assertThrows(InvalidCastException.class,
+                () -> json.get(null, "data", "{\"a\": ", NO_ATTRIBUTES));
+
+        assertSame(EloquentErrorCode.CAST_DATA_UNREADABLE, e.errorCode());
+        assertTrue(e.getCause() instanceof JsonException);
+    }
+
+    @Test
     void unsupportedValueThrows() {
         Map<String, Object> map = new LinkedHashMap<>();
         map.put("a", new Object());
 
-        JsonException e = assertThrows(JsonException.class, () -> json.set(null, "data", map, NO_ATTRIBUTES));
+        DiwanContractsJsonUnsupportedTypeException e = assertThrows(
+                DiwanContractsJsonUnsupportedTypeException.class,
+                () -> json.set(null, "data", map, NO_ATTRIBUTES));
 
         assertTrue(e.getMessage().contains("java.lang.Object"));
     }
@@ -78,7 +105,8 @@ class JsonCastTest {
         Map<String, Object> map = new LinkedHashMap<>();
         map.put("a", Double.NaN);
 
-        assertThrows(JsonException.class, () -> json.set(null, "data", map, NO_ATTRIBUTES));
+        assertThrows(DiwanContractsJsonNotFiniteException.class,
+                () -> json.set(null, "data", map, NO_ATTRIBUTES));
     }
 
     @Test
@@ -102,15 +130,6 @@ class JsonCastTest {
     @Test
     void nullSetStoresNull() {
         assertNull(json.set(null, "data", null, NO_ATTRIBUTES));
-    }
-
-    @Test
-    void unicodeCastKeepsNonAscii() {
-        List<Object> list = new ArrayList<>();
-        list.add("café");
-
-        assertEquals("[\"café\"]", unicode.set(null, "data", list, NO_ATTRIBUTES));
-        assertEquals("[\"caf\\u00e9\"]", json.set(null, "data", list, NO_ATTRIBUTES));
     }
 
     @Test
@@ -150,11 +169,12 @@ class JsonCastTest {
 
     @Test
     void structuralCompareStopsPastDepthLimit() {
-        Object deep = nest(JsonCasts.MAX_DEPTH + 1);
-        Object shallow = nest(JsonCasts.MAX_DEPTH - 1);
+        Object deep = nest(JsonEncoder.DEFAULT_MAX_DEPTH + 1);
+        Object shallow = nest(JsonEncoder.DEFAULT_MAX_DEPTH - 1);
 
-        assertFalse(JsonCasts.structurallyEqual(deep, nest(JsonCasts.MAX_DEPTH + 1), 0));
-        assertTrue(JsonCasts.structurallyEqual(shallow, nest(JsonCasts.MAX_DEPTH - 1), 0));
+        assertFalse(JsonCasts.structurallyEqual(deep, nest(JsonEncoder.DEFAULT_MAX_DEPTH + 1), 0));
+        assertTrue(JsonCasts.structurallyEqual(
+                shallow, nest(JsonEncoder.DEFAULT_MAX_DEPTH - 1), 0));
     }
 
     private static String repeat(String unit, int times) {
@@ -339,14 +359,24 @@ class JsonCastTest {
     }
 
     /** Wraps the standard codec and counts its calls. */
-    static final class RecordingCodec implements JsonCodec {
+    static final class RecordingCodec implements JsonCodec, JsonEncoder {
         int encodes;
         int decodes;
 
         @Override
+        public JsonEncoder encoder() {
+            return this;
+        }
+
+        @Override
         public String encode(Object value) {
             encodes++;
-            return JsonCodec.standard().encode(value);
+            return JsonCodec.standard().encoder().encode(value);
+        }
+
+        @Override
+        public String encodePretty(Object value) {
+            return JsonCodec.standard().encoder().encodePretty(value);
         }
 
         @Override

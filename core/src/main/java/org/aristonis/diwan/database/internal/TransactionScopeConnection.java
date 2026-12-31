@@ -1,7 +1,13 @@
+// --- about start ---
+// desc: Implements the transaction scope: the outer level owns the session, deeper levels own
+//   savepoints.
+// outline: commit, close
+// --- about end ---
 package org.aristonis.diwan.database.internal;
 
 import org.aristonis.diwan.database.event.TransactionPhase;
 import org.aristonis.diwan.database.TransactionScope;
+import org.aristonis.diwan.database.exception.internal.ConnectionErrors;
 
 /**
  * Implements {@link TransactionScope}: level 1 owns the session of the transaction, deeper levels
@@ -37,13 +43,16 @@ final class TransactionScopeConnection extends TransactionalConnection implement
     @Override
     void ensureOpen() {
         if (ended) {
-            throw new IllegalStateException(ENDED_MESSAGE);
+            throw ConnectionErrors.callbackConnectionEnded(ENDED_MESSAGE);
         }
     }
 
+    // A nested transaction(callback) hands this scope to its callback, so work made while it runs
+    // belongs to that savepoint.
     @Override
     int cursorLevel() {
-        return level;
+        int running = callbackLevel();
+        return running > 0 ? running : level;
     }
 
     private boolean isOutermost() {
@@ -65,7 +74,7 @@ final class TransactionScopeConnection extends TransactionalConnection implement
             // The transaction is over and the thread has left it, so callbacks may use the root.
             Throwable callbackFailure = TransactionState.finishOutermost(this, true);
             if (callbackFailure != null) {
-                Sessions.rethrow(callbackFailure);
+                Sessions.throwUnchanged(callbackFailure);
             }
             return;
         }
@@ -102,7 +111,7 @@ final class TransactionScopeConnection extends TransactionalConnection implement
             failure = TransactionState.combine(failure, TransactionState.finishOutermost(this, false));
         }
         if (failure != null) {
-            Sessions.rethrow(failure);
+            Sessions.throwUnchanged(failure);
         }
     }
 

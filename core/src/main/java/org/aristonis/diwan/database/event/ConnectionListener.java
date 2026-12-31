@@ -1,3 +1,8 @@
+// --- about start ---
+// desc: Receives the query and transaction events of a connection family.
+// outline: queryExecuted, queryFailed, transactionBeginning, transactionCommitting,
+//   transactionCommitted, transactionRolledBack, tablesChanged
+// --- about end ---
 package org.aristonis.diwan.database.event;
 
 import org.aristonis.diwan.database.ConnectionBuilder;
@@ -14,7 +19,12 @@ import org.aristonis.diwan.database.exception.QueryException;
  *
  * @apiNote While a listener method runs, statements the same thread runs on the connection fire no
  *     events and are not logged, so a listener may use the connection without recursing. A listener
- *     that throws does not stop the others: see each method for what reaches the caller.
+ *     that throws does not stop the others: see each method for what reaches the caller. While a
+ *     transaction of a session runs, strict mode refuses a listener that uses the root connection
+ *     ({@code ROOT_CONNECTION_IN_TRANSACTION}). That includes the transactions the library opens
+ *     on a session itself: on SQLite, a table rebuild through the schema and a truncate of tables
+ *     linked by foreign keys. On PostgreSQL the same listener joins the root transaction of the
+ *     change while thread binding is on.
  * @implSpec An implementation must be safe to call from any thread that uses the connection, and
  *     should return quickly, because it runs on the caller's thread.
  */
@@ -84,5 +94,20 @@ public interface ConnectionListener {
      *     listeners still run and the first failure propagates
      */
     default void transactionRolledBack(TransactionEvent event) {
+    }
+
+    /**
+     * Called when a query-builder write changed tables, with every table it changed.
+     *
+     * <p>Inside a transaction it fires once after the outermost commit, after the
+     * {@code COMMITTED} listeners and before the {@code afterCommit} callbacks; a rollback fires
+     * nothing. It fires right after the statement when no transaction is open or an external one
+     * holds the work.
+     *
+     * @param event the changed tables, never {@code null}
+     * @throws RuntimeException if the listener fails; the other listeners still run, the data stays
+     *     committed and the caller receives a {@link ListenerFailedException}
+     */
+    default void tablesChanged(TablesChanged event) {
     }
 }

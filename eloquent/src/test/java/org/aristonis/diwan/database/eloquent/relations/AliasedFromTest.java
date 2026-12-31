@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Tests existence and aggregate subqueries under an aliased outer from, on SQLite and
+//   PostgreSQL.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

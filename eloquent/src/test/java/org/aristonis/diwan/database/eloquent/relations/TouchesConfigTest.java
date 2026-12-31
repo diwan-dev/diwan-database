@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Tests the touches configuration: names, refusal of unknown names, caching and empty touch
+//   lists.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
 import org.aristonis.diwan.database.eloquent.exception.InvalidRelationException;

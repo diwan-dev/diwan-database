@@ -1,7 +1,13 @@
+// --- about start ---
+// desc: Holds the shared checks that casts run around model-supplied hooks and raw column text.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.casts;
 
 import org.aristonis.diwan.database.eloquent.Model;
 import org.aristonis.diwan.database.eloquent.exception.InvalidCastException;
+import org.aristonis.diwan.database.eloquent.exception.internal.CastErrors;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
+import org.aristonis.diwan.database.eloquent.exception.EloquentErrorCode;
 
 /**
  * Checks shared by the casts that call a model-supplied hook: the missing-hook error, the
@@ -35,13 +41,13 @@ final class CastHooks {
      * @param castName the cast name in the message
      * @param method the model method to override, without parentheses
      * @return {@code hook}, never null
-     * @throws IllegalStateException if {@code hook} is null
+     * @throws DiwanDatabaseException with code {@code CAST_HOOK_MISSING} if {@code hook} is null
      */
     static <H> H requireHook(H hook, Model model, String key, String what, String castName,
             String method) {
         if (hook == null) {
-            throw new IllegalStateException("Model [" + modelName(model) + "] has no " + what
-                    + " for " + castName + " attribute [" + key + "]; override " + method + "()");
+            throw CastErrors.castHookMissing("Model [" + modelName(model) + "] has no " + what
+                    + " for " + castName + " attribute [" + key + "]; override " + method + "()", key, castName);
         }
         return hook;
     }
@@ -56,12 +62,12 @@ final class CastHooks {
      * @param who the hook's role at the start of the message, such as {@code Encrypter}
      * @param castName the cast name in the message
      * @return {@code result}, never null
-     * @throws IllegalStateException if {@code result} is null
+     * @throws InvalidCastException with code {@code CAST_FAILED} if {@code result} is null
      */
     static <R> R requireResult(R result, Model model, String key, String who, String castName) {
         if (result == null) {
-            throw new IllegalStateException(who + " for [" + modelName(model)
-                    + "] returned null for " + castName + " attribute [" + key + "]");
+            throw new InvalidCastException(EloquentErrorCode.CAST_FAILED, JsonCasts.modelClass(model), key,
+                    castName, who + " returned null", null);
         }
         return result;
     }
@@ -79,8 +85,12 @@ final class CastHooks {
     static String rawText(Model model, String key, Object raw, String castName) {
         try {
             return JsonCasts.textOf(raw);
-        } catch (IllegalArgumentException e) {
-            throw new InvalidCastException(JsonCasts.modelClass(model), key, castName, e);
+        } catch (DiwanDatabaseException e) {
+            if (e.errorCode() != EloquentErrorCode.VALUE_NOT_CONVERTIBLE) {
+                throw e;
+            }
+            throw new InvalidCastException(EloquentErrorCode.CAST_DATA_UNREADABLE, JsonCasts.modelClass(model), key,
+                    castName, e);
         }
     }
 }

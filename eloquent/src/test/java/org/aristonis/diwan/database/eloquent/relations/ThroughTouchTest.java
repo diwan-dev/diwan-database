@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Tests that touch on a hasManyThrough relation updates the far rows it reads, skipping
+//   trashed through parents.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent.relations;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

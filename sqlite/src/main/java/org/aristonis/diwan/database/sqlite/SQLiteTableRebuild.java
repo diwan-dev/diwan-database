@@ -1,7 +1,10 @@
+// --- about start ---
+// desc: Compiles the commands that change one existing SQLite table, rebuilding it when SQLite
+//   cannot alter it.
+// outline: compile, refuseUncarriedRaw
+// --- about end ---
 package org.aristonis.diwan.database.sqlite;
 
-import org.aristonis.diwan.database.Internal;
-import org.aristonis.diwan.database.sqlite.SQLiteSchemaGrammar;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -54,6 +57,7 @@ final class SQLiteTableRebuild {
             apply(command);
         }
         if (isRebuildPending) {
+            state.refuseRebuildIfUncarried();
             for (String old : renamedInPlace) {
                 state.refuseIfMentioned(old, false);
             }
@@ -78,7 +82,7 @@ final class SQLiteTableRebuild {
                 ColumnDefinition changed = command.column();
                 state.changeColumn(changed.name(), changed.type() == ColumnType.ENUM ? "varchar"
                         : grammar.typeOf(changed), changed.allowed(), grammar.modifiersOf(blueprint, changed),
-                        SQLiteChecks.kindOf(changed));
+                        SQLiteChecks.kindOf(changed), SQLiteSchemaGrammar.isNotNull(changed));
                 state.describe(changed.name(), expressions(changed), changed.isGenerated());
                 isRebuildPending = true;
                 break;
@@ -124,8 +128,8 @@ final class SQLiteTableRebuild {
                 break;
             case Command.DROP_FOREIGN:
                 if (!command.has(Command.COLUMNS)) {
-                    throw new UnsupportedOperationException("SQLite foreign keys have no names; drop the key by its"
-                            + " columns with dropForeign(List)");
+                    throw SqliteErrors.unsupportedSchemaChange("SQLite foreign keys have no names; drop the key by"
+                            + " its columns with dropForeign(List)", state.table);
                 }
                 state.dropKey(command.strings(Command.COLUMNS));
                 isRebuildPending = true;
@@ -152,8 +156,8 @@ final class SQLiteTableRebuild {
     private void renameIndex(String from, String to) {
         SQLiteTableState.Index index = state.requireIndex(from);
         if (index.rawSql != null) {
-            throw new UnsupportedOperationException("Index " + from + " is on an expression; drop it and add it"
-                    + " again with rawIndex to rename it");
+            throw SqliteErrors.unsupportedSchemaChange("Index " + from + " is on an expression; drop it and add it"
+                    + " again with rawIndex to rename it", state.table);
         }
         index.name = to;
         inPlace(Arrays.asList("drop index " + grammar.quote(from), createIndex(index)));
@@ -195,9 +199,9 @@ final class SQLiteTableRebuild {
     // A rebuild rewrites only this table, so other tables' keys would still name the old column.
     private void refuseIfReferenced(String column) {
         if (grammar.referencedColumns(connection, state.table).contains(column.toLowerCase(Locale.ROOT))) {
-            throw new UnsupportedOperationException("Column " + column + " of table " + state.table + " is referenced"
-                    + " by another table's foreign key; this SQLite version can only change it by a rebuild, which"
-                    + " would leave that key pointing at the old name");
+            throw SqliteErrors.unsupportedSchemaChange("Column " + column + " of table " + state.table
+                    + " is referenced by another table's foreign key; this SQLite version can only change it by a"
+                    + " rebuild, which would leave that key pointing at the old name", state.table);
         }
     }
 
@@ -215,7 +219,7 @@ final class SQLiteTableRebuild {
             return;
         }
         if (!grammar.referencingTables(connection, state.table).isEmpty()) {
-            throw new ForeignKeysOffRequiredException("Table " + state.table + " must be rebuilt, and other tables point at"
+            throw new ForeignKeysOffRequiredException(state.table, "Table " + state.table + " must be rebuilt, and other tables point at"
                     + " it; inside a transaction with foreign keys on, SQLite would apply their delete actions."
                     + " Run the change outside the transaction, through Schema.withoutForeignKeyConstraints, or in a"
                     + " migration");
@@ -361,5 +365,27 @@ final class SQLiteTableRebuild {
 
     private String table() {
         return grammar.quote(state.table);
+    }
+
+    // The rebuild can carry only what it reads back; a raw column with COLLATE would make the table
+    // unchangeable later, and on an existing table the guards for generated columns and checks
+    // cannot see inside raw text, so those belong in the builder's own methods.
+    static void refuseUncarriedRaw(Blueprint blueprint) {
+        for (ColumnDefinition column : blueprint.columns()) {
+            if (column.type() != ColumnType.RAW) {
+                continue;
+            }
+            List<SQLiteSqlTokens.Token> tokens = SQLiteSqlTokens.tokenize(column.rawDefinition().orElse(""));
+            if (SQLiteSqlTokens.hasWord(tokens, "collate")) {
+                throw SqliteErrors.unsupportedSchemaChange("Raw column " + column.name() + " has a COLLATE clause,"
+                        + " which a SQLite table rebuild cannot carry over", blueprint.table());
+            }
+            if (!blueprint.isCreating() && (SQLiteSqlTokens.hasWord(tokens, "as")
+                    || SQLiteSqlTokens.hasWord(tokens, "check") || SQLiteSqlTokens.hasWord(tokens, "generated"))) {
+                throw SqliteErrors.unsupportedSchemaChange("Raw column " + column.name() + " on an existing table"
+                        + " cannot hold a check or generated expression; use check(), virtualAs() or storedAs()",
+                        blueprint.table());
+            }
+        }
     }
 }

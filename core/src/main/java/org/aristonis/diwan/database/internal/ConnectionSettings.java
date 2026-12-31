@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Holds the settings fixed by the connection builder and the events shared by the
+//   connection family.
+// --- about end ---
 package org.aristonis.diwan.database.internal;
 
 import org.aristonis.diwan.database.Internal;
@@ -5,7 +9,9 @@ import org.aristonis.diwan.database.ConnectionBuilder;
 import org.aristonis.diwan.database.RetryPolicy;
 import org.aristonis.diwan.database.event.ConnectionEvents;
 import org.aristonis.diwan.database.event.ConnectionListener;
+import java.time.ZoneId;
 import java.util.List;
+import java.util.Optional;
 import java.util.function.Consumer;
 import org.aristonis.diwan.database.driver.Driver;
 import org.aristonis.diwan.database.driver.DriverInfo;
@@ -23,6 +29,7 @@ public final class ConnectionSettings {
     private final Consumer<Throwable> cleanupFailureHandler;
     private final RetryPolicy retryPolicy;
     private final Driver driver;
+    private final ZoneId timeZone;
     private final ConnectionEvents events;
 
     @Internal
@@ -30,7 +37,7 @@ public final class ConnectionSettings {
             boolean strictTransactions, boolean threadBoundTransactions,
             boolean sanitizeDriverCause, Consumer<Throwable> cleanupFailureHandler,
             RetryPolicy retryPolicy, Driver driver,
-            int queryLogLimit, List<ConnectionListener> listeners) {
+            ZoneId timeZone, int queryLogLimit, List<ConnectionListener> listeners) {
         this.name = name;
         this.tablePrefix = tablePrefix;
         this.showBindingsInErrors = showBindingsInErrors;
@@ -42,11 +49,16 @@ public final class ConnectionSettings {
                 : cleanupFailureHandler;
         this.retryPolicy = retryPolicy;
         this.driver = driver;
+        this.timeZone = timeZone;
         this.events = new ConnectionEvents(queryLogLimit, listeners, showBindingsInErrors);
     }
 
     String name() {
         return name;
+    }
+
+    Optional<ZoneId> timeZone() {
+        return Optional.ofNullable(timeZone);
     }
 
     String tablePrefix() {

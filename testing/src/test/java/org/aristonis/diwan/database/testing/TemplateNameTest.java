@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Tests that template-mode database names are stable per migration list and safe
+//   identifiers.
+// --- about end ---
 package org.aristonis.diwan.database.testing;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -12,8 +16,10 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
 import java.util.regex.Pattern;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.aristonis.diwan.database.migrations.Migration;
 import org.aristonis.diwan.database.schema.Schema;
+import org.aristonis.diwan.database.testing.spi.TemplateName;
 import org.junit.jupiter.api.Test;
 
 /** Names of the template-mode databases: stable per migration list, safe as identifiers, short. */
@@ -124,17 +130,22 @@ class TemplateNameTest {
     void aMalformedRunIdIsRefused() {
         TemplateName name = TemplateName.of(Fixtures.base());
 
-        assertThrows(IllegalArgumentException.class, () -> name.building("short"));
-        assertThrows(IllegalArgumentException.class, () -> name.copy("UPPER1", 1));
-        assertThrows(IllegalArgumentException.class, () -> name.copy("a\";--x", 1));
-        assertThrows(IllegalArgumentException.class, () -> TemplateName.runKey("a1b2"));
+        assertEquals(TestingErrorCode.INVALID_RUN_ID,
+                assertThrows(DiwanDatabaseException.class, () -> name.building("short")).errorCode());
+        assertEquals(TestingErrorCode.INVALID_RUN_ID,
+                assertThrows(DiwanDatabaseException.class, () -> name.copy("UPPER1", 1)).errorCode());
+        assertEquals(TestingErrorCode.INVALID_RUN_ID,
+                assertThrows(DiwanDatabaseException.class, () -> name.copy("a\";--x", 1)).errorCode());
+        assertEquals(TestingErrorCode.INVALID_RUN_ID,
+                assertThrows(DiwanDatabaseException.class, () -> TemplateName.runKey("a1b2")).errorCode());
     }
 
     @Test
     void aNegativeCopyNumberIsRefused() {
         TemplateName name = TemplateName.of(Fixtures.base());
 
-        assertThrows(IllegalArgumentException.class, () -> name.copy(RUN, -1));
+        assertEquals(TestingErrorCode.INVALID_COPY_NUMBER,
+                assertThrows(DiwanDatabaseException.class, () -> name.copy(RUN, -1)).errorCode());
     }
 
     @Test

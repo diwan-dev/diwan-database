@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Tests the per-thread sticky scope: nested enter and leave, marking and independence of
+//   instances.
+// --- about end ---
 package org.aristonis.diwan.database.internal;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests that every model result is an Enumerable: collections, key lists and cursors.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -14,8 +17,11 @@ import java.util.Map;
 import java.util.Optional;
 import org.aristonis.diwan.collection.Enumerable;
 import org.aristonis.diwan.collection.EnumerableList;
+import org.aristonis.diwan.collection.EnumerableMap;
 import org.aristonis.diwan.database.eloquent.casts.Cast;
 import org.aristonis.diwan.database.eloquent.casts.Casts;
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.aristonis.diwan.database.query.QueryCursor;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -56,6 +62,26 @@ class ModelResultContractTest {
         @Override
         protected Map<String, Cast<?>> casts() {
             return Map.of("price", Casts.integer());
+        }
+    }
+
+    /** An item that hides its name. */
+    static final class Discreet extends Model {
+        static final ModelQuery<Discreet> QUERY = ModelQuery.of(Discreet.class, Discreet::new);
+
+        @Override
+        protected String table() {
+            return "things";
+        }
+
+        @Override
+        protected boolean timestamps() {
+            return false;
+        }
+
+        @Override
+        protected List<String> hidden() {
+            return List.of("name");
         }
     }
 
@@ -110,11 +136,22 @@ class ModelResultContractTest {
     void groupByGroupsByAnAttribute() {
         ModelCollection<Thing> models = all();
 
-        Map<Object, List<Thing>> groups = models.groupBy(m -> m.getAttribute("name"));
+        EnumerableMap<Object, EnumerableList<Thing>> groups =
+                models.groupBy(m -> m.getAttribute("name"));
 
         assertEquals(2, groups.size());
         assertEquals(Arrays.asList(models.get(0), models.get(2)), groups.get("a"));
         assertEquals(List.of(models.get(1)), groups.get("b"));
+        assertThrows(UnsupportedOperationException.class, () -> groups.put("z", null));
+    }
+
+    @Test
+    void toJsonLeavesHiddenAttributesOut() {
+        ModelCollection<Discreet> models = Discreet.QUERY.on(database.db).query().where("id", 1).get();
+
+        assertEquals("[{\"id\":1,\"price\":\"5\"}]", models.toJson());
+        assertFalse(models.toPrettyJson().contains("name"));
+        assertFalse(models.filter(model -> true).toJson().contains("name"));
     }
 
     @Test
@@ -148,6 +185,19 @@ class ModelResultContractTest {
         assertThrows(UnsupportedOperationException.class, empty::clear);
         assertThrows(UnsupportedOperationException.class, () -> models.sort(null));
         assertThrows(UnsupportedOperationException.class, () -> models.subList(0, 1).clear());
+    }
+
+    @Test
+    void findManyAndFreshResultsRefuseChanges() {
+        ModelCollection<Thing> found = things.findMany(List.of(1, 2));
+        ModelCollection<Thing> fresh = all().fresh();
+
+        assertEquals(2, found.size());
+        assertEquals(3, fresh.size());
+        assertThrows(UnsupportedOperationException.class, () -> found.add(things.newModel()));
+        assertThrows(UnsupportedOperationException.class, found::clear);
+        assertThrows(UnsupportedOperationException.class, () -> fresh.add(things.newModel()));
+        assertThrows(UnsupportedOperationException.class, fresh::clear);
     }
 
     @Test
@@ -254,6 +304,8 @@ class ModelResultContractTest {
         QueryCursor<Thing> cursor = things.query().orderBy("id").cursor();
         cursor.findFirst();
 
-        assertThrows(IllegalStateException.class, cursor::toList);
+        DiwanDatabaseException refused = assertThrows(DiwanDatabaseException.class, cursor::toList);
+
+        assertEquals(DiwanDatabaseErrorCode.CURSOR_ALREADY_ITERATED, refused.errorCode());
     }
 }

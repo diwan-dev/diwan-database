@@ -1,22 +1,19 @@
+// --- about start ---
+// desc: Adds the select, from, group by and having clauses to the builder.
+// outline: select, addSelect, selectRaw, distinct, lock, from, groupBy, having
+// --- about end ---
 package org.aristonis.diwan.database.query;
 
 import org.aristonis.diwan.database.Expression;
 import java.time.Duration;
-import java.time.Instant;
 import java.util.ArrayList;
-import java.util.Collection;
 import java.util.Collections;
-import java.util.EnumMap;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Locale;
-import java.util.Map;
 import java.util.Objects;
-import java.util.Optional;
-import java.util.OptionalInt;
 import java.util.function.Consumer;
 import org.aristonis.diwan.database.Connection;
 import org.aristonis.diwan.database.TransactionOptions;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 
 
 /**
@@ -37,7 +34,7 @@ abstract class SelectClauses extends SubqueryWheres {
      *     {@code "table.*"}) or an {@link Expression}
      * @return this builder
      * @throws NullPointerException if a column is {@code null}
-     * @throws IllegalArgumentException if a column is neither a {@code String} nor an
+     * @throws DiwanDatabaseException if a column is neither a {@code String} nor an
      *     {@code Expression}
      */
     public final Builder select(Object... columns) {
@@ -54,7 +51,7 @@ abstract class SelectClauses extends SubqueryWheres {
      * @param columns the columns, as for {@link Builder#select(Object...)}
      * @return this builder
      * @throws NullPointerException if a column is {@code null}
-     * @throws IllegalArgumentException if a column is neither a {@code String} nor an
+     * @throws DiwanDatabaseException if a column is neither a {@code String} nor an
      *     {@code Expression}
      */
     public final Builder addSelect(Object... columns) {
@@ -74,7 +71,7 @@ abstract class SelectClauses extends SubqueryWheres {
      * @param sql the SQL, never {@code null} or blank, never user input
      * @return this builder
      * @throws NullPointerException if {@code sql} is {@code null}
-     * @throws IllegalArgumentException if {@code sql} is blank
+     * @throws DiwanDatabaseException if {@code sql} is blank
      */
     public final Builder selectRaw(String sql) {
         return selectRaw(sql, Collections.emptyList());
@@ -87,7 +84,7 @@ abstract class SelectClauses extends SubqueryWheres {
      * @param bindings the values for the SQL's {@code ?} marks, never {@code null}
      * @return this builder
      * @throws NullPointerException if an argument is {@code null}
-     * @throws IllegalArgumentException if {@code sql} is blank
+     * @throws DiwanDatabaseException if {@code sql} is blank
      */
     public final Builder selectRaw(String sql, List<?> bindings) {
         Objects.requireNonNull(bindings, "bindings");
@@ -142,7 +139,7 @@ abstract class SelectClauses extends SubqueryWheres {
      * any part is refused when compiled.
      *
      * <p>PostgreSQL renders every combination and holds the lock until the transaction ends, so a
-     * locked select outside a transaction throws {@link IllegalStateException}. SQLite has no row
+     * locked select outside a transaction throws {@link DiwanDatabaseException}. SQLite has no row
      * locks: it ignores {@link LockStrength#UPDATE} and {@link LockStrength#SHARE} with
      * {@link LockWait#WAIT}, and refuses any other combination.
      *
@@ -159,18 +156,18 @@ abstract class SelectClauses extends SubqueryWheres {
     /**
      * Locks the selected rows and waits for a conflicting lock at most {@code timeout}. The select
      * must run inside a transaction, where the limit applies to that statement; outside one it
-     * throws {@link IllegalStateException}. A timeout beyond that is refused, and a sub-millisecond
+     * throws {@link DiwanDatabaseException}. A timeout beyond that is refused, and a sub-millisecond
      * timeout rounds up to one millisecond.
      *
      * <p>PostgreSQL renders a plain lock and limits the wait with {@code SET LOCAL lock_timeout}
-     * before the select. SQLite refuses a timed lock with {@link UnsupportedOperationException}.
+     * before the select. SQLite refuses a timed lock with {@link DiwanDatabaseException}.
      *
      * @param strength the strength, never {@code null}
      * @param timeout the longest wait, never {@code null}, more than zero and at most
      *     {@link Integer#MAX_VALUE} milliseconds
      * @return this builder
      * @throws NullPointerException if an argument is {@code null}
-     * @throws IllegalArgumentException if {@code timeout} is zero, negative or too long
+     * @throws DiwanDatabaseException if {@code timeout} is zero, negative or too long
      */
     public final Builder lock(LockStrength strength, Duration timeout) {
         Objects.requireNonNull(strength, "strength");
@@ -235,7 +232,7 @@ abstract class SelectClauses extends SubqueryWheres {
      * @param sql the SQL, never {@code null} or blank, never user input
      * @return this builder
      * @throws NullPointerException if {@code sql} is {@code null}
-     * @throws IllegalArgumentException if {@code sql} is blank
+     * @throws DiwanDatabaseException if {@code sql} is blank
      */
     public final Builder groupByRaw(String sql) {
         return groupByRaw(sql, Collections.emptyList());
@@ -248,7 +245,7 @@ abstract class SelectClauses extends SubqueryWheres {
      * @param bindings the values for the SQL's {@code ?} marks, never {@code null}
      * @return this builder
      * @throws NullPointerException if an argument is {@code null}
-     * @throws IllegalArgumentException if {@code sql} is blank
+     * @throws DiwanDatabaseException if {@code sql} is blank
      */
     public final Builder groupByRaw(String sql, List<?> bindings) {
         Objects.requireNonNull(bindings, "bindings");
@@ -263,7 +260,7 @@ abstract class SelectClauses extends SubqueryWheres {
      * @param value the value, may be {@code null} (bound as is), or an {@link Expression}
      * @return this builder
      * @throws NullPointerException if {@code column} is {@code null}
-     * @throws IllegalArgumentException if the value is a list, map, array or builder
+     * @throws DiwanDatabaseException if the value is a list, map, array or builder
      */
     public final Builder having(String column, Object value) {
         return addHaving(column, "=", value, AND);
@@ -277,7 +274,7 @@ abstract class SelectClauses extends SubqueryWheres {
      * @param value the value, as for {@link Builder#where(String, String, Object)}
      * @return this builder
      * @throws NullPointerException if {@code column} or {@code operator} is {@code null}
-     * @throws IllegalArgumentException as for {@link Builder#where(String, String, Object)}
+     * @throws DiwanDatabaseException as for {@link Builder#where(String, String, Object)}
      */
     public final Builder having(String column, String operator, Object value) {
         return addHaving(column, operator, value, AND);
@@ -290,7 +287,7 @@ abstract class SelectClauses extends SubqueryWheres {
      * @param value the value, as for {@link Builder#having(String, Object)}
      * @return this builder
      * @throws NullPointerException if {@code column} is {@code null}
-     * @throws IllegalArgumentException if the value is a list, map, array or builder
+     * @throws DiwanDatabaseException if the value is a list, map, array or builder
      */
     public final Builder orHaving(String column, Object value) {
         return addHaving(column, "=", value, OR);
@@ -304,7 +301,7 @@ abstract class SelectClauses extends SubqueryWheres {
      * @param value the value, as for {@link Builder#where(String, String, Object)}
      * @return this builder
      * @throws NullPointerException if {@code column} or {@code operator} is {@code null}
-     * @throws IllegalArgumentException as for {@link Builder#where(String, String, Object)}
+     * @throws DiwanDatabaseException as for {@link Builder#where(String, String, Object)}
      */
     public final Builder orHaving(String column, String operator, Object value) {
         return addHaving(column, operator, value, OR);
@@ -391,7 +388,7 @@ abstract class SelectClauses extends SubqueryWheres {
      * @param values the low and high value, never {@code null}, exactly two
      * @return this builder
      * @throws NullPointerException if an argument is {@code null}
-     * @throws IllegalArgumentException if there are not exactly two values
+     * @throws DiwanDatabaseException with code {@code INVALID_BETWEEN_VALUES} if there are not exactly two values
      */
     public final Builder havingBetween(String column, List<?> values) {
         return addHavingBetween(column, values, AND, false);
@@ -404,7 +401,7 @@ abstract class SelectClauses extends SubqueryWheres {
      * @param values the low and high value, as for {@link Builder#havingBetween}
      * @return this builder
      * @throws NullPointerException if an argument is {@code null}
-     * @throws IllegalArgumentException if there are not exactly two values
+     * @throws DiwanDatabaseException with code {@code INVALID_BETWEEN_VALUES} if there are not exactly two values
      */
     public final Builder havingNotBetween(String column, List<?> values) {
         return addHavingBetween(column, values, AND, true);
@@ -417,7 +414,7 @@ abstract class SelectClauses extends SubqueryWheres {
      * @param values the low and high value, as for {@link Builder#havingBetween}
      * @return this builder
      * @throws NullPointerException if an argument is {@code null}
-     * @throws IllegalArgumentException if there are not exactly two values
+     * @throws DiwanDatabaseException with code {@code INVALID_BETWEEN_VALUES} if there are not exactly two values
      */
     public final Builder orHavingBetween(String column, List<?> values) {
         return addHavingBetween(column, values, OR, false);
@@ -430,7 +427,7 @@ abstract class SelectClauses extends SubqueryWheres {
      * @param values the low and high value, as for {@link Builder#havingBetween}
      * @return this builder
      * @throws NullPointerException if an argument is {@code null}
-     * @throws IllegalArgumentException if there are not exactly two values
+     * @throws DiwanDatabaseException with code {@code INVALID_BETWEEN_VALUES} if there are not exactly two values
      */
     public final Builder orHavingNotBetween(String column, List<?> values) {
         return addHavingBetween(column, values, OR, true);
@@ -485,17 +482,8 @@ abstract class SelectClauses extends SubqueryWheres {
     Builder addHaving(String column, String operator, Object value, String conjunction) {
         Objects.requireNonNull(column, "column");
         Objects.requireNonNull(operator, "operator");
-        Clauses.checkNullOperator(operator, value);
-        String checkedOperator = operator;
-        Object checkedValue = value;
-        Optional<String> canonical = Clauses.canonicalOperator(operator, grammar);
-        if (canonical.isPresent()) {
-            checkedOperator = canonical.get();
-        } else {
-            checkedValue = operator;
-            checkedOperator = "=";
-        }
-        checkedValue = Clauses.checkValue(checkedValue);
+        String checkedOperator = Clauses.checkedOperator(operator, value, grammar);
+        Object checkedValue = Clauses.checkValue(value);
         havings.add(new Having.Basic(conjunction, column, checkedOperator, checkedValue));
         return bindUnlessExpression(checkedValue, BindingType.HAVING);
     }

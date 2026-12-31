@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests sequence and crossJoin attribute cycling across terminal calls.
+// --- about end ---
 package org.aristonis.diwan.database.eloquent;
 
 import static org.aristonis.diwan.database.eloquent.FakeDb.row;
@@ -11,7 +14,9 @@ import java.util.List;
 import java.util.Map;
 import org.aristonis.diwan.database.eloquent.factory.Factory;
 import org.aristonis.diwan.database.eloquent.factory.Sequence;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.junit.jupiter.api.Test;
+import org.aristonis.diwan.database.eloquent.exception.EloquentErrorCode;
 
 /** Sequences cycle over the models, restart on every call, and cross-join into one entry per tuple. */
 class FactorySequenceTest {
@@ -75,9 +80,11 @@ class FactorySequenceTest {
     }
 
     @Test
-    void anEmptySequenceThrowsIllegalArgument() {
-        assertThrows(IllegalArgumentException.class, Sequence::of);
-        assertThrows(IllegalArgumentException.class, Sequence::byIndex);
+    void anEmptySequenceThrowsEmptyFactoryInput() {
+        assertEquals(EloquentErrorCode.EMPTY_FACTORY_INPUT,
+                assertThrows(DiwanDatabaseException.class, Sequence::of).errorCode());
+        assertEquals(EloquentErrorCode.EMPTY_FACTORY_INPUT,
+                assertThrows(DiwanDatabaseException.class, Sequence::byIndex).errorCode());
     }
 
     @Test
@@ -168,9 +175,12 @@ class FactorySequenceTest {
         List<Map<String, Object>> empty = Collections.emptyList();
         List<Map<String, Object>> one = List.of(row("title", "a"));
 
-        assertThrows(IllegalArgumentException.class, Sequence::crossJoin);
-        assertThrows(IllegalArgumentException.class, () -> Sequence.crossJoin(one, empty));
-        assertThrows(IllegalArgumentException.class, () -> Sequence.crossJoin(empty));
+        assertEquals(EloquentErrorCode.EMPTY_FACTORY_INPUT,
+                assertThrows(DiwanDatabaseException.class, Sequence::crossJoin).errorCode());
+        assertEquals(EloquentErrorCode.EMPTY_FACTORY_INPUT,
+                assertThrows(DiwanDatabaseException.class, () -> Sequence.crossJoin(one, empty)).errorCode());
+        assertEquals(EloquentErrorCode.EMPTY_FACTORY_INPUT,
+                assertThrows(DiwanDatabaseException.class, () -> Sequence.crossJoin(empty)).errorCode());
     }
 
     @Test
@@ -190,6 +200,7 @@ class FactorySequenceTest {
         List<Map<String, Object>> large = Collections.nCopies(65_536, row("title", "a"));
         List<Map<String, Object>> larger = Collections.nCopies(65_536, row("body", "b"));
 
-        assertThrows(IllegalArgumentException.class, () -> Sequence.crossJoin(large, larger));
+        assertEquals(EloquentErrorCode.SEQUENCE_TOO_LARGE,
+                assertThrows(DiwanDatabaseException.class, () -> Sequence.crossJoin(large, larger)).errorCode());
     }
 }
