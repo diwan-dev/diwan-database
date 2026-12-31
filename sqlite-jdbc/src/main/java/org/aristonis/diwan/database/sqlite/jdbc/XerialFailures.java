@@ -22,8 +22,8 @@ import org.aristonis.diwan.database.sqlite.SqliteConstraintText;
 import org.aristonis.diwan.database.sqlite.SqliteResultCodes;
 
 /**
- * Reads SQLite failures; each rule reads only a vendor code, or the lead of the driver's message for
- * the bare constraint code, never a value the message echoes.
+ * Reads SQLite failures; each rule reads only a result code, or the lead of the driver's message
+ * for the bare constraint code, never a value the message echoes.
  */
 final class XerialFailures implements JdbcFailureTranslator {
 
@@ -32,9 +32,6 @@ final class XerialFailures implements JdbcFailureTranslator {
     private static final int SQLITE_CONSTRAINT_NOTNULL = 1299;
     private static final int SQLITE_CONSTRAINT_UNIQUE = 2067;
     private static final int SQLITE_CONSTRAINT_PRIMARYKEY = 1555;
-    private static final int SQLITE_BUSY_RECOVERY = 261;
-    private static final int SQLITE_BUSY_SNAPSHOT = 517;
-    private static final int SQLITE_LOCKED_SHAREDCACHE = 262;
 
     // The lead of the xerial message names the extended code, e.g. "[SQLITE_CONSTRAINT_UNIQUE] ...".
     // Only that lead is read here, and the message is never copied into the DriverException.
@@ -56,8 +53,8 @@ final class XerialFailures implements JdbcFailureTranslator {
 
     @Override
     public void addKinds(SQLException e, Set<DriverFailureKind> kinds) {
-        int code = e.getErrorCode();
-        DriverFailureKind constraintKind = constraintKind(e, code);
+        int code = resultCode(e);
+        DriverFailureKind constraintKind = constraintKind(e, e.getErrorCode());
         if (constraintKind != null) {
             kinds.add(constraintKind);
         }
@@ -116,10 +113,16 @@ final class XerialFailures implements JdbcFailureTranslator {
         return SqliteCodeNames.codeName(vendorCode);
     }
 
+    // The driver's vendor code is the primary code alone, which would read a stale WAL snapshot
+    // as a plain busy, that is, as a lock wait although nothing waited.
+    private static int resultCode(SQLException e) {
+        int extended = XerialCode.extended(e);
+        return extended == XerialCode.NO_CODE ? e.getErrorCode() : extended;
+    }
+
     private static boolean isConcurrency(int code) {
-        return code == SqliteResultCodes.BUSY || code == SqliteResultCodes.LOCKED
-                || code == SQLITE_BUSY_RECOVERY || code == SQLITE_LOCKED_SHAREDCACHE
-                || code == SQLITE_BUSY_SNAPSHOT;
+        int primary = SqliteResultCodes.primary(code);
+        return primary == SqliteResultCodes.BUSY || primary == SqliteResultCodes.LOCKED;
     }
 
     /**

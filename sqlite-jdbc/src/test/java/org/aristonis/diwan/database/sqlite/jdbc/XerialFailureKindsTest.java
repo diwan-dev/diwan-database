@@ -1,14 +1,20 @@
 // --- about start ---
 // desc: Tests the failure kinds, codes, data reasons and messages the xerial rules give for
-//   SQLite result codes, and that message text alone never decides a kind.
+//   SQLite result codes, on built and real driver failures, and that message text alone never
+//   decides a kind.
 // --- about end ---
 package org.aristonis.diwan.database.sqlite.jdbc;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.nio.file.Path;
+import java.sql.Connection;
+import java.sql.DriverManager;
 import java.sql.SQLException;
+import java.sql.Statement;
 import java.util.Arrays;
 import java.util.EnumSet;
 import java.util.Optional;
@@ -17,8 +23,12 @@ import org.aristonis.diwan.database.driver.DriverFailureKind;
 import org.aristonis.diwan.database.exception.DriverException;
 import org.aristonis.diwan.database.jdbc.JdbcFailures;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.sqlite.SQLiteErrorCode;
+import org.sqlite.SQLiteException;
 
 class XerialFailureKindsTest {
 
@@ -105,14 +115,59 @@ class XerialFailureKindsTest {
         assertTrue(busy.isConcurrencyFailure());
     }
 
-    @ParameterizedTest
-    @ValueSource(ints = {6, 261, 262, 517})
-    void otherBusyAndLockedCodesStayConcurrencyOnly(int code) {
-        DriverException failure = failure(code);
-
+    private static void assertConcurrencyOnly(DriverException failure) {
         assertEquals(EnumSet.of(DriverFailureKind.CONCURRENCY), failure.kinds());
         assertEquals("DWN-TXN-0001", failure.error().code());
         assertTrue(failure.getMessage().startsWith("diwan.database.CONCURRENCY_FAILURE: "));
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {6, 262})
+    void lockedCodesStayConcurrencyOnly(int code) {
+        assertConcurrencyOnly(failure(code));
+    }
+
+    // The driver exception holds only the primary code as its vendor code.
+    @ParameterizedTest
+    @EnumSource(value = SQLiteErrorCode.class,
+            names = {"SQLITE_BUSY_RECOVERY", "SQLITE_BUSY_SNAPSHOT", "SQLITE_LOCKED_SHAREDCACHE"})
+    void anExtendedBusyCodeOfADriverExceptionIsNotALockWait(SQLiteErrorCode code) {
+        SQLException busy = new SQLiteException("raw", code);
+
+        assertConcurrencyOnly(JdbcFailures.translate(busy, XerialDialect.INSTANCE));
+    }
+
+    @Test
+    void aDriverExceptionWithoutAKnownResultCodeIsReadFromItsVendorCode() {
+        SQLException unknown = new SQLiteException("raw", SQLiteErrorCode.UNKNOWN_ERROR) {
+            @Override
+            public int getErrorCode() {
+                return 5;
+            }
+        };
+
+        assertTrue(has(JdbcFailures.translate(unknown, XerialDialect.INSTANCE),
+                DriverFailureKind.LOCK_WAIT_TIMEOUT));
+    }
+
+    @Test
+    void aWriteOnAStaleWalSnapshotIsNotALockWait(@TempDir Path folder) throws SQLException {
+        String url = "jdbc:sqlite:" + folder.resolve("snapshot.db");
+        try (Connection reader = DriverManager.getConnection(url);
+                Connection writer = DriverManager.getConnection(url);
+                Statement read = reader.createStatement();
+                Statement write = writer.createStatement()) {
+            read.execute("pragma journal_mode=wal");
+            read.execute("create table t (n integer)");
+            reader.setAutoCommit(false);
+            read.executeQuery("select * from t").close();
+            write.execute("insert into t values (1)");
+
+            SQLException stale = assertThrows(SQLException.class,
+                    () -> read.execute("insert into t values (2)"));
+
+            assertConcurrencyOnly(JdbcFailures.translate(stale, XerialDialect.INSTANCE));
+        }
     }
 
     @Test
