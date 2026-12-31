@@ -310,7 +310,10 @@ class JdbcCursorTest {
     void refusesDuplicateLabelsAndReleasesTheStatement() throws SQLException {
         JdbcSession session = session(false, false);
         try {
-            assertThrows(DriverException.class, () -> session.cursor("select id, id from t", Collections.emptyList()));
+            DiwanDatabaseException error = assertThrows(DiwanDatabaseException.class,
+                    () -> session.cursor("select id, id from t", Collections.emptyList()));
+
+            assertEquals(DiwanDatabaseErrorCode.DUPLICATE_COLUMN_LABEL, error.errorCode());
             assertTrue(statements.get(0).isClosed());
         } finally {
             session.close();

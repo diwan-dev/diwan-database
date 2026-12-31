@@ -168,6 +168,28 @@ class ConnectionErrorsTest {
     }
 
     @Test
+    void duplicateColumnLabelBuildsTheMatchingError() {
+        Map<String, Object> context = new LinkedHashMap<>();
+        context.put("column", "column-value");
+        DiwanDatabaseException error =
+                ConnectionErrors.duplicateColumnLabel("boom", "column-value");
+
+        assertError(error, DiwanDatabaseErrorCode.DUPLICATE_COLUMN_LABEL, ErrorKind.USAGE,
+                context);
+    }
+
+    @Test
+    void bindingCountMismatchBuildsTheMatchingError() {
+        Map<String, Object> context = new LinkedHashMap<>();
+        context.put("expected", 2);
+        context.put("actual", 1);
+        DiwanDatabaseException error = ConnectionErrors.bindingCountMismatch("boom", 2, 1);
+
+        assertError(error, DiwanDatabaseErrorCode.BINDING_COUNT_MISMATCH, ErrorKind.USAGE,
+                context);
+    }
+
+    @Test
     void concurrencyCauseMissingBuildsTheMatchingError() {
         Map<String, Object> context = new LinkedHashMap<>();
         DiwanDatabaseException error = ConnectionErrors.concurrencyCauseMissing("boom");

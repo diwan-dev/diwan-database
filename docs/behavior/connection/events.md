@@ -164,6 +164,8 @@ not change the event.
   reached the database.
 - A failed statement fires `queryFailed`, not `queryExecuted`. It carries the exception and the time
   spent. The listeners run before the exception reaches you.
+- A call that Diwan refuses itself, with a `DiwanDatabaseException` such as
+  `BINDING_COUNT_MISMATCH` or `DUPLICATE_COLUMN_LABEL`, fires neither event.
 
 ## Failed statements
 

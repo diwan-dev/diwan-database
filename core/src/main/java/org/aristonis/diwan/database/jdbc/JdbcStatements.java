@@ -18,6 +18,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import org.aristonis.diwan.database.exception.internal.ConnectionErrors;
 import org.aristonis.diwan.database.exception.internal.CoreErrors;
 import org.aristonis.diwan.database.jdbc.spi.JdbcDialect;
 
@@ -61,25 +62,60 @@ final class JdbcStatements {
      */
     static PreparedStatement prepare(Connection connection, JdbcDialect dialect, String sql,
             List<Object> bindings, boolean isCursor) throws SQLException {
+        return prepare(connection, dialect, sql, bindings, isCursor, false);
+    }
+
+    /**
+     * Prepares and binds as {@link #prepare(Connection, JdbcDialect, String, List, boolean)} does,
+     * and can first refuse a statement whose placeholders and values differ in number.
+     *
+     * @param connection the connection to prepare on
+     * @param dialect the dialect that selects the binding rules, never {@code null}
+     * @param sql the SQL text, not {@code null}
+     * @param bindings the values for the placeholders in order, not {@code null}
+     * @param isCursor whether the statement backs a cursor
+     * @param isCounted whether the two numbers are compared, for a driver that would run a
+     *     statement with a placeholder left unbound
+     * @return the prepared statement, which the caller closes
+     * @throws SQLException if the statement cannot be prepared or bound
+     * @throws org.aristonis.diwan.database.exception.DiwanDatabaseException with code
+     *     {@code BINDING_COUNT_MISMATCH} if the numbers are compared and differ
+     */
+    static PreparedStatement prepare(Connection connection, JdbcDialect dialect, String sql,
+            List<Object> bindings, boolean isCursor, boolean isCounted) throws SQLException {
         Objects.requireNonNull(sql, "sql");
         Objects.requireNonNull(bindings, "bindings");
         PreparedStatement statement = isCursor
                 ? connection.prepareStatement(sql, ResultSet.TYPE_FORWARD_ONLY, ResultSet.CONCUR_READ_ONLY)
                 : connection.prepareStatement(sql);
         try {
+            if (isCounted) {
+                requireBindingCount(statement, bindings.size());
+            }
             int index = 1;
             for (Object value : bindings) {
                 bind(statement, index++, value, dialect);
             }
             return statement;
         } catch (IndexOutOfBoundsException e) {
-            // A driver that does not check the index (sqlite-jdbc) throws it unchecked; report it as
-            // the ordinary statement failure.
+            // A driver that does not check the index throws it unchecked; report it as the
+            // ordinary statement failure.
             closeAfterFailure(statement, e);
             throw new SQLException("The statement has fewer placeholders than values.", e);
         } catch (SQLException | RuntimeException e) {
             closeAfterFailure(statement, e);
             throw e;
+        }
+    }
+
+    // Runs before binding, so too many values are reported the same way as too few.
+    private static void requireBindingCount(PreparedStatement statement, int given)
+            throws SQLException {
+        int placeholders = statement.getParameterMetaData().getParameterCount();
+        if (placeholders != given) {
+            throw ConnectionErrors.bindingCountMismatch(
+                    "Placeholders in the statement: " + placeholders + ", values given: " + given,
+                    placeholders, given);
         }
     }
 

@@ -16,6 +16,8 @@ import java.math.BigInteger;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.Map;
+import java.util.LinkedHashMap;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
@@ -26,6 +28,7 @@ import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
 import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.aristonis.diwan.database.exception.DriverException;
 import org.aristonis.diwan.database.driver.DriverSession;
+import org.junit.function.ThrowingRunnable;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
@@ -105,12 +108,68 @@ public class AndroidSqliteSessionTest {
     public void aRepeatedLabelIsRefused() {
         DriverSession session = driver.open();
         try {
-            DriverException error = assertThrows(DriverException.class,
+            DiwanDatabaseException error = assertThrows(DiwanDatabaseException.class,
                     () -> session.query("select 1 as a, 2 as a", Collections.emptyList()));
-            assertTrue(error.getMessage().contains("a"));
+            assertEquals(DiwanDatabaseErrorCode.DUPLICATE_COLUMN_LABEL, error.errorCode());
+            assertEquals(Collections.singletonMap("column", "a"), error.context());
         } finally {
             session.close();
         }
+    }
+
+    @Test
+    public void everyKindOfCallRefusesAWrongNumberOfValuesWithoutRunning() {
+        database.execSQL("create table counted (a integer, b integer)");
+        database.execSQL("insert into counted values (1, 1)");
+        String update = "update counted set a = ? where b = ?";
+        String select = "select * from counted where a = ?";
+
+        assertBindingCount(2, 1, () -> db.update(update, 9));
+        assertBindingCount(2, 3, () -> db.update(update, 9, 1, 1));
+        assertBindingCount(2, 0, () -> db.statement(update));
+        assertBindingCount(2, 1, () -> db.insert("insert into counted values (?, ?)", 9));
+        assertBindingCount(0, 1, () -> db.statement("delete from counted", 1));
+        assertBindingCount(1, 0, () -> db.select(select));
+        assertBindingCount(1, 2, () -> db.select(select, 1, 2));
+        assertBindingCount(1, 0, () -> db.cursor(select));
+        assertBindingCount(1, 2, () -> db.cursor(select, 1, 2));
+
+        assertEquals(1L, db.scalar("select count(*) from counted where a = 1").orElseThrow());
+    }
+
+    @Test
+    public void aMissingValueIsRefusedForEveryPlaceholderForm() {
+        assertBindingCount(1, 0, () -> db.select("select ?"));
+        assertBindingCount(5, 1, () -> db.select("select ?5", 1));
+        assertBindingCount(2, 1, () -> db.select("select :a, :b", 1));
+        assertBindingCount(2, 1, () -> db.select("select @a, @b", 1));
+        assertBindingCount(2, 1, () -> db.select("select $a, $b", 1));
+        assertBindingCount(2, 1, () -> db.select("select #a, #b", 1));
+        assertBindingCount(2, 1, () -> db.select("select '?', \"?\", ?, ? -- ?", 1));
+        assertBindingCount(2, 1, () -> db.select("select /* :x @y */ ?, ?", 1));
+    }
+
+    @Test
+    public void aRepeatedNameTakesOneValue() {
+        assertEquals(2L, db.scalar("select :a + :a", 1).orElseThrow());
+        assertEquals("10:00", db.scalar("select '10:00'").orElseThrow());
+    }
+
+    @Test
+    public void theRightNumberOfValuesRunsAlsoWithARepeatedNumberedPlaceholder() {
+        assertEquals(2L, db.scalar("select ?1 + ?1", 1).orElseThrow());
+        assertEquals(3L, db.scalar("select ? + ?", 1, 2).orElseThrow());
+    }
+
+    private static void assertBindingCount(int expected, int actual, ThrowingRunnable call) {
+        DiwanDatabaseException error = assertThrows(DiwanDatabaseException.class, call);
+        assertEquals(DiwanDatabaseErrorCode.BINDING_COUNT_MISMATCH, error.errorCode());
+        Map<String, Object> context = new LinkedHashMap<>();
+        context.put("expected", expected);
+        context.put("actual", actual);
+        assertEquals(context, error.context());
+        assertTrue(error.getMessage(), error.getMessage().endsWith(
+                "Placeholders in the statement: " + expected + ", values given: " + actual));
     }
 
     @Test

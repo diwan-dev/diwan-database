@@ -371,7 +371,14 @@ public enum DiwanDatabaseErrorCode implements ErrorCode {
      * {@code afterCommit} or {@code afterRollback} was called on a session connection while its own
      * transaction runs; kind USAGE, keys {@code connection}.
      */
-    CALLBACK_ON_WRONG_CONNECTION(ErrorKind.USAGE, "connection");
+    CALLBACK_ON_WRONG_CONNECTION(ErrorKind.USAGE, "connection"),
+    /** Two columns of a result share a label; kind USAGE, keys {@code column}. */
+    DUPLICATE_COLUMN_LABEL(ErrorKind.USAGE, "column"),
+    /**
+     * A statement got more or fewer values than it has placeholders; kind USAGE, keys
+     * {@code expected}, {@code actual}.
+     */
+    BINDING_COUNT_MISMATCH(ErrorKind.USAGE, "expected", "actual");
 
     private static final String NAMESPACE = "diwan.database";
 

@@ -12,11 +12,10 @@ import java.sql.SQLException;
 import java.sql.SQLFeatureNotSupportedException;
 import java.sql.Types;
 import java.time.OffsetDateTime;
-import java.util.EnumSet;
 import java.util.LinkedHashMap;
 import java.util.Map;
-import org.aristonis.diwan.database.exception.DriverException;
-import org.aristonis.diwan.database.driver.DriverFailureKind;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
+import org.aristonis.diwan.database.exception.internal.ConnectionErrors;
 import org.aristonis.diwan.database.jdbc.spi.JdbcDialect;
 
 /**
@@ -44,7 +43,8 @@ final class JdbcColumns {
     /**
      * Describes the columns of a result.
      *
-     * @throws DriverException if two columns share a label
+     * @throws DiwanDatabaseException with code {@code DUPLICATE_COLUMN_LABEL} if two columns share
+     *     a label
      */
     static JdbcColumns of(ResultSetMetaData metaData, JdbcDialect dialect) throws SQLException {
         int columnCount = metaData.getColumnCount();
@@ -152,9 +152,10 @@ final class JdbcColumns {
         }
     }
 
-    private static DriverException duplicateLabel(String label) {
+    private static DiwanDatabaseException duplicateLabel(String label) {
         // A label is part of the statement text, not a bound value, so naming it is safe.
-        return new DriverException("Result has two columns labelled '" + label + "'; give them distinct aliases",
-                EnumSet.noneOf(DriverFailureKind.class), null);
+        String message = "Result has two columns labelled '" + label
+                + "'; give the columns distinct aliases";
+        return ConnectionErrors.duplicateColumnLabel(message, label);
     }
 }

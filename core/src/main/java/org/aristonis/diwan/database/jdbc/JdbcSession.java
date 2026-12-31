@@ -40,6 +40,7 @@ import org.aristonis.diwan.database.jdbc.spi.JdbcDialect;
 import org.aristonis.diwan.database.jdbc.spi.JdbcDialects;
 import org.aristonis.diwan.database.jdbc.spi.JdbcLockWait;
 import org.aristonis.diwan.database.jdbc.spi.JdbcTransactionSettings;
+import org.aristonis.diwan.database.jdbc.spi.SqlStates;
 
 /**
  * A driver session over one JDBC connection; used by one thread at a time.
@@ -82,6 +83,8 @@ final class JdbcSession implements DriverSession {
     /** Whether {@link #begin()} switched auto-commit off for the current transaction. */
     private boolean isAutoCommitSuspended;
     private boolean isClosed;
+    /** Whether a binding count is compared with the placeholders before a statement runs. */
+    private final boolean checksBindingCount;
     /**
      * The guard of the open read-only transaction, or {@code null}; cleared once its restore
      * succeeded, so a failed restore leaves it set.
@@ -89,9 +92,12 @@ final class JdbcSession implements DriverSession {
     private volatile LockWaitGuard readOnlyGuard;
 
     private JdbcSession(JdbcConnectionProvider provider, Connection connection, boolean isExternal,
-            JdbcDialect dialect, boolean shouldRestoreManualCommit, boolean streamsInTransaction) {
+            JdbcDialect dialect, boolean shouldRestoreManualCommit, DriverInfo info) {
         this.provider = provider;
-        this.streamsInTransaction = streamsInTransaction;
+        this.streamsInTransaction = info.supports(DriverCapability.STREAMS_IN_TRANSACTION);
+        // SQLite runs a statement with placeholders left unbound, reading each one as NULL. Other
+        // drivers refuse that themselves, and some ask the server to count the placeholders.
+        this.checksBindingCount = SqlStates.isSqliteName(SqlStates.fold(info.databaseName()));
         this.connection = connection;
         this.isExternal = isExternal;
         this.dialect = dialect;
@@ -127,7 +133,7 @@ final class JdbcSession implements DriverSession {
                 shouldRestoreManualCommit = true;
             }
             return new JdbcSession(provider, connection, isExternal, dialect, shouldRestoreManualCommit,
-                    described.supports(DriverCapability.STREAMS_IN_TRANSACTION));
+                    described);
         } catch (SQLException | RuntimeException e) {
             try {
                 provider.release(connection);
@@ -156,7 +162,7 @@ final class JdbcSession implements DriverSession {
     @Override
     public List<Map<String, Object>> query(String sql, List<Object> bindings) {
         ensureOpen();
-        try (PreparedStatement statement = JdbcStatements.prepare(connection, dialect, sql, bindings);
+        try (PreparedStatement statement = prepare(sql, bindings, false);
                 ResultSet resultSet = statement.executeQuery()) {
             return JdbcStatements.readRows(resultSet, dialect);
         } catch (SQLException e) {
@@ -182,7 +188,7 @@ final class JdbcSession implements DriverSession {
         PreparedStatement statement = null;
         ResultSet resultSet = null;
         try {
-            statement = JdbcStatements.prepare(connection, dialect, sql, bindings, true);
+            statement = prepare(sql, bindings, true);
             statement.setFetchSize(CURSOR_FETCH_SIZE);
             resultSet = statement.executeQuery();
             JdbcColumns columns = JdbcColumns.of(resultSet.getMetaData(), dialect);
@@ -275,6 +281,12 @@ final class JdbcSession implements DriverSession {
         }
     }
 
+    private PreparedStatement prepare(String sql, List<Object> bindings, boolean isCursor)
+            throws SQLException {
+        return JdbcStatements.prepare(
+                connection, dialect, sql, bindings, isCursor, checksBindingCount);
+    }
+
     /** Translates a JDBC failure with this session's vendor codes. */
     DriverException translate(SQLException e) {
         return failure(e);
@@ -283,7 +295,7 @@ final class JdbcSession implements DriverSession {
     @Override
     public int update(String sql, List<Object> bindings) {
         ensureOpen();
-        try (PreparedStatement statement = JdbcStatements.prepare(connection, dialect, sql, bindings)) {
+        try (PreparedStatement statement = prepare(sql, bindings, false)) {
             return statement.executeUpdate();
         } catch (SQLException e) {
             throw failure(e);
@@ -293,7 +305,7 @@ final class JdbcSession implements DriverSession {
     @Override
     public boolean execute(String sql, List<Object> bindings) {
         ensureOpen();
-        try (PreparedStatement statement = JdbcStatements.prepare(connection, dialect, sql, bindings)) {
+        try (PreparedStatement statement = prepare(sql, bindings, false)) {
             return statement.execute();
         } catch (SQLException e) {
             throw failure(e);

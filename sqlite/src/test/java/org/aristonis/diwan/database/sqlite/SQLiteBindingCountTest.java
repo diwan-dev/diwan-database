@@ -9,7 +9,8 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.nio.file.Path;
 import org.aristonis.diwan.database.Connection;
-import org.aristonis.diwan.database.exception.QueryException;
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -32,8 +33,21 @@ class SQLiteBindingCountTest {
     }
 
     @Test
-    void moreValuesThanPlaceholdersFailWithAQueryException() {
-        assertThrows(QueryException.class, () -> connection.select("select * from t where a = ?", 1, 2));
+    void moreValuesThanPlaceholdersAreRefused() {
+        DiwanDatabaseException e = assertThrows(DiwanDatabaseException.class,
+                () -> connection.select("select * from t where a = ?", 1, 2));
+
+        assertEquals(DiwanDatabaseErrorCode.BINDING_COUNT_MISMATCH, e.errorCode());
+    }
+
+    @Test
+    void fewerValuesThanPlaceholdersAreRefused() {
+        DiwanDatabaseException e = assertThrows(DiwanDatabaseException.class,
+                () -> connection.update("update t set b = ? where a = ?", 5));
+
+        assertEquals(DiwanDatabaseErrorCode.BINDING_COUNT_MISMATCH, e.errorCode());
+        assertEquals(2, connection.scalar("select b from t").map(Number.class::cast)
+                .orElseThrow().intValue());
     }
 
     @Test

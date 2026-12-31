@@ -624,6 +624,37 @@ public final class ConnectionErrors {
     }
 
     /**
+     * Builds the error for a statement that got more or fewer values than it has placeholders.
+     *
+     * @param message the message, without row values or user data
+     * @param expected the number of placeholders in the statement
+     * @param actual the number of values given
+     * @return the error, ready to throw
+     */
+    @Internal
+    public static DiwanDatabaseException bindingCountMismatch(String message, int expected,
+            int actual) {
+        Map<String, Object> context = new LinkedHashMap<>();
+        context.put("expected", expected);
+        context.put("actual", actual);
+        return DiwanDatabaseException.of(
+                DiwanDatabaseErrorCode.BINDING_COUNT_MISMATCH, message, context);
+    }
+
+    /**
+     * Builds the error for two columns of one result that share a label.
+     *
+     * @param message the message, without row values or user data
+     * @param column the repeated label
+     * @return the error, ready to throw
+     */
+    @Internal
+    public static DiwanDatabaseException duplicateColumnLabel(String message, String column) {
+        return DiwanDatabaseException.of(DiwanDatabaseErrorCode.DUPLICATE_COLUMN_LABEL, message,
+                Collections.singletonMap("column", column));
+    }
+
+    /**
      * Builds the error for a supported database whose dialect module is not on the class path.
      *
      * @param message the message, naming the artifact to add

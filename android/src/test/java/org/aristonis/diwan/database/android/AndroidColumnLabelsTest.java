@@ -3,12 +3,14 @@
 // --- about end ---
 package org.aristonis.diwan.database.android;
 
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 
 import android.database.sqlite.SQLiteDatabase;
 import org.aristonis.diwan.database.Connection;
-import org.aristonis.diwan.database.exception.QueryException;
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
@@ -37,8 +39,10 @@ public class AndroidColumnLabelsTest {
 
     @Test
     public void refusesTwoColumnsWithTheSameLabelAndNamesTheLabel() {
-        QueryException error = assertThrows(QueryException.class, () -> db.select("select 1 as a, 2 as a"));
+        DiwanDatabaseException error = assertThrows(DiwanDatabaseException.class,
+                () -> db.select("select 1 as a, 2 as a"));
 
-        assertTrue(String.valueOf(error.getCause()).contains("a"));
+        assertEquals(DiwanDatabaseErrorCode.DUPLICATE_COLUMN_LABEL, error.errorCode());
+        assertTrue(error.getMessage().contains("'a'"));
     }
 }

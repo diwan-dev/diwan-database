@@ -8,7 +8,6 @@ package org.aristonis.diwan.database.android;
 import android.database.Cursor;
 import android.database.sqlite.SQLiteCursor;
 import android.database.sqlite.SQLiteDatabase;
-import android.database.sqlite.SQLiteProgram;
 import android.database.sqlite.SQLiteStatement;
 import java.lang.ref.WeakReference;
 import java.math.BigDecimal;
@@ -267,7 +266,7 @@ final class AndroidSqliteSession implements DriverSession {
         Objects.requireNonNull(sql, "sql");
         List<Object> values = convert(bindings);
         try (Cursor cursor = database.rawQueryWithFactory((db, driver, editTable, query) -> {
-            bindAll(query, values);
+            AndroidBindings.bindAll(query, sql, values);
             return new SQLiteCursor(driver, editTable, query);
         }, sql, null, null)) {
             String[] labels = cursor.getColumnNames();
@@ -297,7 +296,7 @@ final class AndroidSqliteSession implements DriverSession {
         Cursor cursor;
         try {
             cursor = database.rawQueryWithFactory((db, driver, editTable, query) -> {
-                bindAll(query, values);
+                AndroidBindings.bindAll(query, sql, values);
                 return new SQLiteCursor(driver, editTable, query);
             }, sql, null, null);
         } catch (RuntimeException e) {
@@ -652,29 +651,11 @@ final class AndroidSqliteSession implements DriverSession {
     private SQLiteStatement prepare(String sql, List<Object> bindings) {
         SQLiteStatement statement = database.compileStatement(Objects.requireNonNull(sql, "sql"));
         try {
-            bindAll(statement, convert(bindings));
+            AndroidBindings.bindAll(statement, sql, convert(bindings));
             return statement;
         } catch (RuntimeException e) {
             statement.close();
             throw e;
-        }
-    }
-
-    private static void bindAll(SQLiteProgram program, List<Object> values) {
-        for (int i = 0; i < values.size(); i++) {
-            Object value = values.get(i);
-            int index = i + 1;
-            if (value == null) {
-                program.bindNull(index);
-            } else if (value instanceof Long) {
-                program.bindLong(index, (Long) value);
-            } else if (value instanceof Double) {
-                program.bindDouble(index, (Double) value);
-            } else if (value instanceof byte[]) {
-                program.bindBlob(index, (byte[]) value);
-            } else {
-                program.bindString(index, (String) value);
-            }
         }
     }
 
@@ -736,8 +717,9 @@ final class AndroidSqliteSession implements DriverSession {
         List<String> seen = new ArrayList<>();
         for (String label : labels) {
             if (seen.contains(label)) {
-                throw new DriverException("The result has the column label " + label + " twice",
-                        java.util.Collections.emptySet(), null);
+                String message = "Result has two columns labelled '" + label
+                        + "'; give the columns distinct aliases";
+                throw ConnectionErrors.duplicateColumnLabel(message, label);
             }
             seen.add(label);
         }

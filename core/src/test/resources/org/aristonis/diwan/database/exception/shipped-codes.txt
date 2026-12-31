@@ -143,3 +143,5 @@ diwan.database.ROW_CHANGE_UNSUPPORTED USAGE -
 diwan.database.TRANSACTION_ALREADY_ACTIVE USAGE -
 diwan.database.UNSUPPORTED_WRITE_CLAUSE USAGE clause
 diwan.database.CALLBACK_ON_WRONG_CONNECTION USAGE connection
+diwan.database.DUPLICATE_COLUMN_LABEL USAGE column
+diwan.database.BINDING_COUNT_MISMATCH USAGE expected,actual

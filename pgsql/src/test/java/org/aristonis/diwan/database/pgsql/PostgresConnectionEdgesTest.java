@@ -15,7 +15,8 @@ import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.aristonis.diwan.database.Connection;
-import org.aristonis.diwan.database.exception.QueryException;
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.aristonis.diwan.database.fixtures.TestConfigs;
 import org.aristonis.diwan.database.manager.DatabaseConfig;
 import org.aristonis.diwan.database.manager.DatabaseManager;
@@ -46,9 +47,11 @@ class PostgresConnectionEdgesTest {
     void duplicateColumnLabelsAreRefusedAndTheLabelIsNamed() {
         Connection db = PostgresServer.newDatabase();
 
-        QueryException error = assertThrows(QueryException.class, () -> db.select("select 1 as a, 2 as a"));
+        DiwanDatabaseException error = assertThrows(DiwanDatabaseException.class,
+                () -> db.select("select 1 as a, 2 as a"));
 
-        assertTrue(error.getCause().getMessage().contains("a"));
+        assertEquals(DiwanDatabaseErrorCode.DUPLICATE_COLUMN_LABEL, error.errorCode());
+        assertTrue(error.getMessage().contains("'a'"));
     }
 
     @Test

@@ -60,8 +60,8 @@ public interface Connection {
      * @param bindings the positional binding values, elements may be {@code null}
      * @return {@code true} if the statement produced a result set
      * @throws NullPointerException if {@code sql} is {@code null}
-     * @throws DiwanDatabaseException with code {@code NULL_BINDINGS} if {@code bindings} is a {@code null}
-     *     array, or {@code UNSUPPORTED_BINDING_TYPE} if it holds a value of an unsupported type
+     * @throws DiwanDatabaseException {@code NULL_BINDINGS}, {@code UNSUPPORTED_BINDING_TYPE} or
+     *     {@code BINDING_COUNT_MISMATCH} for null, unsupported or miscounted bindings
      * @throws QueryException if the database refuses the statement or no session can be opened
      */
     boolean statement(String sql, Object... bindings);
@@ -73,8 +73,8 @@ public interface Connection {
      * @param bindings the binding values, never {@code null}, elements may be {@code null}; copied
      * @return {@code true} if the statement produced a result set
      * @throws NullPointerException if {@code sql} is {@code null}
-     * @throws DiwanDatabaseException with code {@code NULL_BINDINGS} if {@code bindings} is {@code null}, or
-     *     {@code UNSUPPORTED_BINDING_TYPE} if it holds a value of an unsupported type
+     * @throws DiwanDatabaseException {@code NULL_BINDINGS}, {@code UNSUPPORTED_BINDING_TYPE} or
+     *     {@code BINDING_COUNT_MISMATCH} for null, unsupported or miscounted bindings
      * @throws QueryException if the database refuses the statement or no session can be opened
      */
     boolean statement(String sql, List<?> bindings);
@@ -86,8 +86,8 @@ public interface Connection {
      * @param bindings the positional binding values, elements may be {@code null}
      * @return the number of affected rows
      * @throws NullPointerException if {@code sql} is {@code null}
-     * @throws DiwanDatabaseException with code {@code NULL_BINDINGS} if {@code bindings} is a {@code null}
-     *     array, or {@code UNSUPPORTED_BINDING_TYPE} if it holds a value of an unsupported type
+     * @throws DiwanDatabaseException {@code NULL_BINDINGS}, {@code UNSUPPORTED_BINDING_TYPE} or
+     *     {@code BINDING_COUNT_MISMATCH} for null, unsupported or miscounted bindings
      * @throws QueryException if the database refuses the statement or no session can be opened
      */
     int affectingStatement(String sql, Object... bindings);
@@ -99,8 +99,8 @@ public interface Connection {
      * @param bindings the binding values, never {@code null}, elements may be {@code null}; copied
      * @return the number of affected rows
      * @throws NullPointerException if {@code sql} is {@code null}
-     * @throws DiwanDatabaseException with code {@code NULL_BINDINGS} if {@code bindings} is {@code null}, or
-     *     {@code UNSUPPORTED_BINDING_TYPE} if it holds a value of an unsupported type
+     * @throws DiwanDatabaseException {@code NULL_BINDINGS}, {@code UNSUPPORTED_BINDING_TYPE} or
+     *     {@code BINDING_COUNT_MISMATCH} for null, unsupported or miscounted bindings
      * @throws QueryException if the database refuses the statement or no session can be opened
      */
     int affectingStatement(String sql, List<?> bindings);
@@ -112,8 +112,8 @@ public interface Connection {
      * @param bindings the positional binding values, elements may be {@code null}
      * @return {@code true} once the statement ran
      * @throws NullPointerException if {@code sql} is {@code null}
-     * @throws DiwanDatabaseException with code {@code NULL_BINDINGS} if {@code bindings} is a {@code null}
-     *     array, or {@code UNSUPPORTED_BINDING_TYPE} if it holds a value of an unsupported type
+     * @throws DiwanDatabaseException {@code NULL_BINDINGS}, {@code UNSUPPORTED_BINDING_TYPE} or
+     *     {@code BINDING_COUNT_MISMATCH} for null, unsupported or miscounted bindings
      * @throws QueryException if the database refuses the statement or no session can be opened
      */
     boolean insert(String sql, Object... bindings);
@@ -125,8 +125,8 @@ public interface Connection {
      * @param bindings the binding values, never {@code null}, elements may be {@code null}; copied
      * @return {@code true} once the statement ran
      * @throws NullPointerException if {@code sql} is {@code null}
-     * @throws DiwanDatabaseException with code {@code NULL_BINDINGS} if {@code bindings} is {@code null}, or
-     *     {@code UNSUPPORTED_BINDING_TYPE} if it holds a value of an unsupported type
+     * @throws DiwanDatabaseException {@code NULL_BINDINGS}, {@code UNSUPPORTED_BINDING_TYPE} or
+     *     {@code BINDING_COUNT_MISMATCH} for null, unsupported or miscounted bindings
      * @throws QueryException if the database refuses the statement or no session can be opened
      */
     boolean insert(String sql, List<?> bindings);
@@ -138,8 +138,8 @@ public interface Connection {
      * @param bindings the positional binding values, elements may be {@code null}
      * @return the number of affected rows
      * @throws NullPointerException if {@code sql} is {@code null}
-     * @throws DiwanDatabaseException with code {@code NULL_BINDINGS} if {@code bindings} is a {@code null}
-     *     array, or {@code UNSUPPORTED_BINDING_TYPE} if it holds a value of an unsupported type
+     * @throws DiwanDatabaseException {@code NULL_BINDINGS}, {@code UNSUPPORTED_BINDING_TYPE} or
+     *     {@code BINDING_COUNT_MISMATCH} for null, unsupported or miscounted bindings
      * @throws QueryException if the database refuses the statement or no session can be opened
      */
     int update(String sql, Object... bindings);
@@ -151,8 +151,8 @@ public interface Connection {
      * @param bindings the binding values, never {@code null}, elements may be {@code null}; copied
      * @return the number of affected rows
      * @throws NullPointerException if {@code sql} is {@code null}
-     * @throws DiwanDatabaseException with code {@code NULL_BINDINGS} if {@code bindings} is {@code null}, or
-     *     {@code UNSUPPORTED_BINDING_TYPE} if it holds a value of an unsupported type
+     * @throws DiwanDatabaseException {@code NULL_BINDINGS}, {@code UNSUPPORTED_BINDING_TYPE} or
+     *     {@code BINDING_COUNT_MISMATCH} for null, unsupported or miscounted bindings
      * @throws QueryException if the database refuses the statement or no session can be opened
      */
     int update(String sql, List<?> bindings);
@@ -164,8 +164,8 @@ public interface Connection {
      * @param bindings the positional binding values, elements may be {@code null}
      * @return the number of affected rows
      * @throws NullPointerException if {@code sql} is {@code null}
-     * @throws DiwanDatabaseException with code {@code NULL_BINDINGS} if {@code bindings} is a {@code null}
-     *     array, or {@code UNSUPPORTED_BINDING_TYPE} if it holds a value of an unsupported type
+     * @throws DiwanDatabaseException {@code NULL_BINDINGS}, {@code UNSUPPORTED_BINDING_TYPE} or
+     *     {@code BINDING_COUNT_MISMATCH} for null, unsupported or miscounted bindings
      * @throws QueryException if the database refuses the statement or no session can be opened
      */
     int delete(String sql, Object... bindings);
@@ -177,8 +177,8 @@ public interface Connection {
      * @param bindings the binding values, never {@code null}, elements may be {@code null}; copied
      * @return the number of affected rows
      * @throws NullPointerException if {@code sql} is {@code null}
-     * @throws DiwanDatabaseException with code {@code NULL_BINDINGS} if {@code bindings} is {@code null}, or
-     *     {@code UNSUPPORTED_BINDING_TYPE} if it holds a value of an unsupported type
+     * @throws DiwanDatabaseException {@code NULL_BINDINGS}, {@code UNSUPPORTED_BINDING_TYPE} or
+     *     {@code BINDING_COUNT_MISMATCH} for null, unsupported or miscounted bindings
      * @throws QueryException if the database refuses the statement or no session can be opened
      */
     int delete(String sql, List<?> bindings);
@@ -192,8 +192,8 @@ public interface Connection {
      *     labels in select order, exactly as the database reports them; never {@code null}, possibly
      *     empty
      * @throws NullPointerException if {@code sql} is {@code null}
-     * @throws DiwanDatabaseException with code {@code NULL_BINDINGS} if {@code bindings} is a {@code null}
-     *     array, or {@code UNSUPPORTED_BINDING_TYPE} if it holds a value of an unsupported type
+     * @throws DiwanDatabaseException {@code NULL_BINDINGS}, {@code UNSUPPORTED_BINDING_TYPE},
+     *     {@code BINDING_COUNT_MISMATCH} or, for equal labels, {@code DUPLICATE_COLUMN_LABEL}
      * @throws QueryException if the database refuses the statement or no session can be opened
      */
     Rows select(String sql, Object... bindings);
@@ -207,8 +207,8 @@ public interface Connection {
      *     labels in select order, exactly as the database reports them; never {@code null}, possibly
      *     empty
      * @throws NullPointerException if {@code sql} is {@code null}
-     * @throws DiwanDatabaseException with code {@code NULL_BINDINGS} if {@code bindings} is {@code null}, or
-     *     {@code UNSUPPORTED_BINDING_TYPE} if it holds a value of an unsupported type
+     * @throws DiwanDatabaseException {@code NULL_BINDINGS}, {@code UNSUPPORTED_BINDING_TYPE},
+     *     {@code BINDING_COUNT_MISMATCH} or, for equal labels, {@code DUPLICATE_COLUMN_LABEL}
      * @throws QueryException if the database refuses the statement or no session can be opened
      */
     Rows select(String sql, List<?> bindings);
@@ -221,8 +221,8 @@ public interface Connection {
      * @return the first row, read-only, with its columns in select order, or an empty optional when
      *     there is no row
      * @throws NullPointerException if {@code sql} is {@code null}
-     * @throws DiwanDatabaseException with code {@code NULL_BINDINGS} if {@code bindings} is a {@code null}
-     *     array, or {@code UNSUPPORTED_BINDING_TYPE} if it holds a value of an unsupported type
+     * @throws DiwanDatabaseException {@code NULL_BINDINGS}, {@code UNSUPPORTED_BINDING_TYPE},
+     *     {@code BINDING_COUNT_MISMATCH} or, for equal labels, {@code DUPLICATE_COLUMN_LABEL}
      * @throws QueryException if the database refuses the statement or no session can be opened
      */
     Optional<Row> selectOne(String sql, Object... bindings);
@@ -235,8 +235,8 @@ public interface Connection {
      * @return the first row, read-only, with its columns in select order, or an empty optional when
      *     there is no row
      * @throws NullPointerException if {@code sql} is {@code null}
-     * @throws DiwanDatabaseException with code {@code NULL_BINDINGS} if {@code bindings} is {@code null}, or
-     *     {@code UNSUPPORTED_BINDING_TYPE} if it holds a value of an unsupported type
+     * @throws DiwanDatabaseException {@code NULL_BINDINGS}, {@code UNSUPPORTED_BINDING_TYPE},
+     *     {@code BINDING_COUNT_MISMATCH} or, for equal labels, {@code DUPLICATE_COLUMN_LABEL}
      * @throws QueryException if the database refuses the statement or no session can be opened
      */
     Optional<Row> selectOne(String sql, List<?> bindings);
@@ -249,8 +249,8 @@ public interface Connection {
      * @return the value of the only column of the first row, or an empty optional when there is no
      *     row or the value is SQL {@code NULL}
      * @throws NullPointerException if {@code sql} is {@code null}
-     * @throws DiwanDatabaseException with code {@code NULL_BINDINGS} if {@code bindings} is a {@code null}
-     *     array, or {@code UNSUPPORTED_BINDING_TYPE} if it holds a value of an unsupported type
+     * @throws DiwanDatabaseException {@code NULL_BINDINGS}, {@code UNSUPPORTED_BINDING_TYPE},
+     *     {@code BINDING_COUNT_MISMATCH} or, for equal labels, {@code DUPLICATE_COLUMN_LABEL}
      * @throws QueryException if the database refuses the statement or no session can be opened
      * @throws MultipleColumnsSelectedException if the first row has more than one column
      */
@@ -264,8 +264,8 @@ public interface Connection {
      * @return the value of the only column of the first row, or an empty optional when there is no
      *     row or the value is SQL {@code NULL}
      * @throws NullPointerException if {@code sql} is {@code null}
-     * @throws DiwanDatabaseException with code {@code NULL_BINDINGS} if {@code bindings} is {@code null}, or
-     *     {@code UNSUPPORTED_BINDING_TYPE} if it holds a value of an unsupported type
+     * @throws DiwanDatabaseException {@code NULL_BINDINGS}, {@code UNSUPPORTED_BINDING_TYPE},
+     *     {@code BINDING_COUNT_MISMATCH} or, for equal labels, {@code DUPLICATE_COLUMN_LABEL}
      * @throws QueryException if the database refuses the statement or no session can be opened
      * @throws MultipleColumnsSelectedException if the first row has more than one column
      */
@@ -313,8 +313,8 @@ public interface Connection {
      * @param bindings the positional binding values, as for {@link #select(String, Object...)}
      * @return the open cursor, never {@code null}
      * @throws NullPointerException if {@code sql} is {@code null}
-     * @throws DiwanDatabaseException with code {@code NULL_BINDINGS} if {@code bindings} is a {@code null}
-     *     array, or {@code UNSUPPORTED_BINDING_TYPE} if it holds a value of an unsupported type
+     * @throws DiwanDatabaseException {@code NULL_BINDINGS}, {@code UNSUPPORTED_BINDING_TYPE},
+     *     {@code BINDING_COUNT_MISMATCH} or, for equal labels, {@code DUPLICATE_COLUMN_LABEL}
      * @throws DiwanDatabaseException with code {@code CURSOR_ALREADY_OPEN} if a cursor is already open on the
      *     borrowed session, or on the root connection when this thread is inside a transaction it opened
      *     (strict mode); {@code UNSUPPORTED_IN_PRETEND_MODE} in pretend mode; {@code UNSUPPORTED_BY_DRIVER}
@@ -350,8 +350,8 @@ public interface Connection {
      * @param bindings the binding values, never {@code null}, elements may be {@code null}; copied
      * @return the open cursor, never {@code null}
      * @throws NullPointerException if {@code sql} is {@code null}
-     * @throws DiwanDatabaseException with code {@code NULL_BINDINGS} if {@code bindings} is {@code null}, or
-     *     {@code UNSUPPORTED_BINDING_TYPE} if it holds a value of an unsupported type
+     * @throws DiwanDatabaseException {@code NULL_BINDINGS}, {@code UNSUPPORTED_BINDING_TYPE},
+     *     {@code BINDING_COUNT_MISMATCH} or, for equal labels, {@code DUPLICATE_COLUMN_LABEL}
      * @throws DiwanDatabaseException with code {@code CURSOR_ALREADY_OPEN} if a cursor is already open on the
      *     borrowed session, or on the root connection when this thread is inside a transaction it opened
      *     (strict mode); {@code UNSUPPORTED_IN_PRETEND_MODE} in pretend mode; {@code UNSUPPORTED_BY_DRIVER}
