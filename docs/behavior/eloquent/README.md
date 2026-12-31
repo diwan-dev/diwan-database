@@ -177,6 +177,14 @@ models up by key, use `users.toMap(User::getKey)`.
   model of a list gets the rows of its own database. A callback given to them runs once per
   connection too.
 
+## Mass assignment and row ids
+
+On a model that guards any key, `fill`, `create` and the other mass-assignment calls set `rowid`
+and `oid`, in any letter case, only when `fillable()` names them, because SQLite takes both for the
+primary key. A table with a real column of one of these names has to list it. A model with an empty
+`guarded()` takes both, as it takes the primary key itself. Like other refused keys, they are dropped, or
+refused when the model is totally guarded or prevents silent discards.
+
 ## Casts, accessors and serialization
 
 ```java
