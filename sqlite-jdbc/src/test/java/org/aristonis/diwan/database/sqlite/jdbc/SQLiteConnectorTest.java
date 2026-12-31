@@ -313,6 +313,37 @@ class SQLiteConnectorTest {
         TestConfigs.assertNoValue(refusal, "open_mode");
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {
+        ":resource:", ":resource:app.db", ":resource:http://secret-host/app.db"
+    })
+    void aDatabaseValueNamingAResourceIsRefusedWithoutEchoingIt(String database) {
+        ConnectionConfig config = conn("main", "database", database);
+
+        DatabaseConfigException refusal =
+                assertRefused("database", () -> new SQLiteConnector().connect(config, null));
+
+        TestConfigs.assertNoValue(refusal, "secret-host");
+    }
+
+    // The driver reads only the lower case prefix as a resource; any other case is a file name.
+    @ParameterizedTest
+    @ValueSource(strings = {
+        ":RESOURCE:app.db", ":Resource:app.db", " :resource:app.db", ":memory:"
+    })
+    void otherNamesWithColonsStayAsWritten(String database) {
+        ConnectionConfig config = conn("main", "database", database);
+
+        assertEquals("jdbc:sqlite:" + database, SQLiteConnector.jdbcUrl(config));
+    }
+
+    @Test
+    void aUrlNamingAResourceIsUsedAsWritten() {
+        ConnectionConfig config = urlConfig("jdbc:sqlite::resource:app.db");
+
+        assertEquals("jdbc:sqlite::resource:app.db", SQLiteConnector.jdbcUrl(config));
+    }
+
     @Test
     void aPathContainingTheOptionNameStillGetsTheForeignKeysOption() {
         ConnectionConfig file = conn("main", "database", "/tmp/foreign_keys=x/a.db",

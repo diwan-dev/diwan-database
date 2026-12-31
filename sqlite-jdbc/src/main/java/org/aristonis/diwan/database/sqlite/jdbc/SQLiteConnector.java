@@ -38,9 +38,11 @@ import org.aristonis.diwan.database.sqlite.SqliteTransactionMode;
 /**
  * The {@link Connector} for SQLite, driver name {@code sqlite}.
  *
- * <p>The {@code database} setting is a file path or {@code :memory:}. A {@code url} setting, when
- * present, replaces both; unless a data source is supplied it must start with {@code jdbc:sqlite:}
- * in any letter case. Both are used as written, spaces included. The connector adds the configured
+ * <p>The {@code database} setting is a file path or {@code :memory:}; one that starts with
+ * {@code :resource:}, which the driver would fetch from a URL or the classpath, is refused. A
+ * {@code url} setting, when present, replaces both; unless a data source is supplied it must
+ * start with {@code jdbc:sqlite:} in any letter case. Both are used as written, spaces included.
+ * The connector adds the configured
  * options as URL parameters; a parameter the URL already names wins. A URL without parameters that
  * ends in a space or a control character gets a bare {@code ?}, because the driver would otherwise
  * trim the end of the file name.
@@ -100,6 +102,8 @@ public final class SQLiteConnector implements Connector {
     private static final Logger LOGGER = Logger.getLogger(SQLiteConnector.class.getName());
     private static final String URL_PREFIX = "jdbc:sqlite:";
     private static final String FILE_SCHEME = "file:";
+    // The driver matches it in this letter case only.
+    private static final String RESOURCE_PREFIX = ":resource:";
     private static final String FOREIGN_KEYS = "foreign_keys";
     private static final String BUSY_TIMEOUT = "busy_timeout";
     private static final String LOCK_WAIT = "lock_wait";
@@ -128,8 +132,9 @@ public final class SQLiteConnector implements Connector {
      * <p>Foreign keys are off when {@code foreign_keys} is not set and the URL does not name it.
      *
      * @throws DatabaseConfigException if neither {@code url} nor {@code database} is set, if
-     *     {@code database} is blank or contains a {@code ?}, if no data source is supplied and
-     *     {@code url} does not start with {@code jdbc:sqlite:}, if {@code busy_timeout} is
+     *     {@code database} is blank, contains a {@code ?} or starts with {@code :resource:}, if no
+     *     data source is supplied and {@code url} does not start with {@code jdbc:sqlite:}, if
+     *     {@code busy_timeout} is
      *     negative or above the largest 32-bit number of milliseconds, if {@code lock_wait} is
      *     outside its range, if both are set and differ, if the read side is an in-memory
      *     database, if a read {@code url} does not start with {@code jdbc:sqlite:}, if the URL of
@@ -299,6 +304,11 @@ public final class SQLiteConnector implements Connector {
             // A ? would turn the rest of the path into driver parameters such as open_mode.
             throw ConnectionErrors.invalidConfig(config.name(), config.key("database"),
                     "must not contain a ? character");
+        }
+        if (database.startsWith(RESOURCE_PREFIX)) {
+            // The driver would download or unpack the named resource and open the copy.
+            throw ConnectionErrors.invalidConfig(config.name(), config.key("database"),
+                    "must not start with " + RESOURCE_PREFIX);
         }
         return withOptions(URL_PREFIX + database, config);
     }
