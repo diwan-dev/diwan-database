@@ -13,7 +13,9 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import org.aristonis.diwan.database.driver.DriverFailureKind;
 import org.aristonis.diwan.database.driver.DriverSession;
+import org.aristonis.diwan.database.exception.DriverException;
 
 /**
  * Holds what every connection of one transaction shares: the session, the current depth, the
@@ -43,6 +45,7 @@ public final class TransactionState {
     private volatile Throwable concurrencyFailure;
     private volatile Abort abort = Abort.NONE;
     private volatile boolean commitAttempted;
+    private volatile boolean commitOutcomeUnknown;
     private volatile boolean rolledBack;
     private final TransactionCallbacks callbacks = new TransactionCallbacks();
     private final Map<Integer, Integer> savepointsByLevel = new HashMap<>();
@@ -212,6 +215,12 @@ public final class TransactionState {
         recordConcurrencyFailure(error);
     }
 
+    /** Records whether a failed commit may still have landed. */
+    void noteCommitFailure(DriverException failure) {
+        commitOutcomeUnknown = failure.kinds().contains(DriverFailureKind.COMMIT_OUTCOME_UNKNOWN)
+                || failure.sqlState().filter("08007"::equals).isPresent();
+    }
+
     boolean isCommitAttempted() {
         return commitAttempted;
     }
@@ -301,13 +310,16 @@ public final class TransactionState {
             boolean isFiring) {
         Throwable failure = isFiring ? fireOutermostEnd(connection, isCommitted) : null;
         TransactionCallbacks callbacks = connection.state().callbacks();
-        if (!isCommitted) {
-            callbacks.rollbackLevel(1);
-        }
         List<Runnable> runners = new ArrayList<>();
-        if (isCommitted) {
+        // Taken before the rollback drops them: after an unknown outcome the rows may have
+        // changed, and an extra invalidation is harmless where a missed one leaves stale data.
+        if (isCommitted || connection.state().commitOutcomeUnknown) {
             runners.add(callbacks.drainTables(connection.settings()));
+        }
+        if (isCommitted) {
             runners.add(callbacks.drainCommitted());
+        } else {
+            callbacks.rollbackLevel(1);
         }
         runners.add(callbacks.drainRolledBack());
         // Callbacks run after the transaction, so a switch around the commit does not cover them.

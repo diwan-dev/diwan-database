@@ -507,6 +507,9 @@ public final class RootConnection extends AbstractConnection {
             scope.recordTableChanges(changes);
             return null;
         }, () -> {
+            // Outside a bound thread the event would fire at once, even if the thread's own
+            // transaction then rolled back.
+            refuseInsideOwnTransaction();
             super.recordTableChanges(changes);
             return null;
         });

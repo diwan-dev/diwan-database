@@ -199,6 +199,8 @@ with `ROOT_CONNECTION_IN_TRANSACTION`; with them off they run on their own sessi
 `CALLBACK_ON_WRONG_CONNECTION`, and a table change reported there waits for the commit.
 While it runs, another transaction started on the `session(cb)` connection is refused with
 `TRANSACTION_ALREADY_ACTIVE`; nest with the connection the transaction callback receives.
+`tablesChanged` on the root is refused inside your own transaction like any other root call, so a
+report cannot fire for work that may still roll back.
 
 A rollback of a level fires `transactionRolledBack` once for that level, after the rollback
 succeeded. The [models written in that level](../eloquent/README.md#when-a-transaction-rolls-back)
@@ -234,7 +236,8 @@ Both are on `Connection`. They take a `Runnable`, reject `null`, and keep regist
    callbacks still run and no rolled-back event fires.
    If the connection drops while `COMMIT` runs, the outcome is unknown and the commit may have
    landed. The `afterRollback` callbacks run anyway, so undo logic such as a refund must check the
-   database first and not assume the work is gone.
+   database first and not assume the work is gone. The `tablesChanged` event of the transaction
+   still fires, so a cache is not left holding stale data.
 7. Callbacks run after the transaction has fully ended: after the commit or rollback, the end of
    the attempt, the release of its database connection and the thread leaving the transaction. A
    callback that throws never rolls anything back.

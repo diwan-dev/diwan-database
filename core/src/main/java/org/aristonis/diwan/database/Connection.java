@@ -752,14 +752,14 @@ public interface Connection {
      * <p>Call it in the same transaction as the raw SQL, else the app can stop between the two. Row
      * hooks get no keys and {@code isEveryRowKnown()} false; one distinct kind is passed on, none or
      * several become {@code AFFECTED}, and with none the table event gets all three. Hooks that
-     * watch the table run in a new transaction or savepoint. In pretend mode nothing happens.
+     * watch run in a new transaction or savepoint; pretend mode does nothing.
      *
      * @implSpec The default always throws; only this library's connections can take the report.
      * @param table the changed table, never {@code null} or blank; an alias is removed
      * @param kinds how the rows changed, never {@code null}; none when not known
      * @throws NullPointerException if {@code table}, {@code kinds} or a kind is {@code null}
-     * @throws DiwanDatabaseException with code {@code INVALID_TABLE_NAME} if {@code table} is blank,
-     *     or {@code UNSUPPORTED_BY_DRIVER} if this connection is not one of the library's own
+     * @throws DiwanDatabaseException {@code INVALID_TABLE_NAME}, {@code UNSUPPORTED_BY_DRIVER} or
+     *     {@code ROOT_CONNECTION_IN_TRANSACTION} (blank table, foreign connection, in transaction)
      * @throws QueryException if the database refuses the transaction of the hooks
      * @throws RuntimeException the failure of a row hook, which undoes what the hooks wrote
      */

@@ -252,6 +252,7 @@ class TransactionalConnection extends AbstractConnection {
             state.session().commit();
         } catch (DriverException failure) {
             QueryException error = queryFailure("commit", Collections.<Object>emptyList(), failure);
+            state.noteCommitFailure(failure);
             if (failure.sqlState().filter("40001"::equals).isPresent()) {
                 // Recorded before the caller's rollback, so that rollback cannot mask the failure.
                 state.markCommitRefused(error);

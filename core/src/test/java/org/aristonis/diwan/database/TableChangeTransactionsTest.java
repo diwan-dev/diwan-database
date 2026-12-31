@@ -19,11 +19,15 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
+import org.aristonis.diwan.database.driver.DriverFailureKind;
 import org.aristonis.diwan.database.event.ConnectionListener;
 import org.aristonis.diwan.database.event.TableChangeKind;
 import org.aristonis.diwan.database.event.TablesChanged;
 import org.aristonis.diwan.database.event.TransactionEvent;
+import org.aristonis.diwan.database.exception.DiwanDatabaseErrorCode;
+import org.aristonis.diwan.database.exception.DiwanDatabaseException;
 import org.aristonis.diwan.database.exception.ListenerFailedException;
+import org.aristonis.diwan.database.exception.QueryException;
 import org.aristonis.diwan.database.query.Builder;
 import org.aristonis.diwan.database.query.Processor;
 import org.aristonis.diwan.database.query.QueryFactory;
@@ -217,6 +221,39 @@ class TableChangeTransactionsTest {
     }
 
     @Test
+    void firesWhenTheCommitOutcomeIsUnknown() {
+        driver.failsToCommit(FakeDriver.failure("08006", DriverFailureKind.CONNECTION_LOST,
+                DriverFailureKind.COMMIT_OUTCOME_UNKNOWN));
+        Connection db = connection();
+
+        assertThrows(QueryException.class, () -> db.transaction(tx -> {
+            insert(tx, "bookings");
+            return null;
+        }));
+        try (TransactionScope scope = db.beginTransaction()) {
+            insert(scope, "payments");
+            assertThrows(QueryException.class, scope::commit);
+        }
+
+        assertEquals(2, events.size());
+        assertEquals(Arrays.asList("bookings"), tables(0));
+        assertEquals(Arrays.asList("payments"), tables(1));
+    }
+
+    @Test
+    void firesNothingWhenTheCommitFailsForSure() {
+        driver.failsToCommit(FakeDriver.failure("23000"));
+        Connection db = connection();
+
+        assertThrows(QueryException.class, () -> db.transaction(tx -> {
+            insert(tx, "bookings");
+            return null;
+        }));
+
+        assertTrue(events.isEmpty());
+    }
+
+    @Test
     void firesOnCommitOfABeginTransactionScope() {
         Connection db = connection();
 
@@ -239,6 +276,49 @@ class TableChangeTransactionsTest {
         }
 
         assertTrue(events.isEmpty());
+    }
+
+    @Test
+    void refusesAReportOnTheRootInsideABeginTransactionScope() {
+        Connection db = connection();
+
+        try (TransactionScope scope = db.beginTransaction()) {
+            insert(scope, "payments");
+            DiwanDatabaseException error = assertThrows(DiwanDatabaseException.class,
+                    () -> db.tablesChanged("bookings"));
+
+            assertEquals(DiwanDatabaseErrorCode.ROOT_CONNECTION_IN_TRANSACTION, error.errorCode());
+        }
+
+        assertTrue(events.isEmpty());
+    }
+
+    @Test
+    void refusesAReportOnTheRootInsideASessionTransaction() {
+        Connection db = connection();
+
+        DiwanDatabaseException error = assertThrows(DiwanDatabaseException.class,
+                () -> db.session(session -> session.transaction(tx -> {
+                    db.tablesChanged("bookings");
+                    return null;
+                })));
+
+        assertEquals(DiwanDatabaseErrorCode.ROOT_CONNECTION_IN_TRANSACTION, error.errorCode());
+        assertTrue(events.isEmpty());
+    }
+
+    @Test
+    void firesAtOnceForAReportOnTheRootInsideATransactionWhenStrictModeIsOff() {
+        Connection db = Connection.builder().name("main").driver(driver)
+                .strictTransactions(false).build();
+        db.events().onTablesChanged(events::add);
+
+        try (TransactionScope scope = db.beginTransaction()) {
+            insert(scope, "payments");
+            db.tablesChanged("bookings");
+
+            assertEquals(1, events.size());
+        }
     }
 
     @Test
