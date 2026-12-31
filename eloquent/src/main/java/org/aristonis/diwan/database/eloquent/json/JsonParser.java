@@ -20,10 +20,13 @@ import org.aristonis.diwan.database.eloquent.exception.EloquentErrorCode;
  * surrogates; accepts NUL. Integers become {@code Long}, or {@code BigInteger} past the long range;
  * any number with a fraction or exponent becomes {@code BigDecimal}. An earlier design read those as
  * {@code Double}, which rounded {@code 0.1} and large ids on re-encode — that is why no
- * {@code Double} ever comes out of here. Error messages carry a position and reason, never input.
+ * {@code Double} ever comes out of here. A number literal longer than
+ * {@value #MAX_NUMBER_LENGTH} characters is refused, because the JDK converts digits in time that
+ * grows with the square of their count. Error messages carry a position and reason, never input.
  */
 final class JsonParser {
 
+    private static final int MAX_NUMBER_LENGTH = 10_000;
     private static final int HEX_DIGITS = 4;
     private static final int HEX_RADIX = 16;
     private static final char FIRST_NON_CONTROL = 0x20;
@@ -156,6 +159,9 @@ final class JsonParser {
                 consume('-');
             }
             requireDigits();
+        }
+        if (pos - start > MAX_NUMBER_LENGTH) {
+            throw error("number longer than " + MAX_NUMBER_LENGTH + " characters", start);
         }
         String literal = text.substring(start, pos);
         if (isInteger) {

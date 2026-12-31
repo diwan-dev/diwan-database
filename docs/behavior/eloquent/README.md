@@ -503,6 +503,8 @@ put back once the commit went through, such as when an after-commit listener thr
 - Date formats in casts and `dateFormat` are Java patterns. A pattern such as `Y-m-d` compiles
   with another meaning (`Y` is the week-based year, `m` the minute).
 - Bad stored data under a cast throws `InvalidCastException`.
+- The standard JSON codec refuses a number literal longer than 10,000 characters with
+  `JSON_DECODE_FAILED`.
 - The JSON casts (`json`, `array`, `collection`, `object`) write non-ASCII text as it is. A row written by an older version has escapes
   (`\u00e9`) and a new row has the letter, so a text comparison on the column sees them as
   different, though both read the same. A value that cannot be written (for example a lone UTF-16

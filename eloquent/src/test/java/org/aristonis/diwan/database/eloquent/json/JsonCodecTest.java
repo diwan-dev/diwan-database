@@ -162,6 +162,32 @@ class JsonCodecTest {
         assertNull(codec.decode("null"));
     }
 
+    @Test
+    void readsANumberLiteralAtTheLengthLimit() {
+        String integer = "1".repeat(10_000);
+        String decimal = "1." + "1".repeat(9_998);
+        String exponent = "1".repeat(9_997) + "e10";
+
+        assertEquals(new BigInteger(integer), codec.decode(integer));
+        assertEquals(new BigDecimal(decimal), codec.decode(decimal));
+        assertEquals(new BigDecimal(exponent), codec.decode(exponent));
+    }
+
+    @Test
+    void refusesANumberLiteralOverTheLengthLimit() {
+        List<String> tooLong = Arrays.asList(
+                "1".repeat(10_001), "-" + "1".repeat(10_000), "1." + "1".repeat(9_999),
+                "1".repeat(9_998) + "e10", "[1e" + "0".repeat(10_000) + "]");
+
+        for (String text : tooLong) {
+            JsonException e = assertThrows(JsonException.class, () -> codec.decode(text));
+
+            assertEquals(EloquentErrorCode.JSON_DECODE_FAILED, e.errorCode());
+            assertTrue(e.getMessage().length() < 200, "the message must not echo the number");
+            assertFalse(e.getMessage().contains("11111"), e.getMessage());
+        }
+    }
+
     private static String nested(int depth) {
         StringBuilder text = new StringBuilder();
         for (int i = 0; i < depth; i++) {
